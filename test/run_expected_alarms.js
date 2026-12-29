@@ -117,7 +117,7 @@ function again() {
   var put = function (v, l, wait) { L = l; v.simTime += wait || 0; v.timeAcceleration = 10; v.tick(); return v.timeAcceleration === 1 ? 'S' : '-'; }, back = function (v, a, wait) { put(v, []); return put(v, [a], wait); }, load = function (st) { var q = Q.boot('hot_full_power'); q.loadState(JSON.parse(JSON.stringify(st))); return hook(q); };
   var A = al('one'), B = al('two'), W = al('three', 'warning'), v = hook(Q.boot('hot_full_power')), o = {}; put(v, []); put(v, []); var before = JSON.parse(JSON.stringify(v.saveState()));
   o.first = back(v, A, 5); o.again = back(v, A, 60); o.other = back(v, B, 5); o.rolling = back(v, A, 280); var st = JSON.parse(JSON.stringify(v.saveState())); o.late = back(v, A, 320); o.warning = back(v, W, 5) + back(v, W, 60);
-  put(v, []); v._watchAt = v.simTime + 10; o.warp = v._droppingAlarm([B, A], [{ id: 'two', state: 'active_unacknowledged' }]) ? 'S' : '-'; v._watchAt = v.simTime + 400; o.warp_late = v._droppingAlarm([A], []) ? 'S' : '-'; v._watchAt = null;
+  put(v, []); v._watchAt = v.simTime + 10; o.warp = v._droppingAlarm([B, A], [{ id: 'two', state: 'active_unacknowledged' }]) ? 'S' : '-'; v._watchAt = v.simTime + 400; o.warp_late = v._newAlarmOfPriority([A], [], false) ? 'S' : '-'; v._watchAt = null;
   var q = load(st); put(q, [A]); o.loaded = back(q, A, 60); q = load(before); put(q, []); o.rewound = back(q, A, 5); delete st.metadata.crit_at; q = load(st); put(q, [A]); o.old_save = back(q, A, 60);
   v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); hook(v); put(v, []); o.reset = back(v, A, 5); back(v, A, 5); put(v, []); v.handleCommand({ action: 'scram' }); o.scram = put(v, [A], 5);
   return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', '); }
@@ -130,11 +130,35 @@ var SP0, CA0;
 /* ...the same through one whole broadcast at 3600x, 360 plant-seconds long: the watch in the loop judges the return, and the end of the broadcast, more than 5 minutes after the last arrival, must not judge it again. L = the speed the clock is left at */
 function warp() { return [[1, 10], [1, 55], [1, 200], [0, 10]].map(function (q) {
   var A = { id: 'one', state: 'active_unacknowledged', priority: 'critical', tile_label: 'one' }, on = Infinity, v = Q.boot('hot_full_power'); v.attentionStops = true; v.running = true; v.configurePacing({ warp: true });
-  v.layer.getAlarms = function () { return (v._watchAt != null ? v._watchAt : v.simTime) >= on ? [A] : []; }; for (var i = 0; i < 5; i++) v.tick();
+  v.layer.getAlarms = function () { var t = (v._watchAt != null ? v._watchAt : v.simTime) - on; return t >= 0 && t < 30 ? [A] : []; }; for (var i = 0; i < 5; i++) v.tick();
   if (q[0]) { on = 0; v.tick(); on = Infinity; for (i = 0; i < 5; i++) v.tick(); }
   v.timeAcceleration = 3600; v._applyTier(); var t = v.simTime; on = t + q[1]; v.tick(); return q.join('+') + ' ' + v.timeAcceleration + (q[0] && v.simTime - t < 301 ? ' (short: ' + (v.simTime - t).toFixed(0) + ' s)' : ''); }).join(', '); }
-var WW = '1+10 3600, 1+55 3600, 1+200 3600, 0+10 1', wg = warp(); ck('at 3600x a return 10, 55 or 200 s into a broadcast rides on, a first arrival stops', wg === WW, wg);
+var WW = '1+10 3600, 1+55 3600, 1+200 3600, 0+10 1', wg = warp(); ck('at 3600x a return of 30 s, 10, 55 or 200 s into a broadcast rides on, a first arrival stops', wg === WW, wg);
 CA0 = SP._critAgain; SP._critAgain = function (a) { if (this._watchAt == null) this._critNoted = null; return CA0.call(this, a); }; wg = warp(); SP._critAgain = CA0; ck('   red when broken: the end of the broadcast judges the return again', wg !== WW, wg);
 broken('a moment out is a new raise (as it was)', function (s) { var M = this.checklist.alarmSt; if (M) M.gone = {}; track.call(this, s); }, [12]);
 broken('the word is kept for as long as the alarm then stays on (as it was)', function (s) { var A = (this.checklist.alarmSt || {}).on || {}; Object.keys(A).forEach(function (k) { delete A[k].back; }); track.call(this, s); }, [13, 14]);
+/* ...BUT A RETURN THAT STAYS STOPS THE CLOCK (2026-12-28, review of 1.12.1-rc1): lit for 60 plant-seconds, once, as a first arrival does. Read each way: plant-seconds from the return to the stop, the speed left, and the stops in the 5 minutes after it.
+ * `lit(t)`: the alarm list as a function of plant time, so an alarm out for a second inside a broadcast is out for the service as well. */
+function stays() {
+  var mk = function (speed, lit, st) { var v = Q.boot('hot_full_power'); if (st) v.loadState(JSON.parse(JSON.stringify(st))); v.attentionStops = true; v.running = true; v.configurePacing({ warp: true });
+    v.layer.getAlarms = function () { var s = lit(v._watchAt != null ? v._watchAt : v.simTime); return s ? [{ id: 'one', state: s === 2 ? 'active_acknowledged' : 'active_unacknowledged', priority: 'critical', tile_label: 'One' }] : []; }; if (!st) v.tick(); v.timeAcceleration = speed; v._applyTier(); return v; };
+  /* first arrival at 20 s (its own stop, the player presses the speed again), out at 40, back at `back` */
+  var ride = function (speed, lit, o) { o = o || {}; var v = mk(speed, lit), stops = [], back = null, sn, sp; if (o.expect) v._stepExpectsAlarm = function () { return v.simTime > 45; };
+    while (v.simTime < (o.end || 460)) { sn = v.tick(); sp = sn.metadata.speed_snap; if (o.take && v.simTime >= o.take) { o.st = v.saveState(); o.take = null; } if (o.save && v.simTime >= o.save) { v = mk(speed, lit, o.st || v.saveState()); o.save = null; }
+      if (sp) stops.push(v.simTime.toFixed(0) + (/^(alarm|transient)$/.test(sp.reason) && sp.detail === 'new alarm: One' && sp.alarm === 'one' ? '' : ' ' + JSON.stringify(sp)) + '>' + v.timeAcceleration); if (v.timeAcceleration < speed) { v.timeAcceleration = speed; v._applyTier(); } }
+    return stops.slice(1).join(' ') || '-'; };
+  var L = function (back, f) { return function (t) { return t >= 20 && t < 40 || t >= back && (!f || f(t - back)); }; }, o = {};
+  o.stays10 = ride(10, L(50)); o.stays60 = ride(60, L(50)); o.stays600 = ride(600, L(50)); o.stays3600 = ride(3600, L(50));
+  o.surges = ride(60, L(50, function (d) { return d % 33 < 30; })); o.surges3600 = ride(3600, L(50, function (d) { return d % 33 < 30; }));
+  o.late3600 = ride(3600, function (t) { return t >= 20 && t < 400 || t >= 405 && (t - 405) % 33 < 30; }, { end: 700 });   // on for 6 minutes, out and in again inside one broadcast: that arrival stops, the surges after it ride
+  o.blink = ride(60, L(50, function (d) { return d % 30 < 26 || d % 30 >= 28; }));   // out for 2 s in every 30, between two broadcasts
+  o.seen = ride(10, function (t) { return t >= 20 && t < 40 ? 1 : t >= 50 ? t >= 90 ? 2 : 1 : 0; }); o.expected = ride(10, L(50), { expect: 1 });
+  o.saved = ride(10, L(50), { save: 80 }); o.rewound = ride(10, L(50), { take: 70, save: 95 }); return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', '); }
+var STAY = 'stays10 111>1, stays60 114>1, stays600 110>1, stays3600 110>1, surges -, surges3600 -, late3600 405>60, blink -, seen -, expected -, saved 111>1, rewound 111>1', sg = stays();
+ck('a critical alarm that comes back and stays on 60 plant-seconds stops the clock once, at 10x to 3600x, saved and loaded or rewound in the middle; 30 s surges, one the player acknowledged and one the step expects ride', sg === STAY, sg);
+[['a return that stays never stops it (1.12.1-rc1)', '_critStayed', function () { return null; }], ['the alarm looked at once a broadcast', '_critLook', function (now, at) { if (now && this._watchAt == null) return K0.call(this, now, at); }],
+ ['not kept in a save', 'saveState', function () { var r = K0.apply(this, arguments); delete r.metadata.crit_back; return r; }], ['it stops again and again', '_noteCriticals', function () { var b = Object.assign({}, this._critBack); K0.apply(this, arguments); this._critBack = b; }],
+ ['a drop inside a WARP broadcast is not remembered', '_critAgain', function (a) { var r = K0.call(this, a); if (!r && this._watchAt != null) { delete this._critAt[a.id]; delete this._critNoted[a.id]; } return r; }]].forEach(function (q) {
+  K0 = SP[q[1]]; SP[q[1]] = q[2]; var g = stays(); SP[q[1]] = K0; ck('   red when broken: ' + q[0], g !== STAY, g); });
+var K0;
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

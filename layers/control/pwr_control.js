@@ -1257,7 +1257,7 @@
     // STUCK ON (#576): a share of the heaters stays energized whatever the switch or the pressure controller
     // asks. Ginna TS Bases B 3.4.12 (ML20339A221): "Inadvertent actuation of pressurizer heaters". What still
     // takes their power, and why, is at pwr2_pressurizer's stuck-on block. NEW PHYSICS ENGINE ONLY.
-    stuck_pzr_heaters:           { type: 'physics_parameter', category: 'coolant', effect: 'stuck_pzr_heaters', pwr2_only: true,
+    stuck_pzr_heaters:           { type: 'physics_parameter', category: 'coolant', effect: 'stuck_pzr_heaters', severity_scales: 'heater_share' /* a load shows the slider where it was */, pwr2_only: true,
                                    severity_meta: { label: 'Heaters That Stick On', unit: '% of all heaters', min: 0, max: 100, default: 100 },
                                    display: 'Pressurizer Heaters Stuck On' },
     sg_overfeed:                 { type: 'command_override', category: 'power', intercepts: ['set_feedwater_flow', 'set_feed_pump_speed'], override_value: 120, display: 'SG Overfeed / Overcooling' },   // 120 % pump speed (was 1.2 — a pct-units slip)
@@ -1350,7 +1350,7 @@
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
-    stuck_pzr_heaters: { blurb: 'Pressurizer heaters stay on after you switch them off, and push pressure up. You set how many.' },
+    stuck_pzr_heaters: { blurb: 'The pressurizer heaters stay on when switched off, and the pressure rises. You set how many.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },

@@ -74,13 +74,15 @@ const ROUTES = {
     G.X.go(); const end = [cool, rods, G.last().paras.join(' ')].join(' '); G.for(20);
     ck('no alarm on the whole route', !Object.keys(G.alarms).length, Object.keys(G.alarms).join());
     ck('what was said never changes', !G.log.length, G.log.join());
+    /* the last number is held to the two kept readings, not to a list: this route measures 8.2 to 9.0 °F (seeds 4242 7 42 123, on 1.12.1 and with #876 and #976), the quick one 9.1 to 10.4. The list asked for 9 to 11 */
+    const degF = c => N('temp', US.temp(c));
     const f = k => US[k] ? US[k] : x => x, at = (m, k) => f(k)(K[m][k]);
     [['start', 'power', 99, 101], ['start', 'temp', 579, 582], ['start', 'steam', 823, 827], ['after', 'power', 77.7, 80], ['after', 'temp', 588, 591], ['after', 'dref', 14.5, 17.4], ['after', 'steam', 978, 991], ['end', 'power', 88.5, 91], ['end', 'temp', 582, 585], ['end', 'dref', 5.5, 8], ['end', 'steam', 885, 900], ['start', 'cold', 549, 553], ['why2', 'cold', 564, 568]]
       .forEach(q => ck('kept ' + q[0] + '.' + q[1] + ' is in the measured range', mid(at(q[0], q[1]), q[2], q[3]), at(q[0], q[1]).toFixed(1)));
     ck('the words say up and down as the numbers do', K.after.temp > K.start.temp && K.after.steam > K.start.steam && K.after.target < K.start.target && K.end.steam < K.goal.steam && K.end.temp < K.goal.temp && K.end.dref < K.goal.dref);
     ck('about a fifth less steam at 80 MW', mid(flow, 0.77, 0.83), flow); const all = [why, cost, end].join(' ');
     ck('no number is missing and none is left in braces', !/[{}…]|undefined|NaN/.test(all), (/.{20}([{}…]|undefined|NaN).{20}/.exec(all) || [''])[0]);
-    ck('every number in the text is one of the kept ones', /from 82\d psi to about 9[789]\d psi/.test(why) && /fell to about (78|79|80) %/.test(why) && /: 55\d °F before, about 56\d °F now/.test(why) && /about 1[4-7] °F too hot/.test(cost) && /580 °F at 100 MW, but only 57[34] °F at 80 MW/.test(cost) && /It got about [4-8] °F cooler/.test(end) && /fell to about 8[345] %.*came back to about (89|90) %.*(8|9|10|11) °F cooler/.test(end), end.slice(-700));
+    ck('every number in the text is one of the kept ones', /from 82\d psi to about 9[789]\d psi/.test(why) && /fell to about (78|79|80) %/.test(why) && /: 55\d °F before, about 56\d °F now/.test(why) && /about 1[4-7] °F too hot/.test(cost) && /580 °F at 100 MW, but only 57[34] °F at 80 MW/.test(cost) && /It got about [4-8] °F cooler/.test(end) && /fell to about 8[345] %.*came back to about (89|90) %/.test(end) && end.includes('it is about ' + (degF(K.held.temp) - degF(K.done.temp)) + ' °F cooler'), end.slice(-700));
     ck('neither "right" nor "wrong" nor praise', !/\b(right|wrong|correct|incorrect|well done|great|good job|left)\b/i.test(all), (/\b(right|wrong|correct|left)\b/i.exec(all) || [''])[0]);
     const S = G.X.sections(fmt), w = S.reduce((a, s) => a + words(s.paras), 0); ck('reading at 200 words a minute, the waits at 10x and 14 presses take 5 to 8 minutes', mid(w / 200 + (620 + 365 + 180) / 600 + 14 * 4 / 60, 5, 8), w + ' words, ' + (w / 200 + 1165 / 600 + 14 * 4 / 60).toFixed(1) + ' min');
     if (!printed && (printed = true)) S.forEach(s => console.log('\n## ' + s.head + '\n' + s.paras.join('\n\n') + (s.choices ? s.choices.map(c => '\n- ' + c.text).join('') : '') + (s.more ? '\n\nMore: ' + s.more.join(' ') : '')));
@@ -156,6 +158,7 @@ const BREAK = [
   ['right', /one at a time, each/, [DEF, "mark: 'cold', enter", "mark: 'steam', enter"]],
   ['right', /10x key is marked/, [DEF, "['mwe', 82, 999], ['speed', 0, 5]", "['mwe', 82, 999], ['speed', 9, 9]"]],
   ['right', /rod goal is not met by itself/, [DEF, "['dref', -1.7, 1.7], ", '']],
+  ['right', /every number in the text/, [DEF, 'it is about {done-held.temp} cooler', 'it is about {end-held.temp} cooler']],
   ['right', /power dipped/, [RUN, 'this.d.power < this.kept[st.low].power', 'false']],
   ['right', /cooler, on its target/, [DEF, "['dref', -1.7, 1.7], ['rodsQuiet', 100, 1e9], ['powerBack', -1.4, 1.4]", "['dref', -9, 3.5], ['power', 0, 99]"]],
   ['over', /too far in/, [DEF, "[['dref', -999, -1.71]]", "[['dref', -999, -99]]"]],

@@ -1592,7 +1592,8 @@
       case 'reset_fwi':
         /* the FWI valve state stays isolated through the reset — clearing a latch is not
          * re-opening a valve; isolate_feedwater false is the operator's restore */
-        eng.pt.fwi = false; eng.pt.fwi_cause = null; eng.pt.fwi_rearm_block = true; break;
+        eng.pt.fwi = false; eng.pt.fwi_cause = null; eng.pt.fwi_rearm_block = true;
+        eng.pt.fwi_after_reset = true; eng.pt.fwi_again = false; break;   /* 2026-12-28: a shut-off before the level has come down is a SECOND one (pwr2_protection) */
       default:
         throw new Error('pwr2_engine: unknown command "' + name + '" — one door, spelled right');
     }

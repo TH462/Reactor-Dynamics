@@ -20,7 +20,7 @@ require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
 ].forEach(function (f) { require(path.join(ROOT, 'engines', 'pwr2', f + '.js')); });
 require(path.join(ROOT, 'layers', 'simulation_service.js'));
 require(path.join(ROOT, 'layers', 'instructor_layer.js'));
-['scenarios/start_tmi2.js', 'scenarios/opener_pwr2_hfp.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+['scenarios/start_tmi2.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
 var RD = globalThis.RD;
 var IC = 'three_mile_island', pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
@@ -424,9 +424,6 @@ ck('another starting condition cancels a countdown and carries no failure', ss(l
 l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC }); press(l);
 l.handleCommand({ action: 'start_checklist', procedure_id: RD.MANUAL_PROCEDURES.pwr2[0].id }); to(l, 20);
 ck('a walkthrough started on it cancels the countdown', ss(l) === null && !fired(l));
-l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC }); press(l);
-l.handleCommand({ action: 'start_opener', opener_id: 'opener_pwr2_hfp' });
-ck('so does the guided opener', ss(l) === null && !ids(l).length);
 
 /* SUBCOOLING LOST DOES NOT CHATTER AT SATURATION (owner's playtest 2026-12-15: "it came back later ... and the ack all
  * didn't help"). MEASURED, his bundle replayed (seed 4660): true margin 0.00 for 11,083-11,385 s while the meter read

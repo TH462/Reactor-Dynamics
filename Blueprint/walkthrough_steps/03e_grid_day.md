@@ -1,6 +1,6 @@
 # A day on the grid
 
-**Walkthrough id: `pwr_grid_day`  ·  7 steps** (#529, 2026-12-28, for 1.13; 8 until the turbine's default Load rate became 2 the same evening: the old step 1 typed 2, which is now where the box starts, so Load 50 is step 1. All numbers below count the new way.)
+**Walkthrough id: `pwr_grid_day`  ·  7 steps** (#529, 2026-12-28, first in 1.12.2, where it has 8 steps; 7 in 1.13. It had 8 until the turbine's default Load rate became 2 the same evening: the old step 1 typed 2, which is now where the box starts, so Load 50 is step 1. All numbers below count the new way.)
 
 > The step text is in the pool (`ui/manual_procedures.js`), not copied here. This file holds the measured numbers and why the steps are as they are.
 > Owner, 2026-12-28: "529: this would probably be a partnofnanscenerio or walkthrough." and "Let's build that a day on the grid scenario".
@@ -51,6 +51,18 @@ Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-ho
 | Rods at the end of step 6 / of the day | 564 / 511 | 570 / 506 | 566 / 505 |
 
 The boron reads HOLD after about 15 plant-minutes; xenon falls from about 116 to 112 % in that time. So the water cools first, the rods come out, and about an hour later they go back in. Step 6 says so.
+
+**Why step 6 (7 in 1.12.2) waits 40 plant-minutes.** The full day on the full stack with a plain rod controller at the card's limits, 573 typed so long after 100 MW was reached (1.12.2 plant, seeds 42 / 7; 90 minutes seed 42 only):
+
+| 573 typed after | Rods at most (627 is the top) | Holds from there on, out and in | Rods 4 plant-hours after 100 MW |
+|---|---|---|---|
+| 0 min | 624 / 625 | 11 / 11 | 499 / 503 |
+| 40 min | 572 / 568 | 8 / 7 | 491 / 504 |
+| 90 min | 552 | 9 | 498 |
+
+Typed at once, the boron rises while the xenon has hardly begun to fall, and the rods have to come almost all the way out to keep the water warm. The card says so.
+
+(1.12.2 plant.) **The water left too cool in the night.** 693 left standing and the rods at the top: −69 °F (−38 °C) at the end of the night, and 69.8 MW, not 100, four plant-hours after Load was typed. Rods left alone in the morning: 100 MW after 165 minutes. Rods left alone at night only (−9 °F) and worked in the morning: 100 MW after 25 minutes, as usual. So the message says "if this goes on into the morning".
 
 **Without the boron of step 6** (one ride): the rods reach the insertion limit about 3½ plant-hours after the load went up (margin 13 steps at 9 h, 0 at 10 h) and the plant warns. With 573 ppm the margin is 56 at 10 h, no alarm.
 

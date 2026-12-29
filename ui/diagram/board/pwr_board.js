@@ -697,15 +697,24 @@
 
     /* WHAT WAS TYPED, as a number or not at all (gauntlet, 1.12.0-rc6): parseFloat read "2,200" as 2 and "22 35" as 22, and the clamp below sent the box's lowest setting, 1700 psi.
      * A comma between thousands is taken where the box shows no decimals (in MPa 15,410 may mean 15.41), and the box's own unit behind the number; anything else is refused, the old
-     * number comes back and the box flashes */
-    function typed(t) {
-      var d = driver(), own = String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '%').toLowerCase().replace('\u00b3', '3'); t = String(t == null ? '' : t).trim().replace(/\u2212/g, '-');
-      var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && m[2].toLowerCase().replace('\u00b3', '3');
-      if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
-      if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
-      return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+     * number comes back, the box flashes and says why (`refuse`): the reason is what `why` holds after a call that gave no number */
+    var why = null;
+    function unitWord(u) { return String(u).toLowerCase().replace('\u00b3', '3').replace(/^(?:\u00b0|deg(?:rees)?)\s*/, '').replace(/^percent$/, '%').replace(/^mwe/, 'mw').replace(/\s+/g, ''); }
+    function ownUnit() { var d = driver(); return String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '%'); }
+    function refuse(q) {   // one way out for every number a box does not take as typed
+      var d = driver(), el = rec.frameEl || input; q.unit = ownUnit(); q.digits = rec.digits; if (!q.b) q.b = d && d.boundsFor && d.boundsFor(it);
+      if (d && d.refuseNumber) d.refuseNumber(it, el, q); else if (d && d.cueNumberRefusal) d.cueNumberRefusal(it, el, q.b);
     }
-    function commit(v) {
+    function typed(t) {
+      var d = driver(), own = unitWord(ownUnit()), raw = String(t == null ? '' : t).trim(); t = raw.replace(/\u2212/g, '-'); why = { k: 'text', raw: raw };
+      var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && unitWord(m[2]);
+      if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) { if (/^(?:psi[ag]?|[mk]pa|bar|[fc]|gpm|m3\/h|%|mw(?:\/min)?|ppm|inhg)$/.test(u)) why = { k: 'unit', got: m[2] }; return NaN; } t = m[1]; }
+      if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
+      if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return NaN;
+      var n = parseFloat(t), b = (n < 0 || Object.is(n, -0)) && d && d.boundsFor && d.boundsFor(it); if (b && b[0] >= 0) why = { k: 'minus' };
+      return b && b[0] >= 0 ? NaN : n;   // a minus sign where the box takes none is a slip, not a wish for its lowest setting: "-2200" sent 1700 psi (gauntlet, 1.12.0-rc7)
+    }
+    function commit(v, byHand) {   // byHand: a typed number, not an arrow's step
       var d = driver();
       if (isNaN(v)) {                                    // empty / non-numeric: revert, don't command
         rec.editing = false;
@@ -716,6 +725,10 @@
       // nearest acceptable value (both min and max). Bounds come from the plant driver.
       var b = d && d.boundsFor && d.boundsFor(it);
       var refused = false;
+      /* A TYPED NUMBER OUTSIDE THE RANGE IS REFUSED: the old number stays, and the box says the range. 2235 (psi) under Heaters became 100 % and took them out of AUTO (playtest, 2026-12-28); 15.4 (MPa) or a "22" left with Tab in
+       * SET PZR PRESSURE became 1700 psi, opened the relief valve and tripped the reactor in 54 s (gauntlet, 2026-12-29). The driver names the boxes where the nearest limit is harmless (`nearestLimit`).
+       * Typed numbers only: an arrow at 100 stops there (the old number was a stale one then, and a held arrow ran round from it; critic, 2026-12-28) */
+      if (byHand && b && (v < b[0] || v > b[1]) && !(d.nearestLimit && d.nearestLimit(it))) { rec.editing = false; input.value = rec.preEdit != null ? rec.preEdit : input.value; refuse({ k: 'over', b: b }); return; }
       if (b) { if (v < b[0]) { v = b[0]; refused = true; } else if (v > b[1]) { v = b[1]; refused = true; } }
       rec.editing = false;
       input.value = v.toFixed(rec.digits);
@@ -739,7 +752,7 @@
        *
        * THE FRAME, NOT THE INPUT: the frame carries the box's border, so an outline on it reads as
        * the whole control answering. `rec.frameEl` is set in buildNumber below. */
-      if (refused && d && d.cueNumberRefusal) d.cueNumberRefusal(it, rec.frameEl || input, b);
+      if (refused) refuse(byHand ? { k: 'limit', b: b, set: v } : { k: 'arrow', b: b });   // an arrow at the end of the range only flashes: held, it would repeat the sentence
       /* THE ENTRY MUST SURVIVE UNTIL THE PLANT ANSWERS (#605, the other half of the owner's
        * "I couldn't type into the PZR pressure set point box"). Measured: type 2235, press
        * Enter, and the box reads 363 again — the OLD setpoint. The command descends fine, but
@@ -766,6 +779,7 @@
       rec.pendingVal = v;
       rec.pendingPrev = (d && d.numberFor) ? d.numberFor(it, lastSnap) : null;
       rec.pendingAge = 0;
+      if (byHand && !refused && d && d.numberTaken) d.numberTaken(it);   // before the command: that may have something to say of its own
       if (d && d.onNumber) d.onNumber(it, v);
     }
     input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });   // the whole number is selected: numberBoxes(), end of this file
@@ -778,9 +792,11 @@
       var d = driver();
       var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
       if (esc) { commit(NaN); return; }
-      if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
-      var n = typed(input.value); if (isNaN(n) && input.value.trim() && d && d.cueNumberRefusal) d.cueNumberRefusal(it, rec.frameEl || input, d.boundsFor && d.boundsFor(it));
-      commit(n);
+      if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { if (rec.preEdit != null && input.value.trim() && input.value !== rec.preEdit) refuse({ k: 'enter' }); commit(NaN); return; }
+      /* a box entered and left untouched is no order: under Heaters it sent the number shown and took them out of AUTO (playtest, 2026-12-28). Enter and Set still send it */
+      if (!viaEnter && rec.preEdit != null && input.value === rec.preEdit) { rec.editing = false; return; }
+      var n = typed(input.value); if (isNaN(n) && input.value.trim()) refuse(why);
+      commit(n, true);
     });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { enterCommit = true; input.blur(); }
@@ -812,9 +828,9 @@
          * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
         var dN = driver(), base = input.value;
         if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
-        var n = typed(base); if (isNaN(n) && String(base).trim() && dN && dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, dN.boundsFor && dN.boundsFor(it)); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
+        var n = typed(base); if (isNaN(n) && String(base).trim()) refuse(why); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
         /* ...and from the old number where the typed one is outside the box's limits: "22" and an arrow sent 1700, the lowest setting (gauntlet, 1.12.0-rc7) */
-        var lim = rec.editing && rec.preEdit != null && dN && dN.boundsFor && dN.boundsFor(it); if (lim && (n < lim[0] || n > lim[1]) && !isNaN(typed(rec.preEdit))) { n = typed(rec.preEdit); if (dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, lim); }
+        var lim = rec.editing && rec.preEdit != null && dN && dN.boundsFor && dN.boundsFor(it); if (lim && (n < lim[0] || n > lim[1]) && !isNaN(typed(rec.preEdit))) { n = typed(rec.preEdit); refuse({ k: 'far', b: lim }); }
         commit(n + dir * stepSize() * (mult || 1));
         /* the box is still being typed in: the stepped number is the old one now, whole and selected. Before, the next tap put the cursor before it (22002236), and a redraw wiped what was typed */
         if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.nbArrow = input.value; input.select(); }

@@ -258,7 +258,7 @@ var base = checks(load(SRC));
 base.forEach(function (c) { ck(c.name, c.ok, c.note); });
 var sc0 = siteCheck(APP); ck('app.js writes chartBuf only at the allowed sites', sc0.ok, sc0.note);
 [['a write into a stored row', 'chartBuf[chartBuf.length - 1].v[0] = 0;'], ['an in-place sort', 'chartBuf.sort(function (a, b) { return a.t - b.t; });'],
- ['a splice into the middle', 'chartBuf.splice(3, 1);'],
+ ['a splice into the middle', 'chartBuf.splice(3, 1);'], ['a second place that thins', 'chartBuf = chartThin(chartBuf);'],
  ['a typed-array .set into a stored row', 'chartBuf[chartBuf.length - 1].v.set(x);'], ['a .fill on a stored row', 'chartBuf[0].v.fill(NaN);'],
  ['Object.assign onto a stored row', 'Object.assign(chartBuf[k], o);'], ['a nested-bracket row write', 'chartBuf[a[i]].v[0] = 1;']].forEach(function (inj) {
   var planted = APP.replace('function drawChart() {', 'function drawChart() { ' + inj[1]);

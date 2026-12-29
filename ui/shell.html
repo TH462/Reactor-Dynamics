@@ -15,7 +15,6 @@
   <title>Reactor⚛️Dynamics — Control Room</title>
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="warp_frame.css">
-  <link rel="stylesheet" href="lesson_view.css">
   <link rel="stylesheet" href="experiment_view.css">
   <link rel="stylesheet" href="diagram/board/pwr_board.css">
   <link rel="stylesheet" href="phone_view.css">
@@ -90,11 +89,6 @@
         <span class="scanline-tag">SCANNER</span>
         <span class="scanline-body" id="scanner"><span class="idle">Hover or tap anything on the board to see what it does.</span></span>
         <button class="scan-exp" id="scannerToggle" title="Read the full description">Click to expand</button>
-        <!-- A LESSON'S LINE stands here instead of the Scanner's while one runs (ui/lesson_view.js), at the same height. -->
-        <span class="lsn-tag" id="lessonTag"></span>
-        <span class="lsn-line" id="lessonLine" role="status" aria-live="polite"></span>
-        <span class="lsn-choices" id="lessonChoices"></span>
-        <button class="btn lsn-key" id="lessonKey" hidden></button>
       </div>
 
       <!-- Bottom row: strip chart + alarm panel -->
@@ -811,7 +805,8 @@
           <div class="help-body">
             <!-- AN INVITATION FOR IDEAS AS WELL AS BUGS (owner, 2026-12-15: "Implement your three
                  suggestions"). The form used to read as a bug-report form only. -->
-            <p class="fb-lead">Tell us anything: something confusing, something wrong, or an idea.</p>
+            <!-- The site's list (#353). target="_blank": a page opened over the simulator ends the running plant. -->
+            <p class="fb-lead">Tell us anything: something confusing, something wrong, or an idea. <a href="https://reactordynamics.com/known-issues" target="_blank" rel="noopener">Known issues</a></p>
             <!-- THE GITHUB ROUTE WAS REMOVED HERE *(OWNER, 2026-09-14, #755 item 5: "also
                  remove the github paragraph from it.")*. It offered the issue tracker as a
                  second route (owner, 2026-08-09) and was the only outbound link in the control
@@ -976,8 +971,6 @@
   <script src="../scenarios/pwr_instructor_rules.js"></script>
   <script src="../layers/simulation_service.js"></script>
   <!-- M6 scenarios (authored content — each registers into RD.SCENARIOS) -->
-  <script src="../scenarios/opener_pwr2_hfp.js"></script>
-  <script src="../scenarios/lesson_shut_down.js"></script>
   <script src="../scenarios/experiment_load.js"></script>
   <script src="../scenarios/start_tmi2.js"></script>
   <script src="../scenarios/start_davis_besse.js"></script>
@@ -1046,8 +1039,6 @@
   <script src="diagram/board/pwr_simple_board.js"></script>
   <script src="diag_recorder.js"></script>  <!-- session recorder behind the bug report; app.js constructs one at load -->
   <script src="event_stream.js"></script>   <!-- RD.Events: the sequence-of-events stream (#437) -->
-  <script src="lesson_runner.js"></script>  <!-- RD.LessonRunner: a lesson's rules, no DOM -->
-  <script src="lesson_view.js"></script>    <!-- RD.LessonView: its line, its outlines, its list -->
   <script src="experiment_runner.js"></script>  <!-- RD.ExperimentRunner: an experiment's rules, no DOM -->
   <script src="experiment_view.js"></script>    <!-- RD.ExperimentView: its text on the Instructor tab -->
   <script src="sound.js"></script>          <!-- RD.Sound: control room sound, behind the `sound` flag -->

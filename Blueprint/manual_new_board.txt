@@ -83,11 +83,11 @@ The load moves 2 MWe a minute, the number in the **RATE** box on the At power ta
 | **Steam gen. level** falls to about 39 %, then rises again | 15 seconds |
 >>>
 <<<
-| **PRIMARY PRESSURE** is lowest, near 2080 psi (14.34 MPa), then recovers | 30 seconds |
+| **PRIMARY PRESSURE** is lowest, near 2075 psi (14.31 MPa), then recovers | 40 seconds |
 | **AVG COOLANT TEMPERATURE** is down to about 550 °F (287.8 °C) | 45 seconds |
 | **PRESSURIZER LEVEL** is down to about 42 % | 45 seconds |
 ===
-| **Primary pressure** is lowest, near 2080 psi (14.34 MPa), then recovers | 30 seconds |
+| **Primary pressure** is lowest, near 2075 psi (14.31 MPa), then recovers | 40 seconds |
 | **Coolant temp** is down to about 550 °F (287.8 °C) | 45 seconds |
 | **Pressurizer level** is down to about 42 % | 45 seconds |
 >>>
@@ -173,7 +173,7 @@ The board reads gauges. A failed gauge shows a wrong number, and the automatic c
 >>>
 <<<
 - **Buttons.** The lit button is the setting in force.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range changes nothing: the old number stays, and the message gives the range. Two boxes, **RATE** and **WATER TEMP**, take the nearest number they allow instead, and the message says so.
 - **Valves on the drawing.** A small button beside each valve says **OPEN** or **CLOSE**. It names what a press will do, not where the valve is now.
 - **Scanner.** Point at anything on the board. The line under it says what the thing is. Click the line to see more.
 ===
@@ -220,7 +220,7 @@ Some controls stand under more than one tab. They are the same control, so it do
 - **From a control.** Point at a control. The part it works glows on the diagram, and its readings appear there.
 - **Colored tab.** A tab turns yellow or red when a control under it needs you. Only one tab is colored at a time: the one to open first.
 - **The range to keep.** When a walkthrough step names a range, the gauge marks it in light blue. The number is green inside the range and yellow outside it.
-- **Number boxes.** Click into the box, type a number and press Enter, or use the small arrows. The boxes for **SPRAY** and **HEATER** are gray while **AUTO** is lit, because the plant then sets the number. The box for **CHARGING** appears only when **MANUAL** is lit.
+- **Number boxes.** Click into the box, type a number and press Enter, or use the small arrows. The boxes for **SPRAY** and **HEATER** are gray while **AUTO** is lit, because the plant then sets the number. The box for **CHARGING** appears only when **MANUAL** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range changes nothing: the old number stays, and the message gives the range. Two boxes, **Load rate** and **Cooling water**, take the nearest number they allow instead, and the message says so.
 - **OPEN and CLOSE.** A single button beside a valve names what a press will do, not where the valve is now. The diagram shows where it is.
 
 **The Readings button** is at the top left of the diagram. Press it to change between **Main** and **All**. The one you see now is lit.
@@ -600,9 +600,9 @@ If **HTR PWR** shows power and pressure still will not rise, the heaters may be 
 If **Heaters** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
 >>>
 <<<
-If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**. See section 6.3.26.
+If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**, so that it holds the pressure against them. See section 6.3.26.
 ===
-If **Heaters** shows power while **OFF** is lit under **HEATER**, the heaters are stuck on. Press **AUTO** under **SPRAY**. See section 6.3.26.
+If **Heaters** shows power while **OFF** is lit under **HEATER**, the heaters are stuck on. Press **AUTO** under **SPRAY**, so that it holds the pressure against them. See section 6.3.26.
 >>>
 <<<
 This happened in the Three Mile Island accident. The **PORV** reading shows **CLOSED** because the valve was told to close. Steam is still leaving.
@@ -989,9 +989,9 @@ This valve lets steam out into the air. Its controls are under **ATMOS DUMP** on
 | **MANUAL** | The box becomes the valve position, 0 to 100 % |
 >>>
 <<<
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. With the plant hot and the reactor shut down, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 ===
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MANUAL** and type a small percent. At hot conditions with no reactor power, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MANUAL** and type a small percent. With the plant hot and the reactor shut down, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 >>>
 <<<
 In **MAN** the valve still opens further if the pressure passes 1055 psi.
@@ -1091,10 +1091,10 @@ The chart under the diagram draws readings over time. On a wide window a second 
 - **Events.** Small marks along the bottom show what happened and when. Point at one to read it. Under **Events on the chart** in the **⚙** menu you choose which kinds are drawn: your own controls, the plant's systems, alarms, trips and safety systems, failures, and walkthrough steps. Each kind has its own color.
 >>>
 <<<
-- **CSV** saves the chart as a table for a spreadsheet.
+- **CSV** saves the chart as a table for a spreadsheet. The older a reading is, the longer the gap to the next stored one. Columns ending in **_low** and **_high**, at the end of the table, hold the lowest and highest value a reading had inside each gap.
 
 ===
-- **CSV** saves the chart as a table for a spreadsheet.
+- **CSV** saves the chart as a table for a spreadsheet. The older a reading is, the longer the gap to the next stored one. Columns ending in **_low** and **_high**, at the end of the table, hold the lowest and highest value a reading had inside each gap.
 
 **The charts at the left.** They are there only when the window has free width beside the diagram. They show six more readings over the same time as the chart below, so you can compare the two. A yellow line is where an alarm comes. A red line is where a trip or a very serious alarm comes. Their own **⚙** button chooses the readings, or closes the panel. **More charts** under the diagram opens it again.
 
@@ -1392,9 +1392,9 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 3. Press **STOP** under **AUX FEED**, and **CONFIRM?** if it asks. Then press **AUTO**. It reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
-If you press **AUTO** on **SG FEED** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
+If you press **AUTO** on **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 ===
-If you press **AUTO** under **SG FEED** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
+If you press **AUTO** under **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 >>>
 <<<
 1. Tap **WITHDRAW** twice, wait a minute, and repeat until **REACTOR POWER** reads above 5 %. This is Mode 1.
@@ -1780,9 +1780,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **What to do.** Press **MANUAL** under **CHARGING** on the Emergency tab and type about 6.7 gpm (0.42 kg/s), so that it balances letdown. If it ran at maximum for several minutes, use 0 gpm first. That lowers the level about 1 % a minute.
 >>>
 <<<
-**What you see.** **HTR PWR** reads 100 % while **OFF** is lit. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+**What you see.** **HTR PWR** reads 100 % whatever button is lit: with **OFF**, and with **AUTO** when the pressure is above its setting. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
 ===
-**What you see.** **Heaters** on the diagram reads 100 % while **OFF** is lit under **HEATER**. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **Spray** near 11 %. With **OFF** pressed under **SPRAY**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+**What you see.** **Heaters** on the diagram reads 100 % whatever button is lit under **HEATER**: with **OFF**, and with **AUTO** when the pressure is above its setting. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **Spray** near 11 %. With **OFF** pressed under **SPRAY**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
 >>>
 <<<
 **What to do.** Set **SPRAY** to **AUTO**. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.

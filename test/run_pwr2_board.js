@@ -127,7 +127,7 @@ function bindWorld(world) {
    * mount. Without it the board falls back on RD.PWR_CONTROL.protection, the retired plant's
    * table captured at script load, and the pressurizer tile's alarm edges are 8 points out. */
   RD.PwrBoardDriver.onMount(global.document, {
-    cmd: world.cmd, units: function (u) { return u; },
+    cmd: world.cmd, units: function (u) { return u === undefined ? bindWorld.units : u; },
     protection: function () { return world.svc.layer && world.svc.layer.config; }
   }, {});
 }
@@ -634,6 +634,8 @@ function runSuite(quietRec) {
   /* The CAPTION is the half the owner actually read. Its authored label is the literal string
    * "0-60 gpm" in generated board data, so a bound fixed without the caption leaves the lie on
    * the screen. */
+  var dspB = D.boundsFor({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' }), dspH = D.numberHint({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' });
+  q('the range over DUMP SETPOINT is what the box takes, not the authored 29-1350', !!dspB && dspH === Math.round(dspB[0]) + '-' + Math.round(dspB[1]) + ' psi', dspH + ' for ' + dspB);
   var chgHint = D.numberHint({ id: 'imrpq48hn3t', unit: 'gpm', label: '0-60 gpm' });
   q('the range caption is DERIVED, so it cannot still read the authored "0-60 gpm"',
     typeof chgHint === 'string' && chgHint.indexOf('60') === -1 &&
@@ -1103,6 +1105,17 @@ function runSuite(quietRec) {
       return ['bdSprayTee', 'ims3yt5oyp8'].map(function (id) { var q = D.compProps({ id: id }, o) || {}; return q.legC + (q.legD === undefined ? '' : '+D'); }).join(); }
     var got = [legs(0, 0), legs(40, 0), legs(0, 0.02), legs(40, 0.02)].join(' ');
     q('cold leg: the spray tee\'s branch moves with the spray valve, the ECCS tee\'s with injection, neither with the other', got === 'off,off out,off off,in out,in', got);
+  })();
+  /* THE COOLDOWN SYSTEM ALONE (#876): it moves 3.9 % of the flow through the reactor and none through the generator, and the flow meter reads 0.3 %.
+   * So the reactor's side of the loop moves, and the generator's pipes stand still, on this board and in the cutaway drawing. */
+  (function () {
+    var bc = RD.BoardChoice, got = [true, false].map(function (classic) {
+      RD.BoardChoice = Object.assign({}, bc, { classic: classic });
+      var o = Object.assign({}, legBase), T = function (ring, tap) { o.true_state = Object.assign({}, legBase.true_state, { pump_flow_pct: ring, rcs_tap_flow_pct: tap }); o.instruments = Object.assign({}, legBase.instruments, { rcs_flow: tap }); o = Object.assign({}, o);
+        return ['pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p', 'pms2ktjq4ma', 'pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p'].map(function (id) { return D.pipeFlow(id, o).active ? 1 : 0; }).join(''); };
+      return [T(3.87, 0.34), T(3.24, 3.24), T(100, 100)].join();
+    }); RD.BoardChoice = bc;
+    q('cooldown system alone: the reactor\'s side of the loop moves, the steam generator\'s pipes stand still; natural circulation and full flow move all of it', got[0] === '1110000,1111111,1111111' && got[1] === got[0], got.join(' | '));
   })();
   var HOT_PIPES = ['pms2ktktnan', 'pms2ktjq4ma', 'pms2kupl3b2'];
   var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
@@ -1874,6 +1887,8 @@ function runSuite(quietRec) {
   q('the CHARGING card reads the 5 gpm of seal injection at zero charging demand, and 0 with CVCS isolated',
     !!sealOn && sealOn.text === '5' && sealOn.unit === 'gpm' && !!sealOff && sealOff.text === '0',
     'demand 0: "' + (sealOn && sealOn.text) + '"; CVCS isolated: "' + (sealOff && sealOff.text) + '"');
+  bindWorld.units = 'SI'; var sealSI = D.valueFor({ id: 'bdSealInjection' }, w.snap()); bindWorld.units = undefined;
+  q('with SI units the seal injection reads in m³/h, as charging and letdown do (5 gpm is 1.1)', sealSI && sealSI.text === '1' && sealSI.unit === 'm³/h', JSON.stringify(sealSI));
   /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
    * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
   w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
@@ -3265,7 +3280,13 @@ var MUTS = [
   ['the graded OFF lamp reads the power drawn (#576)', IPATH, ISRC,
    'cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct', 'cs.heater_power_pct'],
   ['the Simplified start lineup sends the power drawn (#576)', SBPATH, SBSRC,
-   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)']
+   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)'],
+  ['the seal-injection readout stays in gpm with SI units', WIRING_PATH, WSRC,
+   "{ text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN }", "{ text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN }"],
+  ['the generator\'s pipes creep on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "primary:  (i.rcs_flow || 0) / 100,", "primary:  ((i.rcs_flow || 0) + round) / 100,"],
+  ['the reactor stands still on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "core:     ((i.rcs_flow || 0) + round) / 100,", "core:     (i.rcs_flow || 0) / 100,"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

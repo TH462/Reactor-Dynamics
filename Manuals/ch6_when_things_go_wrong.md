@@ -1,6 +1,6 @@
 # 6. When things go wrong
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter is for the moment an alarm sounds or a reading starts to move and you do not know why. It lists every alarm and every failure in the menu. The times are for a plant at full power that nobody touched.
 
@@ -396,13 +396,13 @@ The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule
 ### 6.3.26 Pressurizer Heaters Stuck On
 <!-- check:failure stuck_pzr_heaters -->
 
-**What happened.** The switching of the pressurizer heaters has stuck. They stay on and boil water whatever you press.
+**What happened.** The switches that turn the pressurizer heaters on and off have stuck on. The heaters stay on and boil water whatever you press.
 
-**What you see.** **HTR PWR** reads 100 % while **OFF** is lit. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+**What you see.** **HTR PWR** reads 100 % whatever button is lit: with **OFF**, and with **AUTO** when the pressure is above its setting. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
 
 **What to do.** Set **SPRAY** to **AUTO**. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.
 
-**How you know it worked.** The high alarm goes off within 15 seconds and the relief valve stays shut. Pressure settles near 2236 psi (15.42 MPa).
+**How you know it worked.** The high alarm goes out within 15 seconds and the relief valve stays shut. Pressure settles near 2236 psi (15.42 MPa).
 
 If only a small share sticks, about 10 % or less, the pressure does not rise: the tank loses more heat than those heaters give.
 

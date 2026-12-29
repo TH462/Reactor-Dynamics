@@ -2816,6 +2816,7 @@
        * ECCS MODE word draws it */
       si_rearm_blocked: e.pt.si_rearm_block === true,
       eccs_stop_ready: e.ec.hhsiRunning === true && eccsStopHeld(e) === null,   /* STOP would be taken now */
+      mfw_shut_again: e.pt.fwi === true && e.pt.fwi_again === true,   /* the high level shut main feed a second time after a RESTORE (2026-12-28) */
       eccs_auto: e.ec.auto !== false,   /* the ECCS pump switch in AUTO (2026-12-14) */
       afw_auto: e.aw.auto !== false,    /* the aux feed selector in AUTO: standing by or running (2026-12-23) */
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,

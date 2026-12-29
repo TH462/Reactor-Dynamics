@@ -6,7 +6,8 @@
  *
  *   site/release.js   window.RD_RELEASE — the string the app and both bundlers read, and
  *                     since #275 also the name the offline download saves itself under
- *   changelog.html    the player-facing entry: version, date, what changed
+ *   changelog.html    the player-facing entry: version, date, what changed; older entries stand in
+ *                     changelog-archive.html, read as one list with it (#411)
  *   CHANGELOG.md      the developer record, whose `## [Unreleased]` heading is supposed to
  *                     be renamed to the shipped version at the merge
  *
@@ -109,12 +110,15 @@ check('VERSION', 'site/release.js', 'RD_RELEASE = ' + JSON.stringify(RELEASE),
 // Comments are stripped FIRST. The file carries a fully-formed specimen entry
 // inside the ADDING AN ENTRY comment, and parsing it as real would make the newest published
 // version look like the specimen — a gate that reads a template as data is worse than no gate.
-var siteHtml = read('changelog.html').replace(/<!--[\s\S]*?-->/g, '');
-var siteEntries = [];
-var reSite = /log-ver mono">([^<]+)<[\s\S]*?datetime="([^"]+)">([^<]+)</g, sm;
-while ((sm = reSite.exec(siteHtml)) !== null) {
-  siteEntries.push({ ver: sm[1].trim(), iso: sm[2].trim(), shown: sm[3].trim() });
+// TWO FILES, ONE LIST (#411): the older entries stand in changelog-archive.html. Every rule below runs over the
+// list of both, so a moved entry is checked as before and the seam is one more step of "newest-first".
+function entriesOf(file) {
+  var html = read(file).replace(/<!--[\s\S]*?-->/g, ''), out = [], re = /log-ver mono">([^<]+)<[\s\S]*?datetime="([^"]+)">([^<]+)</g, sm;
+  while ((sm = re.exec(html)) !== null) out.push({ ver: sm[1].trim(), iso: sm[2].trim(), shown: sm[3].trim(), file: file });
+  return out;
 }
+var liveEntries = entriesOf('changelog.html'), oldEntries = entriesOf('changelog-archive.html');
+var siteEntries = liveEntries.concat(oldEntries);
 
 // -- CHANGELOG.md: the developer record -----------------------------------------
 var mdSrc = read('CHANGELOG.md');
@@ -152,7 +156,17 @@ check('SITE', 'changelog.html', 'published entries found (' + siteEntries.length
   RELEASED ? (siteEntries.length ? 'outside the ADDING AN ENTRY template comment' : null)
            : (siteEntries.length === 0 ? 'none yet, correctly — nothing has been released' : null));
 
-var topSite = siteEntries[0];
+check('SITE', 'changelog-archive.html', 'older entries found (' + oldEntries.length + '), newest ' + (oldEntries.length ? oldEntries[0].ver : '<none>') +
+  '; the live page ends at ' + (liveEntries.length ? liveEntries[liveEntries.length - 1].ver : '<none>'),
+  oldEntries.length && liveEntries.length && verKey(liveEntries[liveEntries.length - 1].ver) > verKey(oldEntries[0].ver)
+    ? 'both files hold entries and the archive is the older one' : null);
+// The note under the last live entry and the archive's own head name the range. Both are typed by hand.
+var oldRange = !oldEntries.length ? null : 'Versions ' + [oldEntries[oldEntries.length - 1], oldEntries[0]].map(function (e) { return /(\d+\.\d+)\./.exec(e.ver)[1]; }).join(' to ');
+['changelog.html', 'changelog-archive.html'].forEach(function (f) {
+  check('SITE', f, 'names the archive\'s range: ' + oldRange, oldRange && read(f).replace(/<!--[\s\S]*?-->/g, '').indexOf(oldRange) >= 0 ? 'as the entries there are' : null);
+});
+
+var topSite = liveEntries[0];
 if (RELEASED) {
   check('SITE', 'changelog.html', 'newest entry is ' + (topSite ? topSite.ver : '<none>'),
     topSite && topSite.ver === RELEASE ? 'agrees with site/release.js' : null);
@@ -172,7 +186,7 @@ function isoFromShown(s) {
 }
 siteEntries.forEach(function (e) {
   if (isoFromShown(e.shown) === e.iso) return;   // silent on agreement; report only breaks
-  check('SITE', 'changelog.html', e.ver + ': shown "' + e.shown + '" vs datetime="' + e.iso + '"', null);
+  check('SITE', e.file, e.ver + ': shown "' + e.shown + '" vs datetime="' + e.iso + '"', null);
 });
 check('SITE', 'changelog.html', 'every visible date matches its datetime attribute (' +
   siteEntries.length + ' entries)',
@@ -241,7 +255,7 @@ mdVers.forEach(function (h) { mdByVer[h.raw] = h; });
 
 siteEntries.filter(function (e) { return verKey(e.ver) >= floor; }).forEach(function (e) {
   var h = mdByVer[e.ver];
-  check('CROSS', e.ver, h ? 'CHANGELOG.md ' + h.date + ' vs changelog.html ' + e.iso
+  check('CROSS', e.ver, h ? 'CHANGELOG.md ' + h.date + ' vs ' + e.file + ' ' + e.iso
                           : 'published on the site, absent from CHANGELOG.md',
     h ? (h.date === e.iso ? 'same date in both' : null) : null);
 });

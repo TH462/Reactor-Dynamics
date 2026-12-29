@@ -383,7 +383,7 @@
           "unit": "A",
           "range": [
             1e-11,
-            0.002
+            0.0025
           ],
           "lag_s": 0.5,
           "derived": false,

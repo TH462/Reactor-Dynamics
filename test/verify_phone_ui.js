@@ -133,9 +133,9 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   o_homes3: ['ohomes', PV, 'GHOME[id] || sheetIds()[id];', 'GHOME[id];', 'o_homes'],
   o_blank: ['ohomes', PV, 'if (ids.length) reads4[k] =', 'reads4[k] =']
 };
-['walkthrough', 'scenario', 'opener', 'start'].forEach(function (k) {   // each kind alone must bring the older layout
-  BREAKS['g_' + k] = ['guided', AP, k === 'walkthrough' ? 'ins.free_play === false || ins.checklist ||' : k === 'start' ? '(startDef(latest) && !startHidden(latest))' : '!!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||',
-    k === 'walkthrough' ? '' : k === 'start' ? 'false' : '!!(ui.follow || lessonOn() || ins.checklist ||', 'guided'];
+['walkthrough', 'scenario', 'start'].forEach(function (k) {   // each kind alone must bring the older layout
+  BREAKS['g_' + k] = ['guided', AP, k === 'walkthrough' ? 'ins.free_play === false || ins.checklist ||' : k === 'start' ? '(startDef(latest) && !startHidden(latest))' : '!!(ui.scenario || ui.follow || ins.free_play === false || ins.checklist || ins.scenario_id ||',
+    k === 'walkthrough' ? '' : k === 'start' ? 'false' : '!!(ui.follow || ins.checklist ||', 'guided'];
 });
 var TRIAL = {   // the same, for --layout=a
   a_overlap: ['trial', PL, "'Dump', v + 512,", "'Dump', v + 380,"],
@@ -738,18 +738,17 @@ function over() {   // 49 points of every control's own box: what a finger meets
       ok('noflow', a[0] === 'In use' && a[3] === true && b[0] === 'No flow' && b[3] === false && b.indexOf('rgb(255, 106, 77)') > 0 && !cut.length, 'cold shutdown, a blackout: Cooldown goes from "' + a[0] + '" to "' + b[0] + '" in red (' + b.slice(1, 3) + '), cut off: ' + (cut.join('; ') || 'nothing')); await p.context().close();
     },
     guided: async function () {
-      var p = await open(393, 760, true, 'pwr2&opener=1&lesson1=1&flags=+openers'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
+      var p = await open(393, 760, true, 'pwr2'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['start']];
       for (var i = 0; i < K.length; i++) {
         if (!(await on(p))) out.push('no phone layout before ' + K[i][0]);
         if (K[i][1]) {
           await menu(p, K[i][1], K[i][2]);
-        } else if (K[i][0] === 'start') { await fresh(p, 'three_mile_island'); await p.W(1300); }
-        else { await key(p, 'Instructor'); await p.W(400); await p.locator('[data-opener-start]').first().tap(); await p.W(500); if (await p.locator('[data-opener-confirm]').count()) await p.locator('[data-opener-confirm]').first().tap(); await p.W(1500); }
-        var s = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), i = s.instructor || {}, m = s.metadata.start_script; return { ph: RD.PhoneView.active() || !!document.querySelector('.app.pv'), run: !!(i.checklist || i.scenario_id || i.chat || m || (RD.LessonView && RD.LessonView.active())), up: RD.PwrBoard.isMounted(), see: (function () { var r = document.getElementById('instructorCard').getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); })(), log: document.getElementById('instrLog').scrollTop }; });
-        if (!s.run) out.push(K[i][0] + ' did not start'); if (s.ph || !s.up) out.push(K[i][0] + ' keeps the phone layout'); if (K[i][0] !== 'lesson' && !(s.see > 200)) txt.push(K[i][0] + ' shows ' + Math.round(s.see) + ' px'); if (/scenario|start/.test(K[i][0]) && s.log > 0) txt.push(K[i][0] + ' opens ' + Math.round(s.log) + ' px down its list'); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/started_' + K[i][0] + '_393x760.png' });
+        } else { await fresh(p, 'three_mile_island'); await p.W(1300); }
+        var s = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), i = s.instructor || {}, m = s.metadata.start_script; return { ph: RD.PhoneView.active() || !!document.querySelector('.app.pv'), run: !!(i.checklist || i.scenario_id || i.chat || m), up: RD.PwrBoard.isMounted(), see: (function () { var r = document.getElementById('instructorCard').getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); })(), log: document.getElementById('instrLog').scrollTop }; });
+        if (!s.run) out.push(K[i][0] + ' did not start'); if (s.ph || !s.up) out.push(K[i][0] + ' keeps the phone layout'); if (!(s.see > 200)) txt.push(K[i][0] + ' shows ' + Math.round(s.see) + ' px'); if (/scenario|start/.test(K[i][0]) && s.log > 0) txt.push(K[i][0] + ' opens ' + Math.round(s.log) + ' px down its list'); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/started_' + K[i][0] + '_393x760.png' });
         await p.evaluate(function () { var s = RD.__dev.service(); s.handleCommand({ action: 'stop_scenario' }); s.handleCommand({ action: 'stop_checklist' }); RD.__dev.switchEngine('pwr2', 'hot_full_power'); }); await p.W(1100); if (!(await on(p))) out.push('no phone layout after ' + K[i][0]);
       }
-      ok('guided', !out.length, 'a walkthrough, scenario, lesson, scripted start and opener each bring the older layout, and ending each brings this one back: ' + (out.join('; ') || 'all five')); ok('text', !txt.length, 'the Instructor\'s text is on the screen, from its first line, when a walkthrough, scenario, scripted start or opener begins: ' + (txt.join('; ') || 'all four')); await p.context().close();
+      ok('guided', !out.length, 'a walkthrough, scenario and scripted start each bring the older layout, and ending each brings this one back: ' + (out.join('; ') || 'all three')); ok('text', !txt.length, 'the Instructor\'s text is on the screen, from its first line, when a walkthrough, scenario or scripted start begins: ' + (txt.join('; ') || 'all three')); await p.context().close();
     },
     /* ---- the overview prototype */
     oscreens: async function () {   // a part's own screen: the whole part in sight, each line level or square, on its own part and over no reading; every control and reading of its sheet

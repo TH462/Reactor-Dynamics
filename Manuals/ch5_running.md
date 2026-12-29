@@ -1,6 +1,6 @@
 # 5. Running the plant
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter takes the plant from cold to full power and back. It gives the reason for each stage, the limits, and what goes wrong. Chapters 2 and 3 describe the controls.
 
@@ -187,7 +187,7 @@ Stop at 1 % and change over the feedwater. Auxiliary feedwater is too small for 
 2. Press **AUTO** on the **SG FEED** card.
 3. Press **STOP** on the **AUX FEED WATER** card, then **AUTO**. The card reads **STANDBY**. The pumps are off, ready to start by themselves.
 
-If you press **AUTO** on **SG FEED** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
+If you press **AUTO** on **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 
 ### 5.3.6 Onto the grid
 
@@ -289,17 +289,17 @@ Xenon makes the night harder. For about 6 hours after the load goes down it buil
 | Hours after the load went down | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Xenon |
 |---|---|---|---|---|
 | 0 | 100 MWe | 613 ppm | 606 | 100 % |
-| 1 | 50 MWe | 613 ppm | 502 | 110 % |
-| 2¼ | 50 MWe | 533 ppm | 402 | 120 % |
+| 1 | 50 MWe | 613 ppm | 504 | 110 % |
+| 2¼ | 50 MWe | 533 ppm | 404 | 120 % |
 | 5¾ | 50 MWe | 533 ppm | 445 | 128 % |
-| 6¼ | 100 MWe | 533 ppm | 553 | 123 % |
+| 6¼ | 100 MWe | 533 ppm | 554 | 123 % |
 | 9½ | 100 MWe | 573 ppm | 497 | 95 % |
 
 | Mistake | What happened |
 |---|---|
 | Rods left alone when the load went down | The coolant reached 594 °F (312.2 °C). The plant sent steam outside, the feedwater ran out, and the reactor tripped after 76 minutes |
-| Boron raised by 80 ppm at night, not lowered | After 6 hours the coolant was 70 °F (38.9 °C) too cool and the rods were almost fully out |
-| Rods left alone in the morning | 100 MWe came after 2 h 48 min, not 25 minutes |
+| Boron raised by 80 ppm at night, not lowered | After 6 hours the coolant was 67 °F (37.2 °C) too cool and the rods were fully out |
+| Rods left alone in the morning | 100 MWe came after 2 h 45 min, not 25 minutes |
 
 Only the strip chart and **Indications** show xenon. A real control room has no such gauge.
 

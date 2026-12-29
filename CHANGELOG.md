@@ -310,6 +310,85 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Each slider on the Inject Failure tab is a number box**, with the numbers it takes under it: holes in in² (cm²), the pump seal leak in gpm, the rest in % or steps a minute. Enter takes the number, Escape puts the old one back, a number outside the range says so and injects nothing.
 - **Leaks, breaks and the stuck relief valve show the flow they have, or would have, now.** It comes from the plant's own break calculation. The plant and old saves still hold the same severity, 0 to 1.
 
+### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
+
+- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and make up with the boron for xenon, which builds up at night and disappears by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
+- The strip chart shows Xenon beside Tavg during the walkthrough, and the last step shows the last 12 hours. No check reads xenon, because no real board shows it.
+- The walkthrough says so when the water is more than 10 °F (5.6 °C) from the temperature that belongs to the load, or when the BORON target was typed the wrong way, long before a trip. Load typed in step 1, before its step, brings a message and the line that puts it right; before, the reactor tripped after an hour while the card asked for something else.
+- **A save loaded while a walkthrough runs keeps the walkthrough's lines on the chart.** They went back to the usual four.
+- **When a walkthrough's message takes the clock down, the notice says why.** It read "Dropped to real time:" and nothing after it, in every walkthrough.
+- **The speed comes back after a loaded save.** Saved while the clock ran, held at 10× for the rods, it stayed at 10× when they were done. After a pause it still resumes at 1×, as it does without a save.
+- **The range over DUMP SETPOINT is the range the box takes**, 30 to 1099 psi. It said 29 to 1350.
+- **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
+- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it. The last 30 minutes at 1× stay as fine as before, 0.8 s apart, also after a day at speed, and a short peak stays when its row is thinned out.
+- **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
+- **A step that opens beside a limit says "Close to −5.0", not "In range".** In every walkthrough with a range.
+- **The line "Slowed to 10×" goes when nothing is left to do.** It stood on after the reading was back in its range.
+- **The head of a walkthrough's card says its name once:** Hold Full Power, Pressure Control and Steam Generator Level had it twice.
+
+### The plant, for 1.12.2 (2026-12-28)
+
+- **A large break no longer swings the coolant back and forth (#970).** Below half of its water, the plant worked each step's flows from the step before, and in the hot leg they turned around every step, for seconds to many minutes. The flows are now solved together on every such step. In a blackout with no auxiliary feedwater the fuel fails up to 3½ minutes later (hole of 1.4 in² (9 cm²), 45 % on the slider: 27 min 48 s, was 24 min 18 s). With power restored 10 minutes into a break of 2.2 in² (14 cm²), 70 %, it fails at 30½ minutes, was 24. With injection working and the coolant pump stopped at 1 minute, the same hole now damages the fuel; before, it came within about 340 °F (190 °C) of it. While the plant is more than half full nothing changes. Saves load as they are.
+- **The water in the top of the reactor vessel is as hot as at a real plant: 601 °F (316 °C) at full power; it was 551 °F (288 °C), the cold leg's.** Hot water now rises through the control rod guide tubes and mixes with the cold bypass (#976). When pressure falls fast, steam forms there sooner: 46 seconds into the small-break LOCA instead of 4 min 52 s, and in a tube rupture, where there was none. With the pump off this water now cools slowly instead of not at all. Power, Tavg, pressure and level at steady power are unchanged. After a scram from full power Pressurizer Pressure Low goes out after about 8½ minutes instead of 6, because this water shrinks as it cools. At Three Mile Island the core uncovers at 1 h 28 min and the fuel is damaged at 2 h 10 min, each a minute later. An old save loads; at full power with the pump on, its head water is up to temperature in about 3 minutes, with Pressurizer level up by at most 1.8 points on the way.
+- **Small-break LOCA: the list follows that change.** The coolant boils 80 seconds after the break, not 45, because steam in the top of the vessel holds the pressure up: 1132 psi (7.80 MPa) at 65 seconds, where it was 1025 (7.07). Real crews' rule for stopping the coolant pump is met before that, at 57 seconds. So the pump step now stands before "The water boils", and that line says 80 s. A saved game keeps its checked lines.
+- **A speed key works after a wrong number is left by a press elsewhere.** The first press of 1 to 6 did nothing then.
+- **The failure "Pressurizer Heaters Stuck On" has a shorter description,** one line like the others.
+- **An alarm the walkthrough expects no longer loses that word when the gauge's noise puts it out for a second.** Pressure climbing past 1800 psi (12.41 MPa) in Heatup crosses the alarm's limit back and forth; an alarm that comes back within 8 seconds is the same one. If it then stays on for more than 8 seconds, it is a new alarm.
+- **New failure: Pressurizer Heaters Stuck On (#576).** The heaters stay on after you switch them off; the slider sets how many. With the spray in AUTO the pressure stops at 2266 psi (15.62 MPa) with the spray about 11 % open, and no alarm comes. With the spray off, the relief valve opens after about 6 minutes at full power and again every half minute. A level below 17 %, safety injection and a loss of power still end the heat. The heater buttons and the % box show what you asked for; the heater reading and the diagram show the power they draw. Migration: a save without the new `heaters_stuck_on` has no stuck heaters.
+- **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 % (#876).** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
+- **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. The true value and the chart agree with the meter; the true value says PUMP OFF and that the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC. Migration: a save without the new `mdot_tap` takes the loop's own flow, or 0 where the cooldown system was moving the water.
+- **With SI units, seal injection reads in m³/h**, as charging and letdown do; it stayed in gpm.
+- **With SI units, the walkthrough cards are in SI too**: the steps, their checks, the reasons and the messages. They stayed in US units beside a board in SI. ΔREF too: its limits, the number at which the rods are let go, and "10 °F above Tref", which is a difference (5.6 °C). An alarm's name too: "Heatup Rate High (>56 °C/hr)".
+- **A number box says why it does not take a number.** Another unit, a number it cannot read, a minus sign: "Nothing was changed. This box takes psi, not MPa. Type a number from 1700 to 2500 psi." A number outside the range changes nothing either, and the message gives the range: 15.4 typed for 15.4 MPa, or 22 left with Tab on the way to 2235, became 1700 psi (11.72 MPa) in SET PZR PRESSURE, opened the relief valve and tripped the reactor within a minute. RATE and WATER TEMP still take the nearest number, and say so. The message goes when a good number is taken. The boron box says to press Enter when it is left without it. The box's own unit may be typed after the number, "95 MWe" or "70 F" as well.
+- **Main feed shut off a second time after RESTORE brings a message** and slows the clock: "Main feed shut off again: more water came in than left as steam, so the steam generator level kept rising. Press AUTO on the SG FEED card, which matches the feed to the steam, then RESTORE." The alarm was still lit from the first time, so nothing told it. A loaded save, a Rewind or a Reset does not say it again. Migration: a save without the new `fwi_after_reset` and `fwi_again` reads as no second shut-off.
+- **The CSV file keeps short peaks.** The chart keeps older points further apart, and a peak between two of them was lost. A reading that moved between its points now has a `_low` and a `_high` column; they stand after all the others, whose names and order are unchanged.
+- **On the cooldown system alone, the steam generator's pipes stand still on the drawing, and the water moves in the reactor and its pipes to and from the cooldown system (#876).**
+- **A problem report carries the version of the simulator** (`release`), as the usage events do. The analytics page can print it.
+
+## [1.12.1-rc1] — 2026-12-28
+
+### Changed — main feed AUTO (2026-12-28)
+
+- **A reset feedwater isolation arms again on a settled level.** RESTORE is accepted with the level still over 90 %; one noisy sample under it re-armed the isolation, and it shut main feed a second time on a falling level (12 of 96 rides from the 10 MWe start, ending at 35 %). It arms again after 30 s without a break under 90 %, or over 90 % and 3 points above the lowest reading since the reset, or after 120 s over 90 % without a break. Before, RESTORE at 92 % with the feed left by hand never isolated and filled the generator to 100 %. The Load box's refusal names megawatts, not percent.
+- **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds quickly at once. Above 65 % it cuts the feed at once, as 1.12.0 did: in 1.12.1-rc1 it came down as slowly as it goes up, and after an isolation at 90 % the level could swell to a second isolation and turbine trip. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).
+
+### Fixed — the pressurizer's number boxes (2026-12-28)
+
+- **The heaters stay on AUTO.** A number box that is entered and left without typing no longer sends its number; under Heaters that took them out of AUTO.
+- **A number over 100 in a percent box is refused, with the reason.** 2235 typed there became 100 % by hand. An arrow at 100 stops at 100.
+- **The pressure setting goes gray when neither the heaters nor the spray is on AUTO.** On a phone, lines join AUTO to the pressure setting and MANUAL to its percent box; the one in use is lit (owner, 2026-12-28). A pressure typed while the heaters are on MANUAL brings a message.
+
+### Fixed — alarms that wavered with their gauges (2026-12-28)
+
+- **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.
+- An alarm still returns when the plant itself crosses back: the small break's pressurizer level surges at about 1 h 40 min, with the gauge's noise switched off as well.
+- **Shutdown Part 1 (Lower Power), steps 2 to 5: no count runs while Coolant temp is out of range.** "100 of 120 s" stood beside "with Coolant temp in range" at 588 °F (308.9 °C) over a limit of 577 °F (302.8 °C). A check met once no longer takes a count away, and a reading at its limit does so only past the row's own release: the count does not blink.
+- **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. **One that comes back and stays on for 60 plant-seconds stops the clock once, as a first arrival does.** Main and auxiliary feed lost at full power, auxiliary feed taken away again: the return of Steam Generator Level Critical Low rode at 60× until the generator was empty; now the clock stops 1 plant-minute after the return, with the level at 13 %. Small break played as its list says, 100 to 111 min: 12 stops, now 1 to 3 (seeds 42 and 7, 10× to 3600×); the third is the pressurizer level going low for good. Saves carry the memory (`metadata.crit_at`, `crit_back`, both optional; an old save has none, so the first return stops the clock).
+- **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play. Paused by the player over the tour, the board says PAUSED once the tour is closed.
+
+### Fixed — from the last play test of 1.12.0 (2026-12-28)
+
+- **After an alarm slows the clock, the waiting step says which button brings the speed back**: "Press "Go back to 60×"." It stands only while the button under the clock is offered, and its room is kept, so nothing on the card moves when it comes or goes.
+- **The line under the clock goes when the alarm it names has cleared.** "Dropped to real time — new alarm: ..." stayed until the next speed press. The clock itself stays where it is.
+- **A negative number in a number box is refused**, with the flash, and the old number comes back. It used to send the box's low limit. A box whose range goes below zero still takes one.
+- **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "If it stays shut, Pressurizer level rises and the reactor trips at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
+
+### Removed — the old lesson (2026-12-28)
+
+- **The two lessons that no menu offered are out of the code** (owner, 2026-12-23: "scrap the old lessons completely"): the guided chat at full power and the shutdown lesson, their page code and their five test runners. The board page asks for 5 files fewer, 93 KB less script and style, 23 KB as sent. The new test lesson stays, hidden.
+- **A game saved inside the old chat lesson opens in Free Play, on its own plant, at 1×,** and says: "The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play." The line stands in place of "State loaded", so it is seen. Migration: none needed, the save itself is not changed.
+- The simulator no longer sends the usage event of that lesson's parts, and privacy.html no longer lists it. The usage pages still read the old rows.
+
+### Changed — faster (2026-12-28)
+
+- **Time Warp reaches higher speeds on slow computers.** One plant step takes 22 % less processor time. Every number is the same to the last digit.
+- **The page shows sooner on slow phones.** The stylesheets are sent without their comments, less than half the size. The offline file is smaller too.
+
+### Website
+
+- **A "Known issues" page (#353):** three problems a player meets, one sentence each, with what to do meanwhile. Linked in every footer, at the top of the changelog and in the Feedback window. The list is `tools/known_issues.json`; `tools/check_known_issues.js` writes the page and compares the list with the open issues at a release.
+- **Changelog versions 1.0 to 1.9 moved to `changelog-archive.html` (#411),** texts unchanged. `run_release.js` and `seal_released.js` read both files as one list. The changelog inside the simulator shows 1.10.0 and newer and links to the archive.
+
 ## [1.12.0] — 2026-12-28
 
 ### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)

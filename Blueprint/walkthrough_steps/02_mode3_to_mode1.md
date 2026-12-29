@@ -302,7 +302,7 @@ Suggested time warp: 10×.
 
 Background
 
-The heat the reactor makes now leaves as steam, and every bit of steam is water the steam generator loses. At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over. The new water is colder than the water in the steam generator. A lot of it at once would cool the reactor water, and cooler water strengthens the reaction, so power would rise although nobody touched the rods. That is why the level goes up slowly here. AUTO also raises it slowly, up to 65 %. You do the first part by hand to see how feed and level belong together.
+The heat the reactor makes now leaves as steam, and every bit of steam is water the steam generator loses. At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over. The new water is colder than the water in the steam generator. A lot of it at once would cool the reactor water, and cooler water strengthens the reaction, so power would rise although nobody touched the rods. That is why the level goes up slowly here. AUTO also raises it slowly, up to 65 %. You do the first part by hand to see how the feed flow moves the level.
 
 [HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
 

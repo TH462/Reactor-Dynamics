@@ -6486,6 +6486,10 @@
       if (!n || !n.set) return;
       var m = numFam(item);
       n.set(m ? m.from(value) : value);
+      /* the pressure is the AUTO heaters' number: a player on MANUAL typed 2235 here and waited for the heaters (playtest, 2026-12-28). OFF says nothing: a cooldown sets it with the heaters off */
+      var cs = item.id === 'imrsg8b7b9o' ? CS(snapNow() || {}) : {};
+      if (cs.heater_auto === false && cs.heater_power_pct > 0 && typeof document !== 'undefined' && document.dispatchEvent)
+        document.dispatchEvent(new CustomEvent('rd-box-note', { detail: 'The heaters are not on AUTO, so they do not follow this pressure.' }));
     },
     // Valid [min, max] for an editable box, in the ACTIVE display unit, so the renderer
     // clamps out-of-range entries. Rounded INWARD at the box's display resolution — ceil the
@@ -6530,6 +6534,28 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
+    /* WHERE A NUMBER OUTSIDE THE RANGE STILL BECOMES THE NEAREST LIMIT: Load rate and Cooling water, whose limits move the plant slowly. Every other box refuses it: pressure, Dump setting, Boron target, Feed by hand, Charging,
+     * Load and the percent boxes, where the jump trips the reactor, drains or floods something (2026-12-29) */
+    nearestLimit: function (item) { return item.id === 'bdLoadRate' || item.id === 'ims3v42jghn'; },
+    numberTaken: function () { if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-taken')); },
+    /* THE BOX SAYS WHY (2026-12-28). Every number a box does not take as it was typed comes here: the red flash, and one sentence where a refused button puts its reason (ui/app.js listens). `q.k`, what was wrong:
+     *   unit  another unit behind the number (`got`)     text  no plain number (`raw`)     minus  a minus sign where the box has none     over  outside the range: nothing changed     enter  left without Enter: nothing changed
+     *   far   an arrow pressed on a typed number outside the range     limit  outside the range of a `nearestLimit` box: the nearest number went in (`set`)     arrow  an arrow at the end of the range: the flash alone */
+    refuseNumber: function (item, el, q) {
+      flashRefused(el, 'bd-num-refused');
+      if (q.k === 'arrow' || typeof document === 'undefined' || !document.dispatchEvent) return;
+      var num = function (v) { return q.digits ? v.toFixed(q.digits) : trimNum(v); }, unit = q.unit === 'F' || q.unit === 'C' ? '\u00b0' + q.unit : q.unit;
+      var range = q.b ? num(q.b[0]) + ' to ' + num(q.b[1]) + ' ' + unit : '', type = range ? ' Type a number from ' + range : '';
+      var pct = (item.id === 'imro96mj15p' || item.id === 'imro929i738') && (q.k === 'over' || /psi|pa$/i.test(q.got || '')) ? ' To set a pressure, type it in Pressure setting.' : '';
+      var say = q.k === 'unit' ? 'Nothing was changed. This box takes ' + unit + ', not ' + q.got + '.' + (type && type + '.')
+        : q.k === 'text' ? 'Nothing was changed. "' + String(q.raw).slice(0, 20) + '" is not a number this box can read.' + (type && type + '.')
+        : q.k === 'minus' ? 'Nothing was changed. This box takes no minus sign.' + (type && type + '.')
+        : q.k === 'enter' ? 'Nothing was changed. Press Enter after typing the number.'
+        : q.k === 'far' ? 'The number you typed is outside ' + range + ', so the arrow started from the old number.'
+        : q.k === 'limit' ? 'This box takes ' + range + ', so it was set to ' + num(q.set) + ' ' + unit + '.'
+        : 'Nothing was changed. This box takes ' + range + '.';
+      document.dispatchEvent(new CustomEvent(q.k === 'limit' || q.k === 'far' ? 'rd-box-note' : 'rd-box-locked', { detail: say + pct }));
+    },
     /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
     pressLocked: function (item, el, s) {
       flashRefused(el, 'bd-num-refused');
@@ -6560,11 +6586,10 @@
       return n ? uStr(n.fam, item.unit) : (item.unit == null ? null : item.unit);
     },
     // The box's range HINT (the small caption above it), which bakes in a unit on the two
-    // boxes that have one. In US the authored string stands verbatim — including the known
-    // off-by-one on the dump box, which reads "29-1350 psi" against a real 30 psi minimum;
-    // that is a board-data defect and correcting it here would put the fix somewhere nobody
-    // would look for it. In SI the hint is DERIVED from boundsFor(), so it cannot drift from
-    // the bounds it describes. A box with no authored hint stays without one in both modes.
+    // boxes that have one. In US the authored string stands, except for CHARGING and DUMP
+    // SETPOINT: their authored numbers are not the plant's. The dump box read "29-1350 psi" while it takes 30 to
+    // 1099, and since 1.12.2 a number outside the range is refused, so the caption stood against its own box. In SI
+    // the hint is DERIVED from boundsFor(), so it cannot drift from the bounds it describes. A box with no authored hint stays without one in both modes.
     numberHint: function (item) {
       if (numPct(item)) return item.id === 'bdAdvSp' ? 'POS 0-100 %' : '0-100 %';
       var lab = item.label == null ? '' : item.label;
@@ -6582,7 +6607,7 @@
         /* CHG: the box stands under the ECCS column, so its range line says whose it is */
         if (cb) return 'CHG ' + trimNum(cb[0]) + '-' + trimNum(cb[1]) + ' ' + uStr(n.fam, item.unit);
       }
-      if (!lab || !n || U() !== 'SI') return lab;
+      if (!lab || !n || (U() !== 'SI' && item.id !== 'ims31tq7mgc')) return lab;
       var b = RD.PwrBoardDriver.boundsFor(item);
       if (!b) return lab;
       return trimNum(b[0]) + '-' + trimNum(b[1]) + ' ' + uStr(n.fam, item.unit);
@@ -6688,6 +6713,7 @@
         case 'imro8xhy2me': return feedAutoOn(s);                                      // SG feed in AUTO (kernel channel or PWR2's feed_coupled, #809)
         case 'imro929i738': return !!cs.spray_auto;                                    // pressurizer spray AUTO
         case 'imro96mj15p': return !!cs.heater_auto;                                   // pressurizer heater AUTO
+        case 'imrsg8b7b9o': return cs.heater_auto === false && cs.spray_auto === false;   // the pressure setting: the AUTO heaters and the AUTO spray follow it; with neither it goes gray (owner, 2026-12-28). It is not dead then: the relief valve still opens 100 psi above it
         case 'imrpq48hn3t': return !!cs.cvcs_auto;                                     // charging AUTO make-up
         default: return false;
       }

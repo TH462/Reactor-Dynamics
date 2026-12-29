@@ -3695,6 +3695,7 @@
         if (!s.armed) continue;
       }
       if (this._ruleCovers(c, w)) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // one mistake, one voice
+      if (w.not_done && c.awaitingAck) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // Continue is lit: the next step asks for what this one warns of (#529)
       if (tripped) { s.since = null; s.rec = null; continue; }
       if (s.since != null && simTime < s.since) s.since = null;   // the clock went backwards (a Rewind): forget the count
       if (s.rec != null && simTime < s.rec) s.rec = null;
@@ -3714,7 +3715,7 @@
         if (!s.broken && simTime - s.since >= grace) {
           s.broken = true; s.seq = (s.seq || 0) + 1;
           var say = w.say || {};
-          this._watchDrop = { id: w.id, detail: watchFirstSentence(this.register === 'industry' ? (say.industry || say.learning) : (say.learning || say.industry)) };
+          this._watchDrop = { id: w.id, detail: watchFirstSentence(w.lead || (this.register === 'industry' ? (say.industry || say.learning) : (say.learning || say.industry))) };
         }
       }
       if (s.fixed_at != null && simTime - s.fixed_at >= WATCH_FIXED_SHOW_S) s.fixed_at = null;
@@ -5060,8 +5061,7 @@
     if (!state.mode) return;
 
     if (state.mode === 'scenario') {
-      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) ||
-               (RD.OPENERS && RD.OPENERS[state.scenario_id]) || null;   // openers load as scenarios (#811)
+      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) || null;
       if (!sc) {
         if (typeof console !== 'undefined') console.warn('InstructorLayer.loadState: scenario "' + state.scenario_id + '" not in RD.SCENARIOS — degrading to free-play.');
         return;

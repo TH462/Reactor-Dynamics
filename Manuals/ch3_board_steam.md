@@ -1,6 +1,6 @@
 # 3. The board: steam, turbine and simulator controls
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter covers the right side of the plant diagram and the simulator's own controls. Water boils in the steam generator. The steam turns the turbine, the turbine turns the generator, and the condenser turns the steam back into water.
 
@@ -22,7 +22,7 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 
 In **AUTO** the box shows the flow that is really reaching the steam generator. In **MAN** it shows the flow you asked for. If it turns amber, no feedwater is arriving.
 
-When you press **AUTO**, it starts with the feed flow and the level it finds. Then it moves the level to 65 % slowly: about 2 % a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds hard until it is back at 33 %.
+When you press **AUTO**, the feed flow does not jump. **AUTO** starts from the flow and the level at that moment. Then it moves the level to 65 % slowly: about 2 points a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds quickly until it is back at 33 %. Above 65 % there is too much water already, so **AUTO** cuts the feed at once. The level then falls as fast as steam leaves.
 
 ### 3.1.2 What to watch
 
@@ -88,6 +88,8 @@ You do not need main feed back after a normal trip. If you want it:
 3. Press **RESTORE**.
 
 While the cause is still there, **RESTORE** is refused and a message names the reason.
+
+If the feed you typed is more than the steam flow, the level keeps rising after **RESTORE** and the plant shuts main feed off again. A message says so. Press **AUTO** first, then **RESTORE**.
 
 ## 3.2 Auxiliary feedwater
 <!-- was 03 §10.0 -->
@@ -188,7 +190,7 @@ The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card 
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | Shut. Only the safety valves are left |
 
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. With the plant hot and the reactor shut down, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 
 In **MAN** the valve still opens further if the pressure passes 1055 psi.
 
@@ -339,7 +341,7 @@ The speed buttons are under **Time Warp**. On a phone, tap the speed at the top 
 - At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
 - The number beside **Time Warp** is the speed you are really getting. Amber means your computer cannot reach the speed you asked for.
 - The 600× and 3600× buttons go dark while the plant is changing fast. If you are using one, the speed drops to 60×.
-- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm, unless the same one last came on less than 5 minutes of plant time ago. A message gives the reason.
+- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm, unless the same alarm came on less than 5 plant-minutes before. If an alarm that came back like this then stays on for 60 plant-seconds, the speed drops to 1× after all. A message gives the reason.
 - Sometimes the plant holds the clock at 1× until you act. This happens on a heatup, when it is time to open the accumulator valve. The message says what to do.
 
 A walkthrough sets the speed for you. Two seconds before it speeds up, the tab says so. Press **Stay at 1×** to refuse for that step. To set the speed yourself all the time, untick **Auto warp** under the speed buttons.
@@ -353,7 +355,7 @@ The chart under the board draws readings over time.
 - **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
 - **Shading** beside a line marks a swing too short for the line to show, such as a relief valve that opened and shut between two points. A steady line has none.
 - **Small ticks** along the bottom are your own actions. Point at one to see what you did and when.
-- **CSV** saves the chart as a table for a spreadsheet.
+- **CSV** saves the chart as a table for a spreadsheet. The older a reading is, the longer the gap to the next stored one. Columns ending in **_low** and **_high**, at the end of the table, hold the lowest and highest value a reading had inside each gap.
 
 ### 3.6.3 Going back in time
 
@@ -370,7 +372,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 | Setting | What it does |
 |---|---|
-| **Units** | US or SI, for the whole board and the chart |
+| **Units** | US or SI, for the whole board, the chart and the walkthrough cards |
 | **Fast-forward dropout** | Off stops trips, failures and alarms from dropping the speed to 1× |
 | **Save / Load** | As above |
 | **About** | The disclaimer, the license, the changelog and a contact address |

@@ -1651,7 +1651,7 @@ function pinChannel(ch) {
    * The shipped plant, both channels. The card sits in #mpStart, OUTSIDE #mpContent, so the
    * "nothing ungated to start" counts above are untouched by it; these checks are its own.
    * `seed` writes localStorage BEFORE the page boots, the way a returning player arrives. */
-  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&lesson1=1';   // the old lesson's own door (2026-12-25): the menu lists it nowhere else
+  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1';
   async function menuPage(channel, seed, q) {
     var c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     if (channel) await c.addInitScript(pinChannel(channel));
@@ -1683,7 +1683,7 @@ function pinChannel(ch) {
         });
       }
       if (click('[data-mmode="lessons"]')) {
-        out.opener = !!document.querySelector('#mpContent [data-mlesson="lesson_shut_down"]') && !document.querySelector('#mpContent [data-mopener]');
+        out.opener = !!document.querySelector('#mpContent [data-mlesson="experiment_load"]') && document.querySelectorAll('#mpContent [data-mlesson]').length === 1;
         out.lesson = document.getElementById('mpContent').textContent;
       }
       return out;
@@ -1696,9 +1696,9 @@ function pinChannel(ch) {
   ck('#816 public, first visit: three categories, no Lessons (off since 2026-12-25); the Walkthroughs pane marks the first warm-up NEXT (owner, 2026-12-24)',
     v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_pressure_control' && !v1.opener && !v1.lesson, JSON.stringify(v1));
   /* HIDDEN IN EVERY BUILD (owner, 2026-12-25: "Hide the lessons in 1.12 until we perfect them in the new diagram."): the test site and a
-   * local checkout list no row, no pane and no opener, also by the ?mmode= and ?opener=1 doors. Red if the stage goes back to 'preview'. */
+   * local checkout list no row, no pane and no opener, also by the ?mmode= door and the two doors of the lessons that are gone (1.12.1). Red if the stage goes back to 'preview'. */
   for (const ch of ['preview', 'dev']) {
-    var h = await menuPage(ch, null, '&mmode=lessons&opener=1'), vh = await sh(h.page);
+    var h = await menuPage(ch, null, '&mmode=lessons&opener=1&lesson1=1'), vh = await sh(h.page);
     var said = await h.page.evaluate(function () {
       document.querySelector('[data-mmode="free"]').click();
       return { offer: !!document.querySelector('[data-opener-start], [data-mlesson]'),
@@ -1709,11 +1709,11 @@ function pinChannel(ch) {
     await h.ctx.close();
   }
   /* the area switched on by hand (the ?flags= override lifts 'off') keeps what a player would get covered */
-  /* Lesson 1 and the opener are the classic board's (app.js oldLessonDoor); the new board's lessons are experiments (verify_experiment_ui.js) */
-  var ON = '&flags=+openers';
+  /* the lessons are the new board's experiments (verify_experiment_ui.js) */
+  var ON = '&flags=+openers&board=new';
   var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
-  ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
-    vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
+  ck('#816 lessons switched on by hand: Lessons is the fourth category and offers the one lesson there is',
+    vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /minutes/.test(vL.lesson), JSON.stringify(vL));
   ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3 with Hold Full Power between, in cycle order',
     v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_grid_day,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
@@ -1853,14 +1853,14 @@ function pinChannel(ch) {
   await p5.click('#mpContent [data-mlesson]');
   var armed = await p5.evaluate(function () {
     var b = document.querySelector('#mpContent [data-mlesson]');
-    return { armed: !!b && b.getAttribute('data-armed') === '1', on: RD.LessonView.active() };
+    return { armed: !!b && b.getAttribute('data-armed') === '1', on: RD.ExperimentView.active() };
   });
   ck('#816: on a plant that has run, the lesson Start button asks before replacing it',
     armed.armed && !armed.on, JSON.stringify(armed));
   await p5.click('#mpContent [data-mlesson]');
-  await p5.waitForFunction(function () { return RD.LessonView.active(); });
-  /* Continue DURING a lesson is the lesson itself since 2026-12-23 (verify_lesson_ui.js): this row used to load the autosave over it */
-  await p5.click('[data-lsn="leave"]');
+  await p5.waitForFunction(function () { return RD.ExperimentView.active(); });
+  /* Continue DURING a lesson is the lesson itself since 2026-12-23 (verify_experiment_ui.js): this row used to load the autosave over it */
+  await p5.click('[data-xp="leave"]');
   await p5.click('#mainMenuBtn');
   await p5.click('#mpStart [data-mcontinue]');
   await runFor(p5, 1);
@@ -1868,7 +1868,7 @@ function pinChannel(ch) {
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
-  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }), ON);
+  var s6 = await menuPage(null, prog({ completed_openers: ['experiment_load'] }), ON);
   var v6 = await sh(s6.page);
   ck('#816: only the lesson done -> NEXT is the first warm-up (2026-12-24), and the lesson carries its ✓',
     v6.next === 'pwr_pressure_control' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));

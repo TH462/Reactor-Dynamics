@@ -443,14 +443,15 @@ function sheetFault(src, out) {
   return onlyComments(src, body) ? null : 'lost more than comments';
 }
 [['public', pub], ['preview', prev]].forEach(function (p) {
-  var bad = [], n = 0;
+  var bad = [], n = 0, want = 0;   // want: the sheets of the source, less those the build leaves at home
   ['ui', 'site'].forEach(function (d) {
+    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f); }).length;
     relFiles(path.join(p[1].dir, d)).filter(function (f) { return /\.css$/.test(f); }).forEach(function (f) {
       var name = d + '/' + f, e = sheetFault(fs.readFileSync(path.join(ROOT, name), 'utf8'), fs.readFileSync(path.join(p[1].dir, name), 'utf8')); n++; if (e) bad.push(name + ' ' + e);
     });
   });
-  check('STRIP', p[0] + ': deployed .css', n + ' sheets, ' + bad.length + ' bad ' + bad.slice(0, 3).join('; '),
-    n >= 15 && !bad.length ? 'each has the licence banner and source link, no comment but a licence notice, its line count and all its rules' : null);
+  check('STRIP', p[0] + ': deployed .css', n + ' sheets of ' + want + ', ' + bad.length + ' bad ' + bad.slice(0, 3).join('; '),
+    n === want && !bad.length ? 'each has the licence banner and source link, no comment but a licence notice, its line count and all its rules' : null);
 });
 (function () {
   var src = fs.readFileSync(path.join(ROOT, 'ui', 'shell.css'), 'utf8'), out = CSS.stripCss(src, 'shell.css'), k = out.indexOf('}', out.length >> 1), k2 = out.lastIndexOf('}', k - 1);

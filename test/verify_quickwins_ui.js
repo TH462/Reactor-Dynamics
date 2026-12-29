@@ -24,7 +24,7 @@
 var path = require('path');
 var fs = require('fs');
 var ROOT = path.join(__dirname, '..');
-var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';   // flags: the area is off in every build (2026-12-25). opener=1: QW7 needs the old lesson, which is offered nowhere else
+var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
 
 var pass = 0, fail = 0;
@@ -505,30 +505,23 @@ function ck(name, ok, detail) {
   ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close(); }
 
-  // ---- QW7 ---------------------------------------------------------------------------------
-  var o = await session({ width: 1366, height: 768 });
-  await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
-  await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
-  await o.page.click('#instrCurrent [data-opener-start]');
-  var gotShowMe = false;
-  for (var k = 0; k < 120 && !gotShowMe; k++) {
-    gotShowMe = await o.page.evaluate(function () {
-      if (document.querySelector('#chatBtns [data-chatbtn="show_me"]')) return true;
-      var ack = document.querySelector('#chatBtns [data-chatbtn="ack"]'); if (ack) ack.click();
-      return false;
-    });
-    if (!gotShowMe) await o.page.waitForTimeout(500);
+  // ---- QW7: A GAME SAVED INSIDE ONE OF THE OLD LESSONS (gone in 1.12.1) opens as Free Play on its own plant, at 1x, without an error, and says so in one line.
+  // Read off the toast that STANDS one second after the load: "State loaded" put into the same element in the same tick had passed a check that looked at every text ever added (0 of 89 drawn frames had the line)
+  async function oldLesson(cut) {
+    var o = await session({ width: 1366, height: 768 }, cut ? '&cut=1' : ''), er = []; o.page.on('pageerror', function (e) { er.push(e.message); });
+    if (cut) { await o.page.route('**/ui/app.js*', async function (r) { var t = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8'); if (t.split(cut[0]).length !== 2) throw new Error('QW7: not once: ' + cut[0]); await r.fulfill({ contentType: 'text/javascript', body: t.replace(cut[0], cut[1]) }); });
+      await o.page.reload(); await o.page.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await o.page.isVisible('#missionOverlay')) await o.page.click('#missionClose'); }
+    var sv = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'save_in_old_lesson_1_12_0.json'), 'utf8')); sv.metadata.time_acceleration = 5;
+    await o.page.evaluate(function () { RD.__dev.service().stop(); });
+    await o.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sv)) }); await o.page.waitForTimeout(1000);
+    var r = await o.page.evaluate(function () { var e = document.getElementById('appToast'), b = e && e.getBoundingClientRect(), seen = e && e.classList.contains('show') && +getComputedStyle(e).opacity > 0.9 && b.width > 50 && b.height > 10 ? e.textContent.trim() : ''; var v = RD.__dev.service(), s = v.assembleSnapshot(), t0 = v.simTime, i = s.instructor || {}; v.running = true; v.tick(); var a = v.simTime; v.running = false;
+      return { free: i.free_play !== false && !i.scenario_id && !i.chat, t: Math.round(t0), runs: a > t0, x: v.timeAcceleration, mw: Math.round(s.instruments.mwe_output), said: seen, bad: document.querySelectorAll('#appToast.error, .app-toast.error').length }; });
+    r.er = er; await o.ctx.close(); return r;
   }
-  ck('QW7 the opener reaches a Show me ask', gotShowMe);
-  var sm = await o.page.evaluate(function () {
-    var b = document.querySelector('#chatBtns [data-chatbtn="show_me"]'); if (!b) return null;
-    var before = b.textContent; b.click();
-    return { before: before, now: b.textContent, disabled: b.disabled };   // read in the SAME task as the press
-  });
-  ck('QW7 pressing Show me answers in the same instant ("Doing it...", inert)', !!sm && /Doing it/.test(sm.now) && sm.disabled === true, JSON.stringify(sm));
-  var fired1 = await o.page.waitForFunction(function () { return RD.__dev.service().instructor.firedBeats.has('o1_help'); }, null, { timeout: 20000 }).then(function () { return true; }).catch(function () { return false; });
-  ck('QW7 ...and the step still runs (o1_help fires)', fired1);
-  await o.ctx.close();
+  var olOk = function (r) { return r.free && r.t >= 60 && r.runs && r.x === 1 && r.mw > 90 && r.said === 'The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play.' && !r.bad && !r.er.length; };
+  var ol = await oldLesson(); ck('QW7 a game saved inside an old lesson opens in Free Play with its plant, at 1x, and says so', olOk(ol), JSON.stringify(ol));
+  ol = await oldLesson(["if (out) out.note = ", "if (0) out.note = "]); ck('QW7 INJECTED it says nothing -> red', !olOk(ol) && ol.free && /^State loaded/.test(ol.said), JSON.stringify(ol));
+  ol = await oldLesson(["        showToast(told.note || 'State loaded — ' + f.name);", "        if (told.note) showToast(told.note); showToast('State loaded — ' + f.name);"]); ck('QW7 INJECTED the second message put over it -> red', !olOk(ol) && ol.free && /^State loaded/.test(ol.said), JSON.stringify(ol));
 
   // ---- QW8 (#825 rc9 playtest): PORV colour, RCP coast, finished walkthrough ------------------
   var q = await session({ width: 1600, height: 1000 });
@@ -934,6 +927,28 @@ function ck(name, ok, detail) {
   await cm.ctx.close();
 
 
+  /* ---- MAIN FEED SHUT OFF A SECOND TIME (2026-12-28), at 1x with the clock's stops off: no drop, no alarm edge, so the page says it itself. Once per shut-off, not on the first one, not again while it
+   * stands. The plant's half is in run_pwr2_fwi_stack. INJECTION, run and seen red: the `showToast(SPEED_SNAP_MSG.feed_again` line out of syncSpeedUI -> empty. */
+  var fq = await session({ width: 1366, height: 768 }, '?engine=pwr2&dev=1'), fa = await fq.page.evaluate(async function () {
+    document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });
+    var v = RD.__dev.service(), P = v.engine.eng.pt, wait = function (ms) { return new Promise(function (d) { setTimeout(d, ms); }); }, out = [], t = function () { return (document.getElementById('appToast') || {}).textContent || ''; };
+    v.attentionStops = false; v.start(); await wait(1200); P.fwi = true; P.fwi_again = false; await wait(1200); out.push(t()); P.fwi_again = true; await wait(1200); out.push(t());
+    var el = document.getElementById('appToast'); if (el) el.textContent = ''; await wait(1000); out.push(t());
+    /* a save from such a moment, loaded into a plant without one: old news, nothing is said (critic, 2026-12-28) */
+    var sv = JSON.parse(JSON.stringify(v.saveState())); P.fwi = false; P.fwi_again = false; await wait(1200); el.textContent = ''; var was = v.assembleSnapshot().control_state.mfw_shut_again; v.loadState(sv); v.start(); await wait(1500); out.push([was, v.assembleSnapshot().control_state.mfw_shut_again, t()]);
+    /* a Rewind to a moment at which it was already shut off again, from one at which it is not: the same run, an earlier clock (critic, 2026-12-29) */
+    v._pushCheckpoint(); await wait(2500); P = v.engine.eng.pt; P.fwi = false; P.fwi_again = false; await wait(1500); el.textContent = ''; var w2 = v.assembleSnapshot().control_state.mfw_shut_again, e0 = v.timelineEpoch, t0 = v.simTime, r = v.handleCommand({ action: 'rewind', steps: 1, scope: 'full', exact: true }); v.start(); await wait(300); var back = v.simTime < t0; await wait(1200); out.push([w2, v.assembleSnapshot().control_state.mfw_shut_again, v.timelineEpoch === e0, back, t()]);
+    /* the clock at 10x: the line that stays under the speed buttons says what to press, whole */
+    P = v.engine.eng.pt; P.fwi = true; P.fwi_again = false; await wait(1200); v.attentionStops = true; RD.__dev.cmd({ action: 'set_speed', value: 10 }); await wait(700); P.fwi_again = true; await wait(1200); var wi = document.getElementById('warpInfo'); out.push([v.timeAcceleration, wi.textContent, wi.scrollWidth <= wi.clientWidth + 1 && wi.scrollHeight <= wi.clientHeight + 1]);
+    /* an alarm whose name carries a limit, on a board in SI */
+    document.querySelector('[data-units="SI"]').click(); await wait(300); ['assembleSnapshot', '_assembleWithInstructor'].forEach(function (k) { var o = v[k]; v[k] = function () { var s = o.apply(this, arguments); s.alarms = [{ id: 'heatup_rate_high', state: 'active_unacknowledged', priority: 'warning', tile_label: 'Heatup Rate High (>100 °F/hr)', category: 'coolant' }]; return s; }; }); v.start(); await wait(900); out.push((document.querySelector('.alarm-tile .label') || {}).textContent); return out;
+  });
+  ck('a second shut-off of main feed after a RESTORE is said at 1x too, once, and the first one is not', !/shut off again/.test(fa[0]) && fa[1] === 'Main feed shut off again: more water came in than left as steam, so the steam generator level kept rising. Press AUTO on the SG FEED card, which matches the feed to the steam, then RESTORE.' && fa[2] === '', JSON.stringify(fa));
+  ck('a loaded save in which main feed was shut off a second time does not say it as news', fa[3][0] === false && fa[3][1] === true && !/shut off again/.test(fa[3][2]), JSON.stringify(fa[3]));
+  ck('...nor does a Rewind to a moment at which it was already shut off again', fa[4] && fa[4][0] === false && fa[4][1] === true && fa[4][2] && fa[4][3] && !/shut off again/.test(fa[4][4]), JSON.stringify(fa[4]));
+  ck('the line under the speed buttons says what to press after the second shut-off, and is not cut', fa[5] && fa[5][0] === 1 && fa[5][1] === 'Main feed shut off again. Press AUTO on the SG FEED card, then RESTORE.' && fa[5][2], JSON.stringify(fa[5]));
+  ck('with SI units an alarm\'s name gives its limit in °C/hr', fa[6] === 'Heatup Rate High (>56 °C/hr)', JSON.stringify(fa[6]));
+  await fq.ctx.close();
   // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
   // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
   // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
@@ -987,6 +1002,7 @@ function ck(name, ok, detail) {
    * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964.
    * 2026-12-27: that the default board HAS them is measured against that board without them; the new board's own width was a stand-in until the controls took a column beside its diagram (964 -> 653 px). INJECTION: the stored sizes not read in pwr_board.js -> red. */
   var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
+    if (+process.env.RD_SLOW) { p.setDefaultTimeout(180000); await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.RD_SLOW }); }   // RD_SLOW=12: as on GitHub's machines
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
   var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2), qr3 = await qr('', null), qrF = await qrw(qr3);
@@ -994,8 +1010,11 @@ function ck(name, ok, detail) {
   /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
    * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
   await qr1.waitForFunction(function () { return /simW/.test(localStorage.getItem('RD_CARD_SPLIT') || ''); }, null, { timeout: 10000 }).catch(function () {});
-  /* the stored width is asked for, and the page is loaded again a second later, not in the same millisecond: the browser writes in its own time (GitHub run 52184001699: 864 dragged, 964 after the reload; on the Mac 0 of 4 at a twelfth of the speed) */
-  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }); await qr1.waitForTimeout(1000);
+  /* A SECOND PAGE OF THE SAME BROWSER HAS TO READ THE STORED WIDTH BEFORE THE RELOAD. localStorage answers the page that wrote it at once and hands the value to the browser in its own time: on a slow machine the page was loaded
+   * again before that, and 864 dragged came back as 964 (GitHub run 52184001699, and once more with a wait of one second). The second page, a plain one that runs none of our code, stays open over the reload. A real loss is still
+   * red: the drag that is not stored (no value here), and a page that drops or overwrites it when it leaves or starts (the width and the value after the reload are what is checked) */
+  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }), qrW = await qr1.context().newPage(); await qrW.goto('file://' + path.join(ROOT, 'site', 'site.css'));
+  await qrW.waitForFunction(function (v) { return v && localStorage.getItem('RD_CARD_SPLIT') === v; }, qrS, { timeout: 20000 }).catch(function () {});
   var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
   await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
   ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }) && /simW/.test(qrS || ''), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF, qrS, await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); })]));

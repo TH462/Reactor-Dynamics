@@ -53,7 +53,7 @@ var IDS = ['missionOverlay', 'settingsOverlay', 'helpOverlay', 'manualOverlay', 
         var t = document.querySelector('#tabbar [data-tab="instructor"]'), list = document.getElementById('instructorCard'); o.n++; o.kinds[q[0]] = (o.kinds[q[0]] || 0) + 1; if (!list.getClientRects().length || !t.classList.contains('on') || !document.getElementById('missionOverlay').hidden) o.bad.push(q.join(' ')); if (list.innerText.trim().length < 80) o.bad.push(q.join(' ') + ' says nothing'); }
       return o; });
   }
-  r = await starts(); ck('STARTS: every walkthrough, lesson and start with a list opens the panel at the Instructor tab', !r.bad.length && r.kinds.wtstart >= 6 && r.kinds.mlesson >= 2 && r.kinds.mscenario >= 5 && !p.errs.length, [r, p.errs]); await shut();
+  r = await starts(); ck('STARTS: every walkthrough, lesson and start with a list opens the panel at the Instructor tab', !r.bad.length && r.kinds.wtstart >= 6 && r.kinds.mlesson >= 1 /* the two old lessons are gone (1.12.1) */ && r.kinds.mscenario >= 5 && !p.errs.length, [r, p.errs]); await shut();
   r = await starts(['app.js', "          if (RD.BoardPanels) RD.BoardPanels.open('side');\n          var slTab", '          var slTab']); ck('INJECTED a start with a list leaves it closed -> STARTS goes red', p.hit === 1 && r.bad.length > 0, [p.hit, r.bad]); await shut();
 
   async function news(inj) {

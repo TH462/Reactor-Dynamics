@@ -496,7 +496,7 @@
       (function () {
         var last = null;
         sentCommands.forEach(function (c) { if (c && c.action === 'set_load_target') last = c; });
-        ck('func: generator load clamps to rated (100 MW)', !!last && Math.abs(last.mwe - 100) < 1, last && last.mwe);
+        ck('func: generator load over 100 MW is refused, nothing is sent and the box keeps 80 (1.12.1)', !!last && Math.abs(last.mwe - 80) < 1 && Math.abs(parseFloat(document.querySelector('[data-item="imro8rmka2y"] input').value) - 80) < 1, (last && last.mwe) + ' / box ' + document.querySelector('[data-item="imro8rmka2y"] input').value);
       })();
       clickBtn('imrsjy59pnu'); ck('func: RCP OFF button -> rcp not running', cs().pumps.filter(function (p) { return p.id === 'rcp'; })[0].running === false);
       clickBtn('imrsjy1m9g'); ck('func: RCP ON button -> rcp running', cs().pumps.filter(function (p) { return p.id === 'rcp'; })[0].running === true);
@@ -530,10 +530,12 @@
         return { cue: f.classList.contains('bd-num-refused'), box: i.value };
       }
       (function () {
-        var lo = numRefused('imrsg8b7b9o', 5);
-        ck('refuse: a below-span entry is corrected AND the box flashes', lo && lo.cue === true && +lo.box === 1700, lo && (lo.box + ' / cue=' + lo.cue));
-        var hi = numRefused('imrsg8b7b9o', 9000);
-        ck('refuse: an above-span entry is corrected AND the box flashes', hi && hi.cue === true && +hi.box === 2500, hi && (hi.box + ' / cue=' + hi.cue));
+        /* 2026-12-29: a number outside the range changes nothing (it became the nearest limit until then: 15.4 typed for MPa made 1700 psi and tripped the reactor).
+         * The box keeps 2100, the setting too, and the box flashes. */
+        var sp0 = cs().pressure_setpoint, lo = numRefused('imrsg8b7b9o', 5); ticks(1); var spLo = cs().pressure_setpoint;
+        ck('refuse: a below-span entry changes nothing AND the box flashes', lo && lo.cue === true && +lo.box === 2100 && spLo === sp0, lo && (lo.box + ' / cue=' + lo.cue + ' / ' + sp0 + ' -> ' + spLo));
+        var hi = numRefused('imrsg8b7b9o', 9000); ticks(1); var spHi = cs().pressure_setpoint;
+        ck('refuse: an above-span entry changes nothing AND the box flashes', hi && hi.cue === true && +hi.box === 2100 && spHi === sp0, hi && (hi.box + ' / cue=' + hi.cue + ' / ' + sp0 + ' -> ' + spHi));
         var ok = numRefused('imrsg8b7b9o', 2100);
         ck('refuse: an IN-span entry takes with no cue at all', ok && ok.cue === false && +ok.box === 2100, ok && (ok.box + ' / cue=' + ok.cue));
       })();
@@ -1783,7 +1785,7 @@
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         // The control for the two crawl checks above: the same pipe with no measured flow is still.
         // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
-        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0; dead.true_state.rcs_tap_flow_pct = 0;
+        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0; dead.true_state.rcs_tap_flow_pct = 0;   // the flow through the reactor and the flow past the meter are two fields since #876
         RD.PwrBoard.render(dead);
         ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
            RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
@@ -2317,9 +2319,9 @@
           ck('units: a value typed in MPa is commanded in MPa', !!c && Math.abs(c.mpa - 13) < 1e-9, c && c.mpa);
           unitsMode = 'US'; RD.PwrBoard.render(svc.assembleSnapshot());
           sentCommands.length = 0;
-          setNum('imrsg8b7b9o', 2235);
+          setNum('imrsg8b7b9o', 2225);   // not 2235, the number the box already shows: left untouched, it sends nothing (1.12.1)
           var c2 = sentCommands.filter(function (x) { return x.action === 'set_pressure_setpoint'; }).pop();
-          ck('units: the SAME box typed in psi is still commanded in MPa', !!c2 && Math.abs(c2.mpa - 15.41) < 0.01, c2 && c2.mpa);
+          ck('units: the SAME box typed in psi is still commanded in MPa', !!c2 && Math.abs(c2.mpa - 15.341) < 0.01, c2 && c2.mpa);
         })();
 
         // --- back to US: the authored board must return EXACTLY, every tile.

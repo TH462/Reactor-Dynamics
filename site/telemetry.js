@@ -144,9 +144,6 @@
     mission_start:    { props: { id: 'enum' } },
     mission_complete: { props: { id: 'enum', seconds: 'num' } },
     mission_abandon:  { props: { id: 'enum', seconds: 'num', beat: 'num' } },
-    // An OPENER's progress (#811): one row per beat it reaches, `beat` the index in the
-    // authored list — where a player stops, which mission_* alone cannot say.
-    opener_beat:      { props: { id: 'enum', beat: 'num' } },
 
     /* --- the walkthroughs (#674) --------------------------------------------
      * WHERE PEOPLE GET STUCK, AND HOW FAR THEY GET BEFORE THEY STOP. The
@@ -635,6 +632,7 @@
       v: 1, kind: 'session_bundle', note: (note || '').slice(0, 4000), bundle: bundle,
       build: (typeof G.RD_VERSION === 'string') ? G.RD_VERSION : null,
       channel: (typeof G.RD_CHANNEL === 'string') ? G.RD_CHANNEL : null,
+      release: (typeof G.RD_RELEASE === 'string') ? G.RD_RELEASE : null,   // the version the analytics page prints beside the report
     };
     // A 30-minute session is ~0.7 MB of JSON and ~63 KB gzipped (measured), so
     // compressing is the difference between a reasonable request and a rude one.
