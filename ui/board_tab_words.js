@@ -12,7 +12,7 @@
   'use strict';
   var RD = window.RD = window.RD || {}, OLD = '(Reactor|Primary pressure|Primary inventory|Containment|Secondary|Turbine|Emergency) tab';
   /* the first name that stands in the sentence decides; so the longer and the rarer ones first */
-  var BOX = [['under RCP', 'rcp'], ['beside AFW', 'afwv'], ['beside BLOCK', 'block'], ['beside MSIV', 'msiv'], ['beside PORV', 'porv'], ['AUX FEED', 'afw'], ['SG FEED', 'feed'], ['under HEATER', 'pzr'], ['HEATER box', 'pzr'], ['under SPRAY', 'pzr'], ['SPRAY box', 'pzr'], ['SET PZR', 'pzr'], ['DUMP SETPOINT', 'dump'], ['STEAM DUMP', 'dump'], ['ATMOS DUMP', 'adv'],
+  var BOX = [['under RCP', 'rcp'], ['beside AUX VALVE', 'afwv'], ['beside BLOCK VALVE', 'block'], ['beside MSIV', 'msiv'], ['beside PORV', 'porv'], ['AUX FEED', 'afw'], ['SG FEED', 'feed'], ['under HEATER', 'pzr'], ['HEATER box', 'pzr'], ['under SPRAY', 'pzr'], ['SPRAY box', 'pzr'], ['SET PZR', 'pzr'], ['DUMP SETPOINT', 'dump'], ['STEAM DUMP', 'dump'], ['ATMOS DUMP', 'adv'],
     ['HX SPLIT', 'rhr'], ['COOLDOWN', 'rhr'], ['under RHR', 'rhr'], ['ACCUMULATORS', 'accum'], ['accumulator reads', 'accum'], ['under ECCS', 'eccs'], ['LETDOWN', 'ltd'], ['under CHARGING', 'chg'], ['OUTSIDE WATER', 'cond'], ['under SHUTDOWN', 'shut'], ['SHUTDOWN reads', 'shut'], ['SHUTDOWN does', 'shut'], ['CONTROL and SHUTDOWN', 'shut'], ['RATE', 'turbine'],   // the panel's own names first: a text already turned stays as it is
     ['1/M', 'om'], ['TRIP BLOCKS', 'blocks'], ['does not read BLOCKED', 'blocks'], ['ROD MG', 'mg'], ['Shutdown rod', 'shut'], ['WITHDRAW under Shut', 'shut'], ['Load rate', 'turbine'], ['LATCH', 'turbine'], ['UNLOAD', 'turbine'], ['Feed by hand', 'feed'], ['Main feed', 'feed'], ['RESTORE', 'feed'],
     ['yellow tag', 'afwv'], ['Steam to air reads', ''], ['Steam to air 0', ''], ['Pressure under Steam dump', ''], ['Auxiliary feed', 'afw'], ['Block valve', 'block'], ['Relief valve', 'porv'], ['Main steam valve', 'msiv'], ['Dump setting', 'dump'], ['Steam dump', 'dump'], ['Steam to air', 'adv'], ['Opens at', 'adv'], ['oolant pump', 'rcp'], ['Coolant flow', 'rcp'], ['Margin to trip', ''],
@@ -28,12 +28,15 @@
   function alt(o) { return Object.keys(o).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[()]/g, '\\$&'); }).join('|'); }
   function cap(b, w) { return /(^|[.!?:]\s+)$/.test(b) ? up(w) : w; }
   var SAID = [
+    [/\b([Pp]ress STOP under (?:Auxiliary feed|Safety injection))\.$/, '$1, then CONFIRM? if it asks.'],   // on this panel the key asks while the pumps run (TWICE, ui/diagram/board/pwr_board_wiring.js); the other boards take one press
+    [/\bBoron target and "In the coolant" are over\b/g, 'The BORON box and Boron on the diagram are over'], [/"In the coolant" (?=(?:plus|minus) \d)/g, 'the diagram\'s number '],
+    [/\bThe line named Holds then reads Steam pressure\b/g, 'STEAM DUMP then reads HOLDS PRESSURE'], [/\bSteam dump holds Coolant temp, not ARMED\b/g, 'STEAM DUMP reads HOLDS TEMP, not ARMED'],
     [/\bTAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED\b/g, 'HOLDS TEMP, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, TOO COLD or CLOSED'], [/\bLO TAVG\b/g, 'TOO COLD'], [/\bSTM PRESS\b/g, 'HOLDS PRESSURE'], [/\b((?:in|to) )TAVG\b/g, '$1HOLDS TEMP'], [/\bTAVG means\b/g, 'HOLDS TEMP means'], [/\bTAVG (?=with it on line)/g, 'HOLDS TEMP '], [/\bAUX FEED WATER\b/g, 'AUX FEED'], [/\bMAN\b/g, 'MANUAL'],   // the dump's words and the short name on this panel
     [/\bbeside Safety injection\b/g, 'beside ECCS'], [/\bThe line beside SCRAM names the first cause\b/g, 'The alarm list names the first cause'], [/\bGREEN ON THIS CARD MEANS\b/g, 'GREEN MEANS'], [/\bThe panel below shows the flow\b/g, 'The diagram shows the flow'], [/ ROD STOP on Panel A\b/g, ' ROD STOP in the alarm list'],
     [/ under (?:Neutrons|Trips|Core)\b/g, ''], [/"In the coolant"/g, 'Boron on the diagram'],
     [/\bHolds (?:under Steam dump )?((?:then )?reads?) Steam pressure\b/g, 'STEAM DUMP $1 HOLDS PRESSURE'], [/\bHolds (?:under Steam dump )?((?:then )?reads?) Coolant temp\b/g, 'STEAM DUMP $1 HOLDS TEMP'],
-    [/\bPressure under Steam dump\b/g, 'Steam pressure'], [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'press OPEN beside AFW'], [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Press OPEN beside AFW'],
-    [/\bbeside Block valve\b/g, 'beside BLOCK'], [/\bCLOSE, Block valve\b/g, 'CLOSE beside BLOCK'], [/\bbeside Main steam valve(?: \(MSIV\))?/g, 'beside MSIV'], [/\bbeside Coolant pump\b/g, 'under RCP'], [/\bunder Accumulator\b/g, 'beside ACCUMULATORS'],
+    [/\bPressure under Steam dump\b/g, 'Steam pressure'], [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'press OPEN beside AUX VALVE'], [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Press OPEN beside AUX VALVE'],
+    [/\bbeside Block valve\b/g, 'beside BLOCK VALVE'], [/\bCLOSE, Block valve\b/g, 'CLOSE beside BLOCK VALVE'], [/\bbeside Main steam valve(?: \(MSIV\))?/g, 'beside MSIV'], [/\bbeside Coolant pump\b/g, 'under RCP'], [/\bunder Accumulator\b/g, 'beside ACCUMULATORS'],
     [new RegExp('\\b([Uu]nder) (' + alt(UNDER) + ')(?![a-z])', 'g'), function (m, u, n) { return u + ' ' + UNDER[n]; }],
     [/\bControl rods and Shutdown rods both\b/g, 'CONTROL and SHUTDOWN both'],
     [/\b(Control|Shutdown) rods ((?:then |still |now )?)(reads?|do not read)\b/g, function (m, a, t, r) { return a.toUpperCase() + ' ' + t + (r === 'do not read' ? 'does not read' : 'reads'); }],
@@ -43,7 +46,8 @@
     [/(\u0394REF(?:, | is a reading ))under (?:Control rods|CONTROL)(?![A-Za-z])/g, '$1under SCRAM'],   // its bar stands between SCRAM and CONTROL
     [/(?<!\b[Aa] )\bCooldown rate\b/g, 'COOLDOWN'], [/\bunder CONTROL until they read\b/g, 'under CONTROL until it reads'],
     [/\bBoron target\b/g, 'BORON'], [/\bPressure setting\b/g, 'SET PZR PRESSURE'], [/\bDump setting\b/g, 'DUMP SETPOINT'], [/\bLoad rate\b/g, 'RATE'], [/\bCooler flow\b/g, 'HX SPLIT'], [/\bSpray by hand\b/g, 'the SPRAY box'], [/\bPower by hand\b/g, 'the HEATER box'], [/\bFeed by hand\b/g, 'the SG FEED box'],
-    [/\bLoad (?=reads?\b|does not read)/g, 'LOAD '], [/\bAccumulator (?=(?:then )?reads?\b)/g, 'the accumulator '],
+    [/(?<!\bTurbine )(?<!\bTURBINE )\bLoad\b(?! (?:the|it|Setpoint|Rejection|Limit)\b)/g, 'LOAD'],   // everywhere: one step wrote "Type 50 in LOAD" and "Leave Load alone" of the same box (writing review, 2026-12-28)
+    [/\bAccumulator (?=(?:then )?reads?\b)/g, 'the accumulator '],
     [new RegExp('\\b(' + alt(STATES) + ') (?=(?:then |does not |still |to )?reads? (?:[A-Z]{3}))', 'g'), function (m, n) { return UNDER[n] + ' '; }], [new RegExp('\\b(' + alt(STATES) + ') (?=on the [A-Z][a-z, ]+ tab\\b)', 'g'), function (m, n) { return UNDER[n] + ' '; }]
   ];
   function boxOf(t) { var b; BOX.some(function (q) { if (t.indexOf(q[0]) < 0) return false; b = q[1]; return true; }); return b; }
@@ -62,11 +66,11 @@
     });
   }
   /* ---- place(): the names the panel prints, each with its box. What stands in brackets or quotes names nothing to press */
-  var AT = [[/\b(?:beside|under) AFW\b/g, 'afwv'], [/\b(?:beside|under) BLOCK\b/g, 'block'], [/\b(?:beside|under) MSIV\b/g, 'msiv'], [/\b(?:beside|under) PORV\b/g, 'porv'], [/\bAUX FEED(?: WATER)?\b/g, 'afw'], [/\bSG FEED(?: box)?\b|(?<!\breads )\bRESTORE\b/g, 'feed'], [/\b(?:HEATER|SPRAY)\b(?: box)?|\bSET PZR PRESSURE\b/g, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/g, 'dump'],
+  var AT = [[/(?:\b(?:beside|under) )?\bAUX VALVE\b/g, 'afwv'], [/(?:\b(?:beside|under) )?\bBLOCK VALVE\b/g, 'block'], [/\b(?:beside|under) MSIV\b/g, 'msiv'], [/\b(?:beside|under) PORV\b/g, 'porv'], [/\bAUX FEED(?: WATER)?\b/g, 'afw'], [/\bSG FEED(?: box)?\b|(?<!\breads )\bRESTORE\b/g, 'feed'], [/\b(?:HEATER|SPRAY)\b(?: box)?|\bSET PZR PRESSURE\b/g, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/g, 'dump'],
     [/\bATMOS DUMP\b(?: box)?/g, 'adv'], [/\bHX SPLIT\b|\bCOOLDOWN\b|\b(?:under|beside) RHR\b|\bALIGN\b/g, 'rhr'], [/\bACCUMULATORS\b/g, 'accum'], [/\bECCS\b/g, 'eccs'], [/\bLETDOWN\b/g, 'ltd'], [/\bunder CHARGING\b/g, 'chg'], [/\bOUTSIDE WATER\b/g, 'cond'], [/(?:\b(?:under|beside) )?\bSHUTDOWN\b/g, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/g, 'turbine'], [/\b1\/M PLOT\b(?! window)/g, 'om'],
     [/\bTRIP BLOCKS\b(?: list)?/g, 'blocks'], [/\bROD MG\b/g, 'mg'], [/\b(?:beside|under) RCP\b/g, 'rcp'], [/\bBORON\b(?: box)?/g, 'boron']];
   function every() { var A = RD.BoardCol.ARR, L = []; Object.keys(A).forEach(function (a) { Object.keys(A[a].TABS).forEach(function (k) { L.push(A[a].TABS[k]); }); }); return L.sort(function (a, b) { return b.length - a.length; }); }
-  var ALSO = [[/\bCHARGING\b/g, 'chg'], [/\bRHR\b/g, 'rhr'], [/\bPORV\b/g, 'porv'], [/\bBLOCK\b/g, 'block'], [/\bMSIV\b/g, 'msiv'], [/\bRCP\b/g, 'rcp']];   // names that prose uses without "under"; a line to do says where to press
+  var ALSO = [[/\bCHARGING\b/g, 'chg'], [/\bRHR\b/g, 'rhr'], [/\bPORV\b/g, 'porv'], [/\bMSIV\b/g, 'msiv'], [/\bRCP\b/g, 'rcp']];   // names that prose uses without "under"; a line to do says where to press
   var NAME, GROUP;
   function found(q, prose) {   // the boxes named in a sentence, in order: [box, from, to]. "HEATER and SPRAY" is one
     var m = q.replace(/\([^)]*\)|"[^"]*"/g, function (x) { return x.replace(/[^]/g, '\u0001'); }), L = []; (prose ? AT.concat(ALSO) : AT).forEach(function (a) { m = m.replace(a[0], function (x) { var i = arguments[arguments.length - 2]; L.push([a[1], i, i + x.length]); return x.replace(/[^]/g, '\u0001'); }); });
@@ -104,7 +108,7 @@
     }).join('');
   }
   /* the manual of the new board is written By activity. The table of the tabs is made anew from RD.BoardCol.IN; the part about the phone keeps the phone's tabs */
-  var SHOWN = { boron: '**BORON**', om: '**1/M PLOT**', blocks: '**TRIP BLOCKS**', mg: '**ROD MG**', shut: '**SHUTDOWN** rods', rcp: '**RCP**', turbine: '**TURBINE**', pzr: '**PRESSURIZER (PZR)** with **SPRAY** and **HEATER**', feed: '**SG FEED**', dump: '**STEAM DUMP**', afw: '**AUX FEED**', adv: '**ATMOS DUMP**', cond: '**OUTSIDE WATER**, the temperature of the water that cools the condenser', ltd: '**LETDOWN**', accum: '**ACCUMULATORS**', rhr: '**RHR**', eccs: '**ECCS**', chg: '**CHARGING**', porv: '**PORV**', block: '**BLOCK**', msiv: '**MSIV**', afwv: '**AFW**' };
+  var SHOWN = { boron: '**BORON**', om: '**1/M PLOT**', blocks: '**TRIP BLOCKS**', mg: '**ROD MG**', shut: '**SHUTDOWN** rods', rcp: '**RCP**', turbine: '**TURBINE**', pzr: '**PRESSURIZER (PZR)** with **SPRAY** and **HEATER**', feed: '**SG FEED**', dump: '**STEAM DUMP**', afw: '**AUX FEED**', adv: '**ATMOS DUMP**', cond: '**OUTSIDE WATER**, the temperature of the water that cools the condenser', ltd: '**LETDOWN**', accum: '**ACCUMULATORS**', rhr: '**RHR**', eccs: '**ECCS**', chg: '**CHARGING**', porv: '**PORV**', block: '**BLOCK VALVE**', msiv: '**MSIV**', afwv: '**AUX VALVE**' };
   function row(a, k) { var A = RD.BoardCol.ARR[a]; return '| **' + A.TABS[k] + '** | ' + Object.keys(A.LETTER).filter(function (l) { return A.LETTER[l] === k; })[0].toUpperCase() + ' | ' + A.IN[k].map(function (b) { return SHOWN[b]; }).join(', ') + ' |'; }
   function manual(md) {
     if (RD.BoardCol.by !== 'system' || !/\| \*\*At power\*\* \| P \||\bAt power tab\b|\bHeatup, cooldown\b|\bStartup tab\b|\bEmergency tab\b/.test(md)) return md; var phone = false, last = {}, S = Object.keys(RD.BoardCol.ARR.system.TABS), n = 0;
