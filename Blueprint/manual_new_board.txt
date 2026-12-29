@@ -166,7 +166,7 @@ The board reads gauges. A failed gauge shows a wrong number, and the automatic c
 >>>
 <<<
 - **Buttons.** The lit button is the setting in force.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range becomes the nearest one it takes, and the message says that too.
 - **Valves on the drawing.** A small button beside each valve says **OPEN** or **CLOSE**. It names what a press will do, not where the valve is now.
 - **Scanner.** Point at anything on the board. The line under it says what the thing is. Click the line to see more.
 ===
@@ -198,7 +198,7 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 - **Two tabs at once.** In a large window a small button with a pin stands beside the tabs. It keeps the open tab in sight beside the next one you open. The plant is drawn smaller meanwhile. **Unpin** puts it back.
 - **Colored tabs.** A tab turns yellow or red when an alarm belongs to it.
 - **Scanner.** Point at anything. The line under the diagram says what it is. Click the line to see more.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range becomes the nearest one it takes, and the message says that too.
 - **OPEN and CLOSE.** A single button beside a valve names what a press will do. The word before it is the state.
 
 >>>

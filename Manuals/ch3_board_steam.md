@@ -89,6 +89,8 @@ You do not need main feed back after a normal trip. If you want it:
 
 While the cause is still there, **RESTORE** is refused and a message names the reason.
 
+If the feed you typed is more than the steam flow, the level keeps rising after **RESTORE** and the plant shuts main feed off again. A message says so. Press **AUTO** first, then **RESTORE**.
+
 ## 3.2 Auxiliary feedwater
 <!-- was 03 §10.0 -->
 
@@ -351,7 +353,7 @@ The chart under the board draws readings over time.
 - **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
 - **Shading** beside a line marks a swing too short for the line to show, such as a relief valve that opened and shut between two points. A steady line has none.
 - **Small ticks** along the bottom are your own actions. Point at one to see what you did and when.
-- **CSV** saves the chart as a table for a spreadsheet.
+- **CSV** saves the chart as a table for a spreadsheet. Older points are kept further apart. Where a reading moved between two of them, columns named **_low** and **_high** at the end hold its lowest and highest value.
 
 ### 3.6.3 Going back in time
 
@@ -368,7 +370,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 | Setting | What it does |
 |---|---|
-| **Units** | US or SI, for the whole board and the chart |
+| **Units** | US or SI, for the whole board, the chart and the walkthrough cards |
 | **Fast-forward dropout** | Off stops trips, failures and alarms from dropping the speed to 1× |
 | **Save / Load** | As above |
 | **About** | The disclaimer, the license, the changelog and a contact address |
