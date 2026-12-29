@@ -152,7 +152,7 @@ ${o.body}
     <a href="../legal.html">Legal</a>
     <span id="ver" class="mono"></span>
   </div>
-  <p class="note">This is an educational simulation. It isn&rsquo;t engineering software, and it doesn&rsquo;t replace operator training.</p>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
 </footer>
 
 <script src="../site/version.js"></script>
