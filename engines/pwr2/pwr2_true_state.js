@@ -373,6 +373,9 @@
      * pump is powered and CVCS is not isolated, and no other field carries it: the CHARGING card
      * read 0 gpm on a plant taking 5 gpm of seal injection. Feeds instruments.seal_injection_flow. */
     put('seal_injection_flow_actual', cv.seal_kgs * FRAC_PER_KGS);
+    /* both streams where they leave the regenerative heat exchanger (pwr2_cvcs.js); the drawing's colours */
+    put('charging_temp_c', cv.charging_temp_c);
+    put('letdown_cooled_temp_c', cv.letdown_cooled_temp_c);
 
     /* --- RHR --- */
     /* THE VALVE, like the contract and the old engine (#510 M-10): §6.3 defines the field
@@ -627,6 +630,13 @@
                  ? aw.total_kgs / ctx.rated_steam_kgs : 0;
       put('fw_flow_normalized',        ctx.feedwater.feed_frac + afwN);
       put('condensate_flow_normalized', ctx.feedwater.feed_frac);
+      /* THE WATER'S OWN TEMPERATURE, for the drawing: main feed past the heaters (the one enthalpy stepSG gives it, at every
+       * load), and what enters the steam generator, where cold auxiliary feed has joined it. */
+      if (ctx.feed_h !== undefined) {
+        var mf = ctx.feedwater.feed_frac * (ctx.rated_steam_kgs || 0), af = aw.total_kgs > 0 && aw.h_kJkg !== undefined ? aw.total_kgs : 0;
+        put('feedwater_temp_c', TFH(ctx.feed_h, sg.P_sec || 5));
+        put('sg_feed_temp_c', TFH(mf + af > 0 ? (mf * ctx.feed_h + af * aw.h_kJkg) / (mf + af) : ctx.feed_h, sg.P_sec || 5));
+      }
     }
     put('condensate_pump_running',   ctx.condenser_available === true);
 

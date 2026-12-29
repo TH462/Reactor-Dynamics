@@ -210,6 +210,11 @@ and a quote.
   tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
+- **No feet or mounting blocks under the drawn machines.** *(OWNER, 2026-12-28: "some diagram pieces have feet or mounting blocks. i think we should remove these.")*
+  The classic board keeps them.
+- **The bottom right corner of the drawing stays free** for the plant conditions of 1.14. *(OWNER, 2026-12-28: "In that space in the bottom right we could put the behind the scenes info like weather, fuel age, time since shutdown, etc.")*
+- **Of the undrawn heat paths only two are drawn: the regenerative heat exchanger and one feedwater heater.** *(OWNER, 2026-12-28: "I dont think we need to show the ohter side of coolers or where the heat
+  goes. 90% of an actual plant drawing is missing from our diagram.")*
 - **A valve the player opens and shuts is drawn round; one that works by itself may be cut open.** *(OWNER, 2026-12-28: "I don't know if I
   really like the new valve designs. they are more technically accurate but do they are not as readily identifiable as a manually operated valve.
   I think it would be better to go back to the old round style valve but spruce it up a bit. It's hard trying to find that line between a

@@ -2874,7 +2874,7 @@
       sys: sys, reactor: rrx, sg: sr, turbine: tr, relief: rr, cvcs: cvr,
       rhr: rhrR, break_: br || {}, containment: ctr, condenser: cr,
       eccs: ecr, afw: awr, damage: dr, protection: ptr, pressurizer: pzr,
-      feedwater: fwr,
+      feedwater: fwr, feed_h: G.SG.h_feed,
       h2: { rcs_kmol: eng.dm.h2_rcs_kmol || 0, ctmt_kmol: eng.dm.h2_ctmt_kmol || 0 },
       boron_ppm: cvr.boron_ppm, rated_steam_kgs: eng.rated_steam,
       steam_break_kgs: eng._slbKgs || 0,   /* the venturi sees the break (steam_out_total) */

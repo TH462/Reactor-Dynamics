@@ -17,7 +17,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
 
 /* The true way of each pipe on this board (ui/board_layout.js): 1 from its first end to its second, -1 back. The surge line goes both ways: it is read against the plant's own flow in it. */
 var TO = { pvHotSg: -1, pms2ktjq4ma: -1, pms2ktktnan: -1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 1, pms3yu3x86i: 1, pms3x37ze9p: 1, pms3yu50gqp: 1,
-  pms3ytzwwqw: -1, pms3x3czo4r: 1, pms3l053p3x: 1, pms3l178g39: 1, pms3x29yoq0: 1, pms3x28fhhm: 1, pms3l18h7og: -1, pvMake: 1, pvAcid: 1, pms3x1rbkod: 1, pvSiOut: 1, pms3ytv6lm2: 1, pvRhr: 1, pvRhrBack: 1,
+  pms3ytzwwqw: -1, pms3x3czo4r: 1, pms3l053p3x: 1, pms3l178g39: 1, pvChgCold: 1, pvLetHot: 1, pvFwCold: 1, pms3x29yoq0: 1, pms3x28fhhm: 1, pms3l18h7og: -1, pvMake: 1, pvAcid: 1, pms3x1rbkod: 1, pvSiOut: 1, pms3ytv6lm2: 1, pvRhr: 1, pvRhrBack: 1,
   pmsgu7y5cn4: 1, pmsgu7yzs7q: 1, pmsgu7mar1c: 1, pmsgu156z57: 1, pmrr499yfkb: 1, pmsgu16h63l: 1, pmrr0u9nib3: 1, pms2ihy5skm: 1, pmrr0uryodr: 1, pmrr0ustj2z: 1, pms31qm4iqh: 1, pms31qjbqhy: 1, pms31ro0qi0: 1, pms3kx59u4x: 1,
   pms3l83etan: -1, pms3l89l83h: 1, pms3tcop5ni: -1, pms3tda86bw: -1, pms3tdwi5n9: 1, pmSafetyDisch: 1, pvToSafe: 1, pvToAir: 1 };
 /* branch: [the tee, its main pipe's piece on the side of its run a, on the side of b] */
@@ -84,7 +84,7 @@ function judge(o, must) {
   var u = o.ran.pms2kupl3b2; if (u && !o.broken && Math.sign(u.p - u.m) !== Math.sign(o.surge)) out.push('the surge line runs ' + (u.p > u.m ? 'up' : 'down') + ' while the surge is ' + o.surge + ' kg/s');
   must.forEach(function (id) { if (!o.ran[id]) out.push(id + ' stands'); }); return out;
 }
-var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0ustj2z', 'pms3l83etan'] /* pmrr0uryodr, condensate pump to polisher, is 1 unit long since 2026-12-28: a joint, no mark fits in it */, CHG = ['pms3l178g39', 'pms3x29yoq0', 'pms3l18h7og'];
+var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0ustj2z', 'pms3l83etan'] /* pmrr0uryodr, condensate pump to polisher, is 1 unit long since 2026-12-28: a joint, no mark fits in it */, CHG = ['pms3l178g39', 'pvChgCold', 'pms3x29yoq0', 'pvLetHot', 'pms3l18h7og'];
 /* tees: [branch pipe's tee, to which side its marks bend: 1 right or down, -1 left or up] */
 var STATES = [
   ['full power, boric acid going in', 'hot_full_power', [{ action: 'set_boron_adjust', rate: 0.05 }, 20], LOOP.concat(STEAM, SECOND, CHG, ['pvMake', 'pvAcid', 'pmsgu7yzs7q', 'pvToSafe']), { ims2k1rhzh3: -1, ims2k3q7ehq: 1, ims3x01kvp4: -1, pvAcidTee: -1 }],

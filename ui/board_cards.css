@@ -82,6 +82,8 @@
 .cc .cc-flow { display: inline-block; } .cc .cc-flow > .cc-tile { display: none !important; }   /* the board's own tile is not drawn: the copy beside it is read, and has the ring of a step for it */
 .cc .cc-flow:has(> :is(.ckl-step-glow, .ckl-watch-glow, .ckl-glow, .instr-glow)) { outline: 2px solid #4fe3ff; outline-offset: 3px; border-radius: 3px; }
 /* A small window has no room for both between the pump and the containment's wall: gpm there, and the percent in the pump's box of the panel. While a step asks for this reading, which it does in percent, the percent */
+/* the percent stands on the name's line, and a small window leaves the name to the pump it is drawn at: the box ends before the regenerative heat exchanger (2026-12-28) */
+.cc.pp:not(.cc-small):not(.pp-col) .cc-tag[data-tag="imsgteavgid"] .cc-p { position: absolute; left: 78px; top: -13px; margin: 0; min-width: 0; line-height: var(--tl, 16px); } .cc.pp:not(.cc-small):not(.pp-col) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { padding-right: 38px; } .cc.pp.cc-small:not(.pp-col) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { display: none; }
 .cc.cc-small .cc-tag[data-tag="imsgteavgid"]:not(.cc-guide) .cc-p, .cc.cc-small .cc-tag[data-tag="imsgteavgid"].cc-guide :is(.cc-n, .cc-u:not(.cc-p)) { display: none !important; }
 
 /* mirrored drawings: the machine is turned, its letters and figures are turned back where they stand */
@@ -141,7 +143,7 @@
 .cc .cc-cap:has(> .cc-going) > .cc-cells { order: 1; }   /* between the name and the output: the box keeps its place */
 .cc:not(.cc-small) .cc-pin .cc-cap:has(> .cc-going) > .cc-cells { flex: 0 0 168px; justify-content: flex-end; }   /* Safari counts the number box at its unshrunk width and left no room beside the name */
 /* the names of the strip: on two lines where the tank is narrow; the water that comes from below the diagram, in the tone of the other names */
-.cc-tank.cc-two { white-space: normal; line-height: 1.05; }
+.cc-tank.cc-two { white-space: normal; line-height: 1.05; } .cc .cc-tank.cc-mid { transform: translateY(-50%); }
 .cc-tank.cc-from { color: #8497a6; }
 /* the cooldown system's way, while it runs: out of the hot leg, into the cold leg */
 
