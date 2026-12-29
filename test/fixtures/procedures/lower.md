@@ -31,7 +31,7 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 
 **2.2 Keep the water at its temperature while the load falls.** (At power tab, top of the control panel, diagram)
 
-- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait 3 plant-minutes, then read ΔREF again.
+- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait 3 plant-minutes, then read ΔREF again. While ΔREF reads +10.0 or more, wait only one plant-minute.
 - 2.2.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
 - 2.2.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
 - 2.2.4 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes. This is the only case in this procedure where BORON goes down.

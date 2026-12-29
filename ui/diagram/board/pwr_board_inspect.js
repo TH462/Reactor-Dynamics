@@ -1528,7 +1528,7 @@
         'Work it from the ATMOS DUMP card.']] },
     bdVlvBlock: { title: 'PORV Block Valve: OPEN / CLOSE' },
     bdVlvAccum: { title: 'Accumulator Isolation Valve: OPEN / CLOSE' },
-    bdVlvAfw: { title: 'AFW Block Valve: OPEN / CLOSE' },
+    bdVlvAfw: { title: 'Auxiliary feed valve: OPEN / CLOSE' },
     bdVlvMsiv: { title: 'MSIV: OPEN / CLOSE' },
     imsguptyg16: { title: 'Atmospheric Dump Position' },
     imsgunuyvon: { title: 'Steam Dump Position' },

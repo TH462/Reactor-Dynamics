@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — second review of the panel and the procedures (2026-12-29)
+
+- **Lower power: at ΔREF +10.0 or more, one plant-minute between the taps.** With three minutes throughout, a plant that started 5 °F too cool reached +24 °F and two temperature alarms.
+- **The BORON card says what Enter would do as soon as its box has the cursor**, also when no number was typed and the boron has drifted.
+- Indications name the auxiliary feed in words; "AFW" is gone there.
+
 ### For 1.13, not 1.12 — small pipe break list (2026-12-29)
 
 - **The list of the small pipe break says when the water really boils**, 80 s; it said 45. The line stands after the pump step now. Old saves are renumbered.

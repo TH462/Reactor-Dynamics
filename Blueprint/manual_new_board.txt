@@ -300,7 +300,7 @@ Some colors depend on how hot the plant is. **OFF** under **RCP** and **STOP** u
 Seven buttons can ask for two presses. The first press only makes the button ask for a confirmation, for 3 seconds. A second press in that time does it. If you do not press again, nothing happens.
 
 - **SCRAM**, **ROD MG** and **CLOSE** beside **MSIV** always ask.
-- **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AUX VALVE** and **ISOLATE** under **RHR** ask only while the cooling they stop is running, because it can be the last cooling the reactor has. So a click aimed at a button that stands at the same place in another tab cannot stop the cooling by mistake. Starting the cooling always takes one press. On a phone these four take one press.
+- **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AUX VALVE** and **ISOLATE** under **RHR** ask only while the cooling they stop is running, because it can be the last cooling the reactor has. So a click aimed at a button that stands at the same place in another tab cannot stop the cooling by mistake. Starting the cooling always takes one press.
 >>>
 <<<
 ### 2.1.5 Warnings before a control acts

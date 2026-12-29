@@ -153,8 +153,8 @@
   /* the plant starts with RATE at 2 (owner, 2026-12-28); a saved plant may still read 5 */
   function setRate() { return ['if', atTab('turbine', 'if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.'), ['Load Rate']]; }
   /* the rods, and the boron where the rods have no room left: the same lines in all three */
-  function RANGE(end, wait) { return [
-    ['keep', 'Keep \u0394REF between \u22125.0 and +5.0. In range, leave the rods alone. After each set of taps, wait ' + (wait || 'a plant-minute') + ', then read \u0394REF again.', []],
+  function RANGE(end, wait, hot) { return [
+    ['keep', 'Keep \u0394REF between \u22125.0 and +5.0. In range, leave the rods alone. After each set of taps, wait ' + (wait || 'a plant-minute') + ', then read \u0394REF again.' + (hot || ''), []],
     ['if', 'If \u0394REF reads +5.0 or more, tap INSERT 5 times.', ['Insert']],
     ['if', 'If \u0394REF reads \u22125.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.', ['Withdraw']],
     ['if', inBoron('If \u0394REF reads \u22125.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.' + (end || '')), ['Boron Target']]
@@ -226,7 +226,7 @@
           ['do', inBoron('Raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:'), ['Boron Target'], table(0)],
           ['do', 'Type the new load in LOAD and press Enter. Do not wait for the boron.', ['Load Setpoint']],
           ['keep', 'Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. From 100 MW the reactor trips within 8 seconds. With LOAD, the load falls slowly enough for the reactor to follow.', []] ] },
-        { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat right away, and the reactor\'s power falls a little later, so the water warms first. The boron rises slowly and cools it again. Five taps move \u0394REF a few degrees, and the water takes about a minute to show it. The boron you added is still on its way meanwhile, so a second set of taps right after that goes too far. That is why you wait 3 plant-minutes here.', lines: RANGE(' This is the only case in this procedure where BORON goes down.', '3 plant-minutes').concat([
+        { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat right away, and the reactor\'s power falls a little later, so the water warms first. The boron rises slowly and cools it again. Five taps move \u0394REF a few degrees, and the water takes about a minute to show it. The boron you added is still on its way meanwhile, so a second set of taps right after that goes too far. That is why you wait 3 plant-minutes here. At +10.0 or more the falling load warms the water faster than five taps every 3 minutes can cool it, so there you tap every minute.', lines: RANGE(' This is the only case in this procedure where BORON goes down.', '3 plant-minutes', ' While \u0394REF reads +10.0 or more, wait only one plant-minute.').concat([
           ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
         { goal: 'Go on to the next stage, or stay at this load.', why: up(XE) + ' keeps building up for some hours after the load has fallen, and it cools the water. No load stays steady unless you keep correcting the boron.', lines: [
           ['if', 'If you want a lower load, repeat steps 2.1 and 2.2.', []],
