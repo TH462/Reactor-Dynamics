@@ -2345,12 +2345,11 @@
     var showTrue = indTruth(), memo = {};
     indRows.forEach(function (r) { paintIndRow(r, s, showTrue, memo); });
     monRows.forEach(function (r) { paintIndRow(r, s, showTrue, memo); });
-    sideFoldSay($('indicationsList'));
   }
   /* ---- THE CATEGORIES OF INDICATIONS AND INJECT FAILURE FOLD (owner, 2026-12-28: "add the category folding to the indications and inject
    * failures tabs as well."), with the heading of the Procedures tab (procedures.css .pr-fold): the whole heading is the button. Open at first,
-   * kept per browser (rd_side_folds); nothing folds by itself. A folded heading says what is under it, and what the player would miss: a
-   * failure that is in, a reading that disagrees with the plant. */
+   * kept per browser (rd_side_folds); nothing folds by itself. A folded heading says how much is under it, or that a
+   * failure under it is in. */
   var SIDE_FOLDS = 'rd_side_folds', sideFolds = {};
   try { sideFolds = JSON.parse(localStorage.getItem(SIDE_FOLDS)) || {}; } catch (e) { sideFolds = {}; }
   function sideFoldHtml(title) { return '<button type="button" class="pr-fold" data-side-tog><i class="pr-arrow" aria-hidden="true"></i><span class="pr-ft">' + title + '</span><em class="pr-n"></em></button>'; }
@@ -2362,14 +2361,13 @@
     sideFoldSay(box);
   }
   function sideFoldSay(box) {
-    var f = ui.indFilter || 'all', truth = indTruth(); if (!box) return;
+    var f = ui.indFilter || 'all'; if (!box) return;
     box.querySelectorAll('[data-side-fold]').forEach(function (g) {
       var say = '', odd = 0, n;
       if (g.classList.contains('shut')) {
         if (g.classList.contains('ind-grp')) {
           n = g.querySelectorAll('.num-line' + (f === 'all' || g.classList.contains('ind-monitor') ? '' : '[data-rowtype="' + f + '"]')).length;
-          odd = truth ? g.querySelectorAll('.num-line.diverged').length : 0;
-          say = odd ? '\u26a0 ' + odd + (odd === 1 ? ' disagrees' : ' disagree') : n + (n === 1 ? ' reading' : ' readings');
+          say = n + (n === 1 ? ' reading' : ' readings');   // not which gauges disagree: on a sound plant that is their lag
         } else {
           n = g.querySelectorAll('.fail-row').length; odd = g.querySelectorAll('.fail-row.active').length;
           say = odd ? odd + ' injected' : n + (n === 1 ? ' failure' : ' failures');
