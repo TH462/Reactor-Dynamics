@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-29-develop-a (lane/rel1122: the gauntlet's findings on 1.12.2)
+
+- **The missing reason was in every watchdog message, not only in those with `lead`.** `speedSnapText` added the detail after "— " and the watchdog's text ends in ": ". Both are read now, and the detail is the first sentence of `lead` where there is one.
+- **Load typed in step 1 of A Day on the Grid.** MEASURED, seed 42: 50 MW left alone, trip on steam generator level after 57 to 63 plant-minutes, with the card asking for Load rate. The message goes by Load, not by ΔREF: a watch on ΔREF stood on for 9 plant-minutes after the player had already typed 100, and a standing message keeps the clock at 1×. Typed back after 6 / 25 / 45 minutes, Continue after 21 / 50 / 112.
+- **"In range" and "Out of range" do not take turns.** Not reproduced: the log of the play-through held the raw reading. On the card, 200 ms of WITHDRAW at the limit, 2 minutes at 10×: the word changed twice, both times rightly. With the margins off, 155 changes in 5 plant-minutes. "Falling toward −5.0" and "In range" still take turns near the limit, 6 times in 20 plant-minutes.
+- **A save made at 10× for the rods lost the speed to go back to** (`cklAuto.look`): the clock stayed at 10× beside "Go back to 60×". It rides in `player_clock` now; an older save has none and behaves as before.
+- **Number boxes.** A typed number outside the range is refused everywhere but in RATE and WATER TEMP (`nearestLimit`). Still open: a number inside the range goes in on Tab as it stands, so "102" on the way to 1020 in DUMP SETPOINT is an order for 102 psi (0.70 MPa). Only the boron box waits for Enter.
+
 ## Session log — 2026-12-28-develop-u (lane/rel1122: the writing review and the first code review of 1.12.2)
 
 - **TRAP: a check compared a live reading with itself, half a second apart.** `verify_number_box_ui` was red in both engines on a loaded computer: with the heaters on AUTO their box follows the plant, 13 % at the click and 9 % after the refusal. The page was right. Reproduced with the browser slowed 6 times, green at full speed. The plant stands still for each number now, and the check also sees that nothing was sent (a refusal that says "Nothing was changed" and sends was not caught before).
