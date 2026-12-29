@@ -89,8 +89,9 @@
   }
   RD.BoardCol = {
     boron: boron,
-    words: function () {
-      var B = RD.BoardTabWords; if (said === by || !B || !RD.MANUAL_PROCEDURES) return; if (said) B.undo(); said = by; B.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) B.all(R); if (RD.FREE_PLAY_STARTS) B.all(RD.FREE_PLAY_STARTS, 'emergency');
+    /* off: this panel is gone (the window is a phone now), so the texts go back to the way they are written, which is the phone's (2026-12-29: a window made narrow kept "At power tab: press AUTO under SG FEED") */
+    words: function (off) {
+      var B = RD.BoardTabWords; if (off) { if (said) { B.undo(); said = ''; } return; } if (said === by || !B || !RD.MANUAL_PROCEDURES) return; if (said) B.undo(); said = by; B.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) B.all(R); if (RD.FREE_PLAY_STARTS) B.all(RD.FREE_PLAY_STARTS, 'emergency');
     },
     OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: ARR[by].LETTER, by: by, ARR: ARR, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
