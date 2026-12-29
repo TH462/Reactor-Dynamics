@@ -589,6 +589,13 @@
    * player can hold in their head; a step allowance is a second regime needing its own measurement.
    * Recorded as a deliberate simplification.
    *
+   * THE DEFAULT IS 2 MWe/min SINCE 2026-12-28 *(OWNER RULING, 2026-12-28: "we should change the default turbine rate to 2mw/min
+   * instead of 5")*, a house number: the envelope's 5 stays the sourced allowance, and what a player may still type without a steam
+   * dump. MEASURED, full stack, 100 to 15 MWe with 1 ppm of boron added for each MWe: at 2 the water stays within 6.2 degF of its target
+   * and no alarm comes; at 5, up to 16.8 degF, three alarms, and no time saved, because boron arrives at 2 to 3 ppm a minute.
+   * SAVES: a rate the save carries stays. A save WITHOUT one was made while an untouched box read 5, and it reads 5 again
+   * (`before`), so nobody's ramp changes under them. From this build on every save carries its rate.
+   *
    * WHAT IS NOT LIMITED, and why each one:
    *  - THE OTdT/OPdT TURBINE RUNBACK (`pwr2_engine`, sourced 200 %/min for 1.5 s every 30 s).
    *    It is an automatic protective action on its own path and far faster than an operator can
@@ -607,13 +614,12 @@
     /* MWe per SECOND, from the operator's loading rate (MWe per minute). */
     return loadRateMweMin(e) / 60;
   }
-  /* THE OPERATOR'S LOADING RATE, MWe/min — see the note above. Unset = the envelope's sourced
-   * 5 %/min of rated, read live; set only through `set_load_rate`, which rounds and clamps. */
-  var LOAD_RATE = { min: 1, max: 200 };
+  /* THE OPERATOR'S LOADING RATE, MWe/min — see the note above. Unset = `def` (the envelope's sourced
+   * 5 %/min of rated until 2026-12-28); set only through `set_load_rate`, which rounds and clamps. `before`: a save that carries none. */
+  var LOAD_RATE = { min: 1, max: 200, def: 2, before: 5 };
   function loadRateMweMin(e) {
     var r = e && e._loadRateMweMin;
-    return (typeof r === 'number' && isFinite(r) && r > 0) ? r
-         : RD.turbine.ENVELOPE.ramp_pct_per_min / 100 * RD.turbine.TURB.mwe_rated;
+    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : LOAD_RATE.def;
   }
   function clampLoadRate(v) {
     return Math.max(LOAD_RATE.min, Math.min(LOAD_RATE.max, Math.round(v)));
@@ -3126,8 +3132,8 @@
          * step seeds the dial from the restored reference, i.e. effective = dialled, which is
          * the pre-limiter state exactly. */
         _loadDialMwe: e._loadDialMwe,
-        /* the operator's LOAD RATE (#959) — an old save carries none and lands on the envelope's 5 */
-        _loadRateMweMin: e._loadRateMweMin,
+        /* the operator's LOAD RATE (#959), always written since the default changed (2026-12-28); a save without it reads LOAD_RATE.before */
+        _loadRateMweMin: loadRateMweMin(e),
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
@@ -3286,6 +3292,7 @@
     /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
      * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
      * OPEN at the full fraction; both out stays SHUT. */
+    if (st.scalars._loadRateMweMin == null) e._loadRateMweMin = LOAD_RATE.before;   /* made while an untouched box read 5 (default 2 since 2026-12-28) */
     if (st.scalars._letdownAB && typeof e._letdownOpen !== 'boolean') e._letdownOpen = !!(e._letdownAB.a || e._letdownAB.b);
     delete e._letdownAB;
     if (st.scalars._letdownAB && e.cv && e.cv.letdownOpen > 0 && e.cv.letdownOpen < 1) e.cv.letdownOpen = 1;   /* old saves only: set_letdown_flow still makes fractions */

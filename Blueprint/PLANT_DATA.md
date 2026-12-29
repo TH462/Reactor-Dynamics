@@ -199,7 +199,7 @@ Every control on the board issues one of these. Section numbers are the new manu
 | Generator **TRIP** (§3.4) | `trip_turbine` | — |
 | Generator **UNLOAD** — planned offline (§3.4) | `disconnect_grid` | — |
 | Turbine load (§3.4) | `set_load_target` | `{mwe}` |
-| Load walk rate — the **RATE** box (§3.4) | `set_load_rate` | `{mwe_per_min}` — whole MWe/min, clamped to 1 – 200 |
+| Load walk rate — the **RATE** box (§3.4) | `set_load_rate` | `{mwe_per_min}` — whole MWe/min, clamped to 1 – 200; 2 until another is typed (owner, 2026-12-28; 5 before) |
 | Circulating-water inlet temperature (§3.5) | `set_condenser_cw_temp` | the **WATER TEMP** box on the CONDENSER COOLING card, 35 – 85 °F |
 | Steam dump / bypass (§3.3.1) | `set_steam_dump` | `{mode}` or `{mode: 'manual', pct}` — **`auto`, `closed` or `manual`** from the board; `manual` (or a bare `pct`) sets the valve position, 0 – 100 % (2026-12-09), and `open` is still refused by name (there is no full-open lever). **`auto` resolves to one of two control modes on the turbine latch**: steam-pressure mode when the turbine is tripped, Tavg mode when it is on line (§3.3.1). `pressure` and `tavg` are accepted explicitly as the walkthrough/scenario API for saying which one you mean |
 | Pressure setpoint box (§2.4) | `set_pressure_setpoint` | `{mpa}` |
