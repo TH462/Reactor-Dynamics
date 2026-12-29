@@ -69,7 +69,7 @@
           // One lumped steam generator stands for Ginna's two: the row says it in the singular.
           ['35 s', 'The auxiliary feed pumps start.', 'They add no water yet: Steam gen. level dips to about 40 %, and they feed only below 38 %.',
             { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
-          // The rule (Ginna E-0 step 14): met at 0:57-0:58 (0:40-0:43 until #976); the route presses 30 s later. What the trip does here, MEASURED: level is back
+          // The rule (Ginna E-0 step 14): met at 0:52-0:58 (0:40-0:43 until #976); the route presses 30 s later. What the trip does here, MEASURED: level is back
           // over 10 % at 1 h 32 to 1 h 41 min (1 h 31 before #976; seeds 42 / 7 / 123 / 11 / 5) with the pumps off and never in 3 h with them on (the tile, 2026-12-27, seeds 42 / 7 / 123: under 2 % from 1 min to 1 h 30 min,
           // then 0-24 % to 3 h, over 5 % for 7-15 min in all; pumps on, 6 % for half a minute at 53 min and no more); the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
@@ -79,7 +79,7 @@
           ['1 min', 'Emergency tab: when safety injection is running and Primary pressure is less than 210 psi above Steam pressure, press OFF beside Coolant pump.', 'Real crews stop it because a running pump can push more water out of the break. Here the core stays covered either way.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }],
           // MEASURED 1:19-1:25, pumps stopped or not (0:43 until #976, 2026-12-28: the hot water under the vessel head now boils first and holds the pressure up, 1,130 psi at 1:05 where it was 1,025).
-          // It stood before the pump row and printed 45 s until 2026-12-29. The rule comes first now, at 0:57.
+          // It stood before the pump row and printed 45 s until 2026-12-29. The rule comes first now, at 0:52-0:58.
           ['80 s', 'The water boils.', 'Subcooling reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }]] },   // the pump row: due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
