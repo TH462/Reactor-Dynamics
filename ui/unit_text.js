@@ -10,7 +10,7 @@
   var N = '[-\u2212+]?\\d[\\d,]*(?:\\.\\d+)?', U = 'psig|psia|psi\\/s|psi|\u00b0F\\/hr|\u00b0F\\/min|\u00b0F|gpm';
   var FIG = new RegExp('(' + N + ')(?:( to | and | or |\u2013)(' + N + '))? (' + U + ')(?![A-Za-z/])', 'g');
   /* the boxes a number is typed in, by any name a text gives them (the new board's, and the older board's) -> the unit of the number */
-  var BOX = [[/SET PZR PRESSURE|Pressure setting/g, 'psi'], [/DUMP SETPOINT|Dump setting/g, 'psi'], [/ATMOS DUMP|Opens at/g, 'psi'], [/SG FEED|Feed by hand/g, 'gpm'], [/\bRATE\b|Load rate|\bLOAD\b|\bLoad\b|BORON|Boron target|HX SPLIT|Cooler flow|SPRAY|Spray by hand|HEATER|Power by hand|WATER TEMP|Cooling water/g, '']];
+  var BOX = [[/SET PZR PRESSURE|Pressure setting/g, 'psi'], [/DUMP SETPOINT|Dump setting/g, 'psi'], [/ATMOS DUMP|Opens at/g, 'psi'], [/SG FEED|Feed by hand/g, 'gpm'], [/\bRATE\b|Load rate|\bLOAD\b|\bLoad\b|BORON|Boron target|HX SPLIT|Cooler flow|SPRAY|Spray by hand|HEATER|Power by hand|OUTSIDE WATER|WATER TEMP|Cooling water/g, '']];
   function num(s) { return +s.replace(/,/g, '').replace(/^\u2212/, '-'); }
   function out(v, dp, like) { var t = Math.abs(v).toFixed(dp), zero = +t === 0; return (zero ? '' : v < 0 ? (/^-/.test(like) ? '-' : '\u2212') : /^\+/.test(like) ? '+' : '') + t; }
   function fig(s, u, diff) {

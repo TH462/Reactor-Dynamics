@@ -216,7 +216,7 @@
   /* the phone's tables as they are; the desktop's tabs hold the same machines in rows of their own, and one tab more (chosen in prepare) */
   var MINE = { phone: { P: PARTS, T: TABS } }; if (PP) { MINE.desk = { P: JSON.parse(JSON.stringify(PARTS)), T: Object.assign({}, TABS) }; PP.parts(MINE.desk.P); if (RD.BoardCol) MINE.desk = { P: RD.BoardCol.parts(), T: RD.BoardCol.TABS }; }
   var LETTERS = null, C1 = RD.BoardCol;
-  function tables() { var m = PH() ? MINE.phone : MINE.desk; PARTS = m.P; TABS = m.T; LETTERS = LETTERS || LETTER; LETTER = PH() || !C1 ? LETTERS : C1.LETTER; }
+  function tables() { if (MINE.desk && C1) MINE.desk = { P: C1.parts(), T: C1.TABS }; var m = PH() ? MINE.phone : MINE.desk; PARTS = m.P; TABS = m.T; LETTERS = LETTERS || LETTER; LETTER = PH() || !C1 ? LETTERS : C1.LETTER; }
   /* which tab, and which machine in it, an alarm belongs to: where the controls that help are (ids as in ui/phone_view.js PLACE). The pressurizer level is made with charging and
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
@@ -560,7 +560,7 @@
   function part(x, y, g, pg) {
     var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) { if (!LAY.parts[i]) return;
       var a = LAY.parts[i]; if (o || !a || (pg && a[0] !== pg)) return;
-      if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: pp() && i === 'imrpp2g2m8k' ? 'Auxiliary feed valve' : n, i: i }; }); });   // on the panel its key is with the valves
+      if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: pp() && i === 'imrpp2g2m8k' ? 'Auxiliary feed valve' : pp() && i === 'imrppb3kuav' ? 'Block valve' : n, i: i }; }); });   // on the panel each of the two has a card of its own
     var nk = LAY.neck; if (!o && nk && (!pg || pg === 'turbine') && x > nk[0] && x < nk[2] && y > nk[1] && y < nk[3]) o = { k: 'turbine', m: 'Condenser', i: 'condenser' };   // the condenser's neck, over its box
     if (!o && F && x > F[0][0] - 12 && x < F[1][0] + 12 && y > F[0][1] - 12 && y < F[2][1] + 12) o = { k: 'containment', m: 'Cooling' };
     return o;
@@ -702,7 +702,7 @@
   function tick(s) {
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
-    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || w; }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
+    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || w; }); if (!C1.OLD) { say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); C1.boron(s); } } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
@@ -721,7 +721,7 @@
       if (pp()) { var ea = k === 'emergency' && (A[k] || []).filter(function (a) { return a.o; }); if (ea && ea.length) tone = ea.some(function (a) { return a.p === 3; }) ? 'r' : 'y'; else ea = null; /* Emergency lights outside an accident too for ONLY's alarms */ if (tone && k !== page && (k !== 'emergency' || ea)) TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = !E && TN[0]; if (go && go.k === 'emergency') E = go.c; Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = (!E || C1.by === 'system') && TN[0]; if (go) E = go.k === 'emergency' ? go.c : '';   /* by system no tab holds all an accident needs: the tab of the worst trouble lights */ Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
@@ -765,5 +765,5 @@
     if (!best) return false;
     n.style.maxWidth = best.m + 'px'; n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; return true;
   }
-  RD.BoardCards = { soft: soft, wide: wide_, again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { soft: soft, wide: wide_, /* the other arrangement of the control tabs: the open tab becomes the one that arrangement had open last */ arrange: function () { if (!on || !el || !pp()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = C1.first(); before = last = null; rebuild(); }, again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

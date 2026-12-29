@@ -5,15 +5,17 @@
  * tab(s, home)    the tabs alone.   text(s, home)   the tabs, then the names. home: the tab the walkthrough is at home in; a control that stands there is said to stand there. Else the first tab that holds it. A control over the tabs needs no tab: the word goes.
  * step(st, home)  a workstep: the one tab that holds every control of its actions stands over the list (`tab`), or none when all of them are over the tabs or no tab holds them all; then each action names its own.
  * all(o, home)    every text of an authored table, in place; KEEP are ids, commands and numbers. Twice changes nothing.
+ * undo()          the authored texts again, before all() goes over them for the other arrangement of the tabs (Settings, Control tabs; RD.BoardCol.arrange).
+ * place(s, how)   a text that already has the panel's own names (`proc` lines, ui/procedures.js, the manual of the new board): its tabs are those of the arrangement in use; with how.add a control in no named tab gets its own. So nobody writes a second list.
  * list(o)         for a check (test/run_tab_names13.js): every phrase that names a tab the board does not have, a tab that does not hold the control, or a name the panel does not print. */
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, OLD = '(Reactor|Primary pressure|Primary inventory|Containment|Secondary|Turbine|Emergency) tab';
   /* the first name that stands in the sentence decides; so the longer and the rarer ones first */
-  var BOX = [['under RCP', 'rcp'], ['beside AFW', 'valves'], ['beside BLOCK', 'valves'], ['beside MSIV', 'valves'], ['AUX FEED', 'afw'], ['SG FEED', 'feed'], ['under HEATER', 'pzr'], ['HEATER box', 'pzr'], ['under SPRAY', 'pzr'], ['SPRAY box', 'pzr'], ['SET PZR', 'pzr'], ['DUMP SETPOINT', 'dump'], ['STEAM DUMP', 'dump'], ['ATMOS DUMP', 'adv'],
-    ['HX SPLIT', 'rhr'], ['COOLDOWN', 'rhr'], ['under RHR', 'rhr'], ['ACCUMULATORS', 'accum'], ['accumulator reads', 'accum'], ['under ECCS', 'eccs'], ['LETDOWN', 'ltd'], ['under CHARGING', 'chg'], ['WATER TEMP', 'cond'], ['under SHUTDOWN', 'shut'], ['SHUTDOWN reads', 'shut'], ['SHUTDOWN does', 'shut'], ['CONTROL and SHUTDOWN', 'shut'], ['RATE', 'turbine'],   // the panel's own names first: a text already turned stays as it is
+  var BOX = [['under RCP', 'rcp'], ['beside AFW', 'afwv'], ['beside BLOCK', 'block'], ['beside MSIV', 'msiv'], ['beside PORV', 'porv'], ['AUX FEED', 'afw'], ['SG FEED', 'feed'], ['under HEATER', 'pzr'], ['HEATER box', 'pzr'], ['under SPRAY', 'pzr'], ['SPRAY box', 'pzr'], ['SET PZR', 'pzr'], ['DUMP SETPOINT', 'dump'], ['STEAM DUMP', 'dump'], ['ATMOS DUMP', 'adv'],
+    ['HX SPLIT', 'rhr'], ['COOLDOWN', 'rhr'], ['under RHR', 'rhr'], ['ACCUMULATORS', 'accum'], ['accumulator reads', 'accum'], ['under ECCS', 'eccs'], ['LETDOWN', 'ltd'], ['under CHARGING', 'chg'], ['OUTSIDE WATER', 'cond'], ['under SHUTDOWN', 'shut'], ['SHUTDOWN reads', 'shut'], ['SHUTDOWN does', 'shut'], ['CONTROL and SHUTDOWN', 'shut'], ['RATE', 'turbine'],   // the panel's own names first: a text already turned stays as it is
     ['1/M', 'om'], ['TRIP BLOCKS', 'blocks'], ['does not read BLOCKED', 'blocks'], ['ROD MG', 'mg'], ['Shutdown rod', 'shut'], ['WITHDRAW under Shut', 'shut'], ['Load rate', 'turbine'], ['LATCH', 'turbine'], ['UNLOAD', 'turbine'], ['Feed by hand', 'feed'], ['Main feed', 'feed'], ['RESTORE', 'feed'],
-    ['yellow tag', 'valves'], ['Steam to air reads', ''], ['Steam to air 0', ''], ['Pressure under Steam dump', ''], ['Auxiliary feed', 'afw'], ['Block valve', 'valves'], ['Relief valve', 'valves'], ['Main steam valve', 'valves'], ['Dump setting', 'dump'], ['Steam dump', 'dump'], ['Steam to air', 'adv'], ['Opens at', 'adv'], ['oolant pump', 'rcp'], ['Coolant flow', 'rcp'], ['Margin to trip', ''],
+    ['yellow tag', 'afwv'], ['Steam to air reads', ''], ['Steam to air 0', ''], ['Pressure under Steam dump', ''], ['Auxiliary feed', 'afw'], ['Block valve', 'block'], ['Relief valve', 'porv'], ['Main steam valve', 'msiv'], ['Dump setting', 'dump'], ['Steam dump', 'dump'], ['Steam to air', 'adv'], ['Opens at', 'adv'], ['oolant pump', 'rcp'], ['Coolant flow', 'rcp'], ['Margin to trip', ''],
     ['Pressure setting', 'pzr'], ['Primary pressure', 'pzr'], ['Heaters', 'pzr'], ['Spray', 'pzr'], ['Cooler flow', 'rhr'], ['Cooldown rate', 'rhr'], ['ALIGN', 'rhr'], ['ISOLATE is', 'rhr'], ['Cooldown system', 'rhr'], ['Accumulator', 'accum'], ['Safety injection', 'eccs'], ['Letdown', 'ltd'], ['Charging', 'chg'], ['Cooling water', 'cond'],
     ['Boron target', 'boron'], ['BORON', 'boron'], ['\u0394REF', 'rod'], ['Control rods', 'rod'], ['WITHDRAW', 'rod'], ['INSERT', 'rod'], ['Startup rate', 'rod'], ['Source range', 'om'], ['TRIP is lit', 'load'], ['STOP', 'eccs']];
   var HOME = { pwr_heatup: 'cooldown', pwr_cooldown: 'cooldown', pwr_startup: 'startup', pwr_raise_power: 'power', pwr_lower_power: 'power', pwr_hold_power: 'power', pwr_grid_day: 'power', pwr_sg_level: 'power', pwr_pressure_control: 'power', pwr_shutdown: 'startup' };
@@ -21,7 +23,7 @@
   var EACH = new RegExp('(^|[^.;\\n]*?)(\\b[Oo]n the |\\b)' + OLD + '(: |, | |)([^.;\\n]*)', 'g');
   /* the names as the panel prints them */
   var UNDER = { 'Reactor coolant pump': 'RCP', 'Coolant pump': 'RCP', Heaters: 'HEATER', Spray: 'SPRAY', 'Main feed': 'SG FEED', 'Auxiliary feed': 'AUX FEED', 'Steam dump': 'STEAM DUMP', 'Steam to air': 'ATMOS DUMP', 'Safety injection': 'ECCS', Letdown: 'LETDOWN', Charging: 'CHARGING', 'Cooldown system (RHR)': 'RHR', 'Control rods': 'CONTROL', 'Shutdown rods': 'SHUTDOWN', Accumulator: 'ACCUMULATORS' },
-    BOXES = { 'Boron target': 'the BORON box', 'Feed by hand': 'the SG FEED box', 'Spray by hand': 'the SPRAY box', 'Power by hand': 'the HEATER box', 'Opens at': 'the ATMOS DUMP box', 'Pressure setting': 'SET PZR PRESSURE', 'Dump setting': 'DUMP SETPOINT', 'Load rate': 'RATE', 'Cooler flow': 'HX SPLIT', 'Cooling water': 'WATER TEMP', Load: 'LOAD' },
+    BOXES = { 'Boron target': 'the BORON box', 'Feed by hand': 'the SG FEED box', 'Spray by hand': 'the SPRAY box', 'Power by hand': 'the HEATER box', 'Opens at': 'the ATMOS DUMP box', 'Pressure setting': 'SET PZR PRESSURE', 'Dump setting': 'DUMP SETPOINT', 'Load rate': 'RATE', 'Cooler flow': 'HX SPLIT', 'Cooling water': 'OUTSIDE WATER', Load: 'LOAD' },
     STATES = { 'Steam dump': 1, 'Main feed': 1, 'Auxiliary feed': 1, Letdown: 1, Charging: 1, 'Safety injection': 1 };
   function alt(o) { return Object.keys(o).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[()]/g, '\\$&'); }).join('|'); }
   function cap(b, w) { return /(^|[.!?:]\s+)$/.test(b) ? up(w) : w; }
@@ -59,22 +61,69 @@
       return before.replace(/(,? and)?,? $/, function (q, and) { return and ? and + ' ' : ''; }) + (sep === ', ' && !/,? and,? $/.test(before) ? ' ' : /,? and,? $/.test(before) || sep === '' ? '' : sep) + after;
     });
   }
-  function text(s, home) { if (typeof s !== 'string' || !/[A-Z"]/.test(s)) return s; var t = tab(s.replace(/\bTRIP is lit on the Turbine tab\. Press LATCH\b/g, 'TRIP is lit. On the Turbine tab, press LATCH'), home), low = /^[a-z]/.test(s); SAID.forEach(function (r) { t = t.replace(r[0], r[1]); }); return low ? t : t.replace(/(^|[.!?] )(the|press)\b/g, function (m, a, b) { return a + up(b); }); }
+  /* ---- place(): the names the panel prints, each with its box. What stands in brackets or quotes names nothing to press */
+  var AT = [[/\b(?:beside|under) AFW\b/g, 'afwv'], [/\b(?:beside|under) BLOCK\b/g, 'block'], [/\b(?:beside|under) MSIV\b/g, 'msiv'], [/\b(?:beside|under) PORV\b/g, 'porv'], [/\bAUX FEED(?: WATER)?\b/g, 'afw'], [/\bSG FEED(?: box)?\b|\bRESTORE\b/g, 'feed'], [/\b(?:HEATER|SPRAY)\b(?: box)?|\bSET PZR PRESSURE\b/g, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/g, 'dump'],
+    [/\bATMOS DUMP\b(?: box)?/g, 'adv'], [/\bHX SPLIT\b|\bCOOLDOWN\b|\b(?:under|beside) RHR\b|\bALIGN\b/g, 'rhr'], [/\bACCUMULATORS\b/g, 'accum'], [/\bECCS\b/g, 'eccs'], [/\bLETDOWN\b/g, 'ltd'], [/\bunder CHARGING\b/g, 'chg'], [/\bOUTSIDE WATER\b/g, 'cond'], [/(?:\b(?:under|beside) )?\bSHUTDOWN\b/g, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/g, 'turbine'], [/\b1\/M PLOT\b(?! window)/g, 'om'],
+    [/\bTRIP BLOCKS\b(?: list)?/g, 'blocks'], [/\bROD MG\b/g, 'mg'], [/\b(?:beside|under) RCP\b/g, 'rcp'], [/\bBORON\b(?: box)?/g, 'boron']];
+  function every() { var A = RD.BoardCol.ARR, L = []; Object.keys(A).forEach(function (a) { Object.keys(A[a].TABS).forEach(function (k) { L.push(A[a].TABS[k]); }); }); return L.sort(function (a, b) { return b.length - a.length; }); }
+  var ALSO = [[/\bCHARGING\b/g, 'chg'], [/\bRHR\b/g, 'rhr'], [/\bPORV\b/g, 'porv'], [/\bBLOCK\b/g, 'block'], [/\bMSIV\b/g, 'msiv'], [/\bRCP\b/g, 'rcp']];   // names that prose uses without "under"; a line to do says where to press
+  var NAME, GROUP;
+  function found(q, prose) {   // the boxes named in a sentence, in order: [box, from, to]. "HEATER and SPRAY" is one
+    var m = q.replace(/\([^)]*\)|"[^"]*"/g, function (x) { return x.replace(/[^]/g, '\u0001'); }), L = []; (prose ? AT.concat(ALSO) : AT).forEach(function (a) { m = m.replace(a[0], function (x) { var i = arguments[arguments.length - 2]; L.push([a[1], i, i + x.length]); return x.replace(/[^]/g, '\u0001'); }); });
+    L.sort(function (a, b) { return a[1] - b[1]; }); return L.reduce(function (A, b) { var p = A[A.length - 1]; if (p && p[0] === b[0] && /^(?: and |, )(?:under )?$/.test(q.slice(p[2], b[1]))) p[2] = b[2]; else A.push(b); return A; }, []);
+  }
+  function groups(q) { var L = [], m; GROUP.lastIndex = 0; while ((m = GROUP.exec(q))) { var names = [], n; NAME.lastIndex = 0; while ((n = NAME.exec(m[0]))) names.push(n[0]); L.push({ a: m.index, b: m.index + m[0].length, names: names, t: m[0] }); } return L; }
+  function place(s, how) {
+    how = how || {}; var C = RD.BoardCol; if (typeof s !== 'string' || !/[A-Z]/.test(s)) return s; if (!NAME) { var alts = every().join('|'); NAME = new RegExp(alts, 'g'); GROUP = new RegExp('(?:\\b[Oo]n the |\\bthe )?(?:' + alts + ')(?: tab)?(?:(?:, (?:and |or )?| and | or )(?:on )?(?:the )?(?:' + alts + ')(?: tab)?)* tabs?\\b|\\bon every tab\\b', 'g'); }
+    var T = C.TABS, IN = C.IN, over = function (b) { return C.TOP.indexOf(b) >= 0; }, holds = function (name, b) { return Object.keys(T).some(function (k) { return T[k] === name && IN[k].indexOf(b) >= 0; }); }, here = how.tab ? [how.tab] : [], known = (how.known || []).slice(), first = true, last0 = how.last && how.last.b;
+    var best = function (b, near) { var L = Object.keys(T).filter(function (k) { return IN[k].indexOf(b) >= 0; }), n = near.concat(here).filter(function (x) { return holds(x, b); })[0]; return n || (L.length ? T[L.indexOf(how.home) >= 0 ? how.home : L[0]] : null); };
+    return s.split(/((?<=[a-z)%\d"A-Z][.])\s+(?=[A-Z\u0394"(])|\n)/).map(function (q) {
+      if (!/[A-Za-z]/.test(q)) return q; var G = groups(q), B = found(q, !how.add).filter(function (b) { return !over(b[0]); }), own = [];
+      G.forEach(function (g, i) {
+        var lead = /^(?:: |, )/.test(q.slice(g.b, g.b + 2)) && /(?:^|[,;:.] |\b(?:and|then) )$/.test(q.slice(0, g.a)), next = i + 1 < G.length ? G[i + 1].a : q.length, last = i ? G[i - 1].b : 0;
+        var after = B.filter(function (b) { return b[1] >= g.b && b[1] < next; }), before = B.filter(function (b) { return b[2] <= g.a && b[1] >= last; }), mine = lead && after.length ? after : before.length ? before.slice(-1) : after.length ? after : last0 ? [last0] : [], one = C.by === 'system' || !g.names.some(function (n) { return mine.some(function (b) { return holds(n, b[0]); }); });
+        g.names = g.names.filter(function (n) { return Object.keys(T).some(function (k) { return T[k] === n; }); });
+        if (mine.length && (one || !g.names.length)) { var n = best(mine[0][0], g.names); if (n) { g.names = [n]; g.to = (/^[Oo]n the |^the /.exec(g.t) || [/^on /.test(g.t) ? 'on the ' : ''])[0] + n + ' tab'; } }
+        else if (!g.names.length) { g.to = ''; if (q.slice(g.b, g.b + 2) === ': ') g.b += 2; }
+        own = own.concat(g.names);
+      });
+      var put = []; G.forEach(function (g) { if (g.to != null && g.to !== g.t) put.push([g.a, g.b, g.to]); });
+      if (how.add && !/^(?:Do not|Leave|Never)\b/.test(q)) { var at = own.length ? own : here; B.forEach(function (b) {
+        if (known.indexOf(b[0]) >= 0 || at.some(function (n) { return holds(n, b[0]); })) return; var n = best(b[0], []); if (!n) return; known.push(b[0]);
+        if (!own.length && b === B[0] && !/\b(?:CONTROL|LOAD|SCRAM|FAST|MED|SLOW)\b/.test(q.slice(0, b[1])) && /^(?:Press|Type|Check|Wait|Read|Watch|Set|Lower|Raise|Hold|Open|Close)\b/.test(q)) { put.push(first ? [0, 1, n + ' tab: ' + q.charAt(0).toLowerCase()] : [0, 1, 'On the ' + n + ' tab, ' + q.charAt(0).toLowerCase()]); own.push(n); at = own; }
+        else { put.push([b[2], b[2], ' on the ' + n + ' tab']); if (at === here) at = here.concat(n); }
+      }); }
+      if (own.length) here = own; if (B.length) last0 = how.last && (how.last.b = B[B.length - 1]) || B[B.length - 1]; B.forEach(function (b) { known.push(b[0]); }); first = false;
+      put.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (p) { q = q.slice(0, p[0]) + p[2] + q.slice(p[1]); }); return q;
+    }).join('');
+  }
+  /* the manual of the new board is written By activity. The table of the tabs is made anew from RD.BoardCol.IN; the part about the phone keeps the phone's tabs */
+  var SHOWN = { boron: '**BORON**', om: '**1/M PLOT**', blocks: '**TRIP BLOCKS**', mg: '**ROD MG**', shut: '**SHUTDOWN** rods', rcp: '**RCP**', turbine: '**TURBINE**', pzr: '**PRESSURIZER (PZR)** with **SPRAY** and **HEATER**', feed: '**SG FEED**', dump: '**STEAM DUMP**', afw: '**AUX FEED**', adv: '**ATMOS DUMP**', cond: '**OUTSIDE WATER**, the temperature of the water that cools the condenser', ltd: '**LETDOWN**', accum: '**ACCUMULATORS**', rhr: '**RHR**', eccs: '**ECCS**', chg: '**CHARGING**', porv: '**PORV**', block: '**BLOCK**', msiv: '**MSIV**', afwv: '**AFW**' };
+  function row(a, k) { var A = RD.BoardCol.ARR[a]; return '| **' + A.TABS[k] + '** | ' + Object.keys(A.LETTER).filter(function (l) { return A.LETTER[l] === k; })[0].toUpperCase() + ' | ' + A.IN[k].map(function (b) { return SHOWN[b]; }).join(', ') + ' |'; }
+  function manual(md) {
+    if (RD.BoardCol.by !== 'system' || !/\| \*\*At power\*\* \| P \||\bAt power tab\b|\bHeatup, cooldown\b|\bStartup tab\b|\bEmergency tab\b/.test(md)) return md; var phone = false, last = {}, S = Object.keys(RD.BoardCol.ARR.system.TABS), n = 0;
+    return md.split('\n').map(function (l) { if (/^#/.test(l)) phone = /^### 2\.1\.7\b/.test(l); if (phone) return l; if (/^\| \*\*[^*]+\*\* \| [A-Z] \| /.test(l) && n < S.length) return row('system', S[n++]); if (/one for each kind of work/.test(l)) return l.replace('one for each kind of work', 'one for each part of the plant');
+      var bold = [], bare = '', w = l.split('**'), to; w.forEach(function (x, i) { if (i % 2) bold.push([x, bare.split(x).length - 1]); bare += x; }); if (!/[A-Z]/.test(bare)) return l; to = place(bare, { last: last }); if (to === bare) return l;
+      /* the bold marks back: each at the same occurrence of its word */ bold.reverse().forEach(function (b) { var i = -1, k = b[1]; do i = to.indexOf(b[0], i + 1); while (i >= 0 && k--); if (i >= 0) to = to.slice(0, i) + '**' + b[0] + '**' + to.slice(i + b[0].length); }); return to; }).join('\n');
+  }
+  function text(s, home) { if (typeof s !== 'string' || !/[A-Z"]/.test(s)) return s; var t = tab(s.replace(/\bTRIP is lit on the Turbine tab\. Press LATCH\b/g, 'TRIP is lit. On the Turbine tab, press LATCH'), home), low = /^[a-z]/.test(s); SAID.forEach(function (r) { t = t.replace(r[0], r[1]); }); t = low ? t : t.replace(/(^|[.!?] )(the|press)\b/g, function (m, a, b) { return a + up(b); }); return RD.BoardCol.by === 'system' ? place(t, { home: home }) : t; }
   /* the boxes the actions of a step press, type in or read */
   function boxes(st, most) { var o = {}; (st.do || []).forEach(function (d) { if (most && (d.sd || d.block)) return; [d.t, d.line, d.t_1m, d.t_num].forEach(function (t) { if (!t) return; t.replace(/\b(?:Leave|Do not) [^.]*/g, '').split(/(?:[.;]|, then) /).forEach(function (q) { var b = boxOf(q); if (b && RD.BoardCol.TOP.indexOf(b) < 0) o[b] = 1; }); }); }); return Object.keys(o); }
   function step(st, home) {
     var C = RD.BoardCol, B = boxes(st), M = boxes(st, 1), K = Object.keys(C.IN), n = function (t, L) { return (L || B).filter(function (b) { return C.IN[t].indexOf(b) >= 0; }).length; };   // M: without the lines that lead back from a slip (a shutdown rod pressed in, a trip block lost). They are seldom shown and do not choose the tab
     var best = K.slice().sort(function (a, b) { return n(b, M) - n(a, M) || (b === home) - (a === home) || n(b) - n(a) || K.indexOf(a) - K.indexOf(b); })[0];
-    st.at = B.length ? best : home;   // the tab this step is at: its texts and the light on the tabs prefer it
+    keep(st, 'at', B.length ? best : home);   // the tab this step is at: its texts and the light on the tabs prefer it
     if (!st.tab) return st.at;
-    if (M.length && n(best, M) === M.length) { st.tab = C.TABS[best]; var W = BOX.filter(function (q) { return q[1] && C.IN[best].indexOf(q[1]) >= 0; }).map(function (q) { return q[0].replace(/[\/()]/g, '\\$&'); }); if (RD.CklShort) RD.CklShort.ON_TAB[st.tab] = new RegExp(W.concat(['BLOCK', 'Plot point', 'OPEN', 'CLOSE', 'AUTO', 'ECCS', 'RCP', 'SG FEED', 'AUX FEED', 'STEAM DUMP', 'DUMP SETPOINT', 'HX SPLIT', 'RATE\\b', 'HEATER', 'SPRAY', 'SET PZR', 'LETDOWN', 'RHR', 'SHUTDOWN']).join('|')); return best; }
-    delete st.tab; if (B.length) st.do.forEach(function (d) { ['t', 'line', 't_1m', 't_num'].forEach(function (k) { if (!d[k] || / tab\b/.test(d[k])) return; var w = where(d[k], st.at); if (w) d[k] = /^(Press|Type|Check|Wait|Read|Watch|Set|Lower|Raise|Hold|If|When)\b/.test(d[k]) ? w + ' tab: ' + d[k].charAt(0).toLowerCase() + d[k].slice(1) : w + ' tab: ' + d[k]; }); });
+    if (M.length && n(best, M) === M.length) { keep(st, 'tab', C.TABS[best]); var W = BOX.filter(function (q) { return q[1] && C.IN[best].indexOf(q[1]) >= 0; }).map(function (q) { return q[0].replace(/[\/()]/g, '\\$&'); }); if (RD.CklShort) RD.CklShort.ON_TAB[st.tab] = new RegExp(W.concat(['BLOCK', 'Plot point', 'OPEN', 'CLOSE', 'AUTO', 'ECCS', 'RCP', 'SG FEED', 'AUX FEED', 'STEAM DUMP', 'DUMP SETPOINT', 'HX SPLIT', 'RATE\\b', 'HEATER', 'SPRAY', 'SET PZR', 'LETDOWN', 'RHR', 'SHUTDOWN']).join('|')); return best; }
+    keep(st, 'tab'); if (B.length) st.do.forEach(function (d) { ['t', 'line', 't_1m', 't_num'].forEach(function (k) { if (!d[k] || / tab\b/.test(d[k])) return; var w = where(d[k], st.at); if (w) keep(d, k, /^(Press|Type|Check|Wait|Read|Watch|Set|Lower|Raise|Hold|If|When)\b/.test(d[k]) ? w + ' tab: ' + d[k].charAt(0).toLowerCase() + d[k].slice(1) : w + ' tab: ' + d[k]); }); });
     return st.at;
   }
-  var DONE = typeof WeakSet === 'function' ? new WeakSet() : null;
-  function all(o, home) { if (DONE) { if (DONE.has(o)) return o; DONE.add(o); } var h = o.id && HOME[o.id] || HOME[o.leg] || home; if (o.steps && o.steps.forEach && o.steps[0] && typeof o.steps[0] === 'object') o.steps.forEach(function (st) { step(st, h); }); if (o.at && RD.BoardCol.IN[o.at]) h = o.at;
-    Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { if (KEEP[k] || k === 'tab' || k === 'at' || k === 'next' && !/ /.test(v)) return; var t = text(v, h); if (t !== v) o[k] = t; } else if (v && typeof v === 'object' && !KEEP[k]) all(v, h); }); return o; }
-  RD.BoardTabWords = { text: text, tab: tab, all: all, step: step, boxOf: boxOf, BOX: BOX, UNDER: UNDER, BOXES: BOXES, list: list };
+  var DONE = new WeakSet(), LOG = [];
+  function keep(o, k, v) { LOG.push([o, k, o.hasOwnProperty(k), o[k]]); if (v === undefined) delete o[k]; else o[k] = v; }
+  function undo() { LOG.reverse().forEach(function (q) { if (q[2]) q[0][q[1]] = q[3]; else delete q[0][q[1]]; }); LOG = []; DONE = new WeakSet(); }
+  function all(o, home) { if (DONE.has(o)) return o; DONE.add(o); var h = o.id && HOME[o.id] || HOME[o.leg] || home; if (o.steps && o.steps.forEach && o.steps[0] && typeof o.steps[0] === 'object') o.steps.forEach(function (st) { step(st, h); }); if (o.at && RD.BoardCol.IN[o.at]) h = o.at;
+    Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { if (KEEP[k] || k === 'tab' || k === 'at' || k === 'next' && !/ /.test(v)) return; var t = text(v, h); if (t !== v) keep(o, k, t); } else if (v && typeof v === 'object' && !KEEP[k]) all(v, h); }); return o; }
+  RD.BoardTabWords = { text: text, tab: tab, place: place, manual: manual, row: row, found: function (t) { return found(t).map(function (b) { return b[0]; }); }, undo: undo, all: all, step: step, boxOf: boxOf, BOX: BOX, UNDER: UNDER, BOXES: BOXES, list: list };
   /* what is wrong in the finished texts of a table */
   function list(o) {
     var L = [], T = RD.BoardCol.TABS, IN = RD.BoardCol.IN, ID = {}; Object.keys(T).forEach(function (k) { ID[T[k]] = k; }); var TAB = '(' + Object.keys(ID).join('|') + ')', bad = new RegExp('\\b(?:under|beside|in|type [^ ]+ in) (' + alt(UNDER) + '|' + alt(BOXES) + ')(?=[,.;]| and press| reads|$)', 'g');

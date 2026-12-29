@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-x (lane/panel13: the control panel in cards, by activity or by system, for 1.13)
+
+- Owner's points 152 to 155. What changed is in `CHANGELOG.md`; the orders and why are in the comment above `ARR` in `ui/board_col.js`.
+- **Moving BORON under the tabs broke SAME SPOT** (`verify_card_board_ui.js`): auxiliary feed STOP came to lie under coolant pump OFF, charging AUTO and its own AUTO of other tabs, at every size. A frequency order chosen by hand failed; the orders now were searched
+  over all row orders at both row gaps, nearest to the order of use first. LETDOWN left of AUX FEED is what makes the emergency order fit (ECCS, auxiliary feed, the valves).
+- **The panel's smallest zoom is written twice**: `LEAST` in `ui/board_col.js` and `CTL_MIN` in `ui/diagram/board/pwr_board.js` clamp the same width. Lowering one alone changes nothing. It is 0.841 at 1366x768 (0.846 before), for the cards' gaps.
+- **A tab name with a comma cannot be a system tab**: `ui/procedures.js` splits sentences at commas. Tab names also need four different first letters for the keys.
+
 ## Session log — 2026-12-28-develop-w (lane/heaters13: pressurizer heaters stuck on, #576, for 1.13)
 
 - **The event is sourced, the contact is not.** Ginna TS Bases B 3.4.12 (ML20339A221), first heat input transient: "Inadvertent actuation of pressurizer heaters". No document in the corpus describes the heater contactor. TMI-2 procedure 2202-1.5 (B&W, ML12167A079) has the answer to "energized heaters and rising pressure": spray opens, heaters off by hand, then "Open heater breakers in question at the pressurizer heater control centers".

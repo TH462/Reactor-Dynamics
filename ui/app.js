@@ -6984,7 +6984,7 @@
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
       /* the two fold-state components left the key with the fold itself (#737) */
-      ui.units,
+      ui.units, (RD.BoardCol || {}).by,
       /* the leg-caution block's open/shut state (#653 defect 1) — outside the key it would
        * never repaint, which is #392's lesson about the precondition banner */
       cklState.cautionsOpen == null ? 'd' : (cklState.cautionsOpen ? 1 : 0),
@@ -13433,6 +13433,7 @@
     // the plant display itself (#pdOverlaySeg). Register + physOverlay keep
     // their defaults; stack still accepts set_register for tests.
     $('unitsSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-units]'); if (!b) return; applyUnitsMode(b.getAttribute('data-units')); });
+    $('ctlBySeg').addEventListener('click', function (e) { var b = e.target.closest('[data-ctlby]'); if (b) applyControlTabs(b.getAttribute('data-ctlby')); });
     var aseg = $('attnSeg');
     if (aseg) aseg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attn]'); if (!b) return;
@@ -13805,7 +13806,7 @@
     $('haltDismiss').addEventListener('click', function () { closeModal('haltOverlay'); });
     $('haltInspect').addEventListener('click', function () { closeModal('haltOverlay'); });
     // Settings — a pausing modal off the header (#439, spec §1).
-    $('settingsBtn').addEventListener('click', function () { openModal('settingsOverlay'); });
+    $('settingsBtn').addEventListener('click', function () { var C = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol; $('ctlByRow').hidden = !C || C.OLD; if (C) syncSeg('[data-ctlby]', C.by, 'ctlby'); openModal('settingsOverlay'); });
     $('settingsClose').addEventListener('click', function () { closeModal('settingsOverlay'); });
     $('settingsOverlay').addEventListener('click', function (e) {
       if (e.target === $('settingsOverlay')) closeModal('settingsOverlay');
@@ -14642,15 +14643,15 @@
       place: 'left',
       title: 'The control panel',
       body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
-        'SCRAM, the control rods, the turbine load and boron are always at the top. Point at a control and the part it works glows on the diagram.</p>'
+        'SCRAM, the control rods and the turbine load are always at the top. Point at a control and the part it works glows on the diagram.</p>'
     },
     {
       cards: true,
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls for one kind of work: <b>Startup</b>, <b>At power</b>, <b>Heatup, cooldown</b> and <b>Emergency</b>. The keys <b>S P H E</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
-        'When a control needs you, the tab to open first turns yellow or red.</p>'
+      get body() { var C = RD.BoardCol, T = C ? Object.keys(C.TABS).map(function (k) { return '<b>' + C.TABS[k] + '</b>'; }) : []; return '<p>Each tab opens the controls ' + (C && C.by === 'system' ? 'of one part of the plant: ' : 'for one kind of work: ') + T.slice(0, 3).join(', ') + ' and ' + T[3] + '. The keys <b>' + (C ? Object.keys(C.LETTER).join(' ').toUpperCase() : '') + '</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
+        'When a control needs you, the tab to open first turns yellow or red.</p>'; }
     },
     {
       sel: '.alarm-panel',
@@ -14889,6 +14890,11 @@
     window.addEventListener('resize', function () {
       if (tourOn) renderTour();
     });
+  }
+  /* CONTROL TABS (owner, 2026-12-28): the panel's tabs by plant activity or by system, at once, with every text that names a tab (RD.BoardCol.arrange) */
+  function applyControlTabs(by) {
+    if (!RD.BoardCol) return; RD.BoardCol.arrange(by); syncSeg('[data-ctlby]', RD.BoardCol.by, 'ctlby'); startUi.html = null;
+    if (latest) render(latest); if ($('manualOverlay') && !$('manualOverlay').hidden) renderManual();
   }
   function applyUnitsMode(units) {
     ui.units = units;
@@ -15129,8 +15135,8 @@
     else if (ui.manualSection === 'accidents') h = mAccidents();
     else {
       var doc = mm.docs.filter(function (d) { return d.id === ui.manualSection; })[0];
-      var ckey = ui.engineKey + '|' + doc.id;
-      if (!mdocCache[ckey]) mdocCache[ckey] = '<div class="mdoc">' + RD.mdToHtml(doc.md) + '</div>';
+      var tabsBy = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol, ckey = ui.engineKey + '|' + doc.id + (tabsBy ? '|' + tabsBy.by : '');
+      if (!mdocCache[ckey]) mdocCache[ckey] = '<div class="mdoc">' + RD.mdToHtml(tabsBy ? RD.BoardTabWords.manual(doc.md) : doc.md) + '</div>';
       h = mdocCache[ckey];
     }
     $('manualContent').innerHTML = h;
