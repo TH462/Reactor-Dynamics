@@ -17,27 +17,31 @@
     return S.map(function (s) { var m, L = []; re.lastIndex = 0; while ((m = re.exec(s))) L.push(m[1]); if (L.length) at = L; return { t: s, own: L, at: at }; });
   }
   function check(D) {
-    var P = D.Procedures, C = D.BoardCol, bad = [], held = function (b, name) { return name === 'Indications' ? false : C.IN[Object.keys(C.TABS).filter(function (k) { return C.TABS[k] === name; })[0]].indexOf(b) >= 0; };
-    function one(where, t, tab, before) {   // tab: what stands over the line; before: the boxes the line before it was at
+    var end = null, P = D.Procedures, C = D.BoardCol, bad = [], held = function (b, name) { return name === 'Indications' ? false : C.IN[Object.keys(C.TABS).filter(function (k) { return C.TABS[k] === name; })[0]].indexOf(b) >= 0; };
+    function one(where, t, tab, before, prev) {   // prev: the tab the line right above ended in; a line that follows it there does not name it again
+        // tab: what stands over the line; before: the boxes the line before it was at
       var used = [];
       parts(t, C).forEach(function (p) {
-        var B = boxes(p.t).filter(function (b) { return C.TOP.indexOf(b) < 0; }), L = p.at || (tab ? [tab] : []); used = used.concat(B);
+        var B = boxes(p.t).filter(function (b) { return C.TOP.indexOf(b) < 0; }), L = p.at || prev || (tab ? [tab] : []); used = used.concat(B);
         if (!/^\s*(?:Do not|Leave|Never)\b/.test(p.t)) B.forEach(function (b) { if (!L.some(function (n) { return held(b, n); }) && before.indexOf(b) < 0 && used.indexOf(b) === used.lastIndexOf(b)) bad.push(where + ' ' + b + (L.length ? ' is not on ' + L.join(', ') : ' stands in a tab that is not named') + ': ' + p.t); });
         p.own.forEach(function (n) { if (n !== 'Indications' && !B.some(function (b) { return held(b, n); })) bad.push(where + ' names ' + n + ' for nothing that stands there: ' + p.t); });
         if (HIDDEN.test(plain(p.t)) && L.indexOf('Indications') < 0 && !/\bis not shown\b|\bis shown only\b/.test(t)) bad.push(where + ' a reading that is mostly hidden: ' + p.t);
       });
-      return used;
+      var Q = parts(t, C); Q = Q.map(function (q) { return q.at; }).filter(function (n) { return n && n.join() !== 'Indications'; /* a list in the side panel: the tab beside it stays open */ }); end = Q.pop() || (used.filter(function (b) { return C.TOP.indexOf(b) < 0; }).length ? prev : null); return used;
     }
     P.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) {
-      var o = P.build(e.id); o.start.rows.forEach(function (r) { one(e.id + ' ' + r.no, r.text, '', []); });
-      Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { if (u.say) one(e.id + ' advice ' + k, P.advice(e.id, u.say), '', []); }); });
-      o.steps.forEach(function (s) { var was = []; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, s.tab, was).concat(was); }); });
+      var o = P.build(e.id); o.start.rows.forEach(function (r) { one(e.id + ' ' + r.no, r.text, '', [], null); });
+      Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { if (u.say) one(e.id + ' advice ' + k, P.advice(e.id, u.say), '', [], null); }); });
+      o.steps.forEach(function (s) { var was = []; end = null; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, s.tab, was, end).concat(was); }); });
       o.steps.concat(o.wrong).forEach(function (s) { if (HIDDEN.test(plain(s.goal))) bad.push(e.id + ' ' + s.no + ' a reading that is mostly hidden: ' + s.goal); });
-      o.wrong.forEach(function (s) { var was = []; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, '', was).concat(was); }); });
+      o.wrong.forEach(function (s) { var was = []; end = null; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, '', was, end).concat(was); }); });
     });
     return bad.concat(heads(D));
   }
   /* top of the panel and diagram: in the line itself or over its step */
+  /* a step says which tabs its lines name; and two lines in a row do not both begin with the same one */
+  function over(D) { var C = D.BoardCol, N = Object.keys(C.TABS).map(function (k) { return C.TABS[k]; }), bad = []; D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.steps.concat(o.wrong).forEach(function (s) { s.lines.forEach(function (l, i) { N.forEach(function (n) { if (l.t.indexOf(n + ' tab') >= 0 && s.place.indexOf(n + ' tab') < 0) bad.push(e.id + ' ' + l.no + ' names the ' + n + ' tab, and over the step stands "' + s.place + '"'); }); });
+    s.lines.forEach(function (l, i) { var a = i && /^([A-Z][a-z, ]+ tab): /.exec(s.lines[i - 1].t), b = /^([A-Z][a-z, ]+ tab): /.exec(l.t); if (a && b && a[1] === b[1]) bad.push(e.id + ' ' + l.no + ' names the ' + a[1] + ' again, right after the line above it'); }); }); }); return bad; }
   function heads(D) {
     var bad = []; D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.steps.concat(o.wrong).forEach(function (s) { s.lines.forEach(function (l) {
       var t = plain(l.t), all = (s.place + ' ' + l.t).toLowerCase(), where = e.id + ' ' + l.no; if (ABOVE.test(t) && all.indexOf('top of the control panel') < 0) bad.push(where + ' stands at the top of the panel, and neither the line nor its step says so: ' + l.t);
@@ -50,5 +54,5 @@
     D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.start.rows.forEach(function (r) { see(e.id + ' ' + r.no, r.text); }); Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { see(e.id + ' advice ' + k, P.advice(e.id, u.say || '')); }); }); o.steps.concat(o.wrong).forEach(function (s) { [s.goal, s.why].concat(s.lines.map(function (l) { return l.t; })).forEach(function (t) { see(e.id + ' ' + s.no, t || ''); }); }); });
     return bad;
   }
-  module.exports = { BOX: BOX, DIAGRAM: DIAGRAM, HIDDEN: HIDDEN, boxes: boxes, check: check, flips: flips };
+  module.exports = { BOX: BOX, DIAGRAM: DIAGRAM, HIDDEN: HIDDEN, boxes: boxes, check: check, over: over, flips: flips };
 }());

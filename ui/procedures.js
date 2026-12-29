@@ -169,13 +169,15 @@
   var W_TRIP = ['If the reactor trips', '', '', [['do', 'Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.', []]]];
   /* THE BORON THE WRONG WAY ROUND (the owner did it, 2026-12-28: 100 to 80 MW with 20 ppm less, rods in to 532). Ridden both ways: the box is off by twice the change, and typing that brings the plant back */
   function wrongWay(up) { return up ?
-    ['If \u0394REF falls to \u22125.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out)', 'In steps 2.1 and 2.2', 'Look at the BORON number. If you typed a higher number in line 2.1.4, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.', [
-      ['do', inBoron('Type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.'), ['Boron Target']],
+    ['If \u0394REF falls to \u22125.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out)', 'In steps 2.1 and 2.2', 'Look at the BORON number you typed in line 2.1.4. A higher one than before went the wrong way: more boron cools the water, and the rods must come out to make up for it.', [
+      ['if', 'If you typed a lower number, the boron is right: leave it, and keep \u0394REF in range with the rods as in step 2.2. The next lines are not for you.', []],
+      ['if', inBoron('If you typed a higher number, type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.'), ['Boron Target']],
       ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2.', []],
       ['if', 'If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.', ['Trip Blocks']],
       ['do', 'Wait for BORON to read HOLD, then go back to line 2.1.5.', []]]] :
-    ['If CONTROL falls by 40 or more in one stage (the rods go far in)', 'In step 2.2', 'Look at the BORON number. If you typed a lower number in line 2.1.4, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.', [
-      ['do', inBoron('Type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.'), ['Boron Target']],
+    ['If CONTROL falls by 40 or more in one stage (the rods go far in)', 'In step 2.2', 'Look at the BORON number you typed in line 2.1.4. A lower one than before went the wrong way: less boron warms the water, and the rods must go in to make up for it.', [
+      ['if', 'If you typed a higher number, the boron is right: leave it, and keep \u0394REF in range with the rods as in step 2.2. The next lines are not for you.', []],
+      ['if', inBoron('If you typed a lower number, type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.'), ['Boron Target']],
       ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2. \u0394REF can fall to about \u221214.0 before it comes back.', []],
       ['do', 'Wait for BORON to read HOLD, with \u0394REF in range.', []]]]; }
   var OWN = {
@@ -217,9 +219,10 @@
       steps: [
         { goal: 'BORON goes up, LOAD goes down.', why: 'Neutrons are the particles that keep the reaction going. Boron in the water absorbs them, so more boron slows the reactor down. At a lower load the reactor makes less power, so its fuel is cooler. Cooler fuel takes up fewer neutrons without making power from them, so more are left and the power would rise again. More boron makes up for that: on this plant about 1 ppm for each MW. ' + up(XE) + ' grows for hours after the load falls and adds to the boron. Below 15 MW the reactor comes too close to 8 % power, where two trip blocks release.', lines: [
           ['do', 'Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.', ['Load Setpoint']], setRate(),
-          ['if', 'If \u0394REF reads \u22125.0 or less, the water is cool already: skip line 2.1.4 and do not change BORON.', []],
+          ['if', 'If \u0394REF reads \u22125.0 or less, the water is cool already, and more boron would cool it further: skip line 2.1.4.', []],
           ['do', inBoron('Raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:'), ['Boron Target'], table(0)],
-          ['do', 'Type the new load in LOAD and press Enter. Do not wait for the boron.', ['Load Setpoint']] ] },
+          ['do', 'Type the new load in LOAD and press Enter. Do not wait for the boron.', ['Load Setpoint']],
+          ['keep', 'Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. At 100 MW the reactor tripped 7 seconds later. With LOAD, the load falls slowly enough for the reactor to follow.', []] ] },
         { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat right away, and the reactor\'s power falls a little later, so the water warms first. The boron rises slowly and cools it again. Five taps move \u0394REF a few degrees, and the water takes about a minute to show it.', lines: RANGE(' This is the only case in this procedure where BORON goes down.').concat([
           ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
         { goal: 'Go on to the next stage, or stay at this load.', why: up(XE) + ' keeps growing for some hours after the load has fallen, and it cools the water. No load stays steady unless you keep correcting the boron.', lines: [
@@ -331,12 +334,16 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   var HOME = { heatup: 'cooldown', cooldown: 'cooldown', startup: 'startup', shutdown: 'startup' };
   function placed(t, tab, known, id) { var B = RD.BoardTabWords; return B && RD.BoardCol ? B.place(t, { add: !!known, tab: tab, known: known, home: HOME[id] || 'power' }) : t; }
   function advice(id, t) { return placed(t, '', [], id); }
+  /* A TAB IS NAMED ONCE for lines that follow each other in one step (critic, 2026-12-28): the next line begins without "At power tab: " where the line above it is there already. A title and the first line of a step always say it, because a link leads to them */
+  function hop(t) { var m = /^([A-Z][a-z, ]+) tab: /.exec(t); return m ? m[1] : ''; }
   function show(o) {
     o.start.rows.forEach(function (r) { r.text = placed(r.text, '', [], o.id); });
-    o.steps.concat(o.wrong).forEach(function (s) { var was = []; s.goal = placed(s.goal, s.tab, null, o.id); s.lines.forEach(function (l) { l.t = placed(l.t, s.tab, was, o.id); if (RD.BoardTabWords && RD.BoardCol) was = was.concat(RD.BoardTabWords.found(l.t)); }); });
+    o.steps.concat(o.wrong).forEach(function (s) { var was = []; s.goal = placed(s.goal, s.tab, null, o.id); s.lines.forEach(function (l, i) { l.t = placed(l.t, s.tab, was, o.id); l.hop = hop(l.t); if (l.hop && i && s.lines[i - 1].hop === l.hop) l.t = up(l.t.slice(l.hop.length + 6)); if (RD.BoardTabWords && RD.BoardCol) was = was.concat(RD.BoardTabWords.found(l.t)); }); });
     o.steps.concat(o.wrong).forEach(function (s) {
       var n = /^2\./.test(s.no), T = s.lines.map(function (l) { return l.t; }).concat(n ? [] : s.goal).join(' | ').replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''), W = !s.warp ? [] : s.lines.filter(function (l) { return l.kind === 'do' && /(?:^|: |, )wait\b|\bleave [^.]* until\b/i.test(l.t); }), two = /^(\S+) until .*, then (\S+)$/.exec(s.warp || '');
-      s.place = [s.tab && s.tab + ' tab', (TOPS.test(T) || !tabOf('boron') && /\bBORON\b/.test(T)) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
+      /* its own tab, and those its lines and its title name (critic, 2026-12-28: "Top of the control panel" stood over the line that types in the BORON box) */
+      var N = !RD.BoardCol ? [] : Object.keys(RD.BoardCol.TABS).map(function (k) { return RD.BoardCol.TABS[k]; }), tabs = [s.tab].concat.apply([s.tab], s.lines.map(function (l) { return l.t; }).concat(s.goal).map(function (t) { return N.filter(function (x) { return t.indexOf(x + ' tab') >= 0; }); })).filter(function (x, i, L) { return x && L.indexOf(x) === i; });
+      s.place = [tabs.map(function (x) { return x + ' tab'; }).join(' and '), (TOPS.test(T) || !tabOf('boron') && /\bBORON\b/.test(T)) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
     });
     return o;
   }

@@ -18,7 +18,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 **2 Steps**
 
-**2.1 Confirm the plant is in Mode 3, Hot Standby.** (Diagram)
+**2.1 Confirm the plant is in Mode 3, Hot Standby.** (Heatup, cooldown tab and Startup tab and Emergency tab, diagram)
 
 - 2.1.1 Check Coolant temp reads 544 to 549 °F.
 - 2.1.2 Check Primary pressure reads 2200 to 2270 psi.
@@ -118,7 +118,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 2.14.2 Wait one plant-minute while Startup rate rises and falls back.
 - 2.14.3 Repeat lines 2.14.1 and 2.14.2 until Reactor power reads above 5 % (about 4 times).
 
-**2.15 Start the turbine and let reactor power rise to match it.** (Top of the control panel, diagram)
+**2.15 Start the turbine and let reactor power rise to match it.** (Startup tab, top of the control panel, diagram)
 
 - 2.15.1 Startup tab: press LATCH.
 - 2.15.2 Type 10 in LOAD and press Enter.
@@ -143,33 +143,33 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If SHUTDOWN is counting down, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once.
 
 - 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If SR HIGH FLUX does not read BLOCKED.** (In steps 2.10 to 2.15)
+**3.2 If SR HIGH FLUX does not read BLOCKED.** (In steps 2.10 to 2.15. Startup tab)
 
 Without the block, this trip shuts the reactor down as power rises.
 
 - 3.2.1 Startup tab: press TRIP BLOCKS, then BLOCK on that row once.
 
-**3.3 If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED.** (In step 2.17)
+**3.3 If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED.** (In step 2.17. Startup tab)
 
 Without the block, this trip shuts the reactor down as power rises.
 
 - 3.3.1 Startup tab: press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row, if it does not read BLOCKED.
 - 3.3.2 Do the same on the PR HIGH (LOW SETPT) row, if it does not read BLOCKED.
 
-**3.4 If SG FEED reads ISOLATED.** (In steps 2.13 to 2.17)
+**3.4 If SG FEED reads ISOLATED.** (In steps 2.13 to 2.17. Startup tab)
 
 Steam gen. level went too high, so the plant shut main feed off. A number typed in the SG FEED box does nothing now, and the level will fall.
 
 - 3.4.1 Startup tab: press RESTORE under SG FEED, then AUTO.
 - 3.4.2 If SG FEED still reads ISOLATED a plant-minute later, repeat.
 
-**3.5 If the turbine has tripped.** (In steps 2.15 to 2.17. Top of the control panel, diagram)
+**3.5 If the turbine has tripped.** (In steps 2.15 to 2.17. Startup tab, top of the control panel, diagram)
 
 It takes no steam, so Output stays at 0.
 
@@ -184,20 +184,20 @@ The turbine takes little or no steam yet. The feed may not keep up, and the reac
 - 3.6.1 Tap INSERT 10 times in one go, then wait a plant-minute.
 - 3.6.2 Repeat until Reactor power reads under 7 %.
 
-**3.7 If Reactor power is above 5 % before AUTO is lit under SG FEED.** (In steps 2.12 and 2.13. Top of the control panel, diagram)
+**3.7 If Reactor power is above 5 % before AUTO is lit under SG FEED.** (In steps 2.12 and 2.13. Startup tab, top of the control panel, diagram)
 
 More power boils more water, so the steam generator cannot fill.
 
 - 3.7.1 Type 100 in the SG FEED box on the Startup tab and press Enter.
 - 3.7.2 Tap INSERT 5 times in one go, wait a plant-minute, and repeat until Reactor power reads under 5 %.
 
-**3.8 If AUTO is not lit under SG FEED.** (In steps 2.14 to 2.17)
+**3.8 If AUTO is not lit under SG FEED.** (In steps 2.14 to 2.17. Startup tab)
 
 AUTO holds Steam gen. level near 65 % while the power changes. A number typed in the SG FEED box switches AUTO off.
 
 - 3.8.1 Startup tab: press AUTO under SG FEED.
 
-**3.9 If Steam gen. level is falling.** (In steps 2.12 and 2.13. Top of the control panel, diagram)
+**3.9 If Steam gen. level is falling.** (In steps 2.12 and 2.13. Startup tab, top of the control panel, diagram)
 
 Auxiliary feed cannot replace the steam the reactor now makes. At 17 % the reactor trips.
 
@@ -205,7 +205,7 @@ Auxiliary feed cannot replace the steam the reactor now makes. At 17 % the react
 - 3.9.2 Tap INSERT 5 times in one go, wait a plant-minute, and repeat until Reactor power reads under 5 %.
 - 3.9.3 Wait for Steam gen. level to pass 34 %.
 
-**3.10 If LETDOWN reads ISOLATED.** (In steps 2.12 to 2.17)
+**3.10 If LETDOWN reads ISOLATED.** (In steps 2.12 to 2.17. Startup tab)
 
 Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 
