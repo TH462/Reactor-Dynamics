@@ -254,6 +254,9 @@
       q.bore = h('rect', q.art.box); q.flow = RD.BoardH.nozzle(h, StdPipe, K, q.bore, q.d, true); NOZ[q.id] = q;
     });
     var hotNz = NOZ['hot-in'].flow, coldNz = NOZ['cold-out'].flow;
+    // the leg pipes' bubbles go on through the mouths of the bowl and lose themselves among its own (RD.BoardH.carry; new board)
+    var bowlGo = [['hot-in', hotNz], ['cold-out', coldNz]].map(function (q) { var G = RD.BoardH.carry(h, StdPipe, { nz: q[1], clip: 'url(#' + env.uid('sggo') + ')', role: 'sg-mouth-bubbles' }); G.set({ on: true, share: function (z) { return 1 - StdPipe.smooth(6, 34, z); } }); return G; });
+    function placeGo(s) { bowlGo[0].place(s, [{ p: [HOT, [HOT[0] + 40, 499], [162, 494], [174, 482], [180, 462]], mouth: 142.7 - HOT[0] }]); bowlGo[1].place(s, [{ p: [COLD, [COLD[0], 516], [249, 498], [244, 480], [240, 458]], mouth: COLD[1] - 523.9, level: false }]); }
 
     /* THE COOLANT'S WAY THROUGH (owner, 2026-12-23: "the bottom water area of the SG (with flow) need work"; "The flow in the reactor looks
      * good ... Can we implement that look for the rest of the plant?"): four streams, one a tube, in at the hot flange, spreading in the
@@ -320,6 +323,7 @@
     }
     function paintStreams() { streams.style.display = dryWet[0] + dryWet[1] > 0 ? '' : 'none'; if (!legs['hot-in']) tie(); }
     var offBeat = StdPipe.beat(function () {
+      if (svg.isConnected) bowlGo.forEach(function (G) { G.ride(); });
       if (!fit || !legs['hot-in'] || !svg.isConnected || (!fit.on && streams.style.visibility === 'hidden')) return;
       fit.now = [0, 1].map(function (i) { return crossing('hot-in', i); }); ride();
     });
@@ -333,6 +337,7 @@
       NZ.forEach(function (q) {
         q.flow.place(s, [q.at, q.to]);
       });
+      placeGo(s);
       tie();
     }
     rebuildConns();
@@ -397,7 +402,7 @@
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
       NZ.slice(0, 3).map(function (q) { return [q.bore, q.flow.g]; }),   // under the bowl's water, so there is one body of water at the mouth
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, steamRun, waterRect),
-      h('g', { 'data-no-outline': '1' }, hotcRect, coldcRect, hotBowl.g, coldBowl.g,
+      h('g', { 'data-no-outline': '1' }, hotcRect, coldcRect, hotBowl.g, coldBowl.g, bowlGo.map(function (G) { return G.g && [h('clipPath', { id: G.clip.slice(5, -1) }, h('path', { d: 'M132,446 V462 A78 73 0 0 0 288,462 V446 Z' })), G.g]; }),
         h('path', { d: 'M132,446 V462 A78 73 0 0 0 288,462 V446 Z', fill: 'url(#' + ids.deep + ')' }),   // depth: light under the sheet, dark round the bottom
         null),
       h('path', { d: 'M203.4,40 H216.6 L226,54 H194 Z', fill: 'url(#' + ids.exit + ')' }), NOZ['steam-out'].art.light,   // steam gathering to the outlet
@@ -682,7 +687,7 @@
         if (id === 'steam-out') steamRun.run(s.moving);
         if (id !== 'hot-in' && id !== 'cold-out') return;
         var B = id === 'hot-in' ? hotBowl : coldBowl; B.pipe = s; B.paint(id === 'hot-in' ? last.thot : last.tcold);
-        legs[id] = s; tie();
+        legs[id] = s; tie(); bowlGo.forEach(function (G) { G.ride(); });
       },
       legEls: function (id) { return NOZ[id] ? NOZ[id].flow.els() : null; },
       destroy: function () { offBeat(); if (unwatch) { unwatch(); unwatch = null; } }
