@@ -192,6 +192,8 @@
     var surgeArt = RD.BoardH.neck(h, { x: cx, y: SURGE_Y, dir: 'down', d: 16.3, u: 16.3 / 8, flare: 7, fill: CUT, reach: SURGE_Y - MOUTH,
       skin: function (n) { return SURGE_Y - shellBot - headY(botRy, 60, n); }, inner: function () { return SURGE_Y - MOUTH; } });
     var surgeBore = h('rect', surgeArt.box), surgeNz = RD.BoardH.nozzle(h, StdPipe, K, surgeBore, 8);
+    // the surge pipe's bubbles go on through the mouth into the water over it (RD.BoardH.carry; new board)
+    var surgeGo = RD.BoardH.carry(h, StdPipe, { nz: surgeNz, clip: 'url(#' + ids.clip + 'Go)', role: 'surge-bubbles' }), offGo = StdPipe.beat ? StdPipe.beat(function () { surgeGo.ride(); }) : function () {};
     var mixStops = [h('stop', { offset: '0', stopOpacity: 1 - MIX }), h('stop', { offset: '0.75', stopOpacity: 0 })], gMix = env.uid('pzrMix');
     var surgeMix = h('g', { 'data-role': 'surge-mix', 'data-no-outline': '1' }, h('linearGradient', { id: gMix, x1: '0', y1: '0', x2: '0', y2: '1' }, mixStops), h('rect', Object.assign({ fill: 'url(#' + gMix + ')' }, surgeArt.box)));
     var plume = h('ellipse', { 'data-role': 'surge-plume', cx: cx, cy: MOUTH + 1, rx: 24, ry: 34, fill: gPlume.paint, opacity: MIX });
@@ -224,6 +226,7 @@
     /* what is over the mouth: a vessel drained to its floor, or a line full of steam, has no water to mix with */
     function mouth() {
       var wet = !(last.level != null && yForLevel(last.level) > MOUTH - 6), rgb = surgeState && surgeState.bore, steam = surgeState && surgeState.v > 0.5, out = !!(surgeState && surgeState.moving && surgeState.rev);
+      surgeGo.set({ on: wet, share: function (z) { return 1 - StdPipe.smooth(4, 30, z); } });
       surgeMix.style.display = wet ? '' : 'none'; plume.style.display = wet && rgb && !steam && !out ? '' : 'none'; if (rgb) gPlume.setColor(rgb);
       mixStops[0].setAttribute('stop-opacity', String(out ? 1 : 1 - MIX)); mixStops[1].setAttribute('offset', out ? '1' : '0.75');
     }
@@ -382,6 +385,7 @@
       h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, steamRun, waterRect, plume),
+      surgeGo.g && [h('clipPath', { id: ids.clip + 'Go' }, h('rect', { x: cx - 30, y: 440, width: 60, height: MOUTH - 440 })), surgeGo.g],
       heatGlow,
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
       surgeArt.steel, surgeBore, surgeMix, surgeNz.g, surgeArt.light, reliefG,
@@ -404,7 +408,7 @@
       [].forEach(function (q) { if (q) bolted.appendChild(K.flange({ x: q[0] * s, y: q[1] * s, angle: q[2], d: q[3] })); });
     }
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; flanges(s); surgeNz.place(s, [[100, SURGE_Y], [100, 500]]); if (reliefNz) reliefNz.place(s, [[tapX, NOZ_TOP], [tapX, 130]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; flanges(s); surgeNz.place(s, [[100, SURGE_Y], [100, 500]]); surgeGo.place(s, [{ p: [[100, SURGE_Y], [100, 505], [96, 485], [100, 462]], mouth: SURGE_Y - MOUTH, level: false }]); if (reliefNz) reliefNz.place(s, [[tapX, NOZ_TOP], [tapX, 130]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
         // Chrome paints SVG text at the scale it was laid out at: lay the band's text out again (see relayText, comp_steam_generator.js)
         [bandLo, bandHi, bandMid].forEach(function (e) { var x = e.getAttribute('x'); if (x) { e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } }); }
     });
@@ -638,7 +642,7 @@
         if (first) rebuildSprayPipes(lastS, !!lastSprayOn, lastShowFlow !== false); else paintSpray();
       },
       legEls: function (id) { if (id === 'surge') return surgeNz.els(); if (id === 'pressure-tap') return reliefNz ? reliefNz.els() : null; var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
-      destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
+      destroy: function () { offGo(); if (unwatch) { unwatch(); unwatch = null; } }
     };
   }
 })();
