@@ -663,6 +663,7 @@
     var g = el.slot.querySelector('.ckl-step-glow:not(.ckl-step-done), .bd-key-press'), t = g && g.closest('[data-item]'), k = t ? page + t.getAttribute('data-item') : ''; if (k === el.sought) return; el.sought = k; if (t) into(t.closest('.pp-box, .cc-row') || t);
   }
   function tags() {
+    if (!el) return;   // asked for while the board is being taken down or put up
     var G = el.guide || {}; if (pp()) { PP.readings(el, G, el.hot || {}, el.seen || {}, small); return; }
     Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = t.v || {}, yes = !!(t.always || t.g === open || (BRIGHT[i] && open === 'emergency') || v.odd || G[i] || (t.how.indexOf('v') >= 0 && parseFloat(v.n) > 0) || (t.how.indexOf('s') >= 0 && v.shut)); if (t.e.hidden === yes) t.e.hidden = !yes; if (t.l) t.l.style.display = yes ? '' : 'none'; });
   }
