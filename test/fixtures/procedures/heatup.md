@@ -2,7 +2,7 @@
 
 Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole time. About 7½ plant-hours.
 
-**1 Before you start**
+**1 Prerequisites**
 
 - 1.1 Plant cold: Coolant temp below 200 °F.
 - 1.2 Depressurized: Primary pressure below 725 psi.
@@ -15,7 +15,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 **2 Steps**
 
-**2.1 Start the reactor coolant pumps.**
+**2.1 Start the reactor coolant pumps.** (Top of the control panel, diagram)
 
 - 2.1.1 Check Coolant temp reads below 200 °F.
 - 2.1.2 Check Primary pressure reads below 725 psi.
@@ -23,13 +23,13 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.1.4 Startup tab: check CONTROL and SHUTDOWN both read 0 of 627.
 - 2.1.5 Heatup, cooldown tab: press ON under RCP. Coolant flow then reads above 90 %.
 
-**2.2 Withdraw the shutdown rods all the way. The boron in the water keeps the reactor shut down.** (Startup tab)
+**2.2 Withdraw the shutdown rods all the way. The boron in the water keeps the reactor shut down.** (Startup tab, top of the control panel)
 
 - 2.2.1 If SCRAM reads SCRAMMED, press it once to reset it.
 - 2.2.2 Press FAST under CONTROL, then WITHDRAW under SHUTDOWN once. The SHUTDOWN number then counts up. A second press stops the rods.
 - 2.2.3 Wait for SHUTDOWN to read 615 or more of 627.
 
-**2.3 Confirm the turbine is tripped (shut off from steam).** (Startup tab)
+**2.3 Confirm the turbine is tripped (shut off from steam).** (Startup tab, top of the control panel, diagram)
 
 - 2.3.1 Check TRIP is lit. Do not press it.
 - 2.3.2 If LOAD does not read 0, press UNLOAD.
@@ -52,7 +52,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 - 2.7.1 Press AUTO under SPRAY. Nothing else changes yet.
 
-**2.8 Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.**
+**2.8 Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.** (Diagram)
 
 - 2.8.1 Heatup, cooldown tab: type 0 in HX SPLIT (the share of the water that goes through the cooler) and press Enter, so the cooldown system (RHR) stops cooling the plant.
 - 2.8.2 Heatup, cooldown tab: press OFF under HEATER, unless it is already lit.
@@ -64,7 +64,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 - 2.9.1 Press OPEN beside ACCUMULATORS. The valve is then open and the button reads CLOSE: it always names what the next press would do.
 
-**2.10 Let the pumps heat the plant to 542 °F.**
+**2.10 Let the pumps heat the plant to 542 °F.** (Top of the control panel, diagram)
 
 - 2.10.1 Subcooling first rises to about 115 °F. Wait for Subcooling to fall while Coolant temp rises.
 - 2.10.2 Wait for Coolant temp to read 542 °F.
@@ -82,7 +82,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.12.2 If DUMP SETPOINT does not read 1020 psi, type 1020 in it and press Enter.
 - 2.12.3 Press AUTO under STEAM DUMP.
 
-**2.13 Raise Primary pressure to normal operating pressure.**
+**2.13 Raise Primary pressure to normal operating pressure.** (Diagram)
 
 - 2.13.1 Heatup, cooldown tab: check AUTO is lit under ECCS. If not, press AUTO.
 - 2.13.2 Heatup, cooldown tab: type 2235 in SET PZR PRESSURE and press Enter.
@@ -90,7 +90,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.13.4 Wait for Primary pressure to read above 2200 psi.
 - 2.13.5 If TRIP BLOCKS on the Heatup, cooldown tab flashes, leave it alone. The plant has removed the blocks by itself, and that is what this pressure needs.
 
-**2.14 Confirm the plant is in Mode 3, Hot Standby.**
+**2.14 Confirm the plant is in Mode 3, Hot Standby.** (Top of the control panel, diagram)
 
 - 2.14.1 Check Coolant temp reads 544 to 549 °F.
 - 2.14.2 Check Primary pressure reads 2200 to 2270 psi.
@@ -111,14 +111,14 @@ The shutdown rods must be all the way out, so they can drop in and stop the reac
 
 - 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Subcooling is under 5 °F.** (In steps 2.8 to 2.14)
+**3.2 If Subcooling is under 5 °F.** (In steps 2.8 to 2.14. Diagram)
 
 The water is about to boil, or already boiling. Primary pressure is too low for water this hot. The heaters raise it.
 
 - 3.2.1 Heatup, cooldown tab: press AUTO under HEATER.
 - 3.2.2 Leave Heaters in AUTO and wait for Subcooling to pass 20 °F.
 
-**3.3 If Primary pressure is above 1615 psi and the button beside ACCUMULATORS still reads OPEN.** (In steps 2.9 and 2.10)
+**3.3 If Primary pressure is above 1615 psi and the button beside ACCUMULATORS still reads OPEN.** (In steps 2.9 and 2.10. Diagram)
 
 The tanks add water by themselves if the plant loses pressure. They cannot do it while their valve is shut.
 
@@ -144,11 +144,11 @@ The water keeps warming but Primary pressure does not rise with it, so the water
 
 - 3.7.1 Leave them, because the plant enters Mode 3, Hot Standby, below its normal temperature and pressure, and the turbine is off. The pressure alarms go out in step 2.13. The turbine alarm stays on.
 
-**3.8 If the alarm "Accumulators Still Lined Up — RCS Below Their Isolation Pressure" comes on when the valve opens.** (In steps 2.9 and 2.10)
+**3.8 If the alarm "Accumulators Still Lined Up — RCS Below Their Isolation Pressure" comes on when the valve opens.** (In steps 2.9 and 2.10. Diagram)
 
 - 3.8.1 Leave it, because Primary pressure is still under 1615 psi. It goes out by itself above that, in step 2.10.
 
-**3.9 If the alarm "Pressurizer Level Above Program" comes on near 400 °F.** (In steps 2.10 to 2.13)
+**3.9 If the alarm "Pressurizer Level Above Program" comes on near 400 °F.** (In steps 2.10 to 2.13. Diagram)
 
 - 3.9.1 Leave it while Pressurizer level reads below 75 %. Water takes up more room as it warms, so the level rises. Level control lets the extra water out, and the alarm goes out by itself, in step 2.13 at the latest.
 

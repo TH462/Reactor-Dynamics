@@ -1,12 +1,14 @@
 /* procedure_places.js: where the panel and the diagram print what a procedure names (run_procedures_tab.js 14, verify_procedures_ui.js PLACES). BOX: a word of the panel -> its box in RD.BoardCol; the tabs come from RD.BoardCol.IN, so a box that moves to another tab is followed here.
  * DIAGRAM: a reading on the diagram or in a gauge over it; no control tab holds it. HIDDEN: a reading that Readings on Main leaves out, and that a small window never shows: its line has to say so, or name the Indications tab.
- * THE RULE, as the page says it: a line names the tab of what it asks for. A line that names none asks for the top of the control panel (rods, load, boron), the gauges or the diagram; or it stands under a step that names the tab, or it goes on in the box of the line before it. */
+ * THE RULE (owner, 2026-12-28: "the design of the UI should convey all of this naturally"; until then a text on the page said that a line without a tab means the top of the panel, the gauges or the diagram): every line, or the heading of its step, names the place of what it asks for:
+ * the tab; "top of the control panel" for the rods, the load, the boron and SCRAM (ABOVE); "diagram" for a reading there or in a gauge over it. Or the line goes on in the box of the line before it. The heading's place is `place` of the step (ui/procedures.js show()); these patterns are written apart from the ones there. */
 (function (G) {
   'use strict';
   var BOX = [[/\bAUX FEED WATER\b/, 'afw'], [/\bSG FEED\b|\bRESTORE\b/, 'feed'], [/\b(?:HEATER|SPRAY)\b|\bSET PZR PRESSURE\b/, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/, 'dump'], [/\bATMOS DUMP\b/, 'adv'], [/\bHX SPLIT\b|\bCOOLDOWN\b|\bunder RHR\b|\bALIGN\b/, 'rhr'], [/\bACCUMULATORS\b/, 'accum'], [/\bECCS\b/, 'eccs'], [/\bLETDOWN\b/, 'ltd'],
     [/\bunder CHARGING\b/, 'chg'], [/\bWATER TEMP\b/, 'cond'], [/\bSHUTDOWN\b/, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/, 'turbine'], [/\b1\/M PLOT\b/, 'om'], [/\bTRIP BLOCKS\b|\bBLOCK(?:ED)?\b(?! valve)/, 'blocks'], [/\bROD MG\b/, 'mg'], [/\b(?:beside|under) (?:MSIV|PORV|BLOCK|AFW)\b/, 'valves'], [/\bunder RCP\b|\bbeside RCP\b/, 'rcp']];
   var DIAGRAM = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
   var HIDDEN = /\b(?:Water left|Letdown reads|Steam to air reads|Steam dump (?:(?:then )?reads|to read)|Accumulator Inventory|[Aa]ccumulator (?:then |still )?reads|so it reads ARMED)\b/;
+  var ABOVE = /\b(?:(?:in|type \d+ in|raise|lower) (?:the )?(?:LOAD|BORON)|LOAD (?:reads|does)|Load (?:at|alone|higher)|CONTROL (?:reads|until)|under CONTROL|tap (?:INSERT|WITHDRAW)|[Pp]ress (?:SCRAM|FAST|MED|SLOW)|under SCRAM)\b(?! under SHUTDOWN)/;
   function plain(t) { return String(t).replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''); }
   function boxes(t) { t = plain(t); return BOX.filter(function (q) { return q[0].test(t); }).map(function (q) { return q[1]; }).filter(function (b, i, a) { return a.indexOf(b) === i; }); }
   /* each part of a line stands at the tab named in it or before it */
@@ -33,7 +35,13 @@
       o.steps.concat(o.wrong).forEach(function (s) { if (HIDDEN.test(plain(s.goal))) bad.push(e.id + ' ' + s.no + ' a reading that is mostly hidden: ' + s.goal); });
       o.wrong.forEach(function (s) { var was = []; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, '', was).concat(was); }); });
     });
-    return bad;
+    return bad.concat(heads(D));
+  }
+  /* top of the panel and diagram: in the line itself or over its step */
+  function heads(D) {
+    var bad = []; D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.steps.concat(o.wrong).forEach(function (s) { s.lines.forEach(function (l) {
+      var t = plain(l.t), all = (s.place + ' ' + l.t).toLowerCase(), where = e.id + ' ' + l.no; if (ABOVE.test(t) && all.indexOf('top of the control panel') < 0) bad.push(where + ' stands at the top of the panel, and neither the line nor its step says so: ' + l.t);
+      if (DIAGRAM.test(t) && !/diagram|indications tab/.test(all)) bad.push(where + ' is read on the diagram, and neither the line nor its step says so: ' + l.t); }); }); }); return bad;
   }
   /* a button whose word is what a press does carries the word of the OTHER state: "OPEN is lit" there describes a shut valve (newcomer, 2026-12-28) */
   var FLIP = 'MSIV|PORV|BLOCK|AFW|ACCUMULATORS';

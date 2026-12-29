@@ -12324,6 +12324,9 @@
         ev('command', { action: String(c.action), blocked: !!blocked });
       },
 
+      /* the "?" of a page (owner, 2026-12-28: "track when people look at it. this might give us a clue as to when our UI isnt clear enough"): `help:procedures:<procedure>[:<step>]`, once for each opening */
+      help: function (where) { ev('panel_open', { panel: 'help:' + where }); },
+
       panel: function (id) {
         if (!id || id === lastPanel) return;      // a re-click is not a visit
         lastPanel = id;
@@ -13240,7 +13243,7 @@
   function bindUI() {
     /* the Procedures tab (ui/procedures_view.js) reads the plant through these and starts a walkthrough as the Main Menu does: `from` null runs it on the plant that is there */
     if (RD.ProcView) RD.ProcView.attach({
-      service: function () { return service; }, text: unitText, tab: selectTab, offered: function (id) { return flagOn('procedure:' + id); },
+      service: function () { return service; }, text: unitText, tab: selectTab, offered: function (id) { return flagOn('procedure:' + id); }, help: function (w) { TEL.help(w); },
       grade: function (s, q) { return service.instructor._grade(s, q); },
       here: function () { return !engSimp() && !!(RD.BoardCards && RD.BoardCards.state().on) && !document.querySelector('.app.pv'); },
       busy: function (s) { var i = s && s.instructor || {}, c = i.checklist; return c && c.procedure_id || (i.free_play === false || ui.opener || ui.scenario || lessonOn() || xpOn() ? 'other' : null); },

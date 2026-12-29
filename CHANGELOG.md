@@ -32,8 +32,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### For 1.13, not 1.12 — the Procedures tab, first round (2026-12-28)
 
+- **Procedures tab, the owner's rulings of 2026-12-28 (points 135, 137, 138, 141, 145, 146)**: "Prerequisites" instead of "Before you start", each with its state at the right (a tick, or "Not met:" and the reading). Every line keeps its number (2.12.4), smaller and quieter.
+  Every heading folds, in the index and in a procedure, kept per browser. The explanation is gone from the page and stands, shorter, behind "?"; each opening is counted as `panel_open` `help:procedures:<procedure>:<step>`. In its place: a dashed ring on an "If" line,
+  a bar beside the lines a Continuous action holds for, the place of its lines under every step heading, the time warp on the line that waits, "Started" and "Done" behind a pressed line. The index says "Not needed: xenon has settled" at Hold full power where that is the one reason.
 - **Procedures tab, after the text review and the critic**: "Applicable now" instead of "Fits now" (owner, 2026-12-28); the long wait in Start the reactor asks for 10×, because at 60× a player ten seconds late trips
-  on steam generator level (`run_procedures_ride.js`); Raise power says when to look at ΔREF, and Pressurizer Pressure Low counts as expected down to 2000 psi (13.79 MPa), not 2040; clearer lines for the steam valve, the
+  on steam generator level (`run_procedures_ride.js`); Raise power says when to look at ΔREF, and Pressurizer Pressure Low counts as expected down to 2036 psi (14.04 MPa), not 2040; clearer lines for the steam valve, the
   accumulators, Intermediate range and the critical rod position; a press on the scroll bar leaves the TRIP BLOCKS list open.
 - **A Procedures tab in the side panel** (new desktop board). An index in four groups. All nine procedures that have a walkthrough are written out: conditions with live readings and advice, steps numbered 1.1.1, and what to do if something goes wrong. The others are listed and follow.
 - **Marks of your own**: click anywhere on a line for a circle, again for an X, again to clear. A faint empty ring stands at the left of every line. They are saved with the game (`metadata.proc_marks`; absent in an old save, which loads without marks). A Rewind does not change them.

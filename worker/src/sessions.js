@@ -52,7 +52,7 @@ import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { dayRange } from './stats.js';
 import { GUIDED_STARTS, OPENER_BEATS, failureName } from './usage.js';
 import { cameWith, jumps, USED, REAL_TRIP, CLOCK_COLUMNS, clockSpan } from './states.js';
-import { controlName, panelName, startName, modeName, saveName } from './controls.js';
+import { controlName, panelName, isHelp, startName, modeName, saveName } from './controls.js';
 import { walkthroughName, LESSONS } from './names.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
@@ -368,7 +368,7 @@ function sayEvent(r) {
   switch (r.event) {
     case 'session_start': return 'Started: ' + (own(GUIDED_STARTS, r.key) ? 'scenario ' + q(scenarioName(r.key)) : startName(r.key));
     case 'session_end': return 'Closed, reloaded or left the page' + (r.key && r.key !== 'none' ? ', last on the ' + panelName(r.key) + ' tab' : '');
-    case 'panel_open': return 'Opened the ' + panelName(r.key) + ' tab';
+    case 'panel_open': return isHelp(r.key) ? 'Pressed ' + panelName(r.key) : 'Opened the ' + panelName(r.key) + ' tab';
     case 'milestone': if (r.came) return (r.came === 'rewind' ? 'Rewound to: ' : 'Loaded: ') + ({ scram: 'a plant that had already tripped', core_damage: 'a plant with a damaged core', on_grid: 'the generator on the grid' }[r.key] || r.key);
       return r.key === 'scram' ? 'The reactor tripped' : r.key === 'core_damage' ? 'The core was damaged' : r.key === 'on_grid' ? 'Connected the generator to the grid' : r.key;
     case 'plant_mode': return (r.came === 'rewind' ? 'Rewound to: ' : r.came ? 'Loaded: ' : 'The plant went into ') + modeName(num(r.mode));
@@ -437,13 +437,13 @@ export function story(rows) {
     if (!text) return;
     flush();
     const prev = out[out.length - 1];
-    if (r.event === 'panel_open' && prev && prev.tabs) {      // going back and forth between tabs is one entry
+    if (r.event === 'panel_open' && prev && prev.tabs && !isHelp(r.key)) {      // going back and forth between tabs is one entry
       const n = panelName(r.key);
       if (prev.tabs.indexOf(n) < 0) prev.tabs.push(n);
       prev.text = prev.tabs.length > 1 ? 'Opened the tabs ' + prev.tabs.join(', ') : prev.text;
       return;
     }
-    out.push({ at, tabs: r.event === 'panel_open' ? [panelName(r.key)] : null, cls: /^(scram|core_damage)$/.test(r.key) && r.event === 'milestone' && !r.came ? 'bad' : '', text });
+    out.push({ at, tabs: r.event === 'panel_open' && !isHelp(r.key) ? [panelName(r.key)] : null, cls: /^(scram|core_damage)$/.test(r.key) && r.event === 'milestone' && !r.came ? 'bad' : '', text });
   });
   flush();
   return out;

@@ -3399,7 +3399,7 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
           do: [{ t: 'Press SLOW, then tap WITHDRAW under Control rods twice (2 steps).', n: 2, rows: [0] },
                { t: 'Wait one plant-minute while Startup rate rises and falls back.', wait_s: 60, rows: [0] },
-               { t: 'Repeat the two lines above until Reactor power reads above 5 % (about 4 times).', proc: 'Repeat 2.14.1 and 2.14.2 until Reactor power reads above 5 % (about 4 times).', rows: [0] }],
+               { t: 'Repeat the two lines above until Reactor power reads above 5 % (about 4 times).', proc: 'Repeat lines 2.14.1 and 2.14.2 until Reactor power reads above 5 % (about 4 times).', rows: [0] }],
           control: 'Control Bank', target: 'Reactor power above 5 %',
           /* 5×, AND IT IS THE ROD PULL THAT DECIDES IT *(OWNER, 2026-09-20, #796 item 5:
            * "walkthrough mode 3-1 step 13 should also suggest a warp seting. probably 5x.")*. The
@@ -3672,7 +3672,7 @@
           ],
           hl: ['Rod Speed — Slow', 'Load Rate', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration', 'ΔREF'] },
         { text: 'Raise the load to 90 MW and lower the boron again.',
-          alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 13.79 }, keeps_speed: true }],   /* 14.066 -> 13.79 (2040 -> 2000 psi), 2026-12-28: MEASURED at 10×, a player who sees ΔREF pass −7.0 ten seconds late: 2038, 2041 and 2038 psi on seeds 42, 7 and 11, 7.5 plant-minutes into the step, ΔREF −13.4 to −15.5 °F, and no trip; twenty seconds late 1976 psi, no trip.   Before that: 14.479 -> 14.066 (2100 -> 2040 psia), 2026-12-28 (#976): the good route dips to 2059 to 2067 psia on chain seeds 42, 7 and 11, and to 2065 on seed 11 of the plant before; under the old floor the board called that dip a surprise */   /* not listed: heatup_rate_high, a limit; tavg_dev_low, only on rides with a mistake */
+          alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.038 }, keeps_speed: true }],   /* 14.066 -> 14.038 (2040 -> 2036 psi), 2026-12-28; for some hours 2000, but then two scripted mistakes (RATE 10, rods pulled 60 steps too far) read Expected down to 1999 and 2001 psi. MEASURED at 10×, a player who sees ΔREF pass −7.0 ten seconds late: 2038, 2041 and 2038 psi on seeds 42, 7 and 11, 7.5 plant-minutes into the step, ΔREF −13.4 to −15.5 °F, and no trip; twenty seconds late 1976 psi, no trip.   Before that: 14.479 -> 14.066 (2100 -> 2040 psia), 2026-12-28 (#976): the good route dips to 2059 to 2067 psia on chain seeds 42, 7 and 11, and to 2065 on seed 11 of the plant before; under the old floor the board called that dip a surprise */   /* not listed: heatup_rate_high, a limit; tavg_dev_low, only on rides with a mistake */
           do: [
             RP_LATCH([1, 2, 3, 4, 5]), RP_RATE([0, 1, 2, 3, 4, 5]),
             { t: 'Type 90 in Load and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.', line: 'Type 90 in Load and press Enter.', hl: LO, rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },

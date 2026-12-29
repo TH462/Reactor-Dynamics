@@ -2,7 +2,7 @@
 
 Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job. About 15 plant-minutes.
 
-**1 Before you start**
+**1 Prerequisites**
 
 - 1.1 Primary pressure near 2235 psi.
 - 1.2 Coolant pumps running: Coolant flow 100 %.
@@ -10,20 +10,20 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 
 **2 Steps**
 
-**2.1 Switch both pressure controls off and see that pressure holds.** (At power tab)
+**2.1 Switch both pressure controls off and see that pressure holds.** (At power tab, diagram)
 
 - 2.1.1 Press OFF under HEATER.
 - 2.1.2 Press OFF under SPRAY.
 - 2.1.3 Watch Primary pressure for a plant-minute: it holds near 2235 psi.
 
-**2.2 Lower the pressure to 2200 psi with spray.** (At power tab)
+**2.2 Lower the pressure to 2200 psi with spray.** (At power tab, diagram)
 
 - 2.2.1 Press MANUAL under SPRAY. The SPRAY box will read 50 %.
 - 2.2.2 If the spray is off and Primary pressure is above 2205 psi, press MANUAL under SPRAY.
 - 2.2.3 When Primary pressure reads 2200 psi or lower, press OFF under SPRAY at once. Below 2150 psi an alarm lights.
 - 2.2.4 Check Subcooling (how far the water is below boiling) fell with it: from 43 °F to 41 °F or lower.
 
-**2.3 Raise the pressure again with the heaters. They are much slower than the spray.** (At power tab)
+**2.3 Raise the pressure again with the heaters. They are much slower than the spray.** (At power tab, diagram)
 
 - 2.3.1 Press MANUAL under HEATER. The HEATER box will read 50 %.
 - 2.3.2 If Primary pressure reads below 2140 psi, type 100 in the HEATER box, press Enter, then press MANUAL under HEATER.
@@ -36,13 +36,13 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 - 2.4.1 Press AUTO under HEATER.
 - 2.4.2 Press AUTO under SPRAY.
 
-**2.5 Lower SET PZR PRESSURE, the pressure AUTO aims for, and watch AUTO open the spray.** (At power tab)
+**2.5 Lower SET PZR PRESSURE, the pressure AUTO aims for, and watch AUTO open the spray.** (At power tab, diagram)
 
 - 2.5.1 Type 2180 in SET PZR PRESSURE and press Enter.
 - 2.5.2 Wait for Primary pressure to read 2215 psi or lower. The spray opens by itself.
 - 2.5.3 If AUTO is not lit under SPRAY, press it.
 
-**2.6 Put SET PZR PRESSURE back and watch AUTO use the heaters.** (At power tab)
+**2.6 Put SET PZR PRESSURE back and watch AUTO use the heaters.** (At power tab, diagram)
 
 - 2.6.1 Type 2235 in SET PZR PRESSURE and press Enter.
 - 2.6.2 Wait for Primary pressure to read 2225 psi or higher.

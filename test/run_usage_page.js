@@ -539,7 +539,7 @@ function visitData() {
       ev(1, 'command', 'set_rcp', { raw: 3, t1: 5 }), ev(1, 'command', 'set_spray', { raw: 1, t1: 9 }), ev(1, 'command', 'set_speed', { raw: 9, t1: 99 }), ev(1, 'session_end', 'none', { b: DAY0 + ' 16:01:00', t1: 100 }),
       ev(2, 'guided_start', 'davis_besse', { steps: 12 }), ev(2, 'guided_row', 'davis_besse:06'), ev(2, 'milestone', 'scram'), ev(2, 'milestone', 'core_damage'), ev(2, 'session_end', 'none'), ev(2, 'panel_open', 'failures', { b: DAY0 + ' 16:09:00' }),
       ev(3, 'command', '<img src=x>', { raw: 3 }), ev(5, 'mission_start', 'opener_pwr2_hfp'), ev(5, 'opener_beat', 'opener_pwr2_hfp:03'), ev(5, 'opener_beat', 'opener_pwr2_hfp:23')],
-    one: [['session_start', 'hot_full_power', 0, 0], ['command', 'set_rcp', 10, 10], ['command', 'set_rcp', 20, 20, 1], ['command', 'rod_start', 30, 30], ['command', 'rod_stop', 31, 31], ['panel_open', 'failures', 40, 40], ['panel_open', 'instructor', 41, 41],
+    one: [['session_start', 'hot_full_power', 0, 0], ['command', 'set_rcp', 10, 10], ['command', 'set_rcp', 20, 20, 1], ['command', 'rod_start', 30, 30], ['command', 'rod_stop', 31, 31], ['panel_open', 'failures', 40, 40], ['panel_open', 'instructor', 41, 41], ['panel_open', 'help:procedures:lower:3', 42, 42],
       ['milestone', 'scram', 50, 50], ['walkthrough_step', 'pwr_raise_power:04:auto', 400, 400], ['guided_row', 'davis_besse:06', 401, 3]].map(function (r) {
       return { timestamp: DAY0 + ' 20:40:00', event: r[0], key: r[1], secs: 90, t_sess: r[2], t_page: r[3], blocked: r[4] || 0, code: '', steps: -1, release: REL, device: 'desktop', country: 'US', ref: 'external', si: 1 }; }) };
 }
@@ -606,11 +606,12 @@ async function visits(c) {
   c('presses close together are one entry, with what was refused', li.some(function (x) { return x.indexOf('Pressed Coolant pumps (2), Rods: hold to move. 3 presses. The plant refused 1') > 0; }));
   c('letting go of a rod button is not an entry', one.split('Every row')[0].indexOf('let go') < 0);
   c('going between tabs is one entry', li.some(function (x) { return x.indexOf('Opened the tabs Inject Failure, Instructor') > 0; }));
+  c('the "?" of a procedure is not a tab', li.some(function (x) { return x.indexOf('Pressed &quot;?&quot; in Lower power, step 3') > 0 || x.indexOf('Pressed "?" in Lower power, step 3') > 0; }));
   c('a silence is drawn', /Nothing recorded for 5m 50s/.test(one));
   c('a reload is drawn', (one.match(/The page was reloaded/g) || []).length === 1);
   c('a step is counted from 1, with its time', /<time>6:40<\/time><div>Raise power: step 5 checked off after 1m 30s/.test(one));
   c('a trip stands out', li.some(function (x) { return /^bad"/.test(x) && /The reactor tripped/.test(x); }));
-  c('every row is kept, folded', /<details class="fold"><summary>Every row \(10\)<\/summary>/.test(one) && (one.split('Every row (10)')[1].match(/<td class="mono">/g) || []).length === 20);
+  c('every row is kept, folded', /<details class="fold"><summary>Every row \(11\)<\/summary>/.test(one) && (one.split('Every row (11)')[1].match(/<td class="mono">/g) || []).length === 22);
   c('back keeps range and filters', /class="backlink" href="\?days=7&amp;device=mobile&amp;view=sessions"/.test(one));
   var od = await visitPage(Object.assign({}, d, { list: d.odd, did: d.oddDid }), 'view=sessions', seen = []), oc = card(od.text, 6);
   c('time before the first row is not in a visit’s length', oc.indexOf('<span>40.0s</span>') > 0 || oc.indexOf('<span>40s</span>') > 0, (/<\/b><span>([^<]*)/.exec(oc) || [])[1]);
@@ -628,6 +629,8 @@ async function visits(c) {
 
   /* THE NAMES OF THE CONTROLS against the board: every command it can send has a name of its own. */
   var C = await loadEsm(path.join(__dirname, '..'), 'controls.js', {}), wiring = fs.readFileSync(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_wiring.js'), 'utf8');
+  var own9 = {}; fs.readFileSync(path.join(__dirname, '..', 'ui', 'procedures.js'), 'utf8').replace(/\{ id: '(\w+)', group: '\w+', walk: '\w+', part: '[^']+', title: '([^']+)'/g, function (m, a, b) { own9[a] = b; });
+  ck('the "?" of the procedures: all nine named as in the Procedures tab', Object.keys(own9).length === 9 && JSON.stringify(own9) === JSON.stringify(C.PROCEDURES) && C.panelName('help:procedures:lower:3') === '"?" in Lower power, step 3' && C.panelName('help:procedures:hold') === '"?" in Hold full power' && C.panelName('failures') === 'Inject Failure', JSON.stringify([own9, C.PROCEDURES]));
   var ids = {}; (wiring.match(/action: (?:[^',}]*\? )?'\w+'(?: : '\w+')?/g) || []).forEach(function (x) { x.match(/'\w+'/g).forEach(function (y) { if (y.indexOf('_') > 0 || y === "'scram'") ids[y.slice(1, -1)] = 1; }); });
   var bare = Object.keys(ids).filter(function (k) { return C.controlName(k) === k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') && !/^(set_steam_dump|set_letdown)$/.test(k); });
   c('every command of the board has a plain name (' + Object.keys(ids).length + ')', Object.keys(ids).length > 30 && !bare.length, bare.join(' '));
@@ -669,6 +672,7 @@ var VBREAKS = [
   ['sessions.js', 'num(r.blocked) === 1) run.no++', 'false) run.no++', 'presses close together'],
   ['sessions.js', "if (r.key === 'rod_stop') return; ", '', 'letting go'],
   ['sessions.js', "r.event === 'panel_open' && prev && prev.tabs", 'false', 'going between'],
+  ['sessions.js', "isHelp(r.key) ? 'Pressed '", "false ? 'Pressed '", 'of a procedure is not a tab'],
   ['sessions.js', 'const GAP_S = 120', 'const GAP_S = 1200', 'a silence'],
   ['sessions.js', "flush(); out.push({ at: null, cls: 'q', text: 'The page was reloaded' });", '', 'a reload'],
   ['sessions.js', "p = String(r.key || '').split(':'), n = num(p[1]) + 1", "p = String(r.key || '').split(':'), n = num(p[1])", 'a step is counted'],
