@@ -37,7 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The walkthrough says so when the water is more than 10 °F (5.6 °C) from the temperature that belongs to the load, or when the BORON target was typed the wrong way, long before a trip. Load typed in step 1, before its step, brings a message and the line that puts it right; before, the reactor tripped after an hour while the card asked for something else.
 - **A save loaded while a walkthrough runs keeps the walkthrough's lines on the chart.** They went back to the usual four.
 - **When a walkthrough's message takes the clock down, the notice says why.** It read "Dropped to real time:" and nothing after it, in every walkthrough.
-- **The speed comes back after a loaded save.** Saved while the clock was held at 10× for the rods, it stayed at 10× when they were done.
+- **The speed comes back after a loaded save.** Saved while the clock ran, held at 10× for the rods, it stayed at 10× when they were done. After a pause it still resumes at 1×, as it does without a save.
+- **The range over DUMP SETPOINT is the range the box takes**, 30 to 1099 psi. It said 29 to 1350.
 - **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
 - **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it. The last 30 minutes at 1× stay as fine as before, 0.8 s apart, also after a day at speed, and a short peak stays when its row is thinned out.
 - **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".

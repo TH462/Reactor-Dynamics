@@ -632,6 +632,8 @@ function runSuite(quietRec) {
   /* The CAPTION is the half the owner actually read. Its authored label is the literal string
    * "0-60 gpm" in generated board data, so a bound fixed without the caption leaves the lie on
    * the screen. */
+  var dspB = D.boundsFor({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' }), dspH = D.numberHint({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' });
+  q('the range over DUMP SETPOINT is what the box takes, not the authored 29-1350', !!dspB && dspH === Math.round(dspB[0]) + '-' + Math.round(dspB[1]) + ' psi', dspH + ' for ' + dspB);
   var chgHint = D.numberHint({ id: 'imrpq48hn3t', unit: 'gpm', label: '0-60 gpm' });
   q('the range caption is DERIVED, so it cannot still read the authored "0-60 gpm"',
     typeof chgHint === 'string' && chgHint.indexOf('60') === -1 &&

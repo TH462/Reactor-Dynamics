@@ -6512,11 +6512,10 @@
       return n ? uStr(n.fam, item.unit) : (item.unit == null ? null : item.unit);
     },
     // The box's range HINT (the small caption above it), which bakes in a unit on the two
-    // boxes that have one. In US the authored string stands verbatim — including the known
-    // off-by-one on the dump box, which reads "29-1350 psi" against a real 30 psi minimum;
-    // that is a board-data defect and correcting it here would put the fix somewhere nobody
-    // would look for it. In SI the hint is DERIVED from boundsFor(), so it cannot drift from
-    // the bounds it describes. A box with no authored hint stays without one in both modes.
+    // boxes that have one. In US the authored string stands, except for CHARGING and DUMP
+    // SETPOINT: their authored numbers are not the plant's. The dump box read "29-1350 psi" while it takes 30 to
+    // 1099, and since 1.12.2 a number outside the range is refused, so the caption stood against its own box. In SI
+    // the hint is DERIVED from boundsFor(), so it cannot drift from the bounds it describes. A box with no authored hint stays without one in both modes.
     numberHint: function (item) {
       if (numPct(item)) return item.id === 'bdAdvSp' ? 'POS 0-100 %' : '0-100 %';
       var lab = item.label == null ? '' : item.label;
@@ -6534,7 +6533,7 @@
         /* CHG: the box stands under the ECCS column, so its range line says whose it is */
         if (cb) return 'CHG ' + trimNum(cb[0]) + '-' + trimNum(cb[1]) + ' ' + uStr(n.fam, item.unit);
       }
-      if (!lab || !n || U() !== 'SI') return lab;
+      if (!lab || !n || (U() !== 'SI' && item.id !== 'ims31tq7mgc')) return lab;
       var b = RD.PwrBoardDriver.boundsFor(item);
       if (!b) return lab;
       return trimNum(b[0]) + '-' + trimNum(b[1]) + ' ' + uStr(n.fam, item.unit);
