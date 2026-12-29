@@ -6469,10 +6469,10 @@
       if (q.k === 'arrow' || typeof document === 'undefined' || !document.dispatchEvent) return;
       var num = function (v) { return q.digits ? v.toFixed(q.digits) : trimNum(v); }, unit = q.unit === 'F' || q.unit === 'C' ? '\u00b0' + q.unit : q.unit;
       var range = q.b ? num(q.b[0]) + ' to ' + num(q.b[1]) + ' ' + unit : '', type = range ? ' Type a number from ' + range : '';
-      var pct = (item.id === 'imro96mj15p' || item.id === 'imro929i738') && (q.k === 'over' || /psi|pa$/i.test(q.got || '')) ? ' A pressure goes in the pressure box.' : '';
+      var pct = (item.id === 'imro96mj15p' || item.id === 'imro929i738') && (q.k === 'over' || /psi|pa$/i.test(q.got || '')) ? ' To set a pressure, type it in Pressure setting.' : '';
       var say = q.k === 'unit' ? 'Nothing was changed. This box takes ' + unit + ', not ' + q.got + '.' + (type && type + '.')
         : q.k === 'text' ? 'Nothing was changed. "' + String(q.raw).slice(0, 20) + '" is not a number this box can read.' + (type && type + '.')
-        : q.k === 'minus' ? 'Nothing was changed.' + type + ', without a minus sign.'
+        : q.k === 'minus' ? 'Nothing was changed. This box takes no minus sign.' + (type && type + '.')
         : q.k === 'enter' ? 'Nothing was changed. Press Enter after typing the number.'
         : q.k === 'far' ? 'The number you typed is outside ' + range + ', so the arrow started from the old number.'
         : q.k === 'limit' ? 'This box takes ' + range + ', so it was set to ' + num(q.set) + ' ' + unit + '.'
