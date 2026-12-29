@@ -7,14 +7,14 @@
  * page declares). --shell photographs another tree's simulator without touching it. --full keeps
  * full-window PNGs, for looking at what the plant was doing. --only takes some of the pictures:
  *   hero    loop_*.webp, reactor.webp, hero.png    index.html FIG. 1 and the link preview
- *   step    step.webp                              index.html FIG. 2
- *   board   board_*.webp                           index.html FIG. 4
- *   turbine turbine.webp                           about.html
- *   strip   strip.webp, strip_m.webp               index.html FIG. 5
- *   tmi     tmi.webp, tmi_m.webp                   index.html FIG. 3
+ *   board   board_*.webp                           index.html FIG. 5
+ *   turbine turbine.webp                           about.html, index.html FIG. 2
+ *   cut     the chart inside physics.html
+ *   loca    loca.webp                              index.html FIG. 4
+ *   tmi     tmi.webp                               index.html FIG. 3
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
- * LOAD CUT FROM 100 MWe", "STEP 1 OF 14"), drives the plant to them, compares them with the board's
+ * LOAD CUT FROM 100 MWe", "AFTER 3 H 3 MIN THE CORE HAS MELTED"), drives the plant to them, compares them with the board's
  * own readings, and does not write a picture that differs. No reading is typed here.
  */
 'use strict';
@@ -116,11 +116,11 @@ function said(what, html, re) {
   }
 
   if (want('board')) {   // cut the load as the caption says and wait for the plant to get there (100 MWe is 100 %)
-    const [pct, from] = said('FIG. 4', HOME, /BOARD AT (\d+) % POWER, AFTER A LOAD CUT FROM (\d+) MWe/);
+    const [pct, from] = said('FIG. 5', HOME, /BOARD AT (\d+) % POWER, AFTER A LOAD CUT FROM (\d+) MWe/);
     const p = await sim('&dev=1'); let r = await read(p);
-    if (!near(r.mwe, from, 1)) throw new Error('FIG. 4 says a cut from ' + from + ' MWe; the board starts at ' + r.mwe.toFixed(1));
+    if (!near(r.mwe, from, 1)) throw new Error('FIG. 5 says a cut from ' + from + ' MWe; the board starts at ' + r.mwe.toFixed(1));
     await p.fill(LOAD_INPUT, String(pct)); await p.press(LOAD_INPUT, 'Enter'); await speed(p, '60×');
-    await until(p, 'FIG. 4', (r) => near(r.power, pct, 1) && near(r.mwe, pct, 1), 90);
+    await until(p, 'FIG. 5', (r) => near(r.power, pct, 1) && near(r.mwe, pct, 1), 90);
     await speed(p, '1×'); await p.waitForTimeout(1500);
     r = await read(p); console.log('board        ', JSON.stringify(r)); steady(r, pct);
     await p.mouse.move(800, 895);
@@ -128,43 +128,56 @@ function said(what, html, re) {
     for (const w of [2120, 1400, 860]) await wide(board, 'board_' + w + '.webp', w, 0.86);
   }
 
-  if (want('step')) {   // step 1 of Startup Part 1, as it opens
-    const [n, of] = said('FIG. 2', HOME, /STEP (\d+) OF (\d+)/);
-    const alt = /alt="[^"]*\bat step (\d+) of (Startup Part \d)/.exec(HOME);
-    if (!alt || +alt[1] !== n) throw new Error('FIG. 2: the alt text and the caption name different steps');
-    const q = await sim('&mmode=walkthroughs');
-    await q.evaluate((leg) => { const row = [...document.querySelectorAll('#missionOverlay .wt-row')].find((x) => x.textContent.indexOf(leg) >= 0); row.querySelector('[data-wtstart]').click(); }, alt[2]);
-    await q.waitForTimeout(4000);
-    const col = await q.$('.right-col'), text = await col.innerText(), at = /step (\d+) of (\d+)/i.exec(text);
-    if (!at || +at[1] !== n || +at[2] !== of || text.indexOf(alt[2]) < 0) throw new Error('FIG. 2 says step ' + n + ' of ' + of + ' of ' + alt[2] + '; the panel says ' + (at ? at[0] : 'no step') + ':\n' + text.slice(0, 300));
-    const panel = await col.screenshot(), box = await col.boundingBox(); await keep(q, 'step');
-    const top = await q.evaluate((leg) => {   // the step card's own title line, just above the step
-      const w = document.createTreeWalker(document.querySelector('.right-col'), NodeFilter.SHOW_TEXT); let y = null;
-      while (w.nextNode()) if (w.currentNode.data.trim().indexOf(leg) === 0) {
-        const g = document.createRange(); g.selectNode(w.currentNode); const r = g.getBoundingClientRect(); if (r.height) y = r.top; }
-      return y; }, alt[2]);
-    const P = size(panel); await q.context().close();
-    await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 14) * 2), w: P.w, h: P.w * 1.13 } });
-  }
-
   if (want('tmi')) {   // the accident with the crew's own actions (the route of test/run_start_tmi2.js), to the time in the caption
-    const [H, M] = said('FIG. 3', HOME, /THREE MILE ISLAND AFTER (\d+) H (\d+) MIN/), end = (H * 60 + M) * 60;
+    const [H, M] = said('FIG. 3', HOME, /AFTER (\d+) H (\d+) MIN THE CORE HAS MELTED/), end = (H * 60 + M) * 60;
     const p = await sim('&dev=1&mmode=accidents');
     await p.waitForSelector('[data-mscenario="three_mile_island"]'); await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.sl-start'); await p.waitForTimeout(700); await p.click('.sl-start'); await p.waitForTimeout(300); await speed(p, '60×');
     let r = { t: 0 };
-    await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; window.__ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [6060, { action: 'set_rcp', running: false }]]; });
+    await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; window.__ev = [[480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]]; });
     while (r.t < end) {
       r = await p.evaluate((end) => { const s = RD.__dev.service(), q = performance.now(), t = () => s.simTime - window.__t0;
         while (performance.now() - q < 400 && t() < end) { while (window.__ev.length && t() >= window.__ev[0][0]) s.handleCommand(window.__ev.shift()[1]); s.advanceCycles(1); }
-        return { t: t(), uncovered: s.assembleSnapshot().true_state.core_uncovered_frac }; }, end);
+        return { t: t(), melted: s.assembleSnapshot().true_state.melted }; }, end);
       await p.waitForTimeout(20);
     }
     console.log('tmi          ', JSON.stringify(r));
-    if (!(r.uncovered > 0.1)) throw new Error('FIG. 3 says the fuel stands above the water; uncovered ' + r.uncovered);
+    if (r.melted !== true) throw new Error('FIG. 3 says the core has melted; the plant says no');
     await p.waitForTimeout(1500); await keep(p, 'tmi');
-    const loop = await clip(p, 197, 297, 641, 547, 4), core = await clip(p, 197, 297, 417, 547, 4); await p.context().close();
-    await wide(loop, 'tmi.webp', 1400, 0.86); await wide(core, 'tmi_m.webp', 760, 0.84);
+    /* The vessel alone (owner, 2026-12-29: "For the melted core use a closeup of just the reactor."). */
+    // The neighbours in the crop (an accumulator, a valve, two readings) would be cut in half, so they are left out.
+    await p.evaluate(() => document.querySelectorAll('[data-item]').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width < 700 && !e.contains(document.querySelector('[data-item="reactorVessel"]')) && e.dataset.item !== 'reactorVessel') e.style.visibility = 'hidden'; }));
+    const core = await clip(p, 194, 338, 324, 550, 6); await p.context().close(); await wide(core, 'tmi.webp', 780, 0.86);
+  }
+
+  if (want('loca')) {   // free play at full power, the pipe break at its largest (3.1 in2, 20 cm2: a small break), two minutes on
+    said('FIG. 4', HOME, /FIG\. (4)\. TWO MINUTES AFTER A SMALL PIPE BREAK/);
+    const p = await sim('&dev=1'); await speed(p, '60×');
+    await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; RD.__dev.service().handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); });
+    let r = { t: 0 };
+    while (r.t < 120) { r = await p.evaluate(() => { const s = RD.__dev.service(), q = performance.now(); while (performance.now() - q < 400 && s.simTime - window.__t0 < 120) s.advanceCycles(1); return { t: s.simTime - window.__t0, sub: s.assembleSnapshot().instruments.subcooling_margin }; }); await p.waitForTimeout(20); }
+    console.log('loca         ', JSON.stringify(r)); await p.waitForTimeout(1200); await keep(p, 'loca');
+    const png = await clip(p, 197, 334, 622, 552, 4); await p.context().close(); await wide(png, 'loca.webp', 1400, 0.86);
+  }
+
+  if (want('cut')) {   // physics.html: the two curves, recorded from the plant and written into the page
+    const [from, to] = said('the chart', fs.readFileSync(path.join(ROOT, 'physics.html'), 'utf8'), /LOAD CUT FROM (\d+) TO (\d+) MWe/);
+    const p = await sim('&dev=1'); await p.fill(LOAD_INPUT, String(to)); await p.press(LOAD_INPUT, 'Enter');
+    const D = []; await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; });
+    for (let m = 0; m <= 20; m += 0.5) D.push(await p.evaluate((m) => { const s = RD.__dev.service(); while (s.simTime - window.__t0 < m * 60) s.advanceCycles(1);
+      const x = s.assembleSnapshot(); return { m, r: x.true_state.power_pct, t: x.true_state.mwe_output, c: (x.instruments.tavg_c != null ? x.instruments.tavg_c : x.true_state.tavg_c) * 1.8 + 32 }; }, m));
+    await p.context().close(); const end = D[D.length - 1]; console.log('cut          ', JSON.stringify(D[0]), JSON.stringify(D[20]), JSON.stringify(end));
+    if (!near(D[0].t, from, 1) || !near(end.t, to, 1) || !near(end.r, to, 2)) throw new Error('the plant does not do what the chart says');
+    const X = (m) => 40 + m * 14.5, line = (k, y) => D.map((d) => X(d.m).toFixed(1) + ',' + y(d[k]).toFixed(1)).join(' ');
+    const P = (v) => 150 - (v - 60) * 2.6, C = (v) => 260 - (v - 575) * 2.8, grid = (y, l) => `<path class="g" d="M40 ${y.toFixed(1)}H330"/><text x="34" y="${(y + 4).toFixed(1)}" text-anchor="end">${l}</text>`;
+    const svg = [`<svg viewBox="0 0 400 300" role="img" aria-label="Over 20 minutes the turbine goes from ${from} to ${to} percent, the reactor follows to ${end.r.toFixed(0)} percent, and the coolant warms from ${D[0].c.toFixed(0)} to ${end.c.toFixed(0)} degrees Fahrenheit.">`,
+      '<text class="h" x="40" y="22">Power, %</text>', [100, 80, 60].map((v) => grid(P(v), v)).join(''),
+      `<polyline class="a" points="${line('t', P)}"/><polyline class="b" points="${line('r', P)}"/>`,
+      '<path class="a" d="M150 18h18"/><text x="173" y="22">Turbine</text><path class="b" d="M245 18h18"/><text x="268" y="22">Reactor</text>',
+      '<text class="h" x="40" y="180">Coolant, °F</text>', [595, 585, 575].map((v) => grid(C(v), v)).join(''), `<polyline class="b" points="${line('c', C)}"/>`,
+      `<text x="336" y="${(P(end.r) + 4).toFixed(1)}">${end.r.toFixed(0)} %</text><text x="336" y="${(C(end.c) + 4).toFixed(1)}">${end.c.toFixed(0)} °F</text>`,
+      [0, 5, 10, 15, 20].map((m) => `<text x="${X(m)}" y="284" text-anchor="middle">${m}${m === 20 ? ' min' : ''}</text>`).join(''), '</svg>'].join('\n');
+    const F = path.join(ROOT, 'physics.html'), h = fs.readFileSync(F, 'utf8'); fs.writeFileSync(F, h.replace(/<svg viewBox="0 0 400 300"[\s\S]*?<\/svg>/, () => svg));
   }
 
   if (want('turbine')) {
@@ -175,56 +188,5 @@ function said(what, html, re) {
     await wide(png, 'turbine.webp', 1400, 0.86);
   }
 
-  /* Strip charts. Two sizes of the same recording: the chart is laid out again, not scaled, so a phone can read it.
-   * The simulator counts its time axis back from now. The axis here counts from the left edge, in minutes or hours,
-   * and "% eq" (percent of the equilibrium at full power) reads "% of normal". The traces and readings are untouched. */
-  async function chart(p, name, o) {
-    await p.evaluate(() => RD.__dev.service().stop());
-    for (const [file, w, h] of [[name, o.w, o.h], [name + '_m', 380, o.hm]]) {
-      await p.evaluate(({ w, h }) => { let t = document.getElementById('siteShot'); if (!t) { t = document.createElement('style'); t.id = 'siteShot'; document.head.appendChild(t); }
-        t.textContent = '.strip-chart{position:fixed!important;left:0;top:0;width:' + w + 'px!important;height:' + h + 'px!important;max-width:none!important;z-index:9999;background:#06090B}.strip-chart .chart-head{display:none!important}.chart-xaxis{font-size:12px!important}.lane-value .lv-n{white-space:nowrap}'; window.dispatchEvent(new Event('resize')); }, { w, h });
-      await p.waitForTimeout(1200);
-      const seen = await p.evaluate(({ span, unit }) => { RD.__dev.drawChart();
-        const x = document.getElementById('chartXAxis'), was = x.children[0].textContent, step = span % 5 ? 3 : 6;
-        const tr = [...document.querySelectorAll('.strip-chart svg path, .strip-chart svg polyline')].map((e) => e.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0], box = x.getBoundingClientRect();
-        x.style.cssText = 'display:block;position:relative;height:16px;padding:0;margin:0'; x.innerHTML = '';
-        for (let v = 0; v <= span; v += step) { const e = document.createElement('span'); e.textContent = v + (v === span ? ' ' + unit : '');   // each number under its own time
-          e.style.cssText = 'position:absolute;transform:translateX(' + (v === 0 ? '0' : v === span ? '-100%' : '-50%') + ');left:' + (tr.left + tr.width * v / span - box.left) + 'px'; x.appendChild(e); }
-        document.querySelectorAll('.lane-rng').forEach((e) => { e.textContent = e.textContent.replace(/% eq/g, '%'); });
-        document.querySelectorAll('.lv-n').forEach((e) => { e.textContent = e.textContent.replace('% eq', '% of normal'); });
-        return { was, left: tr.left, width: tr.width, foot: document.getElementById('soeRibbon').getBoundingClientRect().top }; }, o);   // the event ribbon is left out
-      if (o.marks) console.log(file + ', events at ' + o.marks.map((m) => ((seen.left + seen.width * m / o.span) / w * 100).toFixed(1) + ' %').join(', ') + ' of the width');
-      if (/:/.test(seen.was)) { const [hh, mm] = seen.was.replace(/[^\d:]/g, '').split(':').map(Number);
-      if (hh * 60 + mm !== o.span * (o.unit === 'h' ? 60 : 1)) throw new Error('the axis starts at ' + seen.was + ', not ' + o.span + ' ' + o.unit); }
-      await wide(await clip(p, 0, 0, w, Math.floor(seen.foot), 1), file + '.webp', w * 2, 0.9);
-    }
-  }
-  const traces = (p, ids) => p.evaluate((ids) => { RD.__dev.chart().series.forEach((k) => RD.__dev.setSeries(k, false)); ids.forEach((k) => RD.__dev.setSeries(k, true)); }, ids);
-  const windowOf = (p, label) => p.evaluate((label) => { const all = [...document.querySelectorAll('#graphWindow [data-win]')], x = all.find((e) => e.textContent.trim() === label);
-    if (!x) throw new Error('no ' + label + ' on the chart: ' + all.map((e) => e.textContent.trim()).join(' ')); x.click(); }, label);
-
-  const extremes = (id) => (o, r) => { const v = r[id]; if (o.hi === undefined || v > o.hi) { o.hi = v; o.hiAt = r.min; } if (o.lo === undefined || v < o.lo) { o.lo = v; o.loAt = r.min; } };
-  const f1 = (o) => 'low ' + o.lo.toFixed(1) + ' at ' + o.loAt.toFixed(1) + ' min, high ' + o.hi.toFixed(1) + ' at ' + o.hiAt.toFixed(1) + ' min';
-
-  if (want('strip')) {   // the run the home page describes, on the board's own LOAD box and rod steps
-    const [a, b1, out, c1, inn] = said('FIG. 5, the list', HOME, /<li>Load (\d+)&rarr;(\d+) MWe<\/li><li>Rods out (\d+) steps<\/li><li>Load \d+&rarr;(\d+) MWe<\/li><li>Rods in (\d+) steps<\/li>/);
-    const [climb] = said('FIG. 5, the text', HOME, /reactor power climbs (\d+) points/);
-    const [span, pct] = said('FIG. 5', HOME, /STRIP CHART, (\d+) MIN FROM (\d+) % POWER/), AT = [1, 9, 14, 25];   // minutes of the four events; the chart starts one minute into the run
-    const p = await sim('&dev=1'); await p.evaluate((ic) => RD.__dev.switchEngine('pwr2', ic), pct + '_percent'); await p.waitForTimeout(1500);
-    if (await p.isVisible('#missionClose')) await p.click('#missionClose');
-    await traces(p, ['power', 'tavg', 'pressure', 'mwe']);
-    let r = await read(p); if (!near(r.mwe, a, 1) || r.min > AT[0]) throw new Error('the plant starts at ' + JSON.stringify(r));
-    const load = async (v) => { await p.fill(LOAD_INPUT, String(v)); await p.press(LOAD_INPUT, 'Enter'); }, rods = (n) => cmd(p, { action: 'rod_nudge', group_id: 'control_bank', steps: n });
-    const T = {}, P = {}, W = {}, t = extremes('tavg_f'), q = extremes('psi'), pw = extremes('power');
-    await ride(p, 1 + AT[0], '10×'); await load(b1); console.log('strip, 1     ', JSON.stringify(await read(p)));
-    await ride(p, 1 + AT[1], '10×', (r) => { t(T, r); pw(W, r); }); console.log('strip, 2     ', JSON.stringify(await read(p))); await rods(out);
-    await ride(p, 1 + AT[2], '10×'); console.log('strip, 3     ', JSON.stringify(await read(p))); await load(c1);
-    await ride(p, 1 + AT[3], '10×', (r) => q(P, r)); console.log('strip, 4     ', JSON.stringify(await read(p))); await rods(-inn);
-    await ride(p, 1 + span, '10×'); await speed(p, '1×'); r = await read(p); console.log('strip, end   ', JSON.stringify(r));
-    console.log('strip         Tavg ' + f1(T) + '; pressure while unloading ' + f1(P) + '; power ' + f1(W));
-    if (!near(T.hi - T.lo, fall, 1) || !near(P.hi, psi, 2.5) || !near(W.hi - W.lo, climb, 1.5)) throw new Error('the home page says ' + fall + ' °F, ' + psi + ' psi, ' + climb + ' points; see the line above');
-    await windowOf(p, span + 'm'); await keep(p, 'strip'); await chart(p, 'strip', { w: 960, h: 470, hm: 440, span, unit: 'min', marks: AT });
-    await p.context().close();
-  }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -121,32 +121,44 @@
 <section class="sec sell" data-flag="walkthroughs">
   <div>
     <h2>Start up a reactor, even if you&rsquo;ve never seen one.</h2>
-    <p>The walkthroughs take you from a cold plant all the way to full power. They show you what to press and explain why, and they speed up time so you can do in under an hour what takes a real plant many hours. If something goes wrong, you can just start over.</p>
+    <p>The walkthroughs take you from a cold plant all the way to full power. They show you what to press and explain why, and they speed up time so you can do in under an hour what takes a real plant many hours. The first part takes about 15 minutes, and if something goes wrong you can just start over. The readings can be in US or metric units.</p>
     <a class="go" href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Try your first startup &rarr;</a>
   </div>
-    <figure class="step-shot">
-      <img loading="lazy" src="site/shots/step.webp" width="800" height="904" alt="The walkthrough panel at step 1 of Startup Part 1: Start the reactor coolant pumps, with the first checks ticked off.">
-      <figcaption class="figcap">FIG. 2. STEP 1 OF 14, AS THE SIMULATOR SHOWS IT</figcaption>
-    </figure>
+  <figure class="shotbox">
+    <img loading="lazy" src="site/shots/turbine.webp" width="1400" height="1004" alt="Steam pipes lead to the turbine and generator. Below them the condenser is cooled by water from the cooling tower.">
+    <figcaption class="figcap">FIG. 2. THE TURBINE AND GENERATOR AT 100 % POWER, AT THE END OF STARTUP</figcaption>
+  </figure>
 </section>
 
-<section class="sec sell">
+<section class="sec sell pic-left">
   <div>
     <h2>Take the controls at Three Mile Island.</h2>
     <p>In 1979 a relief valve stuck open, the reactor lost its cooling water and part of the core melted. You can play through it minute by minute and do what the operators did, or see if you can keep the core covered. There are four more accidents to try after that.</p>
     <a class="go" href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the accident &rarr;</a>
   </div>
-  <figure class="tmi">
-    <picture><source media="(max-width: 699px)" srcset="site/shots/tmi_m.webp" width="760" height="864"><img loading="lazy" src="site/shots/tmi.webp" width="1400" height="788" alt="The reactor during the accident: the water stands below the middle of the fuel, and the pipes to the steam generator are full of steam."></picture>
-    <figcaption class="figcap">FIG. 3. THREE MILE ISLAND AFTER 2 H 5 MIN: MOST OF THE FUEL STANDS ABOVE THE WATER</figcaption>
+  <figure class="tmi shotbox">
+    <img loading="lazy" src="site/shots/tmi.webp" width="780" height="1272" alt="The reactor with a melted core: the fuel glows orange and melted fuel lies at the bottom of the vessel.">
+    <figcaption class="figcap">FIG. 3. WHAT CAN GO WRONG: AFTER 3 H 3 MIN THE CORE HAS MELTED</figcaption>
   </figure>
 </section>
 
 <section class="sec sell">
   <div>
     <h2>Break a pipe and see what happens.</h2>
-    <p>In free play the whole plant is yours. You can raise and lower the power, trip a pump, break a pipe or stick a valve open whenever you want, and then try to get the plant back under control. The <a href="manuals/ch6-when-things-go-wrong.html">manual</a> has the procedures if you get stuck.</p>
+    <p>In free play you can do what you like with the plant. Raise and lower the power, trip a pump, break a pipe or stick a valve open whenever you want, and then try to get the plant back under control. The <a href="manuals/ch6-when-things-go-wrong.html">manual</a> has the procedures if you get stuck.</p>
     <a class="go" href="ui/shell.html?engine=pwr2">Open free play &rarr;</a>
+  </div>
+  <figure class="shotbox wide-shot">
+    <img loading="lazy" src="site/shots/loca.webp" width="1400" height="718" alt="The coolant loop two minutes after a small pipe break: the water boils in the reactor, in the pipes and in the steam generator, and the coolant pump shakes.">
+    <figcaption class="figcap">FIG. 4. TWO MINUTES AFTER A SMALL PIPE BREAK: THE COOLANT IS BOILING</figcaption>
+  </figure>
+</section>
+
+<section class="sec sell">
+  <div>
+    <h2>Turn down the turbine and the reactor follows on its own.</h2>
+    <p>The simulator calculates the whole plant while you play. If you lower the turbine load from 100 to 70 MWe, the reactor comes down to about 70 % power without you moving a rod, because the cooling water gets warmer and that slows the chain reaction.</p>
+    <a class="go" href="physics.html">Read how the physics works &rarr;</a>
   </div>
   <!-- Marker positions are % of the whole board and must cover no reading. -->
   <figure class="whole">
@@ -155,22 +167,8 @@
       <span class="mk" style="left:23%;top:77%">1</span><span class="mk" style="left:39.4%;top:48%">2</span><span class="mk" style="left:54.1%;top:54%">3</span><span class="mk" style="left:76.5%;top:25%">4</span>
     </div>
     <ol class="legend"><li><b>1</b>Core and rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li><li><b>4</b>Turbine</li></ol>
-    <figcaption class="figcap">FIG. 4. THE WHOLE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+    <figcaption class="figcap">FIG. 5. THE WHOLE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe. <a href="site/shots/board_2120.webp">See it larger</a></figcaption>
   </figure>
-</section>
-
-<section class="sec sell">
-  <div>
-    <h2>Change one thing and the whole plant responds.</h2>
-    <p>The simulator calculates the whole plant while you play, so everything you do shows up somewhere else. If you raise the turbine load by 25 MWe from half power, reactor power climbs 25 points before you move a single rod, and the coolant temperature and pressure change along with it.</p>
-    <a class="go" href="physics.html">See what it models &rarr;</a>
-  </div>
-  <!-- The event positions are the ones tools/capture_site_shots.js --only=strip prints. -->
-  <div class="chart"><picture><source media="(max-width:699px)" srcset="site/shots/strip_m.webp" width="760" height="846"><img loading="lazy" src="site/shots/strip.webp" width="1920" height="906" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
-    <div class="ev" aria-hidden="true"><span style="left:3.8%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:26.2%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:40.2%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:71%"><b>4</b><i>Rods in 20 steps</i></span></div>
-    <ol class="evlist"><li>Load 50&rarr;75 MWe</li><li>Rods out 20 steps</li><li>Load 75&rarr;40 MWe</li><li>Rods in 20 steps</li></ol>
-    <p class="figcap">FIG. 5. STRIP CHART, 30 MIN FROM 50 % POWER</p>
-  </div>
 </section>
 
 <!-- The Atomic Sandbox row is public; the Arcade PWR row is a 'preview' flag, so only the test site

@@ -220,11 +220,9 @@ function buildManuals(OUT) {
   docs.forEach((d, i) => {
     let body = fixLinks(bodies[d.slug], d);
     const isIndex = d.slug === 'index';
-    if (isIndex) {
-      const list = docs.filter((x) => x.slug !== 'index').map((x) =>
-        '<li><a href="' + hrefOf(x.slug) + '">' + esc(x.title) + '</a></li>').join('\n');
-      body += '\n<h2 id="chapters">Chapters</h2>\n<ul class="manual-toc">\n' + list + '\n</ul>';
-    }
+    if (isIndex) docs.forEach((x) => {   // the README's own table is the list of chapters; it must name every one
+      if (x.slug !== 'index' && body.indexOf('href="' + hrefOf(x.slug) + '"') === -1) throw new Error('Manuals/README.md does not link ' + x.slug);
+    });
     const pn = (x) => x && { href: hrefOf(x.slug), label: x.slug === 'index' ? 'Manual home' : x.title };
     const title = (isIndex ? 'PWR Operator Manual' : d.title + ' — PWR Operator Manual') +
       ' — Reactor Dynamics';
