@@ -185,7 +185,7 @@ SEEDS.forEach(function (seed) {
    * pressure; the overtemperature delta-T lead is a declared departure (DESIGN_COMPANION 8.55). */
   ck('seed ' + seed + ': as the row says, the trip is OVERTEMPERATURE DELTA-T and SI comes on LOW PRESSURIZER PRESSURE', r.siCause === 'si_lo_pzr_press' && r.tripCause === 'ot_delta_t',
      'trip ' + r.tripCause + ' at ' + (r.tripP || 0).toFixed(0) + ' psig, SI ' + String(r.siCause), 'no_otdt');
-  /* MEASURED 0:57-0:58 (0:40-0:43 until #976, 2026-12-28). */
+  /* MEASURED 0:52-0:58 (0:40-0:43 until #976, 2026-12-28). */
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 0:34 and 1:00', r.crit !== null && r.crit >= 34 && r.crit <= 60, mmss(r.crit), 'sev5');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
