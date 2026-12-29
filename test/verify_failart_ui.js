@@ -41,9 +41,9 @@ function boot() {
 
 (async function () {
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
-  async function open(qs, opt, base) {
+  async function open(qs, opt, base, change) {
     var c = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 1000 } }, opt || {})), p = await c.newPage(), errs = [];
-    p.on('pageerror', function (e) { errs.push(e.message); });
+    p.on('pageerror', function (e) { errs.push(e.message); }); if (change) await p.route('**/' + change[0] + '*', function (q) { var u = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', change[0]), 'utf8'), n = u.replace(change[1], change[2]); change.hit = n !== u; q.fulfill({ body: n, contentType: 'text/javascript' }); });
     await p.goto(require('./card_tabs').at((base || BASE) + qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (base) return { p: p, errs: errs, close: function () { return c.close(); } };
     if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
@@ -296,7 +296,11 @@ function boot() {
     RD.FailArt.on = true; RD.BoardChoice.classic = false; T.fresh(); return res;
   }
   r = await p.evaluate(steady);
-  ck('STEADY full power for a minute: no jitter, and no more redraws than the gauges cost', r.plant.art <= r.gauges.art && r.plant.turns < r.gauges.turns && (r.plant.step.pzr || 0) < 0.05 && (r.plant.step.sg || 0) < 0.05 && !r.plant.step.loop && !r.plant.step.steam, r);
+  /* The bound was the redraws of the same board on its gauges until 2026-12-28 (27,218 of 31,622). Those fell to 21,310 when the feed line took the plant's temperature and no longer flickered with the load gauge: the reference moved, not the drawing.
+   * MEASURED since, with the two heat exchangers: 28,562; with their water following every hunt of the charging pump: 34,459. So the bound is a number between the two */
+  var MOST = 30000, calm = function (r) { return r.plant.art <= MOST && r.plant.turns < r.gauges.turns && (r.plant.step.pzr || 0) < 0.05 && (r.plant.step.sg || 0) < 0.05 && !r.plant.step.loop && !r.plant.step.steam; };
+  ck('STEADY full power for a minute: no jitter, and no more than 30,000 redraws', calm(r), r);
+  var hunt = ['board_systems.js', 'v = calm(id, v, s); ', ''], H = await open('', null, null, hunt), rh = await H.p.evaluate(steady); ck('INJECTED the water behind the heat exchanger follows every hunt of the charging pump -> STEADY goes red', !!hunt.hit && !calm(rh), rh.plant); await H.close();
 
   // ---- cold water ----
   r = await p.evaluate(function () {
