@@ -193,7 +193,7 @@ If there is xenon in the core, critical comes with the rods further out than the
 | Pressure on a cold plant | 425 psi (2.93 MPa) below 322 °F (161.1 °C) | The relief valve opens |
 | Shutdown cooling | Open below 440 psi (3.03 MPa). Shuts itself at 600 psi (4.14 MPa) | The pipes are built for low pressure |
 | Accumulator valve in a cooldown | Shut below 1615 psi (11.135 MPa), before 665 psi (4.585 MPa) | An alarm reminds you. Below 665 psi the tank empties into the loop |
-| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
+| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 2 | A cut faster than 5 arms the steam dump |
 | Fuel cladding, the metal tube around the fuel | 2200 °F (1204.4 °C), or 17 % of it oxidized | The fuel is damaged |
 | Fuel | 5120 °F (2826.7 °C) | The fuel melts |
 

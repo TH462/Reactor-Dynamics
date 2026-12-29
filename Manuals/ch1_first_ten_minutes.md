@@ -38,17 +38,17 @@ The six tiles across the top are the readings to learn first:
 Ask the turbine for less electricity and see what the reactor does.
 
 1. On the **TURBINE-GENERATOR** card, click the **LOAD** box, type 80 and press Enter.
-2. Press **10×** under **Time Warp**, at the top right. Five plant-minutes now take 30 seconds.
+2. Press **10×** under **Time Warp**, at the top right. Ten plant-minutes now take one minute.
 3. Watch the tiles.
 
-| | At the start | After 2 minutes | After 5 minutes |
+| | At the start | After 5 minutes | After 10 minutes |
 |---|---|---|---|
-| **OUTPUT** | 100 MWe | 90 MWe | 80 MWe |
-| **REACTOR POWER** | 100 % | 91 % | 79 % |
-| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 584 °F (306.7 °C) | 590 °F (310.0 °C) |
-| **PRESSURIZER LEVEL** | 62 % | 65 % | 70 % |
+| **OUTPUT** | 100 MWe | 90 MWe | 81 MWe |
+| **REACTOR POWER** | 100 % | 90 % | 80 % |
+| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 585 °F (307.2 °C) | 589 °F (309.4 °C) |
+| **PRESSURIZER LEVEL** | 62 % | 63 % | 63 % |
 
-The load moves 5 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
+The load moves 2 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 
 You changed only the turbine. The reactor followed by itself, and nobody moved the control rods, which absorb neutrons to slow the reactor:
 
@@ -57,9 +57,9 @@ You changed only the turbine. The reactor followed by itself, and nobody moved t
 3. Warmer water slows the chain reaction, so power fell.
 4. Power stopped falling when the reactor made as much heat as the steam carried away.
 
-The water also swelled as it warmed. That is why the pressurizer level rose.
+The water also swelled as it warmed. The change was slow enough for the plant to let the extra water out by itself, so the pressurizer level rose only a little.
 
-Now type 100 in **LOAD** and press Enter. In about 5 minutes the output and power are back at 100, and the water has cooled to about 578 °F (303.3 °C).
+Now type 100 in **LOAD** and press Enter. In about 10 minutes the output and power are back at 100, and the water has cooled to about 578 °F (303.3 °C).
 
 This is the most useful thing to know about the plant. **The turbine sets the power. The rods set the temperature.**
 

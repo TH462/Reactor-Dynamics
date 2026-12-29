@@ -215,7 +215,7 @@ One rule covers every power change: **the turbine sets the power.** Change **LOA
 
 ### 5.4.1 Raising power
 
-1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
+1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**, and that **RATE** reads 2.
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
@@ -249,18 +249,20 @@ Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301
 
 ### 5.4.3 Lowering power
 
-1. Set **RATE** to 5. The climb leaves it at 1. Then raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
-2. Lower **LOAD** one stage: 75, 50, 30, then 15 MWe. Below 50 MWe set **RATE** to 2.
-3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
-4. Hold the load for 2 minutes after each stage, until the temperature is back.
+1. Set **RATE** to 2. The climb leaves it at 1.
+2. Go down in four stages. In each one type a higher boron target and the lower **LOAD**, one right after the other. The target goes up by 1 ppm for every megawatt you take off, a little less for the last 35. Boron is slow and the load is slow, so they arrive together.
+3. Keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). At +5.0 or more, tap **INSERT** 5 times and wait a minute. At −5.0 or less, tap **WITHDRAW** 5 times and wait a minute.
+4. Start the next stage when **OUTPUT** has arrived and **ΔREF** has stayed in its range for 2 minutes.
 
-| **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Coolant |
-|---|---|---|---|
-| 100 MWe | 613 ppm | 606 | 580 °F (304.4 °C) |
-| 75 MWe | 633 ppm | 579 | 575 °F (301.7 °C) |
-| 50 MWe | 653 ppm | 544 | 565 °F (296.1 °C) |
-| 30 MWe | 680 ppm | 539 | 550 °F (287.8 °C) |
-| 15 MWe | 680 ppm | 527 | 552 °F (288.9 °C) |
+| **LOAD** | Raise the boron target by | **BORON CHEM** at the end | **CONTROL ROD POSITION** | Coolant |
+|---|---|---|---|---|
+| 100 MWe | | 613 ppm | 606 | 580 °F (304.4 °C) |
+| 75 MWe | 25 ppm | 639 ppm | 601 | 576 °F (302.2 °C) |
+| 50 MWe | 25 ppm | 664 ppm | 586 | 567 °F (297.2 °C) |
+| 30 MWe | 20 ppm | 684 ppm | 586 | 561 °F (293.9 °C) |
+| 15 MWe | 15 ppm | 699 ppm | 591 | 552 °F (288.9 °C) |
+
+This took 56 minutes and 20 taps, and no alarm came on. With the boron left alone, the rods had to do all the work: 180 taps, and they ended at 426.
 
 A **RATE** above 5 arms the steam dump, which then holds reactor power up (section 3.4.3).
 
@@ -271,7 +273,7 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 | **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | **PRESSURIZER LEVEL** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 | The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
-| **LOAD** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |
+| **LOAD** typed straight from 100 to 15, rods and boron left alone | The coolant reached 596 °F (313.3 °C). The reactor still made 60 % after half an hour, and the extra steam went outside. It tripped on low steam generator level at 42 minutes |
 
 ### 5.4.5 A day on the grid
 
@@ -279,7 +281,7 @@ A grid needs less electricity at night. You can run the plant at half load for s
 
 Xenon makes the night harder. For about 6 hours after the load goes down it builds up, to 128 % of its full-power value, and cools the water. After the load goes up again, neutrons destroy it faster than it is made. It falls under its old value within about 3 hours and warms the water.
 
-1. Set **RATE** to 2 and type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
+1. With **RATE** at 2, type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
 2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. That is the reserve for the morning.
 3. In the morning, about 5¾ hours after the load went down, type 100 in **LOAD** and withdraw the rods as the water cools.
 4. After 40 minutes at full load type 573 in **BORON**, 40 ppm more.

@@ -55,20 +55,20 @@ These six readings are the ones to learn first:
 3. Watch the readings.
 >>>
 <<<
-| **OUTPUT** | 100 MWe | 90 MWe | 80 MWe |
-| **REACTOR POWER** | 100 % | 91 % | 79 % |
-| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 584 °F (306.7 °C) | 590 °F (310.0 °C) |
-| **PRESSURIZER LEVEL** | 62 % | 65 % | 70 % |
+| **OUTPUT** | 100 MWe | 90 MWe | 81 MWe |
+| **REACTOR POWER** | 100 % | 90 % | 80 % |
+| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 585 °F (307.2 °C) | 589 °F (309.4 °C) |
+| **PRESSURIZER LEVEL** | 62 % | 63 % | 63 % |
 ===
-| **Output** | 100 MWe | 90 MWe | 80 MWe |
-| **Reactor power** | 100 % | 91 % | 79 % |
-| **Coolant temp** | 580 °F (304.4 °C) | 584 °F (306.7 °C) | 590 °F (310.0 °C) |
-| **Pressurizer level** | 62 % | 65 % | 70 % |
+| **Output** | 100 MWe | 90 MWe | 81 MWe |
+| **Reactor power** | 100 % | 90 % | 80 % |
+| **Coolant temp** | 580 °F (304.4 °C) | 585 °F (307.2 °C) | 589 °F (309.4 °C) |
+| **Pressurizer level** | 62 % | 63 % | 63 % |
 >>>
 <<<
-The load moves 5 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
+The load moves 2 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 ===
-The load moves 5 MWe a minute, the number in the **RATE** box on the At power tab. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
+The load moves 2 MWe a minute, the number in the **RATE** box on the At power tab. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 >>>
 <<<
 1. Press **SCRAM** on the **ROD CONTROL** card. It changes to **CONFIRM**.
@@ -1375,13 +1375,13 @@ If you press **AUTO** under **SG FEED** at 35 %, **AUTO** fills the steam genera
 **ΔREF** is the distance from that target. Boron does the slow, large part of the work, so that the rods stay where they can move both ways.
 >>>
 <<<
-1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
+1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**, and that **RATE** reads 2.
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
 5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 ===
-1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Startup tab, and that **AUTO** is lit under **SG FEED**. Set **RATE** to 2. All three are on the Startup tab, and the last two on the At power tab too.
+1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Startup tab, and that **AUTO** is lit under **SG FEED**, and that **RATE** reads 2. All three are on the Startup tab, and the last two on the At power tab too.
 2. Type 900 in the **BORON** box above the tabs and press Enter. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 in the **BORON** box.
 4. Press **SLOW** under **CONTROL**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
@@ -1403,19 +1403,14 @@ Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301
 Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.9 °C). Below 575 °F, hold **WITHDRAW** until it reads 577 °F (302.8 °C). Above 588 °F, hold **INSERT** until it reads 586 °F (307.8 °C). Then let go. Over 3 hours this took 3 or 4 holds. The build-up slows over the next day.
 >>>
 <<<
-1. Set **RATE** to 5. The climb leaves it at 1. Then raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
+1. Set **RATE** to 2. The climb leaves it at 1.
 ===
-1. On the At power tab, set **RATE** to 5. The climb leaves it at 1. Then type a higher number in the **BORON** box above the tabs. From a long run at full power, type 680. Otherwise type a number 30 above **Boron**.
+1. On the At power tab, set **RATE** to 2. The climb leaves it at 1.
 >>>
 <<<
-3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
+| **LOAD** | Raise the boron target by | **BORON CHEM** at the end | **CONTROL ROD POSITION** | Coolant |
 ===
-3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The **Coolant temp** number is green inside the band.
->>>
-<<<
-| **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Coolant |
-===
-| **LOAD** | **Boron** | **CONTROL** | Coolant |
+| **LOAD** | Raise the **BORON** target by | **Boron** at the end | **CONTROL** | Coolant |
 >>>
 <<<
 | **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | **PRESSURIZER LEVEL** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
