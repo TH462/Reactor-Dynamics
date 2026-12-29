@@ -1225,8 +1225,8 @@
       L.forEach(function (a, i) { L.slice(i + 1).forEach(function (b) {
         var ux = Math.abs(a.p.y - b.p.y) < 0.6, uy = Math.abs(a.p.x - b.p.x) < 0.6;
         if (ux === uy || !/^(left|right)$/.test(a.p.dir) === ux || !/^(left|right)$/.test(b.p.dir) === ux || a.p.dir === b.p.dir || a.rec === b.rec) return;
-        var m = b.rec.pts.length > 2 && !moved[b.rec.id] ? b : a, o = m === b ? a : b, x = out(m), y = out(o), off = (((-(y.u + Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)) - x.u) % 50) + 50) % 50;
-        if (off < 0.05 || off > 49.95 || moved[m.rec.id]) return;
+        var m = b.rec.pts.length > 2 && !moved[b.rec.id] ? b : a, o = m === b ? a : b, x = out(m), y = out(o), P = x.up !== y.up && !(RD.BoardChoice && RD.BoardChoice.classic) ? 100 : 50, off = (((-(y.u + Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)) - x.u) % P) + P) % P;   // the bubbles' pattern repeats every 100, where both are drawn the same way
+        if (off < 0.05 || off > P - 0.05 || moved[m.rec.id]) return;
         moved[m.rec.id] = true;
         var el = m.rec.flowEl, turn = off * x.up * (x.drawn < 0 ? -1 : 1);
         ['w', 't'].forEach(function (k) { var at = parseFloat(el.getAttribute('data-dash-' + k)) || 0; el.setAttribute('data-dash-' + k, (((at + turn / (k === 'w' ? 100 : 25)) % 1 + 1) % 1).toFixed(6)); });
@@ -1241,9 +1241,9 @@
     var drawn = parseFloat(flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
     var len = 0, i;
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    // StdPipe draws a run that starts out leftward or upward from its other end
-    var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
-    var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
+    // StdPipe draws some runs from their other end (dashPhase): the drawn line's own first point says which
+    var q = (flowEl.getAttribute('points') || '').trim().split(/\s+/)[0].split(','), z = pts[pts.length - 1];
+    var back = Math.hypot(q[0] - z[0], q[1] - z[1]) < Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]);
     return { t: t, side: parseFloat(flowEl.getAttribute('data-dash-side')) || 0, w: parseFloat(flowEl.getAttribute('data-dash-w')) || 0, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
   }
   function joinFittings(rec, pts) {
