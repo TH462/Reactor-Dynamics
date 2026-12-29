@@ -145,7 +145,7 @@ async function valves(b, from, to) {
   var o = { hit: hit, first: await look() }, r = await p.evaluate(function () { var r = document.querySelector('[data-item="imrpp2g2m8k"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), was = await p.evaluate(function () { return RD.BoardCards.state().open; });
   await p.mouse.click(r[0], r[1]); await p.waitForTimeout(300); o.tab = await p.evaluate(function (was) { var q = RD.BoardCards.state(); return [was, q.open, q.mark].join(); }, was); o.shut = await set(false); o.open = await set(true); await p.close(); return o;
 }
-function valvesOk(o) { var f = o.first; return ['imrppb3kuav', 'imrppxt2aqd', 'imrpp2g2m8k', 'imrpp99kx2y'].every(function (i) { return f[i] === 'along 28'; }) && f.pvRhrValve === 'across 28' && o.shut === 'across 28' && o.open === 'along 28' && /^(?!emergency).*,emergency,valves$/.test(o.tab); }
+function valvesOk(o) { var f = o.first; return ['imrppb3kuav', 'imrppxt2aqd', 'imrpp2g2m8k', 'imrpp99kx2y'].every(function (i) { return f[i] === 'along 28'; }) && f.pvRhrValve === 'across 28' && o.shut === 'across 28' && o.open === 'along 28' && /^(?!emergency).*,emergency,afwv$/.test(o.tab); }
 function loopOk(o) { return o.half.up >= 2 && o.half.down >= 2 && !o.half.wrong.length; }
 function still(o) { return ['ims3yt5oyp8', 'pvRhrTee', 'ims3x2n4o2p', 'bdSprayTee', 'imsgu024ehh', 'ims31q71cmu'].every(function (t) { return !(t in o.bends); }); }
 /* in the page: the feed water below the ring, and the pressurizer spray (owner, 2026-12-28). feed [marks going down, up], spray: shown, and how far its lowest drop comes to the surface */
