@@ -657,9 +657,10 @@ function steamOn(ck) {
   // the same at the generator's bowl and the pressurizer
   var st = function (v) { var c = S.fluidAt('water', 290, v); return { bore: c.bore, flow: c.flow, sys: 'primary', phase: 'water', temp: 290, v: v, strat: 0, moving: true, rev: false, speed: 1 }; }, J0 = { t: 0, w: 0, side: 1, drawn: 1, len: 100, atEnd: true };
   var g = whole(build('Steam Generator', { real: true, scaled: true })), z = whole(build('Pressurizer', { real: true, scaled: true })); g.joinPipe('hot-in', J0); g.joinPipe('cold-out', J0); z.joinPipe('surge', J0); z.update({ level: 60 });
-  function seen(v) { g.paintLeg('hot-in', st(v)); g.paintLeg('cold-out', st(v)); z.paintLeg('surge', st(v)); var o = [0, 0, 0]; for (var i = 0; i < 25; i++) { tick(); below(g.el, function (n) { return n.attrs['data-role'] === 'sg-mouth-bubbles'; }).concat(role(z.el, 'surge-bubbles')).forEach(function (n, k) { if (shapes(n).length) o[k]++; }); } return o; }
+  function seen(v) { g.paintLeg('hot-in', st(v)); g.paintLeg('cold-out', st(v)); z.paintLeg('surge', st(v)); var o = [0, 0, 0], B = [[], [], []]; for (var i = 0; i < 25; i++) { tick(); below(g.el, function (n) { return n.attrs['data-role'] === 'sg-mouth-bubbles'; }).concat(role(z.el, 'surge-bubbles')).forEach(function (n, k) { var L = shapes(n); if (L.length) o[k]++; B[k] = B[k].concat(L); }); }
+    o.way = B.map(function (L) { var X = L.map(function (q) { return q.c[0]; }), Y = L.map(function (q) { return q.c[1]; }); return L.length ? Math.round(Math.hypot(Math.max.apply(0, X) - Math.min.apply(0, X), Math.max.apply(0, Y) - Math.min.apply(0, Y))) : 0; }); return o; }   // way: how far they are seen to go on, from the first to the last place
   var on = seen(0.37), none = seen(0);
-  ck('steam into the generator\'s bowl, out of it, and into the pressurizer: the pipe\'s bubbles go on past the mouth; none without steam', on.every(function (n) { return n > 12; }) && none.join() === '0,0,0', on.join(' ') + ' / ' + none.join(' '));
+  ck('steam into the generator\'s bowl, out of it, and into the pressurizer: the pipe\'s bubbles go on past the mouth; none without steam', on.every(function (n) { return n > 12; }) && none.join() === '0,0,0' && on.way.every(function (n) { return n > 6; }) /* cut at the mouth: 0 and 4 */, on.join(' ') + ' way ' + on.way.join(' ') + ' / ' + none.join(' '));
   // a bubble on a joint of two pipes: both lines draw it, each on its own side
   var A = [[0, 0], [60, 0]], B = [[60, 0], [130, 0]], two = [A, B].map(function (p) { var q = K.pipe({ points: p, d: 12, fluid: { phase: 'water', temp: 290 } }); below(q, function (n) { n.isConnected = true; }); return q.childNodes[2]; }), odd = 0, some = 0;
   [0.2, 0.64].forEach(function (v) { two.forEach(function (e) { S.follow(e, st(v)); }); for (var i = 0; i < 50; i++) { tick(); for (var y = -4; y <= 4; y++) { var l = onPipe(two[0], 60, y), r = onPipe(two[1], 60, y); if (l) some++; if (l !== r) odd++; } } });
@@ -967,7 +968,7 @@ function waterIn(ck) {
   ck('feed: ring under water, the water spreads and nothing falls; ring dry, it falls', a.join() === '101,111', a.join());
   var ends = [290, 330, 400].map(function (y) { feed(y, 0.4); var P = strand(), e = kids(G.role('sg-feed-fall'), 'ellipse')[0]; return Math.abs(P[P.length - 1][1] - y) < 0.7 && Math.abs(+e.attrs.cy - y) < 0.7; });
   ck('feed: the fall ends, and stirs the water, where the surface stands, at three levels', ends.join() === 'true,true,true', ends.join());
-  var out = []; [206, 300, 360].forEach(function (y) { feed(y, 1); for (var i = 0; i < 8; i++) { G.run(0.2); marks().concat(strand()).forEach(function (q) { var x = q[0], yy = q[1], wr = yy < 288 ? 161 : yy < 316 ? 161 - 22 * (yy - 288) / 28 : 139, sh = yy < 316 ? 122 : yy < 349 ? 122 + 10 * (yy - 316) / 33 : 132; if (x < sh - 0.5 || x > wr + 0.5) out.push(q.join()); }); } });
+  var out = []; [206, 300, 360].forEach(function (y) { feed(y, 1); for (var i = 0; i < 8; i++) { G.run(0.2); marks().concat(strand()).forEach(function (q) { var x = q[0], yy = q[1], wr = yy < 288 ? 161 : yy < 316 ? 161 - 22 * (yy - 288) / 28 : 139, sh = yy < 316 ? 122 : yy < 349 ? 122 + 10 * (yy - 316) / 33 : 132; /* a mark cuts the shroud's corner, where the wall turns down (y 316), by 0.8 as the clock stands here, 1.4 at most (critic) */ if (x < sh - 0.5 || x > wr + (yy > 313 && yy < 319 ? 1.5 : 0.5)) out.push(q.join()); }); } });
   ck('feed: all of it stays in the gap between the shell and the shroud', !out.length, out.slice(0, 4).join(' '));
   var log = []; feed(250, 1); [264, 268, 264, 268, 270, 266, 264, 270, 262, 264].forEach(function (y) { feed(y, 1); log.push(seen()[1]); });
   ck('feed: a level standing at the hooks does not flicker between the two', log.join('') === '0000111100', log.join(''));
@@ -1009,7 +1010,11 @@ function waterIn(ck) {
   var pr = [RD.PwrBoardDriver.compProps({ id: 'pressurizer' }, snap).sprayFlow, RD.PwrBoardDriver.compProps({ id: 'steamGenerator' }, snap).feedFlow]; RD.pwr2 = W2; RD.BoardChoice = was;
   ck('the drawing is given the plant\'s delivered spray and its total feed, not what was asked for', pr.join() === '42,0.5', pr.join());
 }
-var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); roundValve(ck); olderValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); waterIn(ck); };
+var suite0 = suite; suite = function (ck) {
+  /* every part begins with the marks where they stood at the clean pass, whatever ran or was skipped before it (critic, 2026-12-28: checks went red by the clock alone) */
+  function part(f) { window.StdPipe._resetClock(); f(ck); }
+  part(suite0); [steamValves, roundValve, olderValves, machines, streams].forEach(part); suite.table = suite0.table || suite.table; part(look); if (!suite.quick) part(steamIn); part(waterIn);
+};
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
@@ -1359,21 +1364,25 @@ var MUTS = [
   ['the mouths write at every wander', 'reactor_vessel', "if (w[a] !== q) {", "{"]
 ];
 var blind = 0, caught = 0;
+/* THE CONTROL: before and after its mutations each slice runs one that changes a comment alone. It has to come out blind, or the catches of that slice prove nothing (critic, 2026-12-28: 108 of 271 were "caught" with nothing changed) */
+var CONTROLS = ['std_pipe', 'steam_generator', 'pressurizer', 'reactor_vessel', 'board_h', 'pump', 'condenser', 'pwr_board_wiring'];
+function control(when) { var f = CONTROLS[+SLICE[1] % CONTROLS.length], m = ['CONTROL, a comment in ' + f + ', ' + when, f, /^/, '/* nothing */ '], red = mutate(m, true); console.log((red ? '  CONTROL RED  ' : '  control blind  ') + m[0] + (red ? '  (' + red.join('; ') + ')' : '')); }
 if (SLICE) {
-  MUTS.forEach(function (m, i) { if (i % +SLICE[2] === +SLICE[1]) mutate(m); });
+  control('before'); MUTS.forEach(function (m, i) { if (i % +SLICE[2] === +SLICE[1]) mutate(m); }); control('after');
   process.exit(0);
 }
-function mutate(m) {
-  var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0;
+function mutate(m, quiet) {
+  var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0, names = [];
   if (s === src) { blind++; console.log('  ANCHOR MISS  ' + m[0]); return; }
-  (0, eval)(s); glow(); steamOn.kit = m[1] === 'std_pipe' ? s : null; suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite.mouths = /^(steam_generator|pressurizer)$/.test(m[1]); suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); (0, eval)(SRCS.std_pipe); glow();   // a fresh pipe kit: the used one holds every drawing made with it, 27 MB an injection, and the runner ran out of memory
-  if (!red) blind++;
+  (0, eval)(s); glow(); steamOn.kit = m[1] === 'std_pipe' ? s : null; suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite.mouths = /^(steam_generator|pressurizer)$/.test(m[1]); suite(function (n, ok) { if (!ok) { red++; names.push(n); } }); (0, eval)(src); (0, eval)(SRCS.std_pipe); glow();   // a fresh pipe kit: the used one holds every drawing made with it, 27 MB an injection, and the runner ran out of memory
+  if (quiet) return red ? names : null; if (!red) blind++;
   console.log((red ? '  caught     ' : '  BLIND TO   ') + m[0] + (red ? '  (' + red + ' red)' : ''));
 }
+var controls = 0;
 function slices(done) {
   var left = SLICES, i = 0; if (fail) return done();
   (function more() { if (i >= SLICES) return; var k = i++, out = ''; var c = require('child_process').spawn(process.execPath, [__filename, '--muts=' + k + '/' + SLICES], { stdio: ['ignore', 'pipe', 'inherit'] });
-    c.stdout.on('data', function (d) { out += d; }); c.on('close', function (code) { process.stdout.write(out); caught += (out.match(/^ {2}caught /gm) || []).length; if (code) console.log('  slice ' + k + ' ended with ' + code); if (!--left) return done(); more(); });
+    c.stdout.on('data', function (d) { out += d; }); c.on('close', function (code) { process.stdout.write(out); caught += (out.match(/^ {2}caught /gm) || []).length; controls += (out.match(/^ {2}control blind /gm) || []).length; if (code) console.log('  slice ' + k + ' ended with ' + code); if (!--left) return done(); more(); });
     if (k < AT_ONCE - 1) more(); })();
 }
 slices(function () {
@@ -1381,7 +1390,7 @@ blind = fail ? 0 : MUTS.length - caught;   // what was not seen, missed its anch
 console.log('\n  largest picture change for one per cent of steam, mixed and settled (of 255):' + look.worst.split(' ').slice(0, 3).join(' '));
 console.log('  ...in the pump, the bowl and the tubes, settling included: ' + steamIn.worst + '\n  share of the tubes visibly changed, at most (%): ' + steamIn.most + '\n  pump paler (+) or darker than its pipe, turning then settled, at 25 50 75 90 100 %: ' + steamIn.gap);
 console.log('\n  pumps as placed:\n    ' + suite.table.join('\n    '));
-console.log('\n  injection self-test: ' + (fail ? 'NOT RUN on a red clean pass' : (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught'));
+console.log('\n  injection self-test: ' + (fail ? 'NOT RUN on a red clean pass' : (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught') + (fail ? '' : ', ' + controls + '/' + 2 * SLICES + ' controls blind'));
 console.log('  run_pwr2_board_art: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
-process.exit(fail || blind ? 1 : 0);
+process.exit(fail || blind || controls !== 2 * SLICES ? 1 : 0);
 });

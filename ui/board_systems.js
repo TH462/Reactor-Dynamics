@@ -69,6 +69,7 @@
   var last = 0; function held(v) { if (Math.abs(v - last) > 0.15) last = v; return last; }   // charging at rest swings between two steps of speed every second (measured)
   /* between the steam dump's branch and the governor valve steam moves only while the turbine takes it: with the turbine tripped and the dump open that stretch was drawn running into a shut valve */
   var TO_GOV = 'pmsgu156z57', T_DUMP = 'imsgu024ehh'; function toTurbine(s) { return !!(base.flow('pmrr499yfkb', s) || {}).active; }
+  function sprayed(s) { var f = base.flow(SPRAY, s); return f && charged(s) ? Object.assign({}, f, { v: 0, strat: 0 }) : f; }   // steam in the cold leg is not in the charging water
   function flow(id, s) {
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
@@ -82,6 +83,7 @@
     /* the first pipe from the steam generator, whose break before the main steam valve stands at its very start: past the hole steam moves only toward something open (review, 2026-12-28: marks ran on into three shut valves) */
     if (id === FIRST) { var g = base.flow(FIRST, s); return g && Object.assign({}, g, { active: !!g.active && (!!(flow(TO_SAFE, s) || {}).active || !!(base.comp({ id: ADV }, s) || {}).flowing) }); }
     if (id === TO_SAFE || id === TO_MSIV) { var m = base.flow(TO_MSIV, s), past = !!(base.flow(PAST, s) || {}).active; return m && Object.assign({}, m, { active: past || id === TO_SAFE && lifts(s), speed: m.speed || 0.3, sys: id === TO_SAFE ? 'tosafe' : 'tomsiv' }); }
+    if (id === SPRAY) return sprayed(s);
     if (TWIN[id]) return flow(TWIN[id], s);   // the same water on both sides of its heat exchanger
     var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
     if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
@@ -93,11 +95,17 @@
     TWIN = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z' }, COLD_OF = { pvChgCold: 'pms3x29yoq0', pvFwCold: 'pmrr0uryodr' }, step = {};
   /* charging hunts by a gpm or two each second, and with it both temperatures behind the regenerative heat exchanger: the drawn water takes some 8 s to follow. A jump in time (a rewind, a fast clock) goes straight to the plant's value */
   var warmth = {}; function calm(id, v, s) { var t = (s.metadata || {}).sim_time, h = warmth[id], dt = h ? t - h.t : -1; if (!(dt >= 0 && dt < 15)) { warmth[id] = { t: t, v: v }; return v; } h.v += (v - h.v) * (1 - Math.exp(-dt / 8)); h.t = t; return h.v; }
-  function water(id, s) { if (COLD_OF[id]) return base.temp(COLD_OF[id], s); var v = HEAT[id] ? T(s)[HEAT[id]] : null; if (!num(v)) return base.temp(TWIN[id] || id, s); v = calm(id, v, s); if (step[id] == null || Math.abs(v - step[id]) > 3) step[id] = Math.round(v / 4) * 4; return step[id]; }
-  function fed(id, p, s) { if (!p) return p; return Object.assign({}, p, id === 'steamGenerator' ? { feedC: water('pms31qjbqhy', s) } : { temp: water(id === FEED ? 'pms31qm4iqh' : 'pms31qjbqhy', s) }); }
+  /* THE SPRAY LINE carries the water that arrives. With the coolant pump stopped that is the charging pumps' (true since #973), and it comes from behind the regenerative heat exchanger: "the auxiliary spray line is routed from the
+   * outlet of the regenerative heat exchanger to the pressurizer spray line" (WTSM 4.1, ML11223A214), so it has the charging water's own temperature: 140 F with letdown shut while the cold leg stands at 498 F (measured) */
+  var SPRAY = 'pms3ytzwwqw'; function charged(s) { return C(s).spray_source === 'charging' && num(T(s).charging_temp_c); }
+  function water(id, s) { if (id === SPRAY) return charged(s) ? water('pms3l178g39', s) : base.temp(SPRAY, s); if (COLD_OF[id]) return base.temp(COLD_OF[id], s); var v = HEAT[id] ? T(s)[HEAT[id]] : null; if (!num(v)) return base.temp(TWIN[id] || id, s); v = calm(id, v, s); if (step[id] == null || Math.abs(v - step[id]) > 3) step[id] = Math.round(v / 4) * 4; return step[id]; }
+  /* what leaves the steam generator (comp_steam_generator.js steamOut): a break before the main steam valve takes its steam where the first pipe begins, so the dome and the nozzle run while that pipe stands */
+  function leaves(s) { var g = base.flow(FIRST, s) || {}, f = flow(FIRST, s) || {}, F = RD.FailArt, hole = F && F.passes && F.passes('steam-in', s); return { moving: !!f.active || !!g.active && !!hole, speed: g.speed || 0.3 }; }
+  function fed(id, p, s) { if (!p) return p; return Object.assign({}, p, id === 'steamGenerator' ? { feedC: water('pms31qjbqhy', s), steamOut: leaves(s) } : { temp: water(id === FEED ? 'pms31qm4iqh' : 'pms31qjbqhy', s) }); }
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
     if (id === 'pvHotSg') return base.temp('pms2ktjq4ma', s);
+    if (id === SPRAY) return water(id, s);
     if (id === TO_SAFE || id === TO_AIR) return base.temp(TO_MSIV, s);
     if (!(id in OF)) return base.temp(id, s);
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
@@ -132,14 +140,14 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', 'pvRegen', 'pvHeater'], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', SPRAY, 'pvRegen', 'pvHeater'], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
     var mine = function (i, s) { var w = s && on(); return w === 'steam' ? !!STEAM[i] : !!w; };
     /* the phone keeps the driver's rules for what moves (no grey pipes): there the two exchangers only bring their temperatures */
-    var warm = function (i, s) { return on() === 'steam' && (HEAT[i] || TWIN[i] || i === FEED || i === T_AFW || i === 'steamGenerator'); };
-    d.pipeFlow = function (i, s) { return mine(i, s) ? warm(i, s) ? f0.call(d, TWIN[i] || i, s) : flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? warm(i, s) ? water(i, s) : temp(i, s) : t0.call(d, i, s); };
+    var warm = function (i, s) { return on() === 'steam' && (HEAT[i] || TWIN[i] || i === FEED || i === T_AFW || i === 'steamGenerator' || i === SPRAY); };
+    d.pipeFlow = function (i, s) { return mine(i, s) ? warm(i, s) ? i === SPRAY ? sprayed(s) : f0.call(d, TWIN[i] || i, s) : flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? warm(i, s) ? water(i, s) : temp(i, s) : t0.call(d, i, s); };
     d.compProps = function (i, s) { return mine(i.id, s) ? warm(i.id, s) ? fed(i.id, c0.call(d, i, s), s) : i.id === 'pvHeater' && on() === 'steam' ? { on: !!(f0.call(d, 'pmrr0ustj2z', s) || {}).active } : comp(i, s) : c0.call(d, i, s); };
   }
   /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
