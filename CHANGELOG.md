@@ -36,6 +36,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **BORON left the top of the panel** and is a card under every tab by activity. Over the tabs stand the rods with SCRAM, and the load.
 - **The cards stand in the order of use**, the outside water last and apart. It is called OUTSIDE WATER (it was WATER TEMP).
 - **The card of BORON says what it does**: "ADDING: slower reaction", "DILUTING: faster reaction", and "WILL ADD" or "WILL DILUTE" half a second after a number is typed. The words are the plant's own state. The diagram keeps BORATING, DILUTING and HOLD.
+- **NO CHARGING: nothing changes** stands on the BORON card while a number waits because the charging pump is off or has no power. And the card's word for a typed number is what Enter then does, also while another number is still being worked toward.
+- **STOP under ECCS, STOP under AUX FEED, CLOSE beside AFW and ISOLATE under RHR ask CONFIRM?** while that cooling runs, so a click meant for another tab cannot stop it. Starting it takes one press.
+- The buttons for control by hand all read **MANUAL** (three read MAN).
 - A click on the block valve in the drawing opens its own card.
 - **Settings, Control tabs: By activity | By system**, kept per browser. By system the tabs are Reactor, Coolant, Turbine side and Safety cooling, and every card stands in one of them. The walkthroughs, the Procedures tab, the Instructor, the accident starts, the scanner and the manual
   name the tabs in use, also when it is changed in the middle of a walkthrough: one table (`ARR` in `ui/board_col.js`), one mechanism (`place()` in `ui/board_tab_words.js`).

@@ -27,7 +27,7 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
   | any other | 1 ppm for each MW |
 
 - 2.1.5 Type the new load in LOAD and press Enter. Do not wait for the boron.
-- 2.1.6 *Continuous action.* Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. At 100 MW the reactor tripped 7 seconds later. With LOAD, the load falls slowly enough for the reactor to follow.
+- 2.1.6 *Continuous action.* Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. At 100 MW the reactor tripped within 8 seconds. With LOAD, the load falls slowly enough for the reactor to follow.
 
 **2.2 Keep the water at its temperature while the load falls.** (At power tab, top of the control panel, diagram)
 
