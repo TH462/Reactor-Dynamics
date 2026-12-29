@@ -69,7 +69,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 **2.10 Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.** (Heatup, cooldown tab, diagram)
 
 - 2.10.1 Heatup, cooldown tab: press OFF under RCP. Coolant flow then falls below 50 %.
-- 2.10.2 Press STOP under AUX FEED, then CONFIRM? if it asks.
+- 2.10.2 Press STOP under AUX FEED, then CONFIRM? within 3 seconds if the button asks.
 - 2.10.3 Leave the spray on.
 
 **2.11 Cool to Mode 5, Cold Shutdown, with RHR, under 100 °F/hr.** (Heatup, cooldown tab, diagram)

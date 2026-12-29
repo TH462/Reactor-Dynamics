@@ -71,9 +71,9 @@ The load moves 2 MWe a minute, the number in the **RATE** box. MWe means megawat
 The load moves 2 MWe a minute, the number in the **RATE** box on the At power tab. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 >>>
 <<<
-1. Press **SCRAM** on the **ROD CONTROL** card. It changes to **CONFIRM**.
+1. Press **SCRAM** on the **ROD CONTROL** card. It changes to **CONFIRM?**.
 ===
-1. Press **SCRAM**. It changes to **CONFIRM**.
+1. Press **SCRAM**. It changes to **CONFIRM?**.
 >>>
 <<<
 | **REACTOR POWER** falls to 4 %, and **OUTPUT** to 0 | 5 seconds |
@@ -243,7 +243,7 @@ This manual names readings that you see only with **All**. If you miss one, pres
 | **RHR** | Cooldown system, for a cool plant | **Cooldown**, **Cooler** |
 | **ACCUMULATORS** | The tank that empties into the loop by itself, and its valve | **Accumulator**, **Accumulator valve** |
 | **SG FEED** | Main feedwater | **Feed flow** |
-| **AUX FEED**, **AUX VALVE** | Auxiliary feedwater and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
+| **AUX FEED**, **AUX VALVE** | Auxiliary feed and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
 | **MSIV** | Main steam valve | **Steam valve** |
 | **STEAM DUMP** | Steam to the condenser | **Steam dump** |
 | **ATMOS DUMP** | Steam to the air | **To air** |
@@ -297,7 +297,7 @@ Some colors depend on how hot the plant is. **OFF** under **RCP** and **STOP** u
 <<<
 **CHARGING** **OFF** turns red when the pressurizer level is too low. The rod buttons follow another rule: yellow means the bank is moving. The lit rod speed is white and says only which speed you chose.
 ===
-Seven buttons can ask for two presses. The first press only makes the button ask for a confirmation, for 3 seconds. A second press in that time does it. If you do not press again, nothing happens.
+Seven buttons can ask for two presses. The first press only makes the button read **CONFIRM?** for 3 seconds. A second press in that time does it. If you do not press again, nothing happens.
 
 - **SCRAM**, **ROD MG** and **CLOSE** beside **MSIV** always ask.
 - **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AUX VALVE** and **ISOLATE** under **RHR** ask only while the cooling they stop is running, because it can be the last cooling the reactor has. So a click aimed at a button that stands at the same place in another tab cannot stop the cooling by mistake. Starting the cooling always takes one press.
@@ -310,7 +310,7 @@ Every other control acts on the first press. That includes **PORV**, **BLOCK VAL
 <<<
 Three controls need two presses: **SCRAM**, **ROD MG**, and the button that closes the main steam valve. After the first press you have 3 seconds. If you do not press again, nothing happens.
 ===
-If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM**.
+If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM?**.
 >>>
 <<<
 Every other control acts on the first press. That includes the pressurizer relief valve, its block valve, the turbine **TRIP** and the coolant pump **OFF**.
@@ -318,7 +318,7 @@ Every other control acts on the first press. That includes the pressurizer relie
 The plant can also refuse. The control stays where it was and a message says why.
 >>>
 <<<
-There is one more warning. If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM**.
+There is one more warning. If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM?**.
 ===
 ### 2.1.6 Closing parts of the board
 >>>
@@ -700,7 +700,7 @@ On a cold plant with shutdown cooling in service, **Letdown** on the diagram can
 4. Watch **BORON CHEM**, the boron in the coolant now. It keeps moving for some minutes after the dose ends, while the last water mixes.
 ===
 2. Type the new value in the **BORON** box and press Enter. It is on the Startup, At power, Heatup, cooldown and Emergency tabs. If you leave the box in any other way, nothing starts.
-3. Watch the words under the number. **ADDING: weaker reaction** means boron goes in. **DILUTING: stronger reaction** means it comes out. While you type, **WILL ADD** or **WILL DILUTE** says what your number would do. **HOLD** means the change is done. **STOP** ends it early, and **MIXING** means that the last of it is still on its way. **CHARGING OFF: boron waits** means the charging pump is off or has no power. The pump carries the boron in, so your number waits until it runs again. **INJECTION ADDS BORON** means safety injection is pumping its own water in. That water holds a lot of boron, so the boron rises whatever number you typed. When injection has stopped, type your number again.
+3. Watch the words under the number. **ADDING: weaker reaction** means boron goes in. **DILUTING: stronger reaction** means it comes out. When you click in the box or type, **WILL ADD** or **WILL DILUTE** says what Enter would do with the number in the box. **HOLD** means no boron is going in or out. **STOP** ends it early, and **MIXING** means that the last of it is still on its way. **CHARGING OFF: boron waits** means the charging pump is off or has no power. The pump carries the boron in, so your number waits until it runs again. **INJECTION ADDS BORON** means safety injection is pumping its own water in. That water holds a lot of boron, so the boron rises whatever number you typed. When injection has stopped, type your number again and press Enter.
 4. Watch the number beside **BORON**, the boron in the coolant now. **Boron** on the diagram shows the same. It keeps moving for some minutes after the dose ends, while the last water mixes.
 >>>
 <<<
@@ -1389,7 +1389,7 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 ===
 1. On the Startup tab, type 50 in the box under **SG FEED** and press Enter. Wait for **Steam gen. level** to reach 60 %. This takes several minutes.
 2. Press **AUTO** under **SG FEED**.
-3. Press **STOP** under **AUX FEED**, and **CONFIRM?** if it asks. Then press **AUTO**. It reads **STANDBY**. The pumps are off, ready to start by themselves.
+3. Press **STOP** under **AUX FEED**, and **CONFIRM?** within 3 seconds if the button asks. Then press **AUTO**. It reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
 If you press **AUTO** on **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
@@ -1546,7 +1546,7 @@ Once **ALIGN** is lit:
 4. Press **STOP** on the **AUX FEED WATER** card. RHR removes the heat now.
 ===
 3. Press **OFF** under **RCP** on the same tab.
-4. Press **STOP** under **AUX FEED** on the Heatup, cooldown tab, and **CONFIRM?** if it asks. RHR removes the heat now.
+4. Press **STOP** under **AUX FEED** on the Heatup, cooldown tab, and **CONFIRM?** within 3 seconds if the button asks. RHR removes the heat now.
 >>>
 <<<
 6. When pressure is below 330 psi (2.275 MPa), press **OFF** under **SPRAY**. It took 10 to 26 minutes.

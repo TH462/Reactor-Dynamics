@@ -965,7 +965,7 @@
     ims2k81zwi8: e('Auxiliary feed pumps — Auxiliary Feedwater (AFW)',
       'Water for the steam generator when main feedwater is lost. The plant has two of these pumps; one needs no electricity.',
       'The wheel turns when either pump runs. The panel below shows the flow and the discharge pressure. Read them together. High pressure with no flow means a pump is running against a shut valve. ' +
-      'At Three Mile Island Unit 2 the valves behind these pumps were shut: the lamps said the pumps ran, and no water reached the steam generators.', TMI, '7.1.3'),
+      'At Three Mile Island Unit 2 the valves behind its auxiliary feed pumps were shut: the lamps said the pumps ran, and no water reached the steam generators.', TMI, '7.1.3'),
     imrmstovyli: e('Auxiliary feed — flow, Auxiliary Feedwater (AFW)',
       'Measured auxiliary feed flow — what AFW is actually delivering.',
       'The honest number in the AFW system: it reads what is being delivered, not what was demanded. ' +
@@ -991,7 +991,7 @@
     // -------------------------------------------------------- steam and turbine
     imrpp99kx2y: e('Main steam valve (MSIV)',
       'Main steam isolation valve — the steam path from generator to turbine and dump.',
-      'Open is the normal lineup. Closing it cuts the steam off: the turbine trips, and pressure in the steam generator rises until valves let the steam out to the air. ' +
+      'Open is the normal lineup. Closing it cuts the steam off: the turbine trips, and pressure in the steam generator rises until its safety valves let the steam out to the air. ' +
       'If feedwater is lost too, the level can fall until the reactor trips. It stops a steam line break that lies after the valve. A break between the steam generator ' +
       'and the valve cannot be shut off on this plant. It asks CONFIRM? before it closes.' + (CARDS ? ' In the drawing a flap hangs from a hinge at the top. The cylinder underneath turns it by a lever ' +
       'that is not drawn: air, in blue, holds the flap up, and without the air it drops shut.' : ''), ST, '3.1'),
@@ -1187,7 +1187,7 @@
     imro8len0oi: e('UNLOAD (generator)',
       'Takes the whole load off the turbine at once. The turbine keeps turning and stays ready, so this is not a trip.',
       'UNLOAD sets the load to zero in one move. The steam dump then has to take the reactor\'s heat. From full power it cannot take it fast enough, and high pressure ' +
-      'trips the reactor in about 8 seconds, so lower the load with Load first. To come back, type a number in Load. TRIP is different: it shuts the turbine\'s steam valves, ' +
+      'trips the reactor in about 8 seconds, so lower the load in steps with the Load box first. To come back, type a number in Load. TRIP is different: it shuts the turbine\'s steam valves, ' +
       'and you need LATCH before the turbine takes steam again. The lamp is lit while the load is set to zero.',
       ST, '3.4.1'),
     imro8rmka2y: e('Load',

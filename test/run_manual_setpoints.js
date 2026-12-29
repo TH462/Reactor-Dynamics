@@ -712,8 +712,8 @@ ck('the rated steam flow used for the reconciliation was actually computed, not 
 var advRow = MT.table('esf').map(function (l) { return l.text; }).filter(function (l) {
   return /^\|\s*\*\*Atmospheric dump \(ADV\)\*\*/.test(l);
 })[0] || '';
-var advM = advRow.match(/capacity\s*(?:~|≈)?\s*(\d+(?:\.\d+)?)\s*%\s*of rated steam flow/i);
-ck('the ADV row prints a capacity figure as "N % of rated steam flow"',
+var advM = advRow.match(/(?:capacity|up to)\s*(?:~|≈)?\s*(\d+(?:\.\d+)?)\s*%\s*of (?:rated steam flow|the steam the plant makes at full load)/i);
+ck('the ADV row prints a capacity figure as "up to N % of the steam the plant makes at full load"',
    !!advM, advM ? advM[1] + ' %' : 'no such phrase found in the row');
 if (advM) {
   var advClaimed = parseFloat(advM[1]);

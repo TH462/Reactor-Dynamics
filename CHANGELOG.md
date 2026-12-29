@@ -34,6 +34,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=new` until it becomes the default.
 
+### For 1.13, not 1.12 — third writing review (2026-12-29)
+
+- **Lower power: one line for each case.** At ΔREF +10.0 or more tap INSERT 5 times and wait 1 plant-minute; from +5.0 to +9.9 wait 3. The waits are the same as before. Raise and Hold power say the wait in the same line too.
+- **Raise and Lower power name the words the BORON card must read before Enter**, WILL ADD or WILL DILUTE.
+- **The steps and accident lists that stop auxiliary feed or safety injection mention CONFIRM? on every board.** The phone asks too, and nothing said so.
+- TRIP beside LOAD: the turbine slows down for about 20 minutes, it has not "stopped" (measured: 1395 rpm after 1 minute, 147 after 10).
+- **The site ships its scripts without the spaces that do nothing** (`tools/strip_comments.js`, `tight`): 323 KB less script, 30 KB less when compressed. The same code tokens, checked at every build.
+
 ### For 1.13, not 1.12 — second review of the panel and the procedures (2026-12-29)
 
 - **Lower power: at ΔREF +10.0 or more, one plant-minute between the taps.** With three minutes throughout, a plant that started 5 °F too cool reached +24 °F and two temperature alarms.

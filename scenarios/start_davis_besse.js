@@ -76,7 +76,7 @@
           // THE MISTAKE, SOURCED (ML12167A079 pp. 47-48): "Relying on that indication alone, the operator terminated HPI"; Dunn: "This action would have been acceptable only after the primary system had been in
           // a subcooled state ... they were continuously losing important fluid inventory"; as trained: "the operators at Toledo responded in the correct manner considering how they had been trained".
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
-          ['6 min', 'Emergency tab: press STOP under Safety injection.', 'This is the 1977 mistake. The crew judged by Pressurizer level, as trained, and it looked normal. But water still left through the stuck relief valve.',
+          ['6 min', 'Emergency tab: press STOP under Safety injection, then CONFIRM? within 3 seconds if the button asks.', 'This is the 1977 mistake. The crew judged by Pressurizer level, as trained, and it looked normal. But water still left through the stuck relief valve.',
             // `lit_when`: injection starts at 3 min 50 s and STOP is refused in its first minute, so the row lights when STOP works (it lit at 4.0 min, 58 s too early; 2026-12-27)
             { act: true, lit_when: { p: 'eccs_stop_ready', ch: 'ctl', v: true }, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
@@ -108,7 +108,7 @@
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
           // the list: level still reads near 100 % for the first seconds after START. At the real STOP the margin is 33 degF (18 degC).
-          ['~37 min', 'After the dip, when Pressurizer level is back at 100 %, press STOP under Safety injection.', 'The loop is full again. The core never uncovered.',
+          ['~37 min', 'After the dip, when Pressurizer level is back at 100 %, press STOP under Safety injection, then CONFIRM? within 3 seconds if the button asks.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop'], due: false }]] }],
       /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
        * (ML12167A050) prints the same memo as "quite possible ... would have occurred". TATF sets it off as a block quotation, so its wording stands here.

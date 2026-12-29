@@ -80,7 +80,7 @@
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }],
           // MEASURED 1:19-1:25, pumps stopped or not (0:43 until #976, 2026-12-28: the hot water under the vessel head now boils first and holds the pressure up, 1,130 psi at 1:05 where it was 1,025).
           // It stood before the pump row and printed 45 s until 2026-12-29. The rule comes first now, at 0:52-0:58.
-          ['80 s', 'The water boils.', 'Subcooling reads 0.',
+          ['1 min 20 s', 'The water boils.', 'Subcooling reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }]] },   // the pump row: due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).

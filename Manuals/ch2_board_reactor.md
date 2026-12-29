@@ -74,7 +74,7 @@ Three controls need two presses: **SCRAM**, **ROD MG**, and the button that clos
 
 Every other control acts on the first press. That includes the pressurizer relief valve, its block valve, the turbine **TRIP** and the coolant pump **OFF**.
 
-There is one more warning. If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM**.
+There is one more warning. If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM?**.
 
 The plant can also refuse. The control stays where it was and a message says why. A refusal does no harm.
 

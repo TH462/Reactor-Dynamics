@@ -106,7 +106,7 @@ SI is short for safety injection, the pumps that force water into the plant afte
 | Steam dump condenser interlock (C-9) | Condenser pressure at **7.6 inHg (25.7 kPa)**, about 22.3 inHg (75.5 kPa) of vacuum | The steam dump is held shut. It is released at about 24.9 inHg (84.3 kPa) of vacuum |
 | Steam dump (pressure mode) | **1020 psi (7.03 MPa)** | With the turbine tripped and **AUTO** pressed again, the dump holds steam pressure here |
 | Steam dump (trip-open mode) | Fully open **33.1 °F (18.4 °C)** above 547 °F (286.1 °C) | On a turbine trip it opens by coolant temperature |
-| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | lets steam out to the air, capacity 9 % of rated steam flow, the steam the plant makes at full load |
+| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | lets out to the air up to 9 % of the steam the plant makes at full load |
 | Open SG safety | **1099 psi (7.58 MPa)** | The first safety valve opens. It shuts at 1063 psi (7.33 MPa) |
 | SR re-energize assist | Intermediate range below **5e-11 A** | The source range block ends and its counter comes back on |
 

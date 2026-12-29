@@ -13,7 +13,7 @@
 var path = require('path'), ROOT = path.join(__dirname, '..');
 require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
-var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, FIX_LIMIT = 27,   /* 20 until 2026-12-26: the reason the plant lowered Load stands with what to do (owner: "content before length"). 25 until 2026-12-28: what a shut Letdown leads to is a whole sentence with its reading named (writing review of 1.12.1) */
+var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, FIX_LIMIT = 33,   /* 27 until 2026-12-29: the boron fix says how to work out the number ("subtract 10, type the result"), it read as words to type (writing review 2). 20 until 2026-12-26: the reason the plant lowered Load stands with what to do (owner: "content before length"). 25 until 2026-12-28: what a shut Letdown leads to is a whole sentence with its reading named (writing review of 1.12.1) */
    pass = 0, fail = 0;
 /* Per walkthrough, so that eight can be converted at once: test/ckl_short/<procedure id>.js holds `over`, `known`, `name`, `exempt`, `breaks`. */
 var V = require('./ckl_short_view.js'), X = {}; function ex(id) { return X[id] || (X[id] = V.extras(id)); }

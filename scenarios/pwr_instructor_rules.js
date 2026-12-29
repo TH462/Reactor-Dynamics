@@ -41,7 +41,7 @@
   function LOWER_LOAD(step, mw) {
     return { id: 'lower.load_too_low_' + step, leg: 'pwr_lower_power', steps: [step, step], hold_s: 5, priority: 70, pause: true, quiet_s: null, notes: [],
       when: [{ r: 'LOAD_TYPED', op: '<', v: mw - 2 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: mw - 2 }],
-      say: W('Load is set below ' + mw + ' MW.'), why: W('This step stops at ' + mw + ' MW. A bigger drop in one go heats the water more than the rods can follow.'),
+      say: W('Load is set below ' + mw + ' MW.'), why: W('This step stops at ' + mw + ' MW. A larger drop at once warms the water faster than you can cool it with the rods.'),
       next: [{ say: 'Type ' + mw + ' in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: mw - 2 }], press: [{ action: 'set_load_target', mwe: mw }], hl: ['Load Setpoint'] }] };
   }
   function tempGauge(leg, id, steps, target) { return { id: leg + '.average_gauge_wrong', leg: id, steps: steps, hold_s: 60, priority: 77, pause: false, quiet_s: 1800, notes: [],
@@ -61,7 +61,7 @@
              { say: 'Reactor tab: press FAST, then click WITHDRAW under Shutdown rods once.', done: [{ r: 'SHUTDOWN_ROD', op: '>', v: 614 }], press: [{ action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], hl: ['Shutdown Bank — Withdraw'] }],
       /* the reset is refused while the trip signal stands (critic round 2: 1767 psi in step 14, refused three times, and the message never changed). In doubt the walkthrough's own trip notice, which offers Rewind, is back */
       doubt: { hold_s: 5, any: [[{ op: 'refused', action: 'reset_rps', did: 1 }, { r: 'SCRAMMED', op: '>', v: 0 }]], say: W('The SCRAM reset was refused.'), why: W('What tripped the reactor is still there.'),
-        next: 'Find what is still wrong in the Alarms list, and put that right.\nIf the injection pumps are still running after that, press STOP under Safety injection on the Primary inventory tab.\nPress SCRAM again.' } },
+        next: 'Find what is still wrong in the Alarms list, and put that right.\nIf the injection pumps are still running after that, press STOP under Safety injection on the Primary inventory tab, then CONFIRM? within 3 seconds if the button asks.\nPress SCRAM again.' } },
     { id: 'heatup.heaters_early', leg: 'pwr_heatup', steps: [1, 8], hold_s: 15, priority: 60, pause: true, quiet_s: 600, notes: ['heatup-8b'],
       when: [{ r: 'TAVG', op: '<', v: 325 }, { r: 'HEATER_HIGH', op: '>', v: 0 }], clear: [{ r: 'HEATER_ON', op: '<', v: 1 }], clear_hold_s: 5,
       say: W('The heaters are on too early.'), why: W('Coolant temp is still under 330 °F. If the heaters raise Primary pressure to 425 psi now, the relief valve opens again and again.'),
@@ -233,7 +233,7 @@
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'DUMP', op: '>', v: 0.5 }, { r: 'DUMP', op: 'stuck', v: 1 }]], 'Steam dump', 'Coolant temp', 'Stop tapping INSERT.', 300) },
     { id: 'lower.load_too_low', leg: 'pwr_lower_power', steps: [2, 2], hold_s: 5, priority: 70, pause: true, quiet_s: null, watch: ['lower.load_target'], notes: ['lower-2b'],
       when: [{ r: 'LOAD_TYPED', op: '<', v: 73 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 73 }],
-      say: W('Load is set below 75 MW.'), why: W('This step stops at 75 MW. A bigger drop in one go heats the water more than the rods can follow.'),
+      say: W('Load is set below 75 MW.'), why: W('This step stops at 75 MW. A larger drop at once warms the water faster than you can cool it with the rods.'),
       next: [{ say: 'Type 75 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 73 }], press: [{ action: 'set_load_target', mwe: 75 }], hl: ['Load Setpoint'] }] },
     /* the same in the next two stages, each with its own load (critic, 2026-12-28: 15 typed in step 3 or 4 and left for 20 plant-minutes lit the steam generator pressure alarm, and no message spoke) */
     LOWER_LOAD(3, 50), LOWER_LOAD(4, 30),

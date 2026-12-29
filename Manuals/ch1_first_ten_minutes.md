@@ -67,7 +67,7 @@ This is the most useful thing to know about the plant. **The turbine sets the po
 
 A trip, or scram, drops every rod into the core at once. The plant does it by itself when a reading goes past a limit. You can also do it yourself.
 
-1. Press **SCRAM** on the **ROD CONTROL** card. It changes to **CONFIRM**.
+1. Press **SCRAM** on the **ROD CONTROL** card. It changes to **CONFIRM?**.
 2. Press it again within 3 seconds. It reads **SCRAMMED**.
 
 The clock drops back to 1×. Watch the first minute at that speed:

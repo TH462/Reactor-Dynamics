@@ -1,6 +1,6 @@
 ### Lower power
 
-Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes UP, LOAD goes DOWN. More boron slows the reactor down, so it makes less heat. The rods correct what is left. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load. A stage takes about 15 plant-minutes.
+Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes UP, LOAD goes DOWN. More boron makes the reaction weaker, so the reactor makes less heat. The rods correct what is left. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load. A stage takes about 15 plant-minutes.
 
 **1 Prerequisites**
 
@@ -17,7 +17,7 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 - 2.1.1 Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.
 - 2.1.2 At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.
 - 2.1.3 If ΔREF reads −5.0 or less, the water is cool already, and more boron would cool it further: skip line 2.1.4.
-- 2.1.4 At power tab: raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:
+- 2.1.4 At power tab: raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Before you press Enter, the BORON card must read WILL ADD: weaker reaction. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:
 
   | Load change | BORON higher by |
   | --- | --- |
@@ -31,11 +31,12 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 
 **2.2 Keep the water at its temperature while the load falls.** (At power tab, top of the control panel, diagram)
 
-- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait 3 plant-minutes, then read ΔREF again. While ΔREF reads +10.0 or more, wait only one plant-minute.
-- 2.2.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
-- 2.2.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
-- 2.2.4 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes. This is the only case in this procedure where BORON goes down.
-- 2.2.5 Wait for Output to reach the new load and for ΔREF to stay in range for 2 plant-minutes.
+- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone.
+- 2.2.2 If ΔREF reads +10.0 or more, tap INSERT 5 times, wait 1 plant-minute and read ΔREF again.
+- 2.2.3 If ΔREF reads +5.0 to +9.9, tap INSERT 5 times, wait 3 plant-minutes and read ΔREF again.
+- 2.2.4 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times, wait 3 plant-minutes and read ΔREF again.
+- 2.2.5 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes. This is the only case in this procedure where BORON goes down.
+- 2.2.6 Wait for Output to reach the new load and for ΔREF to stay in range for 2 plant-minutes.
 
 **2.3 Go on to the next stage, or stay at this load.**
 
@@ -49,7 +50,7 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 Look at the BORON number you typed in line 2.1.4. A lower one than before went the wrong way: less boron warms the water, and the rods must go in to make up for it.
 
 - 3.1.1 If you typed a higher number, the boron is right: leave it, and keep ΔREF in range with the rods as in step 2.2. The next lines are not for you.
-- 3.1.2 At power tab: if you typed a lower number, correct the BORON box: take the change from the table, double it and add it to the number in the box now. Type the result and press Enter. Example, 20 MW: the table says 20, the box reads 593, so type 633.
+- 3.1.2 At power tab: if you typed a lower number, correct the BORON box: take the change from the table, double it and add it to the number in the box now. Type the result and press Enter. Before you press Enter, the BORON card must read WILL ADD: weaker reaction. Example, 20 MW: the table says 20, the box reads 593, so type 633.
 - 3.1.3 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2. ΔREF can fall to about −14.0 before it comes back.
 - 3.1.4 Wait for BORON to read HOLD, with ΔREF in range.
 

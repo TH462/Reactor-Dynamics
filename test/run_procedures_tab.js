@@ -189,7 +189,7 @@ inj('a sentence with "press Continue" goes whole -> 1', 'ui/procedures.js', "LIV
 inj('any fix with the same press is dropped -> 1', 'ui/procedures.js', "told(said(d.t), W3, n + 1)", "W3.some(function (w) { return w.lines.some(function (l) { return same(l.hl, d.hl); }); })", function (X) { return lostOf(X, 'startup'); });
 inj('a later line always counts as said -> 1', 'ui/procedures.js', "/^If\\b/.test(t) && !told(t, W3, n + 1)", "m.own", function (X) { return lostOf(X, 'startup'); });
 inj('the same line stays in every step -> 13', 'ui/procedures.js', 'lift(o, W3);', '', twice);
-inj('the same line in two steps -> 13', 'ui/procedures.js', "If you want a lower load, repeat steps 2.1 and 2.2.", "If \\u0394REF reads +5.0 or more, tap INSERT 5 times.", twice);
+inj('the same line in two steps -> 13', 'ui/procedures.js', "If you want a lower load, repeat steps 2.1 and 2.2.", "If \\u0394REF reads +10.0 or more, tap INSERT 5 times, wait 1 plant-minute and read \\u0394REF again.", twice);
 inj('the live 1/M line -> 12', 'ui/procedures.js', "said(d.proc || d.written || d.t)", "said(d.t)", has('startup', '2.10.1', /1\/M prediction\./));
 inj('numbers start at 0 -> 3', 'ui/procedures.js', "no: no + '.' + (i + 1), kind", "no: no + '.' + i, kind", function (X) { return gaps(X.Procedures.build('lower')); });
 inj('a repair keeps its live words -> 4', 'ui/procedures.js', "push('if', ifLine(t), d.hl)", "push('if', t, d.hl)", function (X) { return bare(X.Procedures.build('startup')); });

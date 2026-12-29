@@ -13,9 +13,9 @@ Keep the plant steady at any load. After every change of load, the amount of xen
 
 **2.1 Bring the water to the temperature that fits the load.** (At power tab, top of the control panel)
 
-- 2.1.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
-- 2.1.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
-- 2.1.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
+- 2.1.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone.
+- 2.1.2 If ΔREF reads +5.0 or more, tap INSERT 5 times, wait 1 plant-minute and read ΔREF again.
+- 2.1.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times, wait 1 plant-minute and read ΔREF again.
 - 2.1.4 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
 - 2.1.5 Wait for BORON to read HOLD (the boron has reached the number you typed), with ΔREF in range.
 

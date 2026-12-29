@@ -3512,7 +3512,7 @@
   function askTile(id) { return panelTile(id) || (refs && refs.stage && refs.stage.querySelector ? refs.stage.querySelector('.bp-stage .cc-tile[data-item="' + id + '"]') : null); }
   var TWICE = {
     imrmssoa137: { runs: function (s) { return !!IN(s).afw_pump_running; }, what: 'stop auxiliary feed' },
-    bdVlvAfw: { runs: function (s) { return !!IN(s).afw_pump_running && VALVE_OPEN.imrpp2g2m8k(s); }, what: 'close the auxiliary feedwater valve' },
+    bdVlvAfw: { runs: function (s) { return !!IN(s).afw_pump_running && VALVE_OPEN.imrpp2g2m8k(s); }, what: 'close the auxiliary feed valve' },
     imrldz0wqds: { runs: function (s) { return eccsOn(s); }, what: 'stop safety injection' },
     ims3xfeye1q: { runs: function (s) { return CS(s).rhr_active === true; }, what: 'isolate the cooldown system' }
   }, PANEL_WORD = { imrsgjuh7l0: 'MANUAL', imrppquqg16: 'MANUAL', bdAdvMan: 'MANUAL' }, twice = null;   // PANEL_WORD: one word for one thing there; SPRAY, HEATER and CHARGING say MANUAL
@@ -3531,7 +3531,7 @@
     b.label = function (s) { return asks(id, s) ? 'CONFIRM?' : label ? label(s) : null; };
     b.warn = function (s) { if (twice && twice.id === id && !asks(id, s)) setTimeout(askOff, 0); return asks(id, s); };
   });
-  function askTitle(id, s) { var w = TWICE[id]; if (!w || !askTile(id)) return null; return asks(id, s) ? 'Press again within 3 seconds to ' + w.what + '.' : w.what.charAt(0).toUpperCase() + w.what.slice(1) + (TWICE[id].runs(s) ? '. It takes two presses while it runs.' : '.'); }
+  function askTitle(id, s) { var w = TWICE[id]; if (!w || !askTile(id)) return null; return asks(id, s) ? 'Press again within 3 seconds to ' + w.what + '.' : w.what.charAt(0).toUpperCase() + w.what.slice(1) + (TWICE[id].runs(s) ? '. It takes two presses while ' + (id === 'bdVlvAfw' ? 'a pump' : 'it') + ' runs.' : '.'); }
 
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
