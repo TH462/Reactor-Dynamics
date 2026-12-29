@@ -30,6 +30,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the control panel in cards, by activity or by system (2026-12-28)
+
+- **Every group of controls is a card** (owner: "maybe we do something like that again"): its own surface, a border, a gap and its title inside at the top left. The thin lines between groups are gone. The box of the four valves is four cards.
+- **BORON left the top of the panel** and is a card under every tab by activity. Over the tabs stand the rods with SCRAM, and the load.
+- **The cards stand in the order of use**, the outside water last and apart. It is called OUTSIDE WATER (it was WATER TEMP).
+- **The card of BORON says what it does**: "ADDING: slower reaction", "DILUTING: faster reaction", and "WILL ADD" or "WILL DILUTE" half a second after a number is typed. The words are the plant's own state. The diagram keeps BORATING, DILUTING and HOLD.
+- A click on the block valve in the drawing opens its own card.
+- **Settings, Control tabs: By activity | By system**, kept per browser. By system the tabs are Reactor, Coolant, Turbine side and Safety cooling, and every card stands in one of them. The walkthroughs, the Procedures tab, the Instructor, the accident starts, the scanner and the manual
+  name the tabs in use, also when it is changed in the middle of a walkthrough: one table (`ARR` in `ui/board_col.js`), one mechanism (`place()` in `ui/board_tab_words.js`).
+
 ### For 1.13, not 1.12 — every reading beside its own part (2026-12-28)
 
 - **Steam to air stands at the end of its own short pipe** under the main steam line, below "Steam valve", with its reading under it. Open, it blows upward into the free space there. The safety valve keeps the top of the line alone.

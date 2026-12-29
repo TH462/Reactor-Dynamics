@@ -461,6 +461,7 @@
           <div class="set-body">
             <div class="g-section-title">Display</div>
             <div class="set-row"><span class="k">Units</span><div class="seg" id="unitsSeg"><button class="on" data-units="US">US</button><button data-units="SI">SI</button></div></div>
+            <div class="set-row nb-only" id="ctlByRow" hidden data-scanner-hint="Control tabs — which controls stand together in a tab of the control panel."><span class="k">Control tabs</span><div class="seg" id="ctlBySeg"><button data-ctlby="activity">By activity</button><button data-ctlby="system">By system</button></div></div>
             <div class="set-row" id="soundRow" hidden data-scanner-hint="Sound — alarm tones, the reactor trip, a cavitating coolant pump and steam valves. On from your first click; Off silences everything. Everything you hear is also shown on the board."
               data-scanner-detail="Sound follows the instruments and the alarms, so a valve whose indicator reads shut makes no noise. Above 10× the valves and the pump are silent and each alarm sounds once.">
               <span class="k">Sound</span><input type="range" id="soundVol" min="0" max="100" aria-label="Sound volume"><div class="seg" id="soundSeg"><button class="on" data-sound="on">On</button><button data-sound="off">Off</button></div></div>
@@ -683,7 +684,7 @@
               <div class="nb-only"><p class="pv-only">The diagram shows the real plant, with its leaks. The six readings at the top are the ones to watch.
               Control rods and Load are always in sight, and the tabs at the bottom hold the other controls. Alarms is beside the tabs. The line over them opens the Instructor, or the walkthrough or scenario you are in, and Chart is beside it, and ☰ holds the rest.</p>
               <p class="pv-not">The diagram shows the real plant, with its leaks. The control panel holds every control: SCRAM, the
-              control rods, the turbine load and boron are always at the top of it, and the tabs under them hold the rest, one tab for each kind of work.
+              control rods and the turbine load are always at the top of it, and the tabs under them hold the rest.
               <b>Readings</b>, at the top left of the diagram, changes between the main readings and all of them. The side column has the
               time and the side panel. The System Scanner says what anything you point at is. Same
               high-fidelity physics whether you are learning the basics or practicing failures.</p></div>

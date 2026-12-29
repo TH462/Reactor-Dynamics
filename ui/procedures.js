@@ -327,7 +327,13 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   /* EVERY LINE HAS ITS NUMBER (owner, 2026-12-28, after a day without some of them: "it probably makes sense to be able to refer to any line in a procedure with a paragraph number"): 1.3, 2.12, 2.12.4, 3.2.1; the marks in a save are filed by it.
    * `place`: where the step's lines are done or read, beside the tabs they name themselves. `warp` of a line: the time warp, on the lines that wait */
   var TOPS = /\b(?:LOAD|Load|CONTROL|FAST|MED|SLOW|SCRAM|\u0394REF|(?:INSERT|WITHDRAW)(?! under SHUTDOWN))\b/, READS = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
+  /* the tabs a text names are those of the arrangement in use (Settings, Control tabs), and a control in no tab that is named gets its own: ui/board_tab_words.js place(). Not without the panel (a check in plain Node) */
+  var HOME = { heatup: 'cooldown', cooldown: 'cooldown', startup: 'startup', shutdown: 'startup' };
+  function placed(t, tab, known, id) { var B = RD.BoardTabWords; return B && RD.BoardCol ? B.place(t, { add: !!known, tab: tab, known: known, home: HOME[id] || 'power' }) : t; }
+  function advice(id, t) { return placed(t, '', [], id); }
   function show(o) {
+    o.start.rows.forEach(function (r) { r.text = placed(r.text, '', [], o.id); });
+    o.steps.concat(o.wrong).forEach(function (s) { var was = []; s.goal = placed(s.goal, s.tab, null, o.id); s.lines.forEach(function (l) { l.t = placed(l.t, s.tab, was, o.id); if (RD.BoardTabWords && RD.BoardCol) was = was.concat(RD.BoardTabWords.found(l.t)); }); });
     o.steps.concat(o.wrong).forEach(function (s) {
       var n = /^2\./.test(s.no), T = s.lines.map(function (l) { return l.t; }).concat(n ? [] : s.goal).join(' | ').replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''), W = !s.warp ? [] : s.lines.filter(function (l) { return l.kind === 'do' && /(?:^|: |, )wait\b|\bleave [^.]* until\b/i.test(l.t); }), two = /^(\S+) until .*, then (\S+)$/.exec(s.warp || '');
       s.place = [s.tab && s.tab + ' tab', (TOPS.test(T) || !tabOf('boron') && /\bBORON\b/.test(T)) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
@@ -360,7 +366,7 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   function state(id, grade) {
     var e = entry(id), linked = {};
     var R = checks(id).map(function (q) { var g = grade(q), u = g.met ? null : ((e.unmet || {})[q.p] || []).filter(function (x) { var is = function (L) { return list(L).some(function (w) { return grade(w).met; }); }; return (!x.when || is(x.when)) && !is(x.unless); })[0], go = u ? offer(u.go, grade) : null; if (go && linked[go]) go = null; if (go) linked[go] = 1;
-      return { met: !!g.met, value: g.value, p: q.p, say: u ? u.say : '', go: go, hl: u && u.hl || [] }; });
+      return { met: !!g.met, value: g.value, p: q.p, say: u ? advice(id, u.say) : '', go: go, hl: u && u.hl || [] }; });
     return { rows: R, ok: R.every(function (r) { return r.met; }) };
   }
 
@@ -379,5 +385,5 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
     var T = ['### ' + o.title, '', o.purpose, '', '**1 ' + o.start.title + '**', ''], sec = function (s, m) { T.push('**' + s.no + ' ' + s.goal.replace(/[.]?$/, '.') + '**' + (s.place || s.span ? ' (' + [s.span, s.place].filter(Boolean).join('. ') + ')' : '')); T.push(''); if (m) T.push(m, ''); s.lines.forEach(function (l) { T.push('- ' + l.no + ' ' + (l.kind === 'keep' ? '*Continuous action.* ' : '') + l.t); if (l.table) T.push('', '  ' + rowMd(l.table.head), '  ' + rowMd(l.table.head.map(function () { return '---'; })), l.table.rows.map(function (r) { return '  ' + rowMd(r); }).join('\n'), ''); }); T.push(''); }, rowMd = function (r) { return '| ' + r.join(' | ') + ' |'; };
     o.start.rows.forEach(function (r) { T.push('- ' + r.no + ' ' + r.text + '.'); }); T.push('', '**2 Steps**', ''); o.steps.forEach(function (s) { sec(s); }); T.push('**3 If something goes wrong**', ''); o.wrong.forEach(function (s) { sec(s, s.why); }); T.push(o.outcome); return T.join('\n') + '\n';
   }
-  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, walkFits: walkFits, CHANGES: CHANGES, state: state, fmt: fmt, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
+  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, walkFits: walkFits, CHANGES: CHANGES, state: state, fmt: fmt, advice: advice, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

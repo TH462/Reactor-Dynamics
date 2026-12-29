@@ -198,20 +198,23 @@ The upper part never changes. The lower part has four tabs, one for each kind of
 | **SCRAM** | Stop the reactor at once |
 | **CONTROL**, with **SLOW**, **MED** and **FAST** | Move the control rods |
 | **LOAD**, with **TRIP** beside it | Set the electrical output, or stop the turbine |
-| **BORON** | Change the boron in the coolant |
 
 Above the rod buttons a bar shows **ΔREF**. At very low power it shows **STARTUP RATE** instead.
+
+Each group of controls is a card. The cards you need most often stand first in their tab.
 
 Click a tab, or press its key on your keyboard. Press the key of the open tab to go back to the tab before it.
 
 | Tab | Key | What is under it |
 |---|---|---|
-| **Startup** | S | **1/M PLOT**, **TRIP BLOCKS**, **AUX FEED**, **LETDOWN**, **SG FEED**, **TURBINE**, **STEAM DUMP**, **SHUTDOWN** rods |
-| **At power** | P | **RCP**, **TRIP BLOCKS**, **WATER TEMP** of the condenser, **LETDOWN**, **SG FEED**, **TURBINE**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER** |
-| **Heatup, cooldown** | H | **RCP**, **TRIP BLOCKS**, **AUX FEED**, **LETDOWN**, **CHARGING**, **RHR**, **ACCUMULATORS**, **PRESSURIZER (PZR)**, **STEAM DUMP** |
-| **Emergency** | E | **RCP**, **ROD MG**, **AUX FEED**, **LETDOWN**, **CHARGING**, **ECCS**, **ATMOS DUMP**, the valves **PORV**, **BLOCK**, **MSIV** and **AFW**, **STEAM DUMP** |
+| **Startup** | S | **BORON**, **1/M PLOT**, **TRIP BLOCKS**, **SHUTDOWN** rods, **SG FEED**, **TURBINE**, **LETDOWN**, **AUX FEED**, **STEAM DUMP** |
+| **At power** | P | **BORON**, **TURBINE**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER**, **SG FEED**, **RCP**, **LETDOWN**, **TRIP BLOCKS**, **OUTSIDE WATER**, the temperature of the water that cools the condenser |
+| **Heatup, cooldown** | H | **BORON**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER**, **STEAM DUMP**, **RHR**, **CHARGING**, **LETDOWN**, **AUX FEED**, **ACCUMULATORS**, **RCP**, **TRIP BLOCKS** |
+| **Emergency** | E | **ECCS**, **LETDOWN**, **AUX FEED**, **MSIV**, **AFW**, **PORV**, **BLOCK**, **RCP**, **ROD MG**, **STEAM DUMP**, **ATMOS DUMP**, **CHARGING**, **BORON** |
 
 Some controls stand under more than one tab. They are the same control, so it does not matter where you press it.
+
+**Settings** has **Control tabs**. **By activity** gives the four tabs above. **By system** gives one tab for each part of the plant, and every control stands once.
 
 - **From the diagram.** Click a part of the plant to open the tab with its controls.
 - **From a control.** Point at a control. The part it works glows on the diagram, and its readings appear there.
@@ -379,7 +382,7 @@ Hold the phone upright. The screen has these parts, from the top:
 | **STEAM DUMP**, **DUMP SETPOINT** | **Steam dump** and **Dump setting**, on the Secondary tab |
 | **ATMOS DUMP** | **Steam to air**, on the Secondary tab |
 | **LATCH**, **UNLOAD**, **RATE** and the turbine **TRIP** | On the Turbine tab. **RATE** is called **Load rate** |
-| **WATER TEMP** | **Cooling water**, on the Turbine tab |
+| **OUTSIDE WATER** | **Cooling water**, on the Turbine tab |
 
 The Containment tab has readings only. The Emergency tab repeats the controls most accidents need.
 
@@ -594,11 +597,12 @@ All of them are on the diagram with **Readings** set to **All**.
 >>>
 <<<
 If **HTR PWR** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
-
-If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**. See section 6.3.26.
 ===
 If **Heaters** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
-
+>>>
+<<<
+If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**. See section 6.3.26.
+===
 If **Heaters** shows power while **OFF** is lit under **HEATER**, the heaters are stuck on. Press **AUTO** under **SPRAY**. See section 6.3.26.
 >>>
 <<<
@@ -696,8 +700,8 @@ On a cold plant with shutdown cooling in service, **Letdown** on the diagram can
 3. Watch **BORON STATUS**. It reads **BORATING** or **DILUTING**, with the amount still to go.
 4. Watch **BORON CHEM**, the boron in the coolant now. It keeps moving for some minutes after the dose ends, while the last water mixes.
 ===
-2. Type the new value in the **BORON** box above the tabs and press Enter. If you leave the box in any other way, nothing starts.
-3. Watch the word at the right of **BORON**. It reads **BORATING** or **DILUTING**, and **HOLD** when the change is done. **STOP** ends it early.
+2. Type the new value in the **BORON** box and press Enter. It is on the Startup, At power, Heatup, cooldown and Emergency tabs. If you leave the box in any other way, nothing starts.
+3. Watch the words under the number. **ADDING: slower reaction** means boron goes in. **DILUTING: faster reaction** means it comes out. While you type, **WILL ADD** or **WILL DILUTE** says what your number would do. **HOLD** means the change is done. **STOP** ends it early, and **MIXING** means that the last of it is still on its way.
 4. Watch the number beside **BORON**, the boron in the coolant now. **Boron** on the diagram shows the same. It keeps moving for some minutes after the dose ends, while the last water mixes.
 >>>
 <<<
@@ -1019,7 +1023,7 @@ The condenser stands under the turbine and turns its steam back into water. Cold
 <<<
 You control one thing, on the **CONDENSER COOLING** card: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
 ===
-You control one thing, on the At power tab: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
+You control one thing, on the At power tab: **OUTSIDE WATER**, the temperature of the water that cools the condenser. It comes from outside the plant. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
 >>>
 <<<
 | Vacuum, **COND VAC** | What happens |
@@ -1141,7 +1145,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 <<<
 **Do this.** On the **BORON** card type 700 and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
 ===
-**Do this.** Type 700 in the **BORON** box above the tabs and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
+**Do this.** Type 700 in the **BORON** box on the At power tab and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
 >>>
 <<<
 | Time | **BORON CHEM** | **AVG COOLANT TEMPERATURE** | **REACTOR POWER** |
@@ -1292,7 +1296,7 @@ Power grows more than a hundred million times in this section, and almost none o
 <<<
 Type 920 on the **BORON** card and wait for **BORON STATUS** to read **HOLD**. From the menu start the boron rises from 719 ppm, which takes 70 minutes. After a heatup it falls from 938 ppm, in about half that time.
 ===
-Type 920 in the **BORON** box above the tabs and press Enter. Wait until the word beside **BORON** reads **HOLD**. From the menu start the boron rises from 719 ppm, which takes 70 minutes. After a heatup it falls from 938 ppm, in about half that time.
+Type 920 in the **BORON** box on the Startup tab and press Enter. Wait until the word beside **BORON** reads **HOLD**. From the menu start the boron rises from 719 ppm, which takes 70 minutes. After a heatup it falls from 938 ppm, in about half that time.
 >>>
 <<<
 Before you go on, check that **AUTO** is lit on the **AUX FEED WATER**, **STEAM DUMP** and **ECCS** cards.
@@ -1379,13 +1383,11 @@ If you press **AUTO** under **SG FEED** at 35 %, **AUTO** fills the steam genera
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
-5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 ===
-1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Startup tab, and that **AUTO** is lit under **SG FEED**. Set **RATE** to 2. All three are on the Startup tab, and the last two on the At power tab too.
-2. Type 900 in the **BORON** box above the tabs and press Enter. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
+1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the At power tab. Check that **AUTO** is lit under **SG FEED** on the At power tab. Set **RATE** on the same tab to 2.
+2. Type 900 in the **BORON** box on the At power tab and press Enter. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 in the **BORON** box.
 4. Press **SLOW** under **CONTROL**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
-5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 >>>
 <<<
 | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |
@@ -1405,7 +1407,7 @@ Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.
 <<<
 1. Set **RATE** to 5. The climb leaves it at 1. Then raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
 ===
-1. On the At power tab, set **RATE** to 5. The climb leaves it at 1. Then type a higher number in the **BORON** box above the tabs. From a long run at full power, type 680. Otherwise type a number 30 above **Boron**.
+1. On the At power tab, set **RATE** to 5. The climb leaves it at 1. Then type a higher number in the **BORON** box on the At power tab. From a long run at full power, type 680. Otherwise type a number 30 above **Boron**.
 >>>
 <<<
 3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
@@ -1446,7 +1448,7 @@ The coolant settles at 547 °F (286.1 °C). Auxiliary feedwater starts by itself
 <<<
 Type 938 on the **BORON** card. Do not start to cool until **BORON CHEM** reads 880 ppm. It rises about 3 ppm a minute. From 719 ppm the wait was 58 minutes.
 ===
-Type 938 in the **BORON** box above the tabs and press Enter. Do not start to cool until **Boron** reads 880 ppm. It rises about 3 ppm a minute. From 719 ppm the wait was 58 minutes.
+Type 938 in the **BORON** box on the Heatup, cooldown tab and press Enter. Do not start to cool until **Boron** reads 880 ppm. It rises about 3 ppm a minute. From 719 ppm the wait was 58 minutes.
 >>>
 <<<
 1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for about 25 seconds, because the new setting is far below the present pressure.
@@ -1703,7 +1705,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 <<<
 2. If you cannot, open the **PORV** and press **ECCS START**. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
 ===
-2. If you cannot, press **OPEN** beside **PORV** and **START** under **ECCS**, both on the Emergency tab. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
+2. If you cannot, press **OPEN** beside **PORV** on the Emergency tab and **START** under **ECCS** on the Emergency tab. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
 >>>
 <<<
 **What happened.** The reading beside the relief valve shows **CLOSED** whatever the valve does.

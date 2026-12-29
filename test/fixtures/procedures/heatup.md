@@ -64,7 +64,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 - 2.9.1 Press OPEN beside ACCUMULATORS. The valve is then open and the button reads CLOSE: it always names what the next press would do.
 
-**2.10 Let the pumps heat the plant to 542 °F.** (Top of the control panel, diagram)
+**2.10 Let the pumps heat the plant to 542 °F.** (Diagram)
 
 - 2.10.1 Subcooling first rises to about 115 °F. Wait for Subcooling to fall while Coolant temp rises.
 - 2.10.2 Wait for Coolant temp to read 542 °F.
@@ -97,7 +97,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.14.3 If SET PZR PRESSURE on the Heatup, cooldown tab does not read 2235 psi, type 2235 in it and press Enter.
 - 2.14.4 Check Steam pressure reads near 1020 psi. Check the diagram shows no reading To air: it is shown only while the valve that lets steam out to the air is open.
 - 2.14.5 Check Source range is steady and Startup rate reads −0.02 to +0.02.
-- 2.14.6 Check CONTROL reads 0 and BORON reads HOLD.
+- 2.14.6 Heatup, cooldown tab: check CONTROL reads 0 and BORON reads HOLD.
 - 2.14.7 Check Reactor power reads below 1 %.
 - 2.14.8 Heatup, cooldown tab: check the button beside ACCUMULATORS reads CLOSE, which means the valve is open. Check Accumulator Inventory on the Indications tab reads 100 %.
 - 2.14.9 Heatup, cooldown tab: if the button beside ACCUMULATORS reads OPEN, the valve is shut: press it.

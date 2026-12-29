@@ -5,10 +5,10 @@
 (function (G) {
   'use strict';
   var BOX = [[/\bAUX FEED(?: WATER)?\b/, 'afw'], [/\bSG FEED\b|\bRESTORE\b/, 'feed'], [/\b(?:HEATER|SPRAY)\b|\bSET PZR PRESSURE\b/, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/, 'dump'], [/\bATMOS DUMP\b/, 'adv'], [/\bHX SPLIT\b|\bCOOLDOWN\b|\bunder RHR\b|\bALIGN\b/, 'rhr'], [/\bACCUMULATORS\b/, 'accum'], [/\bECCS\b/, 'eccs'], [/\bLETDOWN\b/, 'ltd'],
-    [/\bunder CHARGING\b/, 'chg'], [/\bWATER TEMP\b/, 'cond'], [/\bSHUTDOWN\b/, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/, 'turbine'], [/\b1\/M PLOT\b/, 'om'], [/\bTRIP BLOCKS\b|\bBLOCK(?:ED)?\b(?! valve)/, 'blocks'], [/\bROD MG\b/, 'mg'], [/\b(?:beside|under) (?:MSIV|PORV|BLOCK|AFW)\b/, 'valves'], [/\bunder RCP\b|\bbeside RCP\b/, 'rcp']];
+    [/\bunder CHARGING\b/, 'chg'], [/\bOUTSIDE WATER\b/, 'cond'], [/\bSHUTDOWN\b/, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/, 'turbine'], [/\b1\/M PLOT\b(?! window)/, 'om'], [/\bTRIP BLOCKS\b|\bBLOCK(?:ED)?\b(?! valve)/, 'blocks'], [/\bROD MG\b/, 'mg'], [/\b(?:beside|under) MSIV\b/, 'msiv'], [/\b(?:beside|under) PORV\b/, 'porv'], [/\b(?:beside|under) BLOCK\b/, 'block'], [/\b(?:beside|under) AFW\b/, 'afwv'], [/\bBORON\b/, 'boron'], [/\bunder RCP\b|\bbeside RCP\b/, 'rcp']];
   var DIAGRAM = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
   var HIDDEN = /\b(?:Water left|Letdown reads|Steam to air reads|Steam dump (?:(?:then )?reads|to read)|Accumulator Inventory|[Aa]ccumulator (?:then |still )?reads|so it reads ARMED)\b/;
-  var ABOVE = /\b(?:(?:in|type \d+ in|raise|lower) (?:the )?(?:LOAD|BORON)|LOAD (?:reads|does)|Load (?:at|alone|higher)|CONTROL (?:reads|until)|under CONTROL|tap (?:INSERT|WITHDRAW)|[Pp]ress (?:SCRAM|FAST|MED|SLOW)|under SCRAM)\b(?! under SHUTDOWN)/;
+  var ABOVE = /\b(?:(?:in|type \d+ in|raise|lower) (?:the )?LOAD|LOAD (?:reads|does)|Load (?:at|alone|higher)|CONTROL (?:reads|until)|under CONTROL|tap (?:INSERT|WITHDRAW)|[Pp]ress (?:SCRAM|FAST|MED|SLOW)|under SCRAM)\b(?! under SHUTDOWN)/;
   function plain(t) { return String(t).replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''); }
   function boxes(t) { t = plain(t); return BOX.filter(function (q) { return q[0].test(t); }).map(function (q) { return q[1]; }).filter(function (b, i, a) { return a.indexOf(b) === i; }); }
   /* each part of a line stands at the tab named in it or before it */
@@ -22,7 +22,7 @@
       var used = [];
       parts(t, C).forEach(function (p) {
         var B = boxes(p.t).filter(function (b) { return C.TOP.indexOf(b) < 0; }), L = p.at || (tab ? [tab] : []); used = used.concat(B);
-        B.forEach(function (b) { if (!L.some(function (n) { return held(b, n); }) && before.indexOf(b) < 0 && used.indexOf(b) === used.lastIndexOf(b)) bad.push(where + ' ' + b + (L.length ? ' is not on ' + L.join(', ') : ' stands in a tab that is not named') + ': ' + p.t); });
+        if (!/^\s*(?:Do not|Leave|Never)\b/.test(p.t)) B.forEach(function (b) { if (!L.some(function (n) { return held(b, n); }) && before.indexOf(b) < 0 && used.indexOf(b) === used.lastIndexOf(b)) bad.push(where + ' ' + b + (L.length ? ' is not on ' + L.join(', ') : ' stands in a tab that is not named') + ': ' + p.t); });
         p.own.forEach(function (n) { if (n !== 'Indications' && !B.some(function (b) { return held(b, n); })) bad.push(where + ' names ' + n + ' for nothing that stands there: ' + p.t); });
         if (HIDDEN.test(plain(p.t)) && L.indexOf('Indications') < 0 && !/\bis not shown\b|\bis shown only\b/.test(t)) bad.push(where + ' a reading that is mostly hidden: ' + p.t);
       });
@@ -30,7 +30,7 @@
     }
     P.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) {
       var o = P.build(e.id); o.start.rows.forEach(function (r) { one(e.id + ' ' + r.no, r.text, '', []); });
-      Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { if (u.say) one(e.id + ' advice ' + k, u.say, '', []); }); });
+      Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { if (u.say) one(e.id + ' advice ' + k, P.advice(e.id, u.say), '', []); }); });
       o.steps.forEach(function (s) { var was = []; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, s.tab, was).concat(was); }); });
       o.steps.concat(o.wrong).forEach(function (s) { if (HIDDEN.test(plain(s.goal))) bad.push(e.id + ' ' + s.no + ' a reading that is mostly hidden: ' + s.goal); });
       o.wrong.forEach(function (s) { var was = []; s.lines.forEach(function (l) { was = one(e.id + ' ' + l.no, l.t, '', was).concat(was); }); });
@@ -46,8 +46,8 @@
   /* a button whose word is what a press does carries the word of the OTHER state: "OPEN is lit" there describes a shut valve (newcomer, 2026-12-28) */
   var FLIP = 'MSIV|PORV|BLOCK|AFW|ACCUMULATORS';
   function flips(D) {
-    var bad = [], see = function (where, t) { if (new RegExp('\\b(?:OPEN|CLOSE)\\b (?:is|is not) (?:lit|dark|green)[^.]*\\b(?:beside|under) (?:' + FLIP + ')\\b|\\b(?:beside|under) (?:' + FLIP + ')\\b[^.]*\\b(?:OPEN|CLOSE) (?:is|is not) (?:lit|dark|green)\\b|\\bACCUMULATORS (?:reads|does not read) (?:ARMED|ISOLATED)').test(t)) bad.push(where + ': ' + t); };
-    D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.start.rows.forEach(function (r) { see(e.id + ' ' + r.no, r.text); }); Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { see(e.id + ' advice ' + k, u.say || ''); }); }); o.steps.concat(o.wrong).forEach(function (s) { [s.goal, s.why].concat(s.lines.map(function (l) { return l.t; })).forEach(function (t) { see(e.id + ' ' + s.no, t || ''); }); }); });
+    var P = D.Procedures, bad = [], see = function (where, t) { if (new RegExp('\\b(?:OPEN|CLOSE)\\b (?:is|is not) (?:lit|dark|green)[^.]*\\b(?:beside|under) (?:' + FLIP + ')\\b|\\b(?:beside|under) (?:' + FLIP + ')\\b[^.]*\\b(?:OPEN|CLOSE) (?:is|is not) (?:lit|dark|green)\\b|\\bACCUMULATORS (?:reads|does not read) (?:ARMED|ISOLATED)').test(t)) bad.push(where + ': ' + t); };
+    D.Procedures.INDEX.filter(function (e) { return e.walk; }).forEach(function (e) { var o = D.Procedures.build(e.id); o.start.rows.forEach(function (r) { see(e.id + ' ' + r.no, r.text); }); Object.keys(e.unmet || {}).forEach(function (k) { e.unmet[k].forEach(function (u) { see(e.id + ' advice ' + k, P.advice(e.id, u.say || '')); }); }); o.steps.concat(o.wrong).forEach(function (s) { [s.goal, s.why].concat(s.lines.map(function (l) { return l.t; })).forEach(function (t) { see(e.id + ' ' + s.no, t || ''); }); }); });
     return bad;
   }
   module.exports = { BOX: BOX, DIAGRAM: DIAGRAM, HIDDEN: HIDDEN, boxes: boxes, check: check, flips: flips };

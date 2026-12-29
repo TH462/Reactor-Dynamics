@@ -27,7 +27,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 2.1.5 Startup tab: check SHUTDOWN reads 627 of 627.
 - 2.1.6 Emergency tab: check AUTO is lit under ECCS (the emergency cooling pumps).
 
-**2.2 Set boron to 920 ppm.** (Top of the control panel, diagram)
+**2.2 Set boron to 920 ppm.** (Startup tab, diagram)
 
 - 2.2.1 Type 920 in the BORON box and press Enter.
 - 2.2.2 Wait for Boron on the diagram to read 910 to 930 ppm and BORON to read HOLD (the boron has reached the number you typed).

@@ -16,16 +16,16 @@ Keep the plant steady at any load. After every change of load xenon, a gas that 
 - 2.1.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
 - 2.1.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
 - 2.1.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
-- 2.1.4 If ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
+- 2.1.4 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
 - 2.1.5 Wait for BORON to read HOLD (the boron has reached the number you typed), with ΔREF in range.
 
-**2.2 Look every 15 plant-minutes and correct the boron.** (Top of the control panel)
+**2.2 Look every 15 plant-minutes and correct the boron.**
 
 - 2.2.1 In this step leave the rods alone. Correct with the boron only.
 - 2.2.2 Wait 15 plant-minutes, then read ΔREF.
 - 2.2.3 If Xenon on the Indications tab reads below 80 %, use 5 instead of 10 in the next two lines.
-- 2.2.4 If ΔREF reads −4.0 or less, type a number 10 lower than the one in the BORON box and press Enter.
-- 2.2.5 If ΔREF reads +4.0 or more, type a number 10 higher than the one in the BORON box and press Enter.
+- 2.2.4 At power tab: if ΔREF reads −4.0 or less, type a number 10 lower than the one in the BORON box and press Enter.
+- 2.2.5 At power tab: if ΔREF reads +4.0 or more, type a number 10 higher than the one in the BORON box and press Enter.
 - 2.2.6 If ΔREF falls below −5.0 in the first hour at a low load, keep to this step. It can fall to about −14.0 and then comes back.
 - 2.2.7 Repeat step 2.2 for as long as you hold the load.
 

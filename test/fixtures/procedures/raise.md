@@ -20,7 +20,7 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 - 2.1.1 If the load has fallen by more than 50 MW in the last 2 plant-hours, hold it for 2 plant-hours first, with "Hold power".
 - 2.1.2 Choose the next load: at most 25 MW above the number in LOAD.
 - 2.1.3 At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.
-- 2.1.4 Lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:
+- 2.1.4 At power tab: lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:
 
   | Load change | BORON lower by | if CONTROL reads 600 or more |
   | --- | --- | --- |
@@ -37,7 +37,7 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 - 2.2.2 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
 - 2.2.3 If ΔREF reads +5.0 or more, tap INSERT 5 times.
 - 2.2.4 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
-- 2.2.5 If ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
+- 2.2.5 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
 - 2.2.6 Wait for Output to reach the new load and for ΔREF to stay in range for 2 plant-minutes.
 
 **2.3 Go on to the next stage, or stay at this load.**
@@ -51,7 +51,7 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 
 Look at the BORON number. If you typed a higher number in line 2.1.4, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.
 
-- 3.1.1 Type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.
+- 3.1.1 At power tab: type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.
 - 3.1.2 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2.
 - 3.1.3 If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.
 - 3.1.4 Wait for BORON to read HOLD, then go back to line 2.1.5.

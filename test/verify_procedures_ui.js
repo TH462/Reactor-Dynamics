@@ -114,7 +114,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
   r = await places(); ck('PLACES: each word a line gives for the panel or the diagram is printed there; no start shows its internal name', pl(r) && !p.errs.length, [r, p.errs]); await shut();
   r = await places(['app.js', 'String(START_NAMES[id] || r && r[1] || ', 'String(r && r[1] || id || ']); ck('INJECTED a start without a name shows its id -> PLACES goes red', p.hit === 1 && !pl(r), r.starts.filter(function (t) { return /_/.test(t.replace(/^\w+: /, '')); })); await shut();
 
-  r = await places(['board_col.js', "T(8, 2, 'LETDOWN')", "T(8, 2, 'DRAIN')"]); ck('INJECTED a box gets another name -> PLACES goes red', p.hit === 1 && !pl(r), r.bad); await shut();
+  r = await places(['board_col.js', "N(8, 2, 'LETDOWN')", "N(8, 2, 'DRAIN')"]); ck('INJECTED a box gets another name -> PLACES goes red', p.hit === 1 && !pl(r), r.bad); await shut();
 
   /* FOLD (owner, 2026-12-28: "I would like colapsable categories in the procedures tab."): open at first, folded by a press or the keyboard, kept over a reload; folded it says how many, and "Applicable now" if one in it is; a search and a link show what is folded; nothing folds by itself */
   async function folding(inj) {

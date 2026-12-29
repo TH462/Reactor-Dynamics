@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zb (lane/panel13: the control panel in cards, by activity or by system, for 1.13)
+
+- Owner's points 152 to 155. What changed is in `CHANGELOG.md`; the orders and why are in the comment above `ARR` in `ui/board_col.js`.
+- **Moving BORON under the tabs broke SAME SPOT** (`verify_card_board_ui.js`): auxiliary feed STOP came to lie under coolant pump OFF, charging AUTO and its own AUTO of other tabs, at every size. A frequency order chosen by hand failed; the orders now were searched
+  over all row orders at both row gaps, nearest to the order of use first. LETDOWN left of AUX FEED is what makes the emergency order fit (ECCS, auxiliary feed, the valves).
+- **The panel's smallest zoom is written twice**: `LEAST` in `ui/board_col.js` and `CTL_MIN` in `ui/diagram/board/pwr_board.js` clamp the same width. Lowering one alone changes nothing. Kept as it was: a column 1 px narrower moves the diagram and costs a reading its 4 px (`verify_reading_boxes_ui.js`).
+- **A tab name with a comma cannot be a system tab**: `ui/procedures.js` splits sentences at commas. Tab names also need four different first letters for the keys.
+
 ## Session log — 2026-12-28-develop-za (lane/steam13: every reading beside its own part, for 1.13)
 
 - **NEAREST** (`verify_card_drawing_ui`): the ink of a reading against sampled outlines of every machine and pipe. Boxes round the drawings are not good enough: a pump's casing and the steam generator's dome leave corners free. Before: 7 offenders of 40 at 1863x998, 8 of 33 at 1366x768 (measured with this check on 37b12140); now 0 and 0.
@@ -69,7 +77,6 @@ Full stack, 10x, the player follows the lines literally (taps of 5, a plant-minu
 - **NOT sourced:** that the accumulator and cooldown valves are gates and the auxiliary feed valve a globe (both by their duty); the cage in the relief valve and its lying angle body (no maker's drawing found; NRC Information Notice 94-55 describes plug and cage, read only as a search extract).
 - **A relief valve stuck part open** stands at the failure's own share of travel (`porvFrac`, #408); told to open, it stands open.
 - **Room is what limits them:** the accumulator valve's motor ends 2 px before its reading, the block valve's before the safety valve.
-
 ## Session log — 2026-12-28-develop-w (lane/heaters13: pressurizer heaters stuck on, #576, for 1.13)
 
 - **The event is sourced, the contact is not.** Ginna TS Bases B 3.4.12 (ML20339A221), first heat input transient: "Inadvertent actuation of pressurizer heaters". No document in the corpus describes the heater contactor. TMI-2 procedure 2202-1.5 (B&W, ML12167A079) has the answer to "energized heaters and rising pressure": spray opens, heaters off by hand, then "Open heater breakers in question at the pressurizer heater control centers".
