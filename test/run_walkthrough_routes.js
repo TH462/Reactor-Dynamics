@@ -98,7 +98,7 @@ var PASS_S = 10;
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
 var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /Main feed|Feed by hand|Auxiliary feed/,
   hold_count: /[Pp]ress (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW(?: under Control rods)? until (?:Source range|Control rods) reads?/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  card: /[Hh]old (?:INSERT|WITHDRAW) until|(?:Raise|[Ll]ower) Boron target by \d+ ppm|(?:Type|tab: type) \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+  card: /[Hh]old (?:INSERT|WITHDRAW) until|(?:[Rr]aise|[Ll]ower) Boron target by \d+ ppm|(?:Type|tab: type) \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\b[Pp]ress (SLOW|MED|FAST)\b/, /until Control rods read (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|Boron target|Boron number) by (\d+) ppm/,
@@ -3416,7 +3416,7 @@ function faceSpec(st, spec) {
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
   /* the stair player who trims by ΔREF (Lower Power since 2026-12-28): the card's limit, tap count and boron against his */
-  if (spec.dref != null) { var bd = /Raise Boron target by (\d+) ppm/.exec(f), dr = need(/If ΔREF is above \+(\d+)\.0, tap INSERT (\d+) times/), wt = need(/If ΔREF is below −(\d+)\.0, tap WITHDRAW (\d+) times/); need(/[Ww]ait a plant-minute, then read ΔREF again/); if (wt[1] !== dr[1] || (f.match(/tap (?:INSERT|WITHDRAW) \d+ times/g) || []).some(function (q) { return +/\d+/.exec(q)[0] !== +dr[2]; })) throw new Error('the face of "' + st.text + '" steers up and down differently, and the stair player does not');
+  if (spec.dref != null) { var bd = /[Rr]aise Boron target by (\d+) ppm/.exec(f), dr = need(/If ΔREF is above \+(\d+)\.0, tap INSERT (\d+) times/), wt = need(/If ΔREF is below −(\d+)\.0, tap WITHDRAW (\d+) times/); need(/[Ww]ait a plant-minute, then read ΔREF again/); if (wt[1] !== dr[1] || (f.match(/tap (?:INSERT|WITHDRAW) \d+ times/g) || []).some(function (q) { return +/\d+/.exec(q)[0] !== +dr[2]; })) throw new Error('the face of "' + st.text + '" steers up and down differently, and the stair player does not');
     if (spec.dref > 0 && +dr[1] !== spec.dref || spec.dref > 0 && +dr[2] !== spec.pull || (bd ? +bd[1] : 0) !== (spec.boron || 0)) throw new Error('the face of "' + st.text + '" and the stair player disagree on the limit, the taps or the boron'); return spec; }
   var ld = +need(/(?:Type|tab: type) (\d+) in Load(?! rate)/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:(?:Type|tab: type) (\d+) in Load rate|Leave Load rate at (\d+)(?! MW\/min or less))/.exec(f);
   need(/If Coolant temp reads \d{3} °F or more, tap INSERT \d+ times/); need(/[Ww]ait a plant-minute/);

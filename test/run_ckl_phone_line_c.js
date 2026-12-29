@@ -22,7 +22,7 @@ var RIDES = [
   ['pwr_raise_power', 'low_power', 0, 80, [T(2, 'Boron', 900, 90), T(3, 'Load', 90, 9)], any('pwr_raise_power', 3, 'Type 90 in Load')],
   ['pwr_hold_power', 'full_power_fresh', 0, 420, [T(1, 'Boron', null, 84), T(4, 'Boron', null, 82), T(5, 'Boron', null, 8050)], none('pwr_hold_power', 4, 'over 50 ppm')],
   ['pwr_grid_day', 'hot_full_power', 0, 900, [T(1, 'Load', 50, 5), T(3, 'Boron', 533, 53), T(5, 'Load', 100, 10), T(6, 'Boron', 573, 57)], any('pwr_grid_day', 3, 'Type 533 in Boron')],
-  ['pwr_lower_power', 'hot_full_power', 0, 90, [T(1, 'Boron', null, 920), T(2, 'Load', 75, 7), T(3, 'Load', 50, 500), T(4, 'Load', 30, 50), T(5, 'Load', 15, 1)], none('pwr_lower_power', 2, 'over 50 ppm')],
+  ['pwr_lower_power', 'hot_full_power', 0, 90, [T(1, 'Boron', null, 920), T(2, 'Load', 75, 7), T(3, 'Load', 50, 500), T(4, 'Load', 30, 50), T(5, 'Load', 15, 1)], function () { var b = [2, 3, 4, 5].map(function (n) { return none('pwr_lower_power', n, 'over 50 ppm')(); }); return function () { b.forEach(function (f) { f(); }); }; }],
   ['pwr_startup', 'hot_zero_power', 0, 200, [T(2, 'Boron', 920, 92), T(13, 'Main feed', 50, 5), T(15, 'Load', 10, 1)], any('pwr_startup', 15, 'Type 10 in Load')],
   ['pwr_heatup', 'cold_shutdown', 0, 700, [T(13, 'Pressure setting', 2235, 223)], none('pwr_heatup', 13, 'Type 2235 in Pressure setting')],
   ['pwr_cooldown', 'hot_zero_power', 0, 700, [T(1, 'Boron', 938, 93), T(2, 'Pressure setting', 1900, 190), T(9, 'Cooler flow', 7, 70), T(11, 'Cooler flow', 11, 1)], none('pwr_cooldown', 1, 'Type 938 in Boron')],

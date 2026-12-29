@@ -563,9 +563,9 @@
   /* SHUTDOWN PART 1: the order starts when Load is typed (`from`): the range belongs to the new load. Before that the water may be above it, and the lower load, not INSERT, is what the step is for */
   function LP_STAND(load) { return RP_STAND('−5.0', '+5.0', -2.805, 2.805, { from: { p: 'load_cmd_mwe', op: '~', v: load, tol: 0.5 } }); }
   /* one way in every stage (2026-12-28): boron up by 1 ppm for each MW, the load at once, the rods 5 taps at a time while ΔREF is out of range. `638` and so on: the number on the menu's plant, for the replay; the card counts from the player's own box */
-  function LP_BORON(rows, by) { return { t: 'Raise Boron target by ' + by + ' ppm. Type the number and press Enter.', proc: 'Raise BORON by ' + by + ' ppm, 1 ppm for each MW you take off: read the number in the BORON box, type a number ' + by + ' higher and press Enter.', t_num: 'Type {num} in Boron target and press Enter. That is ' + by + ' ppm higher, 1 ppm for each MW you take off.', num: { p: 'boron_target_ppm', from: 0, plus: by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows, hl: BO }; }
+  function LP_BORON(rows, by, tab) { var T = tab ? 'Reactor tab: ' : ''; return { t: (tab ? T + 'raise' : 'Raise') + ' Boron target by ' + by + ' ppm. Type the number and press Enter.', proc: 'Raise BORON by ' + by + ' ppm, 1 ppm for each MW you take off: read the number in the BORON box, type a number ' + by + ' higher and press Enter.', t_num: (tab ? T + 'type' : 'Type') + ' {num} in Boron target and press Enter. That is ' + by + ' ppm higher, 1 ppm for each MW you take off.', num: { p: 'boron_target_ppm', from: 0, plus: by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows, hl: BO }; }
   /* a wrong number typed (920 for 638) counts as raised, so the next step sends the player back: Hold Full Power's line, upward. MEASURED: the target stands at most 26 ppm over the water when it is typed as the card says */
-  function LP_GAP(rows, by) { var g = HP_GAP(rows, by); ['t', 'proc', 'line'].forEach(function (k) { g[k] = g[k].replace(' minus ' + by, ' plus ' + by); }); return g; }
+  function LP_GAP(rows, by) { var g = HP_GAP(rows, by); ['t', 'proc', 'line'].forEach(function (k) { g[k] = g[k].replace(' minus ' + by, ' plus ' + by); }); g.t = 'Reactor tab: ' + g.t; g.line = 'Reactor tab: ' + g.line; return g; }
   function LP_UP(by, n) { return { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: n }, drop: { p: 'boron_target_ppm', by: -Math.ceil(by / 2) }, hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'], tick: 'Boron target ' + by + ' ppm higher', wait_speed: 1, label: 'Boron target ' + by + ' ppm higher' }; }
   function LP_RATE(rows) { return Object.assign(RP_RATE(rows), { proc: 'If RATE (how fast LOAD changes) on the At power tab does not read 2 MW/min, type 2 in it and press Enter.' }); }   /* 1 too: Raise Power ends at 1, and the way down would take 85 plant-minutes */
   function LP_LOAD(mw, rows, why) { return Object.assign({ t: 'Type ' + mw + ' in Load and press Enter.' + (why ? ' ' + why : ''), hl: LO, rows: rows, until: { p: 'load_cmd_mwe', op: '~', v: mw, tol: 0.5 } }, why ? { line: 'Type ' + mw + ' in Load and press Enter.' } : {}); }
@@ -4368,7 +4368,7 @@
           do: [LP_RATE([0, 1, 6]), LP_GAP([0, 1, 2, 6], 25),
                LP_LOAD(75, [0, 1], 'Do not wait for the boron: it arrives while the load falls.'),
                { t: 'Watch Reactor power fall along with Output.', hl: [], rows: [0] },
-               COND(BAND_WAIT([0, 1, 2, 3, 4, 5], 'Wait for Output to be steady near 75 MW, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 75 MW. Keep ΔREF between −5.0 and +5.0.', [1, 2, 3, 5]), 'Leave Load rate at 2 MW/min or less.', [6], true)].concat(LP_RODS(75, [0, 1, 2, 3]), [
+               COND(BAND_WAIT([0, 1, 2, 3, 4, 5], 'Wait for Output to be steady near 75 MW, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 75 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.', [1, 2, 3, 5]), 'Leave Load rate at 2 MW/min or less.', [6], true)].concat(LP_RODS(75, [0, 1, 2, 3]), [
                { t: 'Wait for Reactor power to read below 80 %.', hl: [], rows: [4] }]),
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, Load fell faster than 5 MW/min. Step 5 resets it.' }],
           control: 'Turbine Load', target: 'Output 75 MW',
@@ -4478,8 +4478,8 @@
            * cold plant. */
         { text: 'Raise the boron again and lower the load to 50 MW.',
           stand: LP_STAND(50),
-          do: [Object.assign(LP_GAP([1, 2, 3], 25), { card_only: true }), LP_BORON([0], 25), LP_LOAD(50, [1]),
-               BAND_WAIT([1, 2, 3, 4], 'Wait for Output to be steady near 50 MW, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 50 MW. Keep ΔREF between −5.0 and +5.0.')].concat(LP_RODS(50, [1, 2, 3]), [
+          do: [Object.assign(LP_GAP([1, 2, 3], 25), { card_only: true }), LP_BORON([0], 25, true), LP_LOAD(50, [1]),
+               BAND_WAIT([1, 2, 3, 4], 'Wait for Output to be steady near 50 MW, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 50 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.')].concat(LP_RODS(50, [1, 2, 3]), [
                { t: 'Wait for Reactor power to read below 70 %.', hl: [], rows: [4] }, Object.assign(LP_RATE([1, 5]), { card_only: true })]),
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, step 5 resets it.' }],
           control: 'Turbine Load', target: 'Output 50 MW; Boron target 25 ppm higher; ΔREF between −5.0 and +5.0 °F',
@@ -4497,8 +4497,8 @@
           hl: ['Boron Target', 'Load Setpoint', 'Insert', 'Withdraw', 'Load Rate'], hl_watch: ['Turbine Load', 'ΔREF', 'Reactor Power'] },
         { text: 'Raise the boron again and lower the load to 30 MW.',
           stand: LP_STAND(30),
-          do: [Object.assign(LP_GAP([1, 2, 3], 20), { card_only: true }), LP_BORON([0], 20), LP_LOAD(30, [1]),
-               BAND_WAIT([1, 2, 3, 4], 'Wait for Output to stay near 30 MW for 10 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 30 MW. Keep ΔREF between −5.0 and +5.0.')].concat(LP_RODS(30, [1, 2, 3]), [
+          do: [Object.assign(LP_GAP([1, 2, 3], 20), { card_only: true }), LP_BORON([0], 20, true), LP_LOAD(30, [1]),
+               BAND_WAIT([1, 2, 3, 4], 'Wait for Output to stay near 30 MW for 10 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 30 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.')].concat(LP_RODS(30, [1, 2, 3]), [
                { t: 'Wait for Reactor power to read below 45 %.', hl: [], rows: [4] }, Object.assign(LP_RATE([1, 5]), { card_only: true })]),
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, step 5 resets it.' }],
           control: 'Turbine Load', target: 'Output 30 MW; Boron target 20 ppm higher; ΔREF between −5.0 and +5.0 °F',
@@ -4516,8 +4516,8 @@
           hl: ['Boron Target', 'Load Setpoint', 'Insert', 'Withdraw', 'Load Rate'], hl_watch: ['Turbine Load', 'ΔREF', 'Reactor Power'] },
         { text: 'Raise the boron once more and lower the load to 15 MW. Steady the temperature.',
           stand: LP_STAND(15),
-          do: [Object.assign(LP_GAP([1, 2, 3], 15), { card_only: true }), LP_BORON([0], 15), LP_LOAD(15, [1]),
-               Object.assign(COND(BAND_WAIT([1, 2, 3], 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 15 MW. Keep ΔREF between −5.0 and +5.0.'), 'Leave Load rate at 2 MW/min or less.', [8], true), { proc: 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes. Leave RATE on the At power tab at 2 MW/min or less.' })].concat(LP_RODS(15, [1, 2, 3, 4, 5, 6]), [
+          do: [Object.assign(LP_GAP([1, 2, 3], 15), { card_only: true }), LP_BORON([0], 15, true), LP_LOAD(15, [1]),
+               Object.assign(COND(BAND_WAIT([1, 2, 3], 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 15 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.'), 'Leave Load rate at 2 MW/min or less.', [8], true), { proc: 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes. Leave RATE on the At power tab at 2 MW/min or less.' })].concat(LP_RODS(15, [1, 2, 3, 4, 5, 6]), [
                { t: 'Primary inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', proc: 'Heatup, cooldown tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [4, 6], when: [{ p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, { p: 'tavg_tref_dev_c', op: '<', v: 0 }, { p: 'control_bank_steps', op: '<', v: 618.5 }], line: 'Primary inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
                { t: 'The rods are at 619 or higher, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [1, 2, 3, 4, 5, 6], fix: true, waits: true, line: 'Rods at 619 or higher. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
                  written: 'If Control rods read 619 or higher and ΔREF is still below −5.0, lower Boron target by 50 ppm, once.',

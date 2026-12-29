@@ -222,10 +222,9 @@
     { id: 'lower.dump_armed', leg: 'pwr_lower_power', steps: [2, 5], hold_s: 30, priority: 60, pause: false, quiet_s: 600, notes: ['lower-2g', 'lower-5g'],
       when: [{ r: 'DUMP_ARMED', op: '>', v: 0 }], unless: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'DUMP_ARMED', op: '<', v: 1 }],
       say: W('Steam dump reads ARMED.'), why: W('If the water gets hot now, the dump opens and holds Reactor power up.'),
-      next: [{ say: 'Wait for Steam dump to read 0 %.', written: 'Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.', done: [{ r: 'DUMP', op: '<', v: 0.5 }] },
+      next: [{ say: 'If Steam dump reads above 0 %, tap INSERT 5 times, then wait a plant-minute.\nRepeat until it reads 0 %.', written: 'If Dump on the diagram reads above 0 %, tap INSERT 5 times and wait a plant-minute. Repeat until it reads 0 %, or is gone: it is shown only while the steam dump is open.', done: [{ r: 'DUMP', op: '<', v: 0.5 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, again: [{ r: 'DUMP', op: '>', v: 0.5 }], hl: ['Insert'] },   /* the dump opens inside the ±5 °F that Lower Power allows since 2026-12-28, so waiting alone never closed it (MEASURED, 61 plant-minutes) */
              { say: 'Secondary tab: when AUTO under Steam dump turns yellow, press AUTO.\nIf Steam dump still reads ARMED a plant-minute later, repeat.', done: [{ r: 'DUMP_ARMED', op: '<', v: 1 }], press: [{ action: 'set_steam_dump', mode: 'auto' }], every_s: 60, hl: ['Steam Dump — Auto'] }],
-      doubt: { hold_s: 900, any: [[{ r: 'DUMP', op: '>', v: 0.5 }]], say: W('Steam dump still reads ARMED.'), why: W('AUTO resets it only while AUTO is yellow and the valve reads 0 %.'),
-        next: 'The valve is still open because the water is too hot. Bring Coolant temp down first.' } },
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'DUMP', op: '>', v: 0.5 }, { r: 'DUMP', op: 'stuck', v: 1 }]], 'Steam dump', 'Coolant temp', 'Stop tapping INSERT.', 300) },
     { id: 'lower.load_too_low', leg: 'pwr_lower_power', steps: [2, 2], hold_s: 5, priority: 70, pause: true, quiet_s: null, watch: ['lower.load_target'], notes: ['lower-2b'],
       when: [{ r: 'LOAD_TYPED', op: '<', v: 73 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 73 }],
       say: W('Load is set below 75 MW.'), why: W('This step stops at 75 MW. A bigger drop in one go heats the water more than the rods can follow.'),

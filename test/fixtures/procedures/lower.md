@@ -81,11 +81,11 @@ The water is too hot for this load. The steam generator pressure alarm lights if
 - 3.2.1 Tap INSERT 5 times, then wait a plant-minute.
 - 3.2.2 Repeat until Steam pressure reads below 1015 psi.
 
-**3.3 If STEAM DUMP reads ARMED.** (In steps 2.2 to 2.5)
+**3.3 If STEAM DUMP reads ARMED.** (In steps 2.2 to 2.5. Top of the control panel)
 
 If the water gets hot now, the dump opens and holds Reactor power up.
 
-- 3.3.1 Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.
+- 3.3.1 If Dump on the diagram reads above 0 %, tap INSERT 5 times and wait a plant-minute. Repeat until it reads 0 %, or is gone: it is shown only while the steam dump is open.
 - 3.3.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
 - 3.3.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
 

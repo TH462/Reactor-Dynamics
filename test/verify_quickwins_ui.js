@@ -667,7 +667,7 @@ function ck(name, ok, detail) {
   await lp2.page.waitForTimeout(800);
   function lpState() { return lp2.page.evaluate(function () { var s = RD.__dev.service(), w = document.getElementById('warpInfo');
     return { step: s.instructor.checklist.idx, speed: s.timeAcceleration, info: w && !w.hidden ? w.textContent : '' }; }); }
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 638 }); });
   await lp2.page.waitForTimeout(2500);
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2500);
@@ -688,9 +688,9 @@ function ck(name, ok, detail) {
   var lpW = [await lpWarp(0.02), await lpWarp(0.5), await lpWarp(null)];
   ck('QW9 #warpInfo says why WARP is slow when it is on a 0.02 s step, and only then (#928)', /WARP is slow here: the plant needs small steps\./.test(lpW[0]) && !/slow here/.test(lpW[1] + lpW[2]), JSON.stringify(lpW));
   /* critic L-1 (e4949322): the hand-back line, and the plain raise line on a step WITHOUT `pair` (the layman's S-2 form). The route
-   * is the critic's probe: LOAD 75 in one command and 40 single INSERT taps finish step 2 in about 48 s of wall. */
+   * is the critic's probe: LOAD 75 in one command and 5 single INSERT taps finish step 2 in about 16 plant-minutes, 95 s of wall at 10x (40 taps and 48 s until 2026-12-28). */
   await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 75 }); });
-  for (var lpn = 0; lpn < 40; lpn++) {
+  for (var lpn = 0; lpn < 5; lpn++) {
     await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_nudge', group_id: 'control_rods', steps: -1, speed: 'med' }); });
     await lp2.page.waitForTimeout(150);
   }
@@ -703,6 +703,7 @@ function ck(name, ok, detail) {
   ck('QW9 when step 2\'s rows are met the walkthrough hands the clock back to 1x and #warpInfo says why', !!lpDone && lpDone.step === 1 && lpDone.speed === 1 && /^Step done/.test(lpDone.info), JSON.stringify(lpDone));
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2000);
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 663 }); }); await lp2.page.waitForTimeout(2500);
   await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 50 }); });
   await lp2.page.waitForTimeout(2500);
   var lp3 = await lpState();
