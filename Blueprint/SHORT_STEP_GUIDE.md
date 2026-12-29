@@ -238,6 +238,7 @@ Example, for Raise Power's LETDOWN rule (the layer's name for the reading is `le
 | `pwr_startup` | the plain one, `_c`, `_j` | `run_checklist_pwr2`, `_b`, `_e` |
 | `pwr_raise_power` | `_b`, `_g`, `_j`, `_c` | `run_checklist_pwr2`, `_b`, `_c` |
 | `pwr_hold_power` | `_h`, `_c` | `run_checklist_pwr2`, `_b` |
+| `pwr_grid_day` | `_k` | `run_checklist_pwr2`, `_b` |
 | `pwr_pressure_control`, `pwr_sg_level` | `_i` | `run_checklist_pwr2`, `_b` |
 | `pwr_shutdown` | `_e`, `_c` | `run_checklist_pwr2`, `_b` |
 | `pwr_cooldown` | `_e`, `_d`, `_c` | `run_checklist_pwr2`, `_b`, `_d` |

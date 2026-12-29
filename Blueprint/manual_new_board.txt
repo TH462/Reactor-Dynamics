@@ -1391,6 +1391,22 @@ A **Load rate** above 5 arms the steam dump, which then holds reactor power up (
 | **Load** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |
 >>>
 <<<
+1. Set **RATE** to 2 and type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
+2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. That is the reserve for the morning.
+3. In the morning, about 5¾ hours after the load went down, type 100 in **LOAD** and withdraw the rods as the water cools.
+4. After 40 minutes at full load type 573 in **BORON**, 40 ppm more.
+===
+1. On the Turbine tab, set **Load rate** to 2 and type 50 in **Load**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
+2. After half an hour at 50 MWe type 533 in **Boron target** on the Reactor tab, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. That is the reserve for the morning.
+3. In the morning, about 5¾ hours after the load went down, type 100 in **Load** and withdraw the rods as the water cools.
+4. After 40 minutes at full load type 573 in **Boron target**, 40 ppm more.
+>>>
+<<<
+| Hours after the load went down | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Xenon |
+===
+| Hours after the load went down | **Output** | **Boron** | **CONTROL** | Xenon |
+>>>
+<<<
 1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **OUTPUT** and **LOAD** both go to 0.
 2. Press **AUTO** on the **STEAM DUMP** card, even if it is green. The card changes from **TAVG** to **STM PRESS**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
 3. Check that **SG PRESS** stays near 1020 psi and the dump valve on the drawing is a little open. That is the heat the fuel still makes.

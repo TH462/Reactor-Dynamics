@@ -29,6 +29,23 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-t (lane/grid1122, from lane/gridday13: the walkthrough A Day on the Grid, #529, for 1.12.2)
+
+- **`pwr_grid_day`, 8 steps:** 100 to 50 MW, boron 613 to 533 against xenon, 3½ plant-hours of night, 100 MW, boron 573, 2½ hours of day. Numbers and mistakes: `Blueprint/walkthrough_steps/03e_grid_day.md`.
+- **The rods at MED.** Every other part asks for SLOW, for a reason that does not hold here: `_lookNow` takes the clock to 10× when a `stand` rule is due, and at 10× MED overshoots 7 °F, not 16. SLOW would be more than 5 minutes of a held button. A step without a `slow` action is not capped, so nothing else had to change.
+- **`op: 'stopped'` over hours lost its count in a save** (the row's `bag` was never saved, the rule was "owe it afresh"). Harmless at 2 minutes, up to 3½ plant-hours again at night. Saved now as `accs_still`; an older save begins afresh. A Rewind goes to the start of a step, where the count is 0, or to the moment of a load, which has it.
+- **The chart lost the night.** Its row budget kept every second row of the older half, and did that to the same old rows again at each pass: at T+9 h one row stood at T+0 and the next at T+5 h 35 min, while step 8 asks for the peak of xenon. `chartThin` thins by a row's age now: 0.8 s in the last 30 minutes, wider with age; widest hole over ten hours 32 plant-seconds, over a day 170. TRAP: the first form, one even gap for the whole run, held the night and made 30 minutes at 1× after a day of warp one row every 77 s (critic). Look at both ends of a thinned record. It showed only in a ride through the page to the end.
+- **`op: 'stopped'` says that a control did not change, not where it stands.** Steps 3 and 5 ended at 60, 70 and 100 MW under the tick "Load left at 50 MW" (critic). New field `at`: time counts only there. Steps 4 and 7 got a Load row.
+- **TRAP: a watch with `from: 'step'` starts when its step is DONE.** Moved onto the step that gives the order, it never came (`run_walkthrough_routes_k`). New value `'open'`: from the step's first moment.
+- **Watch field `lead`:** "Something from step 2 has come undone" is wrong for a reading that drifted out.
+- **The routes harness never gave the speed back** after the service had dropped it to 10×, so a night at 600× was ridden at 10×: 1163 s in place of 44. Repaired for this leg only; the other legs' rides are not re-measured.
+- **After the newcomer's play-through.** Step 7 stood at 1x for 40 plant-minutes: its first row is a wait and its `cmd` belongs to row 2, so it needs `wait_first` (the only such step of ten walkthroughs without it; `run_grid_day` 8). Numbers: `Blueprint/walkthrough_steps/03e_grid_day.md`.
+- **"Close to" judged one noisy reading at each look.** ΔREF has a 10 s mean, raw Coolant temp has none: 151 changes in 30 plant-seconds at the edge with its measured noise (0.17 °C). It has a memory now (`_standNow`, `w.close`); `run_grid_day` 10 and 11, over all twelve limits in Coolant temp.
+- **Without the boron of step 7** the rods stand at the insertion limit about 3½ plant-hours after the morning's load, and Approaching Insertion Limit comes: 451 steps with a margin of 13 at 9 h, 0 at 10 h; with 573 ppm the margin is 56 at 10 h and no alarm (one ride each, same hands).
+
+- **Brought to 1.12.2 as file changes, for the classic board.** `RD.BoardWords` says "Tavg, the average coolant temperature" for the chart's line and "LOAD left at 50 MW". Left out: the scanner table, chart names, left charts, gauges and the "All time" span of the new board. Measured again on this plant: run_walkthrough_routes_k 91 checks, not 92, because a player 5 s late no longer lights Pressurizer Pressure Low (2155 psi, 14.86 MPa; 2149 before #976), so nothing reads Expected on that ride.
+- **SEEN, not done:** with SI units the ΔREF gauge reads °C and the card still says ±5.0, which is °F, without a unit. The same in Raise Power.
+
 ## Session log — 2026-12-28-develop-r (lane/rel1122, from lane/loca13: the large break's flows solved on every step below half inventory, #970)
 
 - **The issue's symptom was gone before the work began, its cause was not.** Fuel damage at severity 0.25 spread 146 s by noise when it was filed; #946 (choked break) had it at 1 s. The flows still turned back and forth every step, 14 to 317 s of a ride and up to 1,290 s with injection back, and 13 to 21 GJ was misplaced. TRAP: seeds that agree and steps that agree do not prove a number. The old plant settled on the swing at 0.02 s and at an eighth of it.

@@ -224,6 +224,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | PWR-N13 | Coolant pump | 2.6 |
 | PWR-N14 | Normal shutdown | 5.5 |
 | PWR-N15 | Cooldown to Cold Shutdown | 5.5 |
+| PWR-N16 | A day on the grid | 5.4.5 |
 | PWR-T03 | Hot Standby to At Power | 5.3 |
 | PWR-T20 | Cold Shutdown to At Power | 5.2 to 5.4 |
 | PWR-T21 | At Power to Cold Shutdown | 5.5 |
