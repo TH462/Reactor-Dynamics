@@ -872,7 +872,7 @@
   var STEAM = sampleRamp(STEAM_RAMP, rampT(STEAM_LEG_C));
   function steamRGB() { return STEAM; }
   FLUIDS.steam.bore = FLUIDS.wetSteam.bore = toHex(STEAM);
-  /* the streaks of steam crossing a vessel: `lines` are point lists in the drawing's units, u units a canvas px. Hidden until run(true) */
+  /* the streaks of steam crossing a vessel: `lines` are point lists in the drawing's units, u units a canvas px. Hidden until run(true). run(v, rate): rate 1 is the plant at power, without one the speed stays */
   function steamFlow(h, lines, u) {
     streakPath(h, '', 1, 1); var on = null;
     var ds = lines.map(function (L) {
@@ -887,7 +887,7 @@
     var g = h('g', { fill: 'none', 'data-role': 'steam-streaks', style: '--pitch:' + 100 * u + ';display:none' }, [[6.7, 0.24, [32, 27, 14, 27], 8], [2.4, 0.5, [46, 12, 30, 12], 4]].map(function (q, i) {
       return h('path', { d: ds.map(function (d) { return d[i]; }).join(' '), stroke: toHex(mix3(STEAM, WHITE, q[1])), strokeWidth: rd(q[0] * u), strokeLinecap: 'round', strokeLinejoin: 'round', strokeDasharray: q[2].map(function (n) { return rd(n * u); }).join(' '), style: 'animation-duration:' + (q[3] * DASH_CYCLE_S) + 's' });
     }));
-    g.run = function (v) { v = !!v; if (v === on) return; on = v; g.setAttribute('class', v ? 'flow-streak' : ''); g.style.display = v ? '' : 'none'; };
+    g.run = function (v, rate) { if (rate > 0) [].forEach.call(g.childNodes, function (p) { p.__animRate = rate; }); v = !!v; if (v === on) return; on = v; g.setAttribute('class', v ? 'flow-streak' : ''); g.style.display = v ? '' : 'none'; };
     return g;
   }
   /* FROTH: boiling water with its steam still in it, share v of steam. Never steam's flat gray: bubbles are drawn in it (`bubble`). The more steam, the closer to steam's colour */
@@ -1543,5 +1543,5 @@
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
   window.StdPipe = { STEAM: toHex(STEAM), steamFlow: steamFlow, frothAt: frothAt, pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, PITCH: PITCH, LANES: LANES, measure: measure, apart: apart, comets: comets, tailOf: tailOf, flowRate: flowRate, lane: lane, mixture: mixture, smooth: ss, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, markOf: markOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _resetClock: function () { flowClockMs = 0; flowPhase = {}; flowCyc = {}; rateWant = {}; rateNow = {}; told = {}; }, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
