@@ -261,6 +261,7 @@ Seven documented *normal* evolutions have no row:
 | **PWR-N05** | Turbine roll and generator synchronization | **open by design** — #307 asks whether this should be a taught evolution at all; `DESIGN_CRITERIA.md` §4 names it an escalation case |
 | **PWR-N06** | Power ascension Mode 1 to 100 % | distinct from N07's power *maneuvering* |
 | **PWR-N09** | **Boron and reactivity management (including xenon)** | the natural home for demonstrating **A7 and A8**, neither of which any content demonstrates today |
+| **PWR-N16** | A day on the grid: half load for a night, full load by day | `pwr_grid_day` (#529, 2026-12-28), for 1.12.2. Shows **A1** (the reactor follows the load), **A2** (the player holds coolant temperature on its program), **A7** (xenon to 128 % at night, under 95 % by day) and **A8** (boron for the slow change, rods for the fast one). Measured: `walkthrough_steps/03e_grid_day.md` |
 | **PWR-N11** | Pressurizer level control (CVCS) | |
 | **PWR-N13** | Reactor coolant pump (RCP) operation | |
 

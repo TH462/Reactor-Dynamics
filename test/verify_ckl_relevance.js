@@ -175,7 +175,7 @@ function readMenu(page) {
      * the pool's declaration order, which run_checklist_pwr2 independently gates against the
      * `next` chain — so if this list and that chain ever disagree, one of the two reddens. */
     /* the two warm-ups head it (OWNER, 2026-12-24: "Offer the two short ones first"); the cycle follows in order */
-    var CYCLE = ['pwr_pressure_control', 'pwr_sg_level', 'pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power',
+    var CYCLE = ['pwr_pressure_control', 'pwr_sg_level', 'pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_grid_day', 'pwr_lower_power',
                  'pwr_shutdown', 'pwr_cooldown'];
     var order = mode5.map(function (r) { return r.id; });
     ck('the list runs the two warm-ups, then the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last',

@@ -30,6 +30,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
+
+- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
+- The strip chart shows Xenon beside Tavg during the walkthrough, and the last step shows the last 12 hours. No check reads xenon, because no real board shows it.
+- The walkthrough says so when the water is more than 10 °F (5.6 °C) from the temperature that belongs to the load, or when the BORON target was typed the wrong way, long before a trip.
+- **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
+- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it. The last 30 minutes at 1× stay as fine as before, 0.8 s apart, also after a day at speed, and a short peak stays when its row is thinned out.
+- **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
+- **A step that opens beside a limit says "Close to −5.0", not "In range".** In every walkthrough with a range.
+- **The line "Slowed to 10×" goes when nothing is left to do.** It stood on after the reading was back in its range.
+- **The head of a walkthrough's card says its name once:** Hold Full Power, Pressure Control and Steam Generator Level had it twice.
+
 ### The plant, for 1.12.2 (2026-12-28)
 
 - **A large break no longer swings the coolant back and forth (#970).** Below half of its water, the plant worked each step's flows from the step before, and in the hot leg they turned around every step, for seconds to many minutes. The flows are now solved together on every such step. In a blackout with no auxiliary feedwater the fuel fails up to 3½ minutes later (hole of 1.4 in² (9 cm²), 45 % on the slider: 27 min 48 s, was 24 min 18 s). With power restored 10 minutes into a break of 2.2 in² (14 cm²), 70 %, it fails at 30½ minutes, was 24. With injection working and the coolant pump stopped at 1 minute, the same hole now damages the fuel; before, it came within about 340 °F (190 °C) of it. While the plant is more than half full nothing changes. Saves load as they are.
