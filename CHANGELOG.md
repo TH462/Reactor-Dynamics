@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.2-rc1] — 2026-12-29
+
 ### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
 
 - **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and make up with the boron for xenon, which builds up at night and disappears by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
@@ -65,7 +67,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **On the cooldown system alone, the steam generator's pipes stand still on the drawing, and the water moves in the reactor and its pipes to and from the cooldown system (#876).**
 - **A problem report carries the version of the simulator** (`release`), as the usage events do. The analytics page can print it.
 
-## [1.12.1-rc1] — 2026-12-28
+## [1.12.1] — 2026-12-29
 
 ### Changed — main feed AUTO (2026-12-28)
 
