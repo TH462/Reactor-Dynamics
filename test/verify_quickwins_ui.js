@@ -1210,7 +1210,7 @@ function ck(name, ok, detail) {
       }
       return out; }, nb7);
     if (nb7) ck('QW17 the boron word, DILUTING and BORATING, clears the title BORON and stays in its box at ' + qv.join('x') + ', new board',
-       qb.length === 2 && qb.every(function (x) { return x.title === 'BORON' && /^(DILUTING ?DILUTING: faster|BORATING ?ADDING: slower) reaction$/.test(x.t) /* the plant's word, not drawn, and the card's */ && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
+       qb.length === 2 && qb.every(function (x) { return x.title === 'BORON' && /^(DILUTING ?DILUTING: stronger|BORATING ?ADDING: weaker) reaction$/.test(x.t) /* the plant's word, not drawn, and the card's */ && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     else ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
        qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     await qp.close();

@@ -36,6 +36,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - A closed phone line (`line`) may hold `{num}` now, the number the card works out (`S.lineOwn`). Until it has one, the action is said as the card says it. `run_ckl_short` refused any `line` beside a `t_num`, which is why Lower Power's reason stood on the phone's line.
 - Seen at 320 px, not touched: WITHDRAW, Containment and the clock run past their boxes. No test looks at that width except the new one.
 
+## Session log — 2026-12-28-develop-zh (lane/textfix13: the critic's nine and Fable's forty-seven on the texts, for 1.13)
+
+- **The wait between taps, 100 to 15 MW, seeds 1-11 and 42 each** (full stack, 10x): 5 taps and 1 minute on a fresh plant: ΔREF -17.3 to +10.9, up to 120 taps, alarms in 6 of 12. 5 taps and 3 minutes: -7.6 to +10.2, 55 taps, none. 3 taps and 2 minutes: -8.6 to +8.4, 42 taps, one. Settled plant: none in any. **It does not carry over to Raise**: 10 to 60 MW, 3 minutes gave alarms in 3 of 12 against 1 of 12, so Raise keeps a plant-minute. The walkthrough's smaller stages show no alarm at one minute (seeds read), so it keeps it too.
+- **Rods at the top and water too cool: one cure.** Six states (settled and fresh, at 100, 50 and 15 MW, ΔREF about -5), 90 plant-minutes: 10 ppm and 10 minutes, repeated, came back in all six, highest +7.6. 20 ppm: +12.3 and a steam generator pressure alarm. 50 ppm once, the text until now: +23.1, with high temperature, heatup rate and steam generator pressure alarms.
+- **2036 and 2100 psi are both right.** Lowering, acting at 2036 failed on all five seeds (1900 to 1950 psi after 30 minutes); at 2100 all five came back. Raising, 2036 came back on four of five, and a good climb dips to about 2040 by itself, so 2100 would act for nothing.
+- **UNLOAD takes the load target to 0 at once**: trip after 7.4 s from 100 MW, none in 40 s from 50 and 10 MW.
+- **An ARMED steam dump does not break the Lower procedure**: ΔREF to +12.7, 60 taps against 20 to 35, valve up to 60 %, open 24 to 31 plant-minutes; no alarm, no trip.
+- **TRAP: a dose is started by a number that changes.** `setAutoSetpoint` took the same number as no order, while the water had drifted. It now asks what the boron is, not only what was typed.
+
+---
+
 ## Session log — 2026-12-28-develop-zg (lane/phwords13: the phone's texts name what the phone shows, for 1.13)
 
 - **The source form is the phone's.** The texts are written with the seven card tabs; `board_tab_words.js` turns them for the desktop panel, `board_words.js` for the board of 1.12. The five red sentences of `verify_walkthrough_board_ui` never reached the phone: they are `proc` texts, for the Procedures tab, which the phone does not offer. The check read them. It now reads them only when the phone offers that tab.
@@ -43,7 +54,6 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - The phone's row over SLOW, MED and FAST says "Rod speed", written by the stylesheet, so no check saw it; five texts said "SLOW under Control rods". They say "under Rod speed" now. The turned texts of both other boards are the same, letter for letter.
 - Two fixtures were stale since the plant starts at 2 MW a minute (red on the base too): `run_walkthrough_names` broke a Load rate that step 2 no longer types, `verify_phone_cards_ui` waited for the Turbine tab that step 3 no longer needs. Still red on the base and here: `verify_phone_step_line_ui`, 8 of 122, Lower Power 1 to 4 one word too long at 844x390 and Startup 13 at 375x667 with the chart open.
 - MEASURED on the phone, 390x844, the four keys that ask CONFIRM? on the desktop: nearest key 3 px (ISOLATE, from the Cooler flow box), 5 px (both STOP keys, from AUTO and START), 25 px (the auxiliary feed valve's CLOSE). They take one press there.
-
 ## Session log — 2026-12-28-develop-zf (lane/drawfix13: the critic's six findings on the diagram, for 1.13)
 
 - **The art test caught mutations by the clock alone.** 108 of its 271 were "caught" with nothing changed (critic). `suite()` ran its parts on a flow clock that the parts before had moved; two checks depended on where the marks stood. Every part now starts at the same clock, and each slice runs a mutation that changes only a comment, before and after its own: 16 of 16 blind. That showed one mutation nothing had ever seen, "the bubbles end at the mouths of the bowl": the check counted bubbles, not how far they get. It now measures the way: 9 and 10 px, 0 and 4 with the bubbles cut.

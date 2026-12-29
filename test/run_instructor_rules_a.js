@@ -102,6 +102,8 @@ var CASES = [
   { rule: 'lower.letdown_isolated', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { rule: 'startup.load_too_high', leg: 'pwr_startup', at: 15, slip: [{ action: 'latch_turbine' }, { action: 'set_load_target', mwe: 100 }], within_s: 30, good: [g('LOAD_TYPED', '<', 12)] },
   { rule: 'lower.load_too_low', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 74), g('LOAD_TYPED', '<', 76)] },
+  { rule: 'lower.load_too_low_3', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 49), g('LOAD_TYPED', '<', 51)] },
+  { rule: 'lower.load_too_low_4', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 29), g('LOAD_TYPED', '<', 31)] },
   { rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, ROD(10)], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
   { id: 'sg_pressure_step_5', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
   { rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-25, 'fast')], within_s: 180, ref: true, idle_min: 10, good: [g('TAVG', '>', 547), g('RATE_F_HR', '>', -30)] },

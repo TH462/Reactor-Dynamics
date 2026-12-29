@@ -22,7 +22,7 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 
 In **AUTO** the box shows the flow that is really reaching the steam generator. In **MAN** it shows the flow you asked for. If it turns amber, no feedwater is arriving.
 
-When you press **AUTO**, it starts with the feed flow and the level it finds. Then it moves the level to 65 % slowly: about 2 points a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds hard until it is back at 33 %.
+When you press **AUTO**, it starts with the feed flow and the level it finds. Then it moves the level to 65 % slowly: about 2 % a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds hard until it is back at 33 %.
 
 ### 3.1.2 What to watch
 
@@ -243,7 +243,7 @@ The load moves from the old value to the new one at the **RATE** you set, up or 
 
 Trips and **UNLOAD** do not use **RATE**. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
 
-**Going down.** Up to 5 MWe a minute the steam dump stays shut. At 6 it arms and opens.
+**Going down.** Up to 5 MWe a minute the steam dump stays shut. At 6 the plant makes it ready to open (it reads **ARMED**), and it opens.
 
 | From full power, rods left alone | What happened |
 |---|---|

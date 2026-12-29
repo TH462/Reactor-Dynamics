@@ -27,11 +27,11 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
   | any other | 1 ppm for each MW |
 
 - 2.1.5 Type the new load in LOAD and press Enter. Do not wait for the boron.
-- 2.1.6 *Continuous action.* Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. At 100 MW the reactor tripped within 8 seconds. With LOAD, the load falls slowly enough for the reactor to follow.
+- 2.1.6 *Continuous action.* Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. From 100 MW the reactor trips within 8 seconds. With LOAD, the load falls slowly enough for the reactor to follow.
 
 **2.2 Keep the water at its temperature while the load falls.** (At power tab, top of the control panel, diagram)
 
-- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
+- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait 3 plant-minutes, then read ΔREF again.
 - 2.2.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
 - 2.2.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
 - 2.2.4 At power tab: if ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes. This is the only case in this procedure where BORON goes down.
@@ -49,31 +49,38 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 Look at the BORON number you typed in line 2.1.4. A lower one than before went the wrong way: less boron warms the water, and the rods must go in to make up for it.
 
 - 3.1.1 If you typed a higher number, the boron is right: leave it, and keep ΔREF in range with the rods as in step 2.2. The next lines are not for you.
-- 3.1.2 At power tab: if you typed a lower number, type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.
+- 3.1.2 At power tab: if you typed a lower number, correct the BORON box: take the change from the table, double it and add it to the number in the box now. Type the result and press Enter. Example, 20 MW: the table says 20, the box reads 593, so type 633.
 - 3.1.3 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2. ΔREF can fall to about −14.0 before it comes back.
 - 3.1.4 Wait for BORON to read HOLD, with ΔREF in range.
 
-**3.2 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
+**3.2 If STEAM DUMP reads ARMED.** (Startup tab)
+
+The load fell faster than 5 MW a minute, so the plant has made the steam dump ready to open. When the water gets warm, it opens and takes heat that the turbine no longer takes. Reactor power then stays higher, and you need more taps on INSERT than usual. The steps still work.
+
+- 3.2.1 Keep ΔREF in range with the rods as in step 2.2. The steam dump shuts as the water cools.
+- 3.2.2 Startup tab: if AUTO under STEAM DUMP turns yellow, press it. The steam dump then no longer reads ARMED.
+
+**3.3 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
+- 3.3.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.3 If LETDOWN reads ISOLATED.** (At power tab)
+**3.4 If LETDOWN reads ISOLATED.** (At power tab)
 
 Letdown is the pipe that takes water out of the reactor's water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 
-- 3.3.1 At power tab: press OPEN under LETDOWN.
+- 3.4.1 At power tab: press OPEN under LETDOWN.
 
-**3.4 If the alarm "Pressurizer Pressure Low" comes on.** (In step 2.2. Top of the control panel, diagram)
+**3.5 If the alarm "Pressurizer Pressure Low" comes on.** (In step 2.2. Top of the control panel, diagram)
 
-The boron cools the water. Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again.
+The boron cools the water. Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again. The boron you added goes on cooling the water for some minutes. If you act later than at 2100 psi, the pressure does not come back.
 
-- 3.4.1 Leave it only while Primary pressure reads above 2100 psi. It goes out by itself once Primary pressure recovers.
-- 3.4.2 If Primary pressure reads 2100 psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep ΔREF in range with the rods as in step 2.2.
+- 3.5.1 Leave it only while Primary pressure reads above 2100 psi. It goes out by itself once Primary pressure recovers.
+- 3.5.2 If Primary pressure reads 2100 psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep ΔREF in range with the rods as in step 2.2.
 
-**3.5 If the reactor trips.**
+**3.6 If the reactor trips.**
 
-- 3.5.1 Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.
+- 3.6.1 Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.
 
-The plant is at the load you chose. Xenon, a gas that absorbs neutrons, keeps changing for hours. Next: "Hold power", or at 15 MW "Shut the reactor down".
+The plant is at the load you chose. The amount of xenon, a gas that absorbs neutrons, keeps changing for a day or more, and the water temperature moves with it. Next: "Hold power", or at 15 MW "Shut the reactor down".

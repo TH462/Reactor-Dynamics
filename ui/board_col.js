@@ -30,7 +30,7 @@
     rhr: [72, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [55, 'CHARGING', 'P', [['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],
-    porv: [33, '', 'P', [N(5, 9, 'PORV'), ['bdVlvPorv', 47, 4, 44, 25]], 1], block: [33, '', 'P', [N(5, 9, 'BLOCK'), ['bdVlvBlock', 47, 4, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 9, 'MSIV'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [33, '', 'S', [N(5, 9, 'AFW'), ['bdVlvAfw', 47, 4, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV"
+    porv: [33, '', 'P', [N(5, 9, 'PORV'), ['bdVlvPorv', 47, 4, 44, 25]], 1], block: [33, '', 'P', [N(5, 3, 'BLOCK VALVE'), ['bdVlvBlock', 47, 4, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 9, 'MSIV'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [33, '', 'S', [N(5, 3, 'AUX VALVE'), ['bdVlvAfw', 47, 4, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV". The two valves have two lines, in the diagram's words (Block valve, Auxiliary feed valve): "AFW" did not say that it is the valve of AUX FEED, and BLOCK is also a key of the TRIP BLOCKS list (writing review, 2026-12-28)
   };
   /* TWO ARRANGEMENTS of the same boxes (owner, 2026-12-28: "Can we put a switch in the settings to swap the tabs between organizing controls by system and by plant activity?"). Settings, Control tabs; kept per browser (BY).
    * Over the tabs, in both: the rods with SCRAM, and the load. Boron is under the tabs ("It's not set constantly; it's set once and then it takes a while to get to the set point."); the diagram always shows it.
@@ -74,21 +74,25 @@
   var said = '';   // the arrangement the texts were written for last. The walkthroughs, the Instructor's rules and the accident starts name this column's tabs: ui/board_tab_words.js. The Procedures tab asks there each time
   /* BORON SAYS WHAT IT DOES (2026-12-28: the owner lowered the load and the boron with it, the wrong way round, and nothing on the panel showed it). The plant's own word (boronStatusText) in plain letters with its effect.
    * A number typed and not entered yet says what it would do, half a second after the last key: "7" on the way to 700 says nothing. The sign is the plant's own (`dose_from` of the boron_conc channel): boron on its way counts, so 607 typed at 612 while 593 is
-   * being worked toward says ADD, as Enter then does. MIXING: stopped, and what is in the pipes still comes. The boron goes in with the charging water: with the pump off or without power a number waits, and the card says so instead of HOLD */
-  var MORE = 'slower reaction', FASTER = 'faster reaction', STUCK = 'NO CHARGING: nothing changes', TYPED = 500, typed = null, clock = 0;
+   * being worked toward says ADD, as Enter then does. MIXING: stopped, and what is in the pipes still comes. The boron goes in with the charging water: with the pump off or without power a number waits, and the card says so instead of HOLD.
+   * While safety injection runs, its water (2500 ppm) decides, whatever this box is doing: MEASURED, 500 entered at 778 ppm, the card read DILUTING and the boron rose to 944 (critic, 2026-12-28). So one word for all of it, until the water holds as much as the tank */
+  var MORE = 'weaker reaction', LESS = 'stronger reaction', STUCK = 'CHARGING OFF: boron waits', INJECTS = 'INJECTION ADDS BORON', TYPED = 500, typed = null, clock = 0;
   function boronWord(w, s, typed) {
     var C = (s || {}).control_state || {}, transit = C.boron_in_transit_ppm, c = (((s || {}).automation || {}).channels || []).filter(function (x) { return x.id === 'boron_conc'; })[0] || {}, d = typed == null || c.dose_from == null ? 0 : typed - c.dose_from; if (Math.abs(d) < 0.5) d = 0;
+    if (s && RD.BoardSystems && RD.BoardSystems.stateOf('injection', s) === 'run' && !((s.instruments || {}).boron_analyzer > 2400)) return INJECTS;
     if (s && (c.dose_paused || RD.BoardSystems && RD.BoardSystems.stateOf('charging', s) !== 'run') && (d || C.boron_adjust || Math.abs(c.dose_remaining || 0) > 0.05 || w === 'MIXING')) return STUCK;
-    if (d) return d > 0 ? 'WILL ADD: ' + MORE : 'WILL DILUTE: ' + FASTER; if (w === 'BORATING') return 'ADDING: ' + MORE; if (w === 'DILUTING') return 'DILUTING: ' + FASTER; return w === 'MIXING' && transit ? 'MIXING: ' + (transit > 0 ? MORE : FASTER) : '';
+    if (d) return d > 0 ? 'WILL ADD: ' + MORE : 'WILL DILUTE: ' + LESS; if (w === 'BORATING') return 'ADDING: ' + MORE; if (w === 'DILUTING') return 'DILUTING: ' + LESS; return w === 'MIXING' && transit ? 'MIXING: ' + (transit > 0 ? MORE : LESS) : '';
   }
+  /* the longest word in the wide letters of a machine without the panel's font: a little closer, still 11 px */
+  function fit(e) { if (e.ppFit === e.textContent) return; e.ppFit = e.textContent; e.classList.remove('pp-tight'); var b = e.closest('.pp-box'); if (b && e.getBoundingClientRect().left < b.getBoundingClientRect().left + 4) e.classList.add('pp-tight'); }
   function boron(s) {
     var b = boxes.boron, t = b && !OLD && b.querySelector('[data-item="ims3wy5oym4"]'); if (!t) return; var i = b.querySelector('[data-item="imrpq29jo7t"] input'), e = t.querySelector('.pp-does'), w = '', now = s || boron.s; boron.s = now;
     if (i && !i.ppOn) { i.ppOn = 1; ['input', 'blur', 'keydown'].forEach(function (v) { i.addEventListener(v, function (x) { clearTimeout(clock); if (v === 'blur' || v === 'keydown' && /^(Enter|Escape)$/.test(x.key)) { typed = null; clock = setTimeout(boron, 0); return; } if (v === 'input') clock = setTimeout(function () { var n = parseFloat(i.value); typed = document.activeElement !== i || !isFinite(n) ? null : n; boron(); }, TYPED); }); }); }
     [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3) w += x.nodeValue; }); w = boronWord((w || (t.firstElementChild && t.firstElementChild !== e ? t.firstElementChild.textContent : '')).trim(), now, typed);
-    if (!e) e = t.appendChild(mk('span', 'pp-does')); if (e.textContent !== w) e.textContent = w; t.classList.toggle('pp-says', !!w); t.classList.toggle('pp-plans', /^WILL/.test(w)); t.classList.toggle('pp-stuck', w === STUCK);
+    if (!e) e = t.appendChild(mk('span', 'pp-does')); if (e.textContent !== w) e.textContent = w; t.classList.toggle('pp-says', !!w); if (w) fit(e); t.classList.toggle('pp-plans', /^WILL/.test(w)); t.classList.toggle('pp-stuck', w === STUCK || w === INJECTS);
   }
   RD.BoardCol = {
-    boron: boron,
+    boron: boron, fitWord: fit, SAYS: { more: MORE, less: LESS, stuck: STUCK, injects: INJECTS },
     /* off: this panel is gone (the window is a phone now), so the texts go back to the way they are written, which is the phone's (2026-12-29: a window made narrow kept "At power tab: press AUTO under SG FEED") */
     words: function (off) {
       var B = RD.BoardTabWords; if (off) { if (said) { B.undo(); said = ''; } return; } if (said === by || !B || !RD.MANUAL_PROCEDURES) return; if (said) B.undo(); said = by; B.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) B.all(R); if (RD.FREE_PLAY_STARTS) B.all(RD.FREE_PLAY_STARTS, 'emergency');

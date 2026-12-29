@@ -55,7 +55,7 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 
 - 3.1.1 Press AUTO.
 
-**3.2 If SHUTDOWN is counting down, or has stopped below 627.** (Startup tab)
+**3.2 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
@@ -65,4 +65,4 @@ The shutdown rods must be all the way out, so they can drop in and stop the reac
 
 - 3.3.1 Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.
 
-The plant is at half load again, with Main feed in AUTO and Steam gen. level near 65 %. The level holds when feed equals steam. After a load change the level moves the other way first.
+The plant is at half load again, with Main feed in AUTO and Steam gen. level near 65 %. The level holds when feed equals steam. After a load change the level moves the other way first: more steam lowers the pressure in the steam generator, so more bubbles form in the water and lift the level, although water is being lost. With less steam the bubbles collapse, and the level falls although no water is missing.

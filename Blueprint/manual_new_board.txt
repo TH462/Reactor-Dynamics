@@ -210,7 +210,7 @@ Click a tab, or press its key on your keyboard. Press the key of the open tab to
 | **Startup** | S | **BORON**, **1/M PLOT**, **TRIP BLOCKS**, **SHUTDOWN** rods, **SG FEED**, **TURBINE**, **LETDOWN**, **AUX FEED**, **STEAM DUMP** |
 | **At power** | P | **BORON**, **TURBINE**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER**, **SG FEED**, **RCP**, **LETDOWN**, **TRIP BLOCKS**, **OUTSIDE WATER**, the temperature of the water that cools the condenser |
 | **Heatup, cooldown** | H | **BORON**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER**, **STEAM DUMP**, **RHR**, **CHARGING**, **LETDOWN**, **AUX FEED**, **ACCUMULATORS**, **RCP**, **TRIP BLOCKS** |
-| **Emergency** | E | **ECCS**, **LETDOWN**, **AUX FEED**, **MSIV**, **AFW**, **PORV**, **BLOCK**, **RCP**, **ROD MG**, **STEAM DUMP**, **ATMOS DUMP**, **CHARGING**, **BORON** |
+| **Emergency** | E | **ECCS**, **LETDOWN**, **AUX FEED**, **MSIV**, **AUX VALVE**, **PORV**, **BLOCK VALVE**, **RCP**, **ROD MG**, **STEAM DUMP**, **ATMOS DUMP**, **CHARGING**, **BORON** |
 
 Some controls stand under more than one tab. They are the same control, so it does not matter where you press it.
 
@@ -225,7 +225,7 @@ Some controls stand under more than one tab. They are the same control, so it do
 
 **The Readings button** is at the top left of the diagram. Press it to change between **Main** and **All**. The one you see now is lit.
 
-- **Main** shows the few readings you need most. Another one appears at its machine when it is not normal, when a walkthrough step names it or while you point at its control. It goes a while after it is normal again.
+- **Main** shows the few readings you need most. Another one appears at its machine when it is not normal, when a walkthrough step names it or while you point at its control. It disappears a short time after it is normal again.
 - **All** shows every reading, for a look at the whole plant. It needs a larger window than 1366 by 768.
 
 This manual names readings that you see only with **All**. If you miss one, press the button.
@@ -237,13 +237,13 @@ This manual names readings that you see only with **All**. If you miss one, pres
 | **CONTROL**, **SHUTDOWN** | The two groups of rods | **Control**, **Shutdown** |
 | **RCP** | Reactor coolant pump | **Coolant flow** |
 | **SPRAY**, **HEATER** | Pressurizer spray and heaters | **Spray**, **Heaters** |
-| **PORV**, **BLOCK** | Pressurizer relief valve and the block valve in front of it | **Relief valve**, **Block valve** |
+| **PORV**, **BLOCK VALVE** | Pressurizer relief valve and the block valve in front of it | **Relief valve**, **Block valve** |
 | **CHARGING**, **LETDOWN** | Water into and out of the reactor loop | **Charging**, **Letdown** |
 | **ECCS** | Safety injection, the emergency pumps | **Injection** |
 | **RHR** | Cooldown system, for a cool plant | **Cooldown**, **Cooler** |
 | **ACCUMULATORS** | The tank that empties into the loop by itself, and its valve | **Accumulator**, **Accumulator valve** |
 | **SG FEED** | Main feedwater | **Feed flow** |
-| **AUX FEED**, **AFW** | Auxiliary feedwater and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
+| **AUX FEED**, **AUX VALVE** | Auxiliary feedwater and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
 | **MSIV** | Main steam valve | **Steam valve** |
 | **STEAM DUMP** | Steam to the condenser | **Steam dump** |
 | **ATMOS DUMP** | Steam to the air | **To air** |
@@ -255,21 +255,9 @@ This manual names readings that you see only with **All**. If you miss one, pres
 The lit button is the setting in force. **AUTO** means the plant works the control for you. You choose the target, if there is one. **MANUAL** means it stays where you put it, even if the plant needs something else. **OFF**, **STOP**, **SHUT** and **CLOSE** take the system out of use.
 >>>
 <<<
-The rods have no **AUTO** on this plant. You move them.
-===
-Four buttons can stop the last cooling the reactor has: **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AFW** and **ISOLATE** under **RHR**. While that cooling runs, a press makes the button read **CONFIRM?** for 3 seconds, and a second press does it. A click meant for another tab cannot stop it that way. Starting it always takes one press. A phone asks the same way.
->>>
-<<<
 On the **ECCS** and **AUX FEED WATER** cards, **AUTO** means ready. The pumps stand still until a safety signal starts them.
 ===
-The rods have no **AUTO** on this plant.
->>>
-<<<
-
-===
-
 Under **ECCS** and **AUX FEED**, **AUTO** means ready. The pumps stand still until a safety signal starts them.
-
 >>>
 <<<
 The color says whether the setting fits the plant at this moment. The same button can change color while you do nothing, because the plant changed.
@@ -309,12 +297,15 @@ Some colors depend on how hot the plant is. **OFF** under **RCP** and **STOP** u
 <<<
 **CHARGING** **OFF** turns red when the pressurizer level is too low. The rod buttons follow another rule: yellow means the bank is moving. The lit rod speed is white and says only which speed you chose.
 ===
-Three controls need two presses within 3 seconds: **SCRAM**, **ROD MG**, and **CLOSE** beside **MSIV**. If you do not press again, nothing happens.
+Seven buttons can ask for two presses. The first press only makes the button ask for a confirmation, for 3 seconds. A second press in that time does it. If you do not press again, nothing happens.
+
+- **SCRAM**, **ROD MG** and **CLOSE** beside **MSIV** always ask.
+- **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AUX VALVE** and **ISOLATE** under **RHR** ask only while the cooling they stop is running, because it can be the last cooling the reactor has. So a click aimed at a button that stands at the same place in another tab cannot stop the cooling by mistake. Starting the cooling always takes one press. On a phone these four take one press.
 >>>
 <<<
 ### 2.1.5 Warnings before a control acts
 ===
-Every other control acts on the first press. That includes **PORV**, **BLOCK**, the turbine **TRIP** and **OFF** under **RCP**.
+Every other control acts on the first press. That includes **PORV**, **BLOCK VALVE**, the turbine **TRIP** and **OFF** under **RCP**.
 >>>
 <<<
 Three controls need two presses: **SCRAM**, **ROD MG**, and the button that closes the main steam valve. After the first press you have 3 seconds. If you do not press again, nothing happens.
@@ -377,13 +368,13 @@ Hold the phone upright. The screen has these parts, from the top:
 | **SHUTDOWN**, **ROD MG**, **1/M PLOT**, **TRIP BLOCKS** | On the Reactor tab, under **Shutdown rods**, **Neutrons** and **Trips** |
 | **SPRAY**, **HEATER** | **Spray** and **Heaters**, on the Primary pressure tab |
 | **SET PZR PRESSURE** | **Pressure setting**, on the Primary pressure tab |
-| **PORV**, **BLOCK** | **Relief** and **Block valve**, on the Primary pressure tab |
+| **PORV**, **BLOCK VALVE** | **Relief** and **Block valve**, on the Primary pressure tab |
 | **RCP** | **Reactor coolant pump**, on the Primary pressure tab |
 | **CHARGING**, **LETDOWN** | The same names, on the Primary inventory tab |
 | **ECCS** | **Safety injection**, on the Primary inventory tab |
 | **ACCUMULATORS** | **Accumulator**, on the Primary inventory tab |
 | **RHR**, **HX SPLIT** | **Cooldown (RHR)** and **Cooler flow**, on the Primary inventory tab |
-| **AUX FEED**, **AFW** | **Aux. feed** and its **Valve**, on the Secondary tab |
+| **AUX FEED**, **AUX VALVE** | **Aux. feed** and its **Valve**, on the Secondary tab |
 | **SG FEED** | **Main feed**, on the Secondary tab |
 | **MANUAL** under **SG FEED**, **STEAM DUMP** and **ATMOS DUMP** | **MAN** |
 | **MSIV** | **Steam valve**, on the Secondary tab |
@@ -391,7 +382,7 @@ Hold the phone upright. The screen has these parts, from the top:
 | **ATMOS DUMP** | **Steam to air**, on the Secondary tab |
 | **LATCH**, **UNLOAD**, **RATE** and the turbine **TRIP** | On the Turbine tab. **RATE** is called **Load rate** |
 | **OUTSIDE WATER** | **Cooling water**, on the Turbine tab |
-| **STOP** under **ECCS** and **AUX FEED**, **CLOSE** beside **AFW**, **ISOLATE** under **RHR** | The same words on the buttons. They ask **CONFIRM?** here too while that cooling runs |
+| **STOP** under **ECCS** and **AUX FEED**, **CLOSE** beside **AUX VALVE**, **ISOLATE** under **RHR** | The same words on the buttons. They ask **CONFIRM?** here too while that cooling runs |
 
 The Containment tab has readings only. The Emergency tab repeats the controls most accidents need.
 
@@ -562,7 +553,7 @@ The two buttons for the relief valve are on the Emergency tab.
 The first four are on the **PRESSURIZER (PZR)** card. The valves are at the top of the pressurizer on the drawing.
 ===
 | Open or close the relief valve | Press **OPEN** or **CLOSE** beside **PORV** |
-| Stop a relief valve that will not close | Press **CLOSE** beside **BLOCK**. One press shuts it |
+| Stop a relief valve that will not close | Press **CLOSE** beside **BLOCK VALVE**. One press shuts it |
 >>>
 <<<
 | **PRIMARY PRESSURE** | 2235 psi (15.41 MPa) | The pressure of the whole coolant loop |
@@ -709,7 +700,7 @@ On a cold plant with shutdown cooling in service, **Letdown** on the diagram can
 4. Watch **BORON CHEM**, the boron in the coolant now. It keeps moving for some minutes after the dose ends, while the last water mixes.
 ===
 2. Type the new value in the **BORON** box and press Enter. It is on the Startup, At power, Heatup, cooldown and Emergency tabs. If you leave the box in any other way, nothing starts.
-3. Watch the words under the number. **ADDING: slower reaction** means boron goes in. **DILUTING: faster reaction** means it comes out. While you type, **WILL ADD** or **WILL DILUTE** says what your number would do. **HOLD** means the change is done. **STOP** ends it early, and **MIXING** means that the last of it is still on its way. **NO CHARGING: nothing changes** means the charging pump is off or has no power. The pump carries the boron in, so your number waits until it runs again.
+3. Watch the words under the number. **ADDING: weaker reaction** means boron goes in. **DILUTING: stronger reaction** means it comes out. While you type, **WILL ADD** or **WILL DILUTE** says what your number would do. **HOLD** means the change is done. **STOP** ends it early, and **MIXING** means that the last of it is still on its way. **CHARGING OFF: boron waits** means the charging pump is off or has no power. The pump carries the boron in, so your number waits until it runs again. **INJECTION ADDS BORON** means safety injection is pumping its own water in. That water holds a lot of boron, so the boron rises whatever number you typed. When injection has stopped, type your number again.
 4. Watch the number beside **BORON**, the boron in the coolant now. **Boron** on the diagram shows the same. It keeps moving for some minutes after the dose ends, while the last water mixes.
 >>>
 <<<
@@ -900,7 +891,7 @@ The card then reads **ISOLATED**, and auxiliary feedwater takes over.
 ===
 | Let the pumps start by themselves | Press **AUTO** under **AUX FEED** on the Startup, Heatup, cooldown or Emergency tab. This is the normal position with the plant hot |
 | Stop both pumps and keep them stopped | Press **STOP**. If a pump runs, the button reads **CONFIRM?**: press it again within 3 seconds |
-| Shut off the water without stopping the pumps | Press **CLOSE** beside **AFW** on the Emergency tab. If a pump runs, it asks **CONFIRM?** too |
+| Shut off the water without stopping the pumps | Press **CLOSE** beside **AUX VALVE** on the Emergency tab. If a pump runs, it asks **CONFIRM?** too |
 >>>
 <<<
 - emergency injection
@@ -920,7 +911,7 @@ The word beside the buttons tells you about the pumps, not the water. On the dia
 <<<
 If the card reads **RUNNING** and **FLOW** stays at 0, look at **DISCG**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside the valve. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
 ===
-If it reads **RUNNING** and the flow stays at 0, look at **Auxiliary pump**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside **AFW** on the Emergency tab. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
+If it reads **RUNNING** and the flow stays at 0, look at **Auxiliary pump**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside **AUX VALVE** on the Emergency tab. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
 >>>
 <<<
 - Emergency injection is on. Its signal also calls for feedwater, so stop the injection first.
@@ -1667,7 +1658,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 <<<
 **How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 22 °F (12.2 °C) five minutes later.
 ===
-**What to do.** On the Emergency tab, press **CLOSE** beside **BLOCK**. It stands in the same line and stops the leak. Leave injection running, whatever the level says, until subcooling is back. Press **AUTO** under **HEATER** on the At power tab if they were switched off.
+**What to do.** On the Emergency tab, press **CLOSE** beside **BLOCK VALVE**. It stands in the same line and stops the leak. Leave injection running, whatever the level says, until subcooling is back. Press **AUTO** under **HEATER** on the At power tab if they were switched off.
 >>>
 <<<
 
@@ -1766,7 +1757,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 <<<
 **What to do.** Use other readings: the temperature beside the valve, the relief tank pressure, and **SUBCOOLING MARGIN**. If they say the valve is open, shut the block valve.
 ===
-**What to do.** Set **Readings** to **All**, read **Relief pipe** and **Relief tank** on the diagram, and look at **Subcooling**. If they say the valve is open, press **CLOSE** beside **BLOCK** on the Emergency tab.
+**What to do.** Set **Readings** to **All**, read **Relief pipe** and **Relief tank** on the diagram, and look at **Subcooling**. If they say the valve is open, press **CLOSE** beside **BLOCK VALVE** on the Emergency tab.
 >>>
 <<<
 **How you know it worked.** Pressure stops falling, and the temperature beside the valve comes down over the next minutes.

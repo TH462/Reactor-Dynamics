@@ -106,7 +106,7 @@ SI is short for safety injection, the pumps that force water into the plant afte
 | Steam dump condenser interlock (C-9) | Condenser pressure at **7.6 inHg (25.7 kPa)**, about 22.3 inHg (75.5 kPa) of vacuum | The steam dump is held shut. It is released at about 24.9 inHg (84.3 kPa) of vacuum |
 | Steam dump (pressure mode) | **1020 psi (7.03 MPa)** | With the turbine tripped and **AUTO** pressed again, the dump holds steam pressure here |
 | Steam dump (trip-open mode) | Fully open **33.1 °F (18.4 °C)** above 547 °F (286.1 °C) | On a turbine trip it opens by coolant temperature |
-| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | lets steam out to the air, capacity 9 % of rated steam flow |
+| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | lets steam out to the air, capacity 9 % of rated steam flow, the steam the plant makes at full load |
 | Open SG safety | **1099 psi (7.58 MPa)** | The first safety valve opens. It shuts at 1063 psi (7.33 MPa) |
 | SR re-energize assist | Intermediate range below **5e-11 A** | The source range block ends and its counter comes back on |
 
@@ -193,7 +193,7 @@ If there is xenon in the core, critical comes with the rods further out than the
 | Pressure on a cold plant | 425 psi (2.93 MPa) below 322 °F (161.1 °C) | The relief valve opens |
 | Shutdown cooling | Open below 440 psi (3.03 MPa). Shuts itself at 600 psi (4.14 MPa) | The pipes are built for low pressure |
 | Accumulator valve in a cooldown | Shut below 1615 psi (11.135 MPa), before 665 psi (4.585 MPa) | An alarm reminds you. Below 665 psi the tank empties into the loop |
-| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 2 | A cut faster than 5 arms the steam dump |
+| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 2 | A cut faster than 5 makes the steam dump ready to open (**ARMED**), and it opens |
 | Fuel cladding, the metal tube around the fuel | 2200 °F (1204.4 °C), or 17 % of it oxidized | The fuel is damaged |
 | Fuel | 5120 °F (2826.7 °C) | The fuel melts |
 

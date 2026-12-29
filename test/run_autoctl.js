@@ -247,6 +247,21 @@ test('PWR · boron_conc: a target entered with engage:true starts the dose from 
   ck('no scram', scrammed(r), !scrammed(r), 'false');
 });
 
+/* THE SAME NUMBER ENTERED AGAIN (critic, 2026-12-28). After safety injection the water holds more boron than the target says; the box's Enter on the
+ * number that already stands there starts the dose the card promises (`dose_from`). A hold does not (the target alone never fights injection), an
+ * entry without a drift does not, and the bare command (no engage: scenarios, replays) does not. The drift is set by hand in the channel's books.
+ * INJECTIONS: drop the `concBasis = from` line in setAutoSetpoint -> the third check reds; drop `engage === true` -> the second. */
+test('PWR · boron_conc: the same target entered again doses when the water has drifted from it, and only then', function (ck) {
+  var r = rig('pwr2', 'cold_shutdown'), sp = Math.round(ts(r).boron_ppm), ch = function () { return r.chan('boron_conc'); };
+  var enter = function (e) { r.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: sp, engage: e }); r.run(1); };
+  enter(true); r.run(30); enter(true);
+  ck('no drift: the same number again starts nothing', Math.abs(ch().dose_remaining).toFixed(2), Math.abs(ch().dose_remaining) < 3, '< 3');
+  var c = r.service.layer.byId.boron_conc; c.sp = c.concLastSp = c.concBasis = sp = sp - 60;   // as 60 ppm of injected boron leaves it: the target and the books are 60 under the water
+  r.run(60); enter(false); ck('drifted: a hold and a bare command start nothing', ch().dose_remaining, Math.abs(ch().dose_remaining) < 0.1, '0');
+  var says = sp - ch().dose_from; enter(true); var b0 = ts(r).boron_ppm; r.run(600);
+  ck('drifted: Enter on the same number starts the dose the card named', 'card ' + says.toFixed(1) + ', to go ' + ch().dose_remaining.toFixed(1) + ', boron ' + b0.toFixed(1) + ' to ' + ts(r).boron_ppm.toFixed(1), says < -50 && ch().dose_remaining < -20 && b0 - ts(r).boron_ppm > 3, 'falling');
+});
+
 // ================================================================== RBMK
 // The rod channel drives the Automatic Regulator (AR) group — fine steps
 // (~2 pcm vs the manual bank's ~35), so the hold band is tight; the re-center

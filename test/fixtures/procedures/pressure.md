@@ -19,9 +19,9 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 **2.2 Lower the pressure to 2200 psi with spray.** (At power tab, diagram)
 
 - 2.2.1 Press MANUAL under SPRAY. The SPRAY box will read 50 %.
-- 2.2.2 If the spray is off and Primary pressure is above 2205 psi, press MANUAL under SPRAY.
-- 2.2.3 When Primary pressure reads 2200 psi or lower, press OFF under SPRAY at once. Below 2150 psi an alarm lights.
-- 2.2.4 Check Subcooling (how far the water is below boiling) fell with it: from 43 °F to 41 °F or lower.
+- 2.2.2 When Primary pressure reads 2200 psi or lower, press OFF under SPRAY at once. Below 2150 psi an alarm lights.
+- 2.2.3 Check Subcooling (how far the water is below boiling) fell with it: from 43 °F to 41 °F or lower.
+- 2.2.4 If you pressed OFF too early and Primary pressure stays above 2205 psi, press MANUAL under SPRAY again.
 
 **2.3 Raise the pressure again with the heaters. They are much slower than the spray.** (At power tab, diagram)
 
@@ -50,7 +50,7 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.** (Startup tab)
+**3.1 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 

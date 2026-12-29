@@ -38,6 +38,12 @@
     next: stop + ' Compare ' + g + ' with ' + other + ' before you act on it again.' }; }
   /* three temperature gauges and SG PRESS: when AVG COOLANT TEMPERATURE is not halfway between T-HOT and T-COLD, SG PRESS says which side is wrong */
   var LEGS_AT = 'Hot leg and Cold leg are the two pipe temperatures on the diagram.';
+  function LOWER_LOAD(step, mw) {
+    return { id: 'lower.load_too_low_' + step, leg: 'pwr_lower_power', steps: [step, step], hold_s: 5, priority: 70, pause: true, quiet_s: null, notes: [],
+      when: [{ r: 'LOAD_TYPED', op: '<', v: mw - 2 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: mw - 2 }],
+      say: W('Load is set below ' + mw + ' MW.'), why: W('This step stops at ' + mw + ' MW. A bigger drop in one go heats the water more than the rods can follow.'),
+      next: [{ say: 'Type ' + mw + ' in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: mw - 2 }], press: [{ action: 'set_load_target', mwe: mw }], hl: ['Load Setpoint'] }] };
+  }
   function tempGauge(leg, id, steps, target) { return { id: leg + '.average_gauge_wrong', leg: id, steps: steps, hold_s: 60, priority: 77, pause: false, quiet_s: 1800, notes: [],
     when: [{ r: 'LOOP_DIFF', op: '>', v: 7 }, { r: 'AVG_WORSE', op: '>', v: 2 }], clear: [{ r: 'LOOP_DIFF', op: '<', v: 4 }], clear_hold_s: 60,
     say: W('The Coolant temp gauge reads wrong.'), why: W('It should read halfway between Hot leg and Cold leg, and Pressure under Steam dump agrees with those two. ' + LEGS_AT + ' ' + target[0]),
@@ -229,6 +235,8 @@
       when: [{ r: 'LOAD_TYPED', op: '<', v: 73 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 73 }],
       say: W('Load is set below 75 MW.'), why: W('This step stops at 75 MW. A bigger drop in one go heats the water more than the rods can follow.'),
       next: [{ say: 'Type 75 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 73 }], press: [{ action: 'set_load_target', mwe: 75 }], hl: ['Load Setpoint'] }] },
+    /* the same in the next two stages, each with its own load (critic, 2026-12-28: 15 typed in step 3 or 4 and left for 20 plant-minutes lit the steam generator pressure alarm, and no message spoke) */
+    LOWER_LOAD(3, 50), LOWER_LOAD(4, 30),
     { id: 'lower.letdown_isolated', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
       say: W('Letdown reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.'),
@@ -262,7 +270,7 @@
     /* a second press on a BLOCK button lets the trip go. MEASURED 2026-12-24: with PZR PRESS LO-LO let go in step 3, SET PZR PRESSURE 1700 trips the reactor near 1770 psi */
     { id: 'cooldown.blocks_released', leg: 'pwr_cooldown', steps: [4, 6], after_trip: true, hold_s: 1, priority: 82, pause: true, quiet_s: null, notes: [],
       when: [{ r: 'COOLDOWN_BLOCKED', op: '<', v: 1 }, { r: 'SCRAMMED', op: '<', v: 1 }], clear: [{ r: 'COOLDOWN_BLOCKED', op: '>', v: 0 }],
-      proc: { say: 'PZR PRESS LO-LO or SI REACTOR TRIP does not read BLOCKED in the TRIP BLOCKS list.', why: 'The pressure is on its way down on purpose, but without both blocks the plant takes it for a leak. Below 1775 psi it scrams the rods, and near 1715 psi safety injection can start and pump cold water in.', do: ['Heatup, cooldown tab: type 1900 in SET PZR PRESSURE and press Enter.', 'Wait for Primary pressure to read below 1972 psi. Above that the plant refuses the block.', 'Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', 'Press BLOCK on the SI REACTOR TRIP row.'] }, say: W('A trip that this cooldown needs blocked is not blocked.'), why: W('The pressure is on its way down on purpose. Without both blocks the reactor trips below 1775 psi.'),
+      proc: { say: 'PZR PRESS LO-LO or SI REACTOR TRIP does not read BLOCKED in the TRIP BLOCKS list.', why: 'The pressure is on its way down on purpose, but without both blocks the plant takes it for a leak. Below 1775 psi it trips the reactor, and near 1715 psi safety injection can start and pump cold water in.', do: ['Heatup, cooldown tab: type 1900 in SET PZR PRESSURE and press Enter.', 'Wait for Primary pressure to read below 1972 psi. Above that the plant refuses the block.', 'Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', 'Press BLOCK on the SI REACTOR TRIP row.'] }, say: W('One of the two trip blocks this cooldown needs is not set.'), why: W('The pressure is on its way down on purpose. Without both blocks the reactor trips below 1775 psi.'),
       next: [{ say: 'Primary pressure tab: type 1900 in Pressure setting and press Enter.\nWait for Primary pressure to read below 1972 psi. BLOCK is refused above that.', done: [{ r: 'PRESSURE', op: '<', v: 1972 }], press: [{ action: 'set_pressure_setpoint', mpa: 13.1 }], hl: ['Pressure SP'] },
              { say: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', done: [{ r: 'LO_PRESS_BLOCKED', op: '>', v: 0 }], redo: true, press: [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: true }], hl: ['Trip Blocks'] },
              { say: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the SI REACTOR TRIP row.', done: [{ r: 'SI_TRIP_BLOCKED', op: '>', v: 0 }], redo: true, press: [{ action: 'set_trip_block', trip_id: 'si_trip', blocked: true }], hl: ['Trip Blocks'] }] },

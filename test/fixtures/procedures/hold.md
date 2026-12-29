@@ -1,6 +1,6 @@
 ### Hold power
 
-Keep the plant steady at any load. After every change of load xenon, a gas that absorbs neutrons, grows or shrinks for a day or more, and it cools or warms the water. You make up for it with small changes of the boron. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load.
+Keep the plant steady at any load. After every change of load, the amount of xenon, a gas that absorbs neutrons, rises or falls for a day or more. More xenon cools the water, and less xenon warms it. You make up for it with small changes of the boron. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load.
 
 **1 Prerequisites**
 

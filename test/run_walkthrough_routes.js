@@ -1133,7 +1133,7 @@ var MUTATIONS = [
     mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); dropRows(P.steps[4], function (e) { return e.p === 'tavg_tref_dev_c'; }); reword(P.steps[4], /^If ΔREF is below/, null); } },
   { id: 'raise_no_low_boron_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 without its lower-the-Boron line: the player who comes back late runs out of rods',
-    mutate: function (P) { reword(P.steps[4], /^The rods are at 619 or higher, near the top\. Reactor tab: lower/, null); } },
+    mutate: function (P) { reword(P.steps[4], /^(?:The rods are at 619 or higher, near the top\. Reactor tab: lower|Then wait 10 plant-minutes\. If ΔREF is still below)/, null, 2); } },
   { id: 'raise_619_exact_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 whose Boron line comes only at 619 exactly: the rods pass it five steps at a time',
     mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps' && w.op === '>=') { w.op = '~'; w.v = 619; w.tol = 0.5; n++; } }); }); if (n !== 2) throw new Error('raise_619_exact_5: ' + n); } },
@@ -1154,7 +1154,7 @@ var MUTATIONS = [
     legs: { pwr_startup: { mutate: OLD_BORON_STARTUP, override: OLD_BORON_TOPS }, pwr_raise_power: { mutate: function (P) { BORON5(P, 700, 660); } } } },
   { id: 'raise_boron_too_high', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
     why: 'raise-power 3 lowering the boron to 890 ppm, not 860: the bank reaches 619, where nothing asks for WITHDRAW any more, and the player is stuck',
-    mutate: function (P) { BORON5(P, 900, 890); [2, 3, 4].forEach(function (k) { P.steps[k].do = P.steps[k].do.filter(function (d) { return !/^The rods are at 619/.test(d.t); }); }); } },
+    mutate: function (P) { BORON5(P, 900, 890); [2, 3, 4].forEach(function (k) { P.steps[k].do = P.steps[k].do.filter(function (d) { return !/^The rods are at 619|^Then wait 10 plant-minutes\. If ΔREF is still below/.test(d.t); }); }); } },
   { id: 'raise_2_met_on_entry', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
     why: 'raise-power 2 whose ΔREF row is ticked by its relief on any Load: the warm-up proves nothing',
     mutate: function (P) { P.steps[1].accs[3].overtaken.v = 0; P.steps[1].accs[3].v = 20; } },
@@ -2524,7 +2524,8 @@ function runJob(legId, routeId, mutId, ctx) {
         if ((m = /Take that reading minus (\d+)/.exec(x))) { if (due(30)) press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_ppm')) - m[1] }); return; }
         if ((m = /(?:(?:hold|tap) (WITHDRAW)(?: for)?|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
-        if ((m = /[Ll]ower Boron target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
+        if ((m = /[Ll]ower Boron target by (\d+) ppm/.exec(x))) { var again = /wait (\d+) plant-minutes/.exec(x); if (due(again ? 60 * again[1] : 600))   /* the wait the line gives (2400 with the 50 ppm of before 2026-12-29) */
+          { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
         if (/Press LATCH/.test(x)) { if (due(60)) press({ action: 'latch_turbine' }); return; }
         if (/Letdown reads ISOLATED/.test(x) && due(60)) press({ action: 'set_letdown', open: true });
       });
@@ -3982,7 +3983,7 @@ function verdicts(r) {
        * injection stopped reddening while the card's rule was untouched. The categorical form of the same claim: the card's 619 dose
        * stops the dawdler's pulls BEFORE the top stop. MEASURED (this tree): shipped card, step 8 doses at 122 plant-min and peaks at
        * bank 625; injected (trigger 626), step 8 pulls to 627 -- the stop -- before it doses (123 plant-min). */
-      if (/^dawdle_5/.test(r.route)) { var s5d = (r.steps || []).filter(function (st) { return st.n === 5; })[0]; if (!s5d || s5d.bhi >= 627) rb.push('step 5 pulled the bank to the 627 top stop before the card\'s 50 ppm'); }
+      if (/^dawdle_5/.test(r.route)) { var s5d = (r.steps || []).filter(function (st) { return st.n === 5; })[0]; if (!s5d || s5d.bhi >= 627) rb.push('step 5 pulled the bank to the 627 top stop before the card\'s boron line'); }
       else if (r.route === 'forget_boron') { /* an hour without the boron change is the mistake: the rods do its work and reach 627 (MEASURED), and the leg must still finish */ }
       else if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
