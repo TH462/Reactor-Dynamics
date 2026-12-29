@@ -1,20 +1,13 @@
 {
  "about": "Read by test/run_ckl_short.js. reviewed: sentences of the fold \"More information\" that carry a limit or a number, each read 2026-12-26 and found to be background. face: the words the face of the step must go on saying, because the player needs them.",
  "reviewed": {
-  "pwr_grid_day-1": [
-   "Full load is 100 MW here, so Load rate 2 is 2 % a minute, a little faster than that."
-  ],
-  "pwr_grid_day-2": [
-   "INSERT pushes the rods in, which slows the reaction and cools the water.",
-   "WITHDRAW pulls them out, which warms it."
-  ],
-  "pwr_grid_day-6": [
+  "pwr_grid_day-5": [
    "With the rods already at the top, the water would stay too cool, and the turbine would not reach full load until enough of the xenon was gone, more than an hour and a half after you raise Load."
   ],
-  "pwr_grid_day-7": [
+  "pwr_grid_day-6": [
    "The boron works faster than the xenon: for the first minutes after you type 573, it rises faster than the xenon falls, so the water cools and you pull the rods out."
   ],
-  "pwr_grid_day-8": [
+  "pwr_grid_day-7": [
    "Then the iodine from full power catches up, and the xenon returns to 100 % over the next day or so."
   ],
   "pwr_heatup-2": [
@@ -248,25 +241,25 @@
    "Press AUTO under Main feed"
   ],
   "pwr_lower_power-2": [
-   "577 °F or more, tap INSERT 3 times",
-   "INSERT 3 times",
+   "above +5.0, tap INSERT 5 times",
+   "below −5.0, tap WITHDRAW 5 times",
    "Wait a plant-minute",
-   "Load rate on the Turbine tab does not read 5. Type 5 in it"
+   "Load rate on the Turbine tab does not read 2. Type 2 in it",
+   "over 50 ppm"
   ],
   "pwr_lower_power-3": [
-   "tap INSERT 5 times",
-   "569 °F or more, tap INSERT 5 times",
-   "569 °F or more, tap INSERT"
+   "above +5.0, tap INSERT 5 times",
+   "below −5.0, tap WITHDRAW 5 times"
   ],
   "pwr_lower_power-4": [
-   "562 °F or more, tap INSERT 5 times",
-   "562 °F or more, tap INSERT"
+   "above +5.0, tap INSERT 5 times",
+   "below −5.0, tap WITHDRAW 5 times"
   ],
   "pwr_lower_power-5": [
    "15 MW",
-   "557 °F or more, tap INSERT 4 times",
    "below −30 °F/hr (for example −50), tap WITHDRAW 5 times",
-   "When its AUTO turns yellow, press it"
+   "When its AUTO turns yellow, press it",
+   "above +5.0, tap INSERT 5 times"
   ],
   "pwr_shutdown-1": [
    "Output below 5 MW"

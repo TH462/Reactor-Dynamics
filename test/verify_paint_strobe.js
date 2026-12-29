@@ -343,7 +343,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      * 51195895717 drew a slow runner (a chunk of 28.0 ms against the 28 bar) and, on the retry, a fast one (all 150 steps inside 70 ms). */
     var s = RD.__dev.service(), eng = s.engine, st0 = eng.step;
     eng.step = function () { var e = performance.now() + 0.8, v = st0.apply(this, arguments); while (performance.now() < e) {} return v; };
-    /* _authoredSpeed (2026-12-18): since #959 the load cut set up at the top walks at RATE 5 MW/min, so a few plant-
+    /* _authoredSpeed (2026-12-18): since #959 the load cut set up at the top walks at RATE (5 MW/min then, 2 since 2026-12-28), so a few plant-
      * minutes in a new alarm (TAVG DEV HI, the rods untouched) snaps the clock back to 1x (_attentionStop) and the phase
      * measured 5 steps at 1x. An authored speed rides through alarm stops, as a scenario's beat.speed does (#105). */
     s.timeAcceleration = 60; s._authoredSpeed = true; var ms = [], t0 = Date.now();

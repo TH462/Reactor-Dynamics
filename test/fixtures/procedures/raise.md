@@ -26,9 +26,9 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 **2.2 Lower the boron a little and let the water warm up before you raise the load.** (Top of the control panel)
 
 - 2.2.1 Press SLOW under CONTROL.
-- 2.2.2 At power tab: type 2 in RATE (how fast LOAD changes, in MW a minute) and press Enter.
-- 2.2.3 Type 900 in the BORON box and press Enter.
-- 2.2.4 Wait for ΔREF, under SCRAM, to read above +5.0.
+- 2.2.2 Type 900 in the BORON box and press Enter.
+- 2.2.3 Wait for ΔREF, under SCRAM, to read above +5.0. Leave RATE on the At power tab at 2 MW/min.
+- 2.2.4 If RATE (how fast LOAD changes) on the At power tab does not read 2 MW/min, type 2 in it and press Enter.
 
 **2.3 Raise the load to 90 MW and lower the boron again.** (Top of the control panel, diagram)
 

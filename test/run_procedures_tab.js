@@ -23,7 +23,7 @@ var ANY = /./, OMITTED = [   // [place, which sentences, why]
   ['pressure purpose', /at the speeds the steps give/, 'a walkthrough\'s time'], ['sg_level purpose', /at the speeds the steps give/, 'a walkthrough\'s time'],
   ['startup step 12 repair', /^Tap INSERT 5 times, then wait/, 'under 3: Reactor power is above 5 % before the feed is ready'], ['startup step 13 later line', ANY, 'the same entry under 3'],
   ['lower later lines', ANY, 'under 3: STEAM DUMP reads ARMED'],
-  ['lower step 5 repair', /^Coolant temp is above 561/, '2.5.4 asks for the same press from 557 °F on'], ['lower step 5 repair', /ARMED|turns yellow/, 'under 3: STEAM DUMP reads ARMED'], ['lower rule lower.rate_too_fast', ANY, '2.2.1'], ['lower rule lower.rate_too_fast_low_load', ANY, '2.4.1 and 2.5.9'], ['lower rule lower.load_too_low', ANY, 'a number typed wrong'], ['lower rule lower.still_cooling', ANY, '2.5.5 to 2.5.8'],
+  ['lower step 5 repair', /ARMED|turns yellow/, 'under 3: STEAM DUMP reads ARMED'], ['lower rule lower.rate_too_fast', ANY, '2.2.1'], ['lower rule lower.load_too_low', ANY, 'a number typed wrong'], ['lower rule lower.still_cooling', ANY, '2.5.5 to 2.5.8'],
   ['cooldown rule cooldown.cooling_before_boron', ANY, '2.1.2'], ['cooldown rule cooldown.close_the_tanks', ANY, '2.7.1'], ['cooldown rule cooldown.tanks_emptying', ANY, 'its cure is going back in time'], ['cooldown rule cooldown.spray_shut_early', ANY, '2.11.3'], ['cooldown rule cooldown.too_slow', ANY, '2.11.7 and 2.11.8'],
   ['* alarm', ANY, 'the first step that expects an alarm gives its reason; later steps say it in other words'],
   ['heatup rule heatup.scram_latched', ANY, '2.2.1'], ['heatup rule heatup.tanks_shut_again', ANY, '2.14.9'], ['heatup rule heatup.tanks_emptying', ANY, 'its cure is going back in time'], ['heatup rule heatup.control_rods_out', ANY, '2.10.3 and 2.14.10'], ['heatup rule heatup.boron_low', ANY, '2.10.3 and 2.14.10'],
@@ -152,7 +152,7 @@ inj('heatup while safety injection runs -> 9', 'ui/procedures.js', "LEVEL, NO_EC
 inj('an average only the card draws -> 5', 'ui/manual_procedures.js', "proc: 'Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 7.0e2", "proc: 'Wait until the 30-second average of Source range reads 7.0e2", live);
 inj('\u0394REF under CONTROL -> 5', 'ui/board_tab_words.js', '$1under SCRAM', '$1under CONTROL', live);
 inj('the circle after Raise power -> 9', 'ui/procedures.js', "COLD('Output reads what LOAD asks for'), { say: 'The plant is not at full", "{ say: 'The plant is not at full", fits);
-inj('a step changed in the walkthrough alone -> 11', 'ui/manual_procedures.js', "t: 'Type 50 in Load and press Enter.'", "t: 'Type 55 in Load and press Enter.'", diff);
+inj('a step changed in the walkthrough alone -> 11', 'ui/manual_procedures.js', "LP_LOAD(50, ", "LP_LOAD(55, ", diff);
 inj('a sentence with "press Continue" goes whole -> 1', 'ui/procedures.js', "LIVE = /\\b(?:the clock", "LIVE = /\\b(?:go on|the clock", function (X) { return lostOf(X, 'cooldown'); });
 inj('any fix with the same press is dropped -> 1', 'ui/procedures.js', "told(said(d.t), W3, n + 1)", "W3.some(function (w) { return w.lines.some(function (l) { return same(l.hl, d.hl); }); })", function (X) { return lostOf(X, 'startup'); });
 inj('a later line always counts as said -> 1', 'ui/procedures.js', "/^If\\b/.test(t) && !told(t, W3, n + 1)", "m.own", function (X) { return lostOf(X, 'startup'); });

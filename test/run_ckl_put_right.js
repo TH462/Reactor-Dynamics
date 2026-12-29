@@ -26,7 +26,7 @@ function tapped(leg, ic, step, at, react) {
   o.end = r.end; o.min = r.min; o.circle = r.circ.bad || null; o.good = r.end === 'complete' && !r.unknown.length && !r.circ.bad && tapT != null && o.back != null && !o.lit && !o.left && !o.fast && !o.other.length && o.lines.join() === 'going in,going back'; return o;
 }
 /* where the lines are: from the step the rods have to be out in, last in `do`, for every row, and nowhere else */
-var WHERE = { pwr_heatup: [3, 14], pwr_startup: [1, 17], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_grid_day: [1, 8], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
+var WHERE = { pwr_heatup: [3, 14], pwr_startup: [1, 17], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_grid_day: [1, 7], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
 function where() { var b = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st, i) { var w = WHERE[p.id], want = w && i + 1 >= w[0] && i + 1 <= w[1] ? 3 : 0, sd = (st.do || []).filter(function (d) { return d.sd; });
   if (sd.length !== want || sd.some(function (d) { return d.rows.length !== st.accs.length; }) || (want && !st.do.slice(-3).every(function (d) { return d.sd; }))) b.push(p.id + '-' + (i + 1)); }); }); return b; }
 var w = where(); ck('the shutdown rods have their lines in every step that needs them out, and in no other', !w.length, w);

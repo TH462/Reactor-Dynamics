@@ -2309,7 +2309,7 @@
                       * reads "the walk has ended N s ago" -- `pwr_lower_power` 2-5 hold their temperature trim behind it. */
                      load_target_mwe: 1,
                      /* THE LOAD RATE (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"): `control_state.load_rate_mwe_min`,
-                      * the turbine card's RATE box; the load steps grade it at the procedure's 5 MWe/min. */
+                      * the turbine card's RATE box; the load steps grade it at the number they name. */
                      load_rate_mwe_min: 1 };
   /* STEAM DUMP IN PRESSURE MODE — the card's status word PRESS, as a number the grader can read
    * *(OWNER RULING, 2026-09-24, selected "Grade the mode": "Give the grader a numeric 'dump in
@@ -3490,7 +3490,8 @@
       /* "LOWERED BY" (`drop: { p, by }`): the number must stand that far below what it read when the step opened. A press of the box alone ticked Hold Power 1 when the boron was RAISED */
       if (en && en.drop && (!ax.met || now)) {
         var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv + (ax.met ? en.drop.by : 0);   // saved (`accs_open`); ticked with no start value (an older save): the reading at the load counts as lowered, so the tick stands until the number is raised
-          ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; else if (now && !ax.streak) ax.met = false; }
+          ax.streak = (en.drop.by < 0 ? dv >= ax.open - en.drop.by - 0.5 : dv <= ax.open - en.drop.by + 0.5) ? ax.streak + 1 : 0;   // `by` below 0: raised by that much (Lower Power, 2026-12-28)
+          if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; else if (now && !ax.streak) ax.met = false; }
       }
       /* A ROW-LEVEL `overtaken` (#670 relations plan, raise power 4, 2026-10-15) — `{p, op, v, or?,
        * label}` on an `accs` entry: the plant condition under which THIS ROW no longer applies while

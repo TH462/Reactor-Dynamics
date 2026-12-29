@@ -52,7 +52,11 @@ module.exports = { part: part, waits: waits, bad: bad, ck: ck, say: say };
 if (require.main !== module) return;
 part(['pwr_startup', 'pwr_lower_power', 'pwr_shutdown'], 'run_ckl_wait', function () {
   var T = 'NOT BACK: the reactor tripped'; ck('an accepted step is accepted for a trip at the 30-minute mark or later, and for nothing else', known({ marks: ['lit', T] }) && !known({ marks: [T] }) && !known({ marks: ['lit', 'NOT BACK: not finished after 120 plant-minutes'] }));
-  var P = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }, e = P('pwr_lower_power').steps[0].accs[0], b;
+  var P = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }, e = P('pwr_lower_power').steps[0].accs[0], b, s1 = P('pwr_lower_power').steps[0], new1 = [s1.do, s1.accs];
+  /* THE CARD OF 1.11 AND 1.12: a number worked out from a reading that moves. Since 2026-12-28 Lower Power 1 counts from the box itself and no walkthrough has this form; the layer still
+   * reads it for the next one, so its checks ride the old first step here, and the step goes back at the end */
+  s1.do = [{ t: 'Type 680 in Boron target, or "In the coolant" plus 30 if that is more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }];
+  s1.accs = [e = { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5, exact: true, num: true, now: true, hl: ['Boron Target'], tick: 'Boron target set', label: 'Boron target set' }];
   e.num = false; try { b = bad(waits('pwr_lower_power', [1], [5, 30])); } finally { e.num = true; }
   ck('   red when broken: Lower Power 1 is checked against the Boron reading, not against the number on the card', b.length === 1, b.map(say).join());
   /* the start after Hold Power or the climb: BORON CHEM near 860, so the card works the number out (890). MEASURED before: dark after 5 plant-minutes, "Type 890" with 890 in the box */
@@ -67,5 +71,5 @@ part(['pwr_startup', 'pwr_lower_power', 'pwr_shutdown'], 'run_ckl_wait', functio
   var num = function (box, chem) { var v = Q.boot('full_power_fresh'), I = v.instructor, s; v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); v.running = true; for (var i = 0; i < 8; i++) s = v.tick() || s;
     var set = function (c, x) { var q = JSON.parse(JSON.stringify(s)); q.instruments.boron_analyzer = c; q.automation.channels.forEach(function (ch) { if (ch.id === 'boron_conc') ch.setpoint = x; }); I._lastSnapshot = q; return I._doNum()[0]; }; I._numSt = null; return set(860, 860) + ',' + set(chem, box); }, q = [num(890, 885), num(860, 870), num(920, 885)].join(' ');
   ck('the number stands while it is in the box or the Boron reading has hardly moved, and is worked out again when neither is so', q === '890,890 890,890 890,915', q);
-  e.num = false; b = hot(); e.num = true; ck('   red when broken: checked against the Boron reading', /^dark/.test(b), b);
+  e.num = false; b = hot(); e.num = true; ck('   red when broken: checked against the Boron reading', /^dark/.test(b), b); s1.do = new1[0]; s1.accs = new1[1];
 });

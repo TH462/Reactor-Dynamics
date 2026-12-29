@@ -177,7 +177,7 @@
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
       doubt: LATCH_REFUSED },
     blocksReleased('raise', 'pwr_raise_power', [1, 5]),
-    /* from step 3: Startup Part 2 leaves RATE at 5, and step 2 opens by asking for 2, so from step 1 the message came 5 s after the walkthrough opened, before anyone had read it */
+    /* from step 3: in an older save RATE stands at 5, and step 2 opens by asking for 2, so from step 1 the message came 5 s after the walkthrough opened, before anyone had read it */
     { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-3a'],
       when: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }],
       say: W('Load rate is above 2 MW/min.'), why: W('A faster rate cools the water quicker than the boron can make up for, and the pressurizer can empty.'),
@@ -215,17 +215,12 @@
     loopGauge('raise', 'pwr_raise_power', [1, 4]),
 
     /* ---- Shutdown Part 1: lower power ---- */
-    { id: 'lower.rate_too_fast', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 5, priority: 80, pause: false, quiet_s: null, notes: ['lower-2a', 'lower-2g'],
-      when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
-      say: W('Load rate is above 5 MW/min.'), why: W('The plant takes a faster drop for a lost load and makes the steam dump ready to open.'),
-      next: [{ steps: [4, 5], say: 'Turbine tab: type 2 in Load rate and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] },
-             { steps: [1, 3], say: 'Turbine tab: type 5 in Load rate and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 5 }], hl: ['Load Rate'] }] },
-    { id: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', steps: [4, 5], hold_s: 10, priority: 78, pause: false, quiet_s: null, notes: ['lower-4a'],
-      when: [{ r: 'LOAD_RATE', op: '>', v: 2.01 }, { r: 'LOAD', op: '<', v: 49 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.01 }],
-      say: W('Load rate is above 2 MW/min.'), why: W('At low load the reactor is slow to follow the turbine, so the water gets too hot.'),
-      next: [{ say: 'Turbine tab: type 2 in Load rate and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] }] },
+    { id: 'lower.rate_too_fast', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 5, priority: 80, pause: false, quiet_s: null, notes: ['lower-2a', 'lower-2g', 'lower-4a'],   /* one number for the whole leg since 2026-12-28 (5 down to 50 MW and 2 below it before, with a rule of its own for the low load) */
+      when: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }],
+      say: W('Load rate is above 2 MW/min.'), why: W('The boron arrives slowly. With a faster drop it comes too late, and the water gets too hot. Above 5 MW/min the plant also makes the steam dump ready to open.'),
+      next: [{ say: 'Turbine tab: type 2 in Load rate and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] }] },
     { id: 'lower.dump_armed', leg: 'pwr_lower_power', steps: [2, 5], hold_s: 30, priority: 60, pause: false, quiet_s: 600, notes: ['lower-2g', 'lower-5g'],
-      when: [{ r: 'DUMP_ARMED', op: '>', v: 0 }], unless: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'DUMP_ARMED', op: '<', v: 1 }],
+      when: [{ r: 'DUMP_ARMED', op: '>', v: 0 }], unless: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'DUMP_ARMED', op: '<', v: 1 }],
       say: W('Steam dump reads ARMED.'), why: W('If the water gets hot now, the dump opens and holds Reactor power up.'),
       next: [{ say: 'Wait for Steam dump to read 0 %.', written: 'Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.', done: [{ r: 'DUMP', op: '<', v: 0.5 }] },
              { say: 'Secondary tab: when AUTO under Steam dump turns yellow, press AUTO.\nIf Steam dump still reads ARMED a plant-minute later, repeat.', done: [{ r: 'DUMP_ARMED', op: '<', v: 1 }], press: [{ action: 'set_steam_dump', mode: 'auto' }], every_s: 60, hl: ['Steam Dump — Auto'] }],

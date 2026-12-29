@@ -1125,7 +1125,7 @@ function ck(name, ok, detail) {
      /^AVG COOLANT TEMPERATURE 210\u00B0F {2}\| {2}SUBCOOLING MARGIN 149\u00B0F$/.test(qgh.row || '') && /SUBCOOLING MARGIN 297\u00B0F/.test(qgh.ctl || ''), JSON.stringify(qgh));
   /* THE DIRECTION SPAN: a `moves`-graded series is read over that row's own window, any other over 60 plant-s. */
   var qgs = await QG.page.evaluate(function () {
-    var lp = { accs: RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].accs, pair: ['power', 'tavg'] };
+    var lp = { accs: [{ p: 'power_pct', op: 'moves', dir: 'down', v: 3, window: 60, with: { p: 'tavg_c', dir: 'up', v: 0.278 } }], pair: ['power', 'tavg'] };   /* Lower Power 2's relation row until 2026-12-28; at 2 MW a minute the water hardly warms, and the row pairs power with Output */
     function sn(t, pw, tv, sp) { return { metadata: { sim_time: t, plant_id: 'pwr2' }, instruments: { power_range: pw, tavg: tv, steam_pressure: sp },
       true_state: { power_pct: pw, tavg_c: tv, steam_pressure_mpa: sp }, control_state: {} }; }
     RD.CklPairRow(sn(0, 99.6, 304.5, 6.9), 'g-lp2', lp.pair, lp); RD.CklPairRow(sn(30, 97.0, 305.7, 6.9), 'g-lp2', lp.pair, lp);
@@ -1136,7 +1136,7 @@ function ck(name, ok, detail) {
     for (t = 0; t <= 650; t += 50) c = RD.CklPairRow(sn(t, 0, 290 - 2.778 * t / 600, 6.9 - 0.1034 * t / 600), 'g-tailc', P);
     return { pair: lp.pair, a: a, b: b, c: c };
   });
-  ck('QW16 pair direction over the graded window: lower power 2 reads AVG COOLANT TEMPERATURE "rising" beside its tick (not the last-30 s "falling")',
+  ck('QW16 pair direction over the graded window: a power-down, water-up row reads AVG COOLANT TEMPERATURE "rising" beside its tick (not the last-30 s "falling")',
      /AVG COOLANT TEMPERATURE \S+ rising$/.test(qgs.a || '') && /^REACTOR POWER \S+ falling/.test(qgs.a || ''), JSON.stringify([qgs.pair, qgs.a]));
   ck('QW16 pair direction on a slow tail (SG PRESS -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
      /^SG PRESS \S+ \S+ falling/.test(qgs.b || '') && /^SG PRESS \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
@@ -1148,7 +1148,7 @@ function ck(name, ok, detail) {
   /* THE PAIR OWNS THE TOP TWO LANES, whatever order `trend` lists it in (1600x1000, the strip dragged to 176 px so two lanes fit). */
   var QL = await session({ width: 1600, height: 1000 });
   await QL.page.evaluate(function () { document.querySelector('.app.pwr-synoptic').style.setProperty('--bottomrow-h', '176px'); });
-  await QL.page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].trend = ['mwe', 'power', 'tavg', 'dump_valve']; });
+  await QL.page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].trend = ['tavg', 'power', 'dump_valve', 'mwe']; });
   await qwStart(QL.page, 'pwr_lower_power');
   await qwJump(QL.page, 1);
   await QL.page.waitForTimeout(2500);
@@ -1156,8 +1156,8 @@ function ck(name, ok, detail) {
     var lanes = Array.prototype.map.call(document.querySelectorAll('.lane-chrome[data-ser]'), function (e) { return e.getAttribute('data-ser'); });
     return { idx: RD.__dev.service().instructor.checklist.idx, lanes: lanes };
   });
-  ck('QW16 chart: a step\'s pair [power, tavg] draws as the TOP TWO traced lanes even when its trend lists it later (1600x1000, two lanes fit)',
-     qln.idx === 1 && qln.lanes.length >= 2 && qln.lanes.length < 4 && qln.lanes[0] === 'power' && qln.lanes[1] === 'tavg', JSON.stringify(qln));
+  ck('QW16 chart: a step\'s pair [power, mwe] draws as the TOP TWO traced lanes even when its trend lists it later (1600x1000, two lanes fit)',
+     qln.idx === 1 && qln.lanes.length >= 2 && qln.lanes.length < 4 && qln.lanes[0] === 'power' && qln.lanes[1] === 'mwe', JSON.stringify(qln));
   await QL.ctx.close();
   /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 2; 4 of the old card, by its `moves` row, until 2026-12-24) draws as overtaken on the side card -- the arrow and the authored condition.
    * Picked by op 'moves' (2026-12-14, rc25): row 5 gave 4a a dREF reading with an overtaken too, so "the first dREF row with an
