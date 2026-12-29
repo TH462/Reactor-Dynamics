@@ -17,7 +17,7 @@
     injectionTankOff: true      // the injection tank stands below the diagram and only its pipe comes in; false: a small tank beside the pump
   };
   var GREY = -400, ACID = -500;   // two "temperatures" std_pipe.js draws as a dull grey without marks, and as boric acid
-  var SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', AFW = 'ims2k81zwi8', AFWV = 'imrpp2g2m8k', ACCV = 'imrppxt2aqd', MIX = 'ims3x01kvp4';
+  var SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', AFW = 'ims2k81zwi8', AFWV = 'imrpp2g2m8k', T_AFW = 'ims31q71cmu', ACCV = 'imrppxt2aqd', MIX = 'ims3x01kvp4';
   /* The drawing is the plant, the words are its gauges (owner, 2026-12-25: a true cutaway): the driver's own drawn values, and the instruments while a word is asked for */
   var gauges = false;
   function I(s) { return s ? (!gauges && base ? base.drawn(s) : s.instruments) || {} : {}; } function T(s) { return (s && s.true_state) || {}; } function C(s) { return (s && s.control_state) || {}; }
@@ -44,7 +44,7 @@
   }
   function wet(q) { return q === 'run' || q === 'noflow'; }
   /* pipe -> the system it goes with; '' = its own flow says it */
-  var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
+  var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pvLetHot: '', pvChgCold: '', pvFwCold: '', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
     pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
   /* THE SAFETY VALVE ON THE STEAM PIPE (owner, 2026-12-28), drawn from the plant's own flag. It stands between the atmospheric dump and the main steam valve, so that short stretch also runs while it alone passes steam */
   var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld', ADV = 'imsgu6qi776', TO_AIR = 'pvToAir', FIRST = 'pmsgu7y5cn4'; function lifts(s) { return I(s).sg_safety_open === true; }
@@ -82,17 +82,24 @@
     /* the first pipe from the steam generator, whose break before the main steam valve stands at its very start: past the hole steam moves only toward something open (review, 2026-12-28: marks ran on into three shut valves) */
     if (id === FIRST) { var g = base.flow(FIRST, s); return g && Object.assign({}, g, { active: !!g.active && (!!(flow(TO_SAFE, s) || {}).active || !!(base.comp({ id: ADV }, s) || {}).flowing) }); }
     if (id === TO_SAFE || id === TO_MSIV) { var m = base.flow(TO_MSIV, s), past = !!(base.flow(PAST, s) || {}).active; return m && Object.assign({}, m, { active: past || id === TO_SAFE && lifts(s), speed: m.speed || 0.3, sys: id === TO_SAFE ? 'tosafe' : 'tomsiv' }); }
+    if (TWIN[id]) return flow(TWIN[id], s);   // the same water on both sides of its heat exchanger
     var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
     if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
   }
+  /* THE WATER ROUND THE TWO HEAT EXCHANGERS (owner, 2026-12-28): the plant's own temperature of each pipe, on the desktop and on the phone. In steps of 4 °C that let go late: charging hunts by a gpm or two each second. Main feed
+   * past its heaters is 435 °F at every load, as the plant has it; the classic board's stand-in follows the load. What enters the steam generator is mixed with the auxiliary feed */
+  var HEAT = { pvLetHot: 'tcold_c', pms3l18h7og: 'letdown_cooled_temp_c', pms3l178g39: 'charging_temp_c', pmrr0ustj2z: 'feedwater_temp_c', pms31qm4iqh: 'feedwater_temp_c', pms31qjbqhy: 'sg_feed_temp_c' },
+    TWIN = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z' }, COLD_OF = { pvChgCold: 'pms3x29yoq0', pvFwCold: 'pmrr0uryodr' }, step = {};
+  function water(id, s) { if (COLD_OF[id]) return base.temp(COLD_OF[id], s); var v = HEAT[id] ? T(s)[HEAT[id]] : null; if (!num(v)) return base.temp(TWIN[id] || id, s); if (step[id] == null || Math.abs(v - step[id]) > 3) step[id] = Math.round(v / 4) * 4; return step[id]; }
+  function fed(id, p, s) { if (!p) return p; return Object.assign({}, p, id === 'steamGenerator' ? { feedC: water('pms31qjbqhy', s) } : { temp: water(id === FEED ? 'pms31qm4iqh' : 'pms31qjbqhy', s) }); }
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
     if (id === 'pvHotSg') return base.temp('pms2ktjq4ma', s);
     if (id === TO_SAFE || id === TO_AIR) return base.temp(TO_MSIV, s);
     if (!(id in OF)) return base.temp(id, s);
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
-    return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
+    return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : id === 'pvSiOut' || id === 'pvMake' ? base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : 'pms3x28fhhm', s) : water(id, s);
   }
   /* a tee runs at the speed of the pipe `of`: at another, both would write its marks at every picture */
   function legs(main, on, b, c, s, of) { return { temp: main, contents: 'water', flowing: on, speed: (flow(of, s) || {}).speed || 1, legB: b ? 'in' : 'off', legC: c ? 'in' : 'off' }; }
@@ -109,8 +116,10 @@
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
     if (id === 'pvRhrRet') { if (!PICKS.returnByInjection) return Object.assign({}, base.comp({ id: 'ims3yt5oyp8' }, s), { legC: stateOf('cooldown', s) === 'run' ? 'in' : 'off' }); q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
     if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s, 'pvMake'); }
-    if (id === 'pvEdgeSi' || id === 'pvEdgeMake') return {};
+    if (id === 'pvEdgeSi' || id === 'pvEdgeMake' || id === 'pvRegen') return {};
+    if (id === 'pvHeater') return { on: !!(flow('pmrr0ustj2z', s) || {}).active };
     p = base.comp(item, s); if (!p) return p;
+    if (id === 'steamGenerator' || id === T_AFW) return fed(id, p, s); if (id === FEED) p = fed(id, p, s);
     if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
     if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
     if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', q, s, 'pms3x29yoq0'); }
@@ -121,12 +130,15 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST].forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', 'pvRegen', 'pvHeater'], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
     var mine = function (i, s) { var w = s && on(); return w === 'steam' ? !!STEAM[i] : !!w; };
-    d.pipeFlow = function (i, s) { return mine(i, s) ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return mine(i.id, s) ? comp(i, s) : c0.call(d, i, s); };
+    /* the phone keeps the driver's rules for what moves (no grey pipes): there the two exchangers only bring their temperatures */
+    var warm = function (i, s) { return on() === 'steam' && (HEAT[i] || TWIN[i] || i === FEED || i === T_AFW || i === 'steamGenerator'); };
+    d.pipeFlow = function (i, s) { return mine(i, s) ? warm(i, s) ? f0.call(d, TWIN[i] || i, s) : flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? warm(i, s) ? water(i, s) : temp(i, s) : t0.call(d, i, s); };
+    d.compProps = function (i, s) { return mine(i.id, s) ? warm(i.id, s) ? fed(i.id, c0.call(d, i, s), s) : i.id === 'pvHeater' && on() === 'steam' ? { on: !!(f0.call(d, 'pmrr0ustj2z', s) || {}).active } : comp(i, s) : c0.call(d, i, s); };
   }
   /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
    * the flow meter, which reads mass flow by the root of the density (pwr2_engine.js rcs_flow_dp_pct), and Tcold, for the density of the water at the pump. 100 % is what the pump moves, 34,500 gpm, cold and hot. MEASURED 2026-12-27:
@@ -175,15 +187,15 @@
   } };
   /* full to the same mark always: the plant keeps no level for it. Its pipe leaves on the right */
   RD.BoardComps['Boric Acid Tank'] = { build: function (cfg, env) {
-    var h = env.h, id = env.uid('ba'), W = cfg.width, H = cfg.height, B = H - 4, fill = h('path', { d: 'M4,11 H' + (W - 4) + ' V' + (B - 6) + ' Q' + (W - 4) + ',' + (B - 3) + ' ' + (W - 7) + ',' + (B - 3) + ' H7 Q4,' + (B - 3) + ' 4,' + (B - 6) + ' Z', fill: '#3a444d' }), was = null;
+    var h = env.h, id = env.uid('ba'), W = cfg.width, H = cfg.height, B = H - 0.5, fill = h('path', { d: 'M4,11 H' + (W - 4) + ' V' + (B - 6) + ' Q' + (W - 4) + ',' + (B - 3) + ' ' + (W - 7) + ',' + (B - 3) + ' H7 Q4,' + (B - 3) + ' 4,' + (B - 6) + ' Z', fill: '#3a444d' }), was = null;
     var el = svg(h, W, H, [steel(h, id), h('path', { d: 'M1,9 Q' + W / 2 + ',-1 ' + (W - 1) + ',9 V' + (B - 6) + ' Q' + (W - 1) + ',' + B + ' ' + (W - 7) + ',' + B + ' H7 Q1,' + B + ' 1,' + (B - 6) + ' Z', fill: 'url(#' + id + ')', stroke: '#8ea4b3', strokeWidth: 1 }), h('rect', { x: 3.5, y: 9, width: W - 7, height: B - 11, rx: 4, fill: '#0b141b' }), fill,
-      h('rect', { x: 0, y: B, width: W, height: 4, fill: '#4a5e6c' }), port(h, 'a', W, cfg.portY, 'right', true)]);
+      port(h, 'a', W, cfg.portY, 'right', true)]);
     return { el: el, update: function (p) { if (p.on === was) return; was = p.on; fill.setAttribute('fill', p.on ? '#8a6434' : '#3a444d'); el.setAttribute('data-running', p.on ? '1' : '0'); } };
   } };
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvToAir: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z', pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvToAir: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own

@@ -141,7 +141,7 @@
 .cc .cc-cap:has(> .cc-going) > .cc-cells { order: 1; }   /* between the name and the output: the box keeps its place */
 .cc:not(.cc-small) .cc-pin .cc-cap:has(> .cc-going) > .cc-cells { flex: 0 0 168px; justify-content: flex-end; }   /* Safari counts the number box at its unshrunk width and left no room beside the name */
 /* the names of the strip: on two lines where the tank is narrow; the water that comes from below the diagram, in the tone of the other names */
-.cc-tank.cc-two { white-space: normal; line-height: 1.05; }
+.cc-tank.cc-two { white-space: normal; line-height: 1.05; } .cc .cc-tank.cc-mid { transform: translateY(-50%); }
 .cc-tank.cc-from { color: #8497a6; }
 /* the cooldown system's way, while it runs: out of the hot leg, into the cold leg */
 

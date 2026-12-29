@@ -29,6 +29,9 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
+  /* NO FEET ON THE NEW BOARD (owner, 2026-12-28: "some diagram pieces have feet or mounting blocks. i think we should remove these."): its vessels end in their own underside. The classic board keeps them to the pixel */
+  function feet() { return !(RD.BoardChoice && !RD.BoardChoice.classic); }
+
   function shop(cfg, env) {
     ensureStyles();
     var h = env.h, S = env.StdPipe, K = S.createKit(h), gid = env.uid('pm'), W = cfg.width, H = cfg.height, legs = {}, defs = [];
@@ -113,7 +116,7 @@
     var T = shop(cfg, env), h = T.h, id = '~ptmrqtdx1sos', x0 = cfg.ports[0].off, cy = 30, R = 9, X = x0 + 6, t0 = x0 + 23, t1 = t0 + 25, kids = [];
     var inner = T.vessel(t0 + 2.4, 5.4, t1 - t0 - 4.8, 36.2, 4), water = h('rect', { x: t0, y: 11, width: t1 - t0, height: 32, fill: '#2a6fb8' });
     kids.push(T.run(id, [[x0, 0], [x0, cy - 11]], 4),
-      T.box(t0 - 1.5, 43, t1 - t0 + 3, 3.5, PLATE, 0.8), T.path(T.vessel(t0, 3, t1 - t0, 41, 6), T.round(t0, t1), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
+      feet() ? T.box(t0 - 1.5, 43, t1 - t0 + 3, 3.5, PLATE, 0.8) : null, T.path(T.vessel(t0, 3, t1 - t0, 41, 6), T.round(t0, t1), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
       h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, h('path', { d: 'M' + t0 + ',11 H' + t1, stroke: '#cfe6f5', strokeWidth: 1.2 })));
     var suck = T.run(id, [[X, cy], [t0 + 3, cy]], 4, 40); kids.push(suck);
     var vanes = [0, 72, 144, 216, 288].map(function (a) { return h('path', { d: 'M0,-1.6 C-2.6,-3 -4.4,-4.4 -5,-6 C-2.6,-6.6 -0.4,-5.4 1.2,-2 Z', transform: 'rotate(' + a + ')' }); });
@@ -121,7 +124,7 @@
     // one piece from the wheel to the flange: the outlet, 6 px beside the shaft, leaves along the casing's edge (as comp_pump.js)
     var body = function (r, hw) { var i = 6 - hw; return 'M' + (X - r) + ',' + (cy - 12) + ' V' + cy + ' A' + r + ' ' + r + ' 0 1 0 ' + (X - i) + ',' + (cy - Math.sqrt(r * r - i * i)).toFixed(2) + ' V' + (cy - 12); };
     var fluid = h('path', { d: body(R - 1, 2), fill: '#2a6fb8', stroke: EDGE, strokeWidth: 0.8 });
-    kids.push(h('path', { d: body(R + 1.6, 4.4) + ' Z', fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9, strokeLinejoin: 'round' }), T.box(X - 5, 39, 10, 4.5, '#4a5e6c'), T.box(X - 8, 43, 16, 3.5, PLATE, 0.8), fluid,
+    kids.push(h('path', { d: body(R + 1.6, 4.4) + ' Z', fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9, strokeLinejoin: 'round' }), feet() ? [T.box(X - 5, 39, 10, 4.5, '#4a5e6c'), T.box(X - 8, 43, 16, 3.5, PLATE, 0.8)] : null, fluid,
       h('g', { transform: 'translate(' + X + ' ' + cy + ')' }, wheel), h('circle', { cx: X, cy: cy, r: 1.9, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 0.7 }),
       T.flange(x0, cy - 12, 4), T.flange(X + R + 3, cy, 4, true), T.panel(0, 50, T.W, T.H - 50));
     var was = null, col = null;
@@ -141,13 +144,13 @@
     var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73, H = cfg.bare ? T.H : 130; T.face = w;   // bare (the phone): as tall as its box
     if (cfg.sides) {   // both suction lines leave the tank's side, each at its own nozzle, straight to its pump (the card board)
       w = T.W;
-      return T.done([T.path('M0,15 Q' + w / 2 + ',1 ' + w + ',15 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 3.5, 8, 4.5, PLATE, 1), T.box(0, 15, w, T.H - 19, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
-        T.box(-1, 14, w + 2, 3, STEEL, 0.6), T.box(-3, T.H - 4.5, w + 6, 4.5, PLATE, 0.8)], [T.title(6, 28, 11, '0.04em')]);
+      return T.done([T.path('M0,15 Q' + w / 2 + ',1 ' + w + ',15 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 3.5, 8, 4.5, PLATE, 1), T.box(0, 15, w, T.H - (feet() ? 19 : 16), T.round(0, w, true), feet() ? 0.5 : 2.5, { stroke: HI, strokeWidth: 0.9 }),
+        T.box(-1, 14, w + 2, 3, STEEL, 0.6), feet() ? T.box(-3, T.H - 4.5, w + 6, 4.5, PLATE, 0.8) : null], [T.title(6, 28, 11, '0.04em')]);
     }
     var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, H - 11], [w - 1, H - 11]], 4),
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
-      T.box(0, 24, w, H - 28, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
-      T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, H - 4.5, w + 6, 4.5, PLATE, 0.8)];
+      T.box(0, 24, w, H - (feet() ? 28 : 25), T.round(0, w, true), feet() ? 0.5 : 2.5, { stroke: HI, strokeWidth: 0.9 }),
+      T.box(-1, 23, w + 2, 3, STEEL, 0.6), feet() ? T.box(-3, H - 4.5, w + 6, 4.5, PLATE, 0.8) : null];
     return T.done(kids, [T.title(6, 28, 11, '0.04em')]);
   } };
 
@@ -159,13 +162,13 @@
         T.path(T.vessel(x1, 2, w1, b1 - 2, 11), T.round(x1, x1 + w1, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x1 - 1, 12, w1 + 2, 2.6, STEEL, 0.5), T.box(x1 - 1, b1 - 12.5, w1 + 2, 2.6, STEEL, 0.5)], [T.title(x1 + 6, 15.5, 10, '0.06em')]);
     }
     if (cfg.upright) {   // in at the top, out at the bottom, as the drawings of the real system have it
-      var w2 = T.W - 2, b2 = T.H - 8; T.face = 1 + w2;
-      return T.done([T.run('~' + inn.id, [[inn.off, 0], [inn.off, 9]], 4), T.run('~' + out.id, [[out.off, T.H], [out.off, b2 - 3]], 4),
-        T.path(T.vessel(1, 7, w2, b2 - 7, 11), T.round(1, 1 + w2), { stroke: HI, strokeWidth: 0.9 }), T.box(0, 18, w2 + 2, 2.6, STEEL, 0.5), T.box(0, b2 - 13.5, w2 + 2, 2.6, STEEL, 0.5)], [T.title(7, 22, 10, '0.06em')]);
+      var w2 = T.W - 2, b2 = T.H - 4; T.face = 1 + w2;
+      return T.done([T.run('~' + inn.id, [[inn.off, 0], [inn.off, 7]], 4), T.run('~' + out.id, [[out.off, T.H], [out.off, b2 - 3]], 4),
+        T.path(T.vessel(1, 4, w2, b2 - 4, 10), T.round(1, 1 + w2), { stroke: HI, strokeWidth: 0.9 })], [T.title(7, 22, 10, '0.06em')]);   // no seams: its name takes three lines
     }
     var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2, H = cfg.bare ? T.H : 105; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, H - 7], [m, H - 7], [m, H - 17]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
-      T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE),
+      feet() ? [T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE)] : null,
       T.path(T.vessel(x, 3, w, H - 18, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, H - 27.5, w + 2, 2.6, STEEL, 0.5)];
     return T.done(kids, [T.title(x + 6, 15.5, 10, '0.06em')]);
   } };
@@ -174,7 +177,7 @@
     var T = shop(cfg, env), h = T.h, P = cfg.ports[0], x = P.off - 45, w = 32, top = 1, bot = 57, m = x + w / 2, i0 = top + 3, i1 = bot - 3;
     var inner = T.vessel(x + 3, i0, w - 6, i1 - i0, 9), water = h('rect', { 'data-role': 'acc-water', x: x, y: i1, width: w, height: 0, fill: '#2a6fb8' }), line = h('line', { 'data-role': 'acc-surface', x1: x, x2: x + w, stroke: '#cfe6f5', strokeWidth: 1.4 });
     var kids = [T.run('~' + P.id, [[P.off, 0], [P.off, 63.5], [m, 63.5], [m, bot - 2]], 4),
-      T.box(x + 3, 50, 4, 18, DARK), T.box(x + w - 7, 50, 4, 18, DARK),
+      feet() ? [T.box(x + 3, 50, 4, 18, DARK), T.box(x + w - 7, 50, 4, 18, DARK)] : null,
       T.path(T.vessel(x, top, w, bot - top, 12), T.round(x, x + w), { stroke: HI, strokeWidth: 1 }), T.path(inner, '#3d4b56'),
       h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, line),
       T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), cfg.bare ? null : T.box(x - 9, 40, 9, 3, STEEL) /* what holds the reading panel */, T.panel(0, 19, x - 8, T.H - 19)];
@@ -184,6 +187,56 @@
       var f = Math.max(0, Math.min(1, (p.fill == null ? 100 : p.fill) / 100)) * RATED_FILL, y = (i1 - (i1 - i0) * f).toFixed(1), c = T.S.phaseTempColor('water', p.temp == null ? 49 : p.temp).bore;
       if (y !== key) { key = y; water.setAttribute('y', y); water.setAttribute('height', (i1 - y).toFixed(1)); line.setAttribute('y1', y); line.setAttribute('y2', y); if (f > 0) line.removeAttribute('display'); else line.setAttribute('display', 'none'); }
       if (c !== col) { col = c; water.setAttribute('fill', c); }
+    });
+  } };
+
+  /* THE TWO HEAT EXCHANGERS OF THE 1.13 BOARD (owner, 2026-12-28: "now we have a tank and water that mysteriously heats up at the pump"; "could we add a feedwater heater ... I dont think we need to show the steam pipe going to the
+   * heater."). Both cut open: water passes through in a tube and changes its colour on the way, and what heats it stands round the tube. The colours at each end are those of the pipe bolted there, so the drawing cannot say anything
+   * the plant does not. Every tube is drawn in two halves, each carrying on the marks of its own pipe; on one level line they meet in step.
+   *   Regenerative Heat Exchanger   letdown in the shell, charging in the tube, the other way: "with letdown flow on the shell side and charging flow through the tubes" (WTSM 4.1, ML11223A214)
+   *   Feedwater Heater              steam from the turbine round the tube, its water at the bottom. One for the train ahead of the feed pumps (Ginna UFSAR 10.4.4.3, ML20339A040) */
+  function exchanger(cfg, env) {
+    var h = env.h, S = env.StdPipe, K = S.createKit(h), id = env.uid('hx'), W = cfg.width, H = cfg.height, ends = {}, E = { h: h, W: W, H: H, id: id };
+    E.line = function (d, c, w, more) { return h('path', Object.assign({ d: d, fill: 'none', stroke: c, strokeWidth: w }, more)); };
+    E.grad = function (n, a, b) { var st = [0, 1].map(function (o) { return h('stop', { offset: o, stopColor: INNER }); }); return { def: h('linearGradient', { id: id + n, gradientUnits: 'userSpaceOnUse', x1: a, x2: b, y1: 0, y2: 0 }, st), url: 'url(#' + id + n + ')', set: function (i, c) { st[i].setAttribute('stop-color', c); } }; };
+    /* the marks of the pipe at port n, on along pts (from the port inward); paint(state): what else takes its colour */
+    E.end = function (n, pts, d, paint) { var many = typeof pts[0][0] !== 'number' ? pts : [pts]; ends[n] = { paint: paint, lines: [] }; return h('g', null, many.map(function (pts) { var f = K.flowLine({ points: pts, d: d, fluid: { bore: '#000000', flow: '#000000' } }), g = h('g', null, f); S.dress(f, { phase: 'water', temp: 20, v: 0, moving: false }); ends[n].lines.push([f, pts, Math.abs(pts[0][0] - many[0][0][0])]); if (!ends[n].flow) ends[n].flow = f; return g; })); };
+    E.port = function (n, x, y, dir, size, out) { return h('circle', { cx: x, cy: y, r: 0.75, fill: 'none', 'data-port': n, 'data-dir': dir, 'data-size': size, 'data-out': out ? '1' : '0' }); };
+    E.shell = function (rx) {   // the steel round it, lit from above, its two ends' flanges
+      return [h('defs', null, h('linearGradient', { id: id + 'St', x1: 0, y1: 0, x2: 0, y2: 1 }, [['0', '#5f7482'], ['.22', '#8a9fad'], ['.6', '#566975'], ['1', '#2c3b46']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); }))),
+        h('rect', { x: 0.6, y: 0.6, width: W - 1.2, height: H - 1.2, rx: rx, fill: 'url(#' + id + 'St)', stroke: HI, strokeWidth: 1 })];
+    };
+    E.done = function (kids, update) {
+      var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-machine': cfg.comp, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', display: 'block' } }, kids);
+      return { el: h('div', { style: { position: 'absolute', inset: 0 } }, svg), update: update || function () {}, destroy: function () {},
+        legEls: function (n) { return ends[n]; },
+        joinPipe: function (n, j) { var q = ends[n]; if (!q) return false; q.lines.forEach(function (l) { S.seat(l[0], l[1], j, l[2]); }); },
+        paintLeg: function (n, s) { var q = ends[n]; if (!q) return; q.paint(s); q.lines.forEach(function (l) { S.follow(l[0], s); }); } };
+    };
+    return E;
+  }
+  RD.BoardComps['Regenerative Heat Exchanger'] = { build: function (cfg, env) {
+    var E = exchanger(cfg, env), h = E.h, W = E.W, H = E.H, y = cfg.tubeY, xa = cfg.letIn, xb = cfg.letOut, m = W / 2, L = 7.5, let_ = E.grad('L', xa, xb), chg = E.grad('C', W - 9, 9);
+    var steel = function (x) { return [E.line('M' + x + ',0 V4', '#5d7383', 6.4), E.line('M' + x + ',0 V4', EDGE, 4.8)]; }, bore = [xa, xb].map(function (x) { return E.line('M' + x + ',0 V5', INNER, 4); });
+    return E.done([h('defs', null, let_.def, chg.def), E.shell(6), steel(xa), steel(xb),
+      h('rect', { 'data-role': 'hx-shell', x: 6, y: 3.6, width: W - 12, height: H - 7.2, rx: 3, fill: let_.url, stroke: EDGE, strokeWidth: 0.9 }), bore,
+      E.end('let-in', [[xa, 0], [xa, L], [m, L]], 4, function (s) { let_.set(0, s.bore); bore[0].setAttribute('stroke', s.bore); }), E.end('let-out', [[xb, 0], [xb, L], [m, L]], 4, function (s) { let_.set(1, s.bore); bore[1].setAttribute('stroke', s.bore); }),
+      E.line('M0,' + y + ' H' + W, EDGE, 7.4), E.line('M0,' + y + ' H' + W, '#8ea4b3', 6.2), E.line('M0,' + y + ' H' + W, EDGE, 4.8), E.line('M0,' + y + ' H' + W, chg.url, 4, { 'data-role': 'hx-tube' }),
+      E.end('chg-in', [[W, y], [m, y]], 4, function (s) { chg.set(0, s.bore); }), E.end('chg-out', [[0, y], [m, y]], 4, function (s) { chg.set(1, s.bore); }),
+      E.port('chg-in', W, y, 'right', 'small', false), E.port('chg-out', 0, y, 'left', 'small', true), E.port('let-in', xa, 0, 'up', 'small', false), E.port('let-out', xb, 0, 'up', 'small', true)]);
+  } };
+  RD.BoardComps['Feedwater Heater'] = { build: function (cfg, env) {
+    var E = exchanger(cfg, env), h = E.h, W = E.W, H = E.H, y = cfg.tubeY, m = W / 2, IN = 3.4, X = 11, x1 = W - X, c = E.grad('T', x1 - 1, X + 1), B = H - IN, tubes = [0, -1, 1].map(function (k) { return y + k * (y - IN - 5.4); }), steam = env.StdPipe.STEAM, was = null;
+    /* a head of water at each end, tubes between them through the steam. The marks go down every tube, each a twin of the middle one's */
+    var room = h('rect', { 'data-role': 'heater-steam', x: X, y: IN, width: W - 2 * X, height: H - 2 * IN, fill: INNER }), pool = h('rect', { x: X, y: B - 2.4, width: W - 2 * X, height: 2.4, fill: '#2f9fd0', style: { display: 'none' } });
+    var heads = [h('path', { d: 'M' + x1 + ',' + IN + ' H' + (W - 6.5) + ' Q' + (W - IN) + ',' + IN + ' ' + (W - IN) + ',' + (IN + 3) + ' V' + (B - 3) + ' Q' + (W - IN) + ',' + B + ' ' + (W - 6.5) + ',' + B + ' H' + x1 + ' Z', fill: INNER }), h('path', { d: 'M' + X + ',' + IN + ' H6.5 Q' + IN + ',' + IN + ' ' + IN + ',' + (IN + 3) + ' V' + (B - 3) + ' Q' + IN + ',' + B + ' 6.5,' + B + ' H' + X + ' Z', fill: INNER })];
+    var stub = [['M' + (W - 5) + ',' + y + ' H' + W, 0], ['M0,' + y + ' H5', 1]].map(function (q) { return { wall: E.line(q[0], EDGE, 9.2), bore: E.line(q[0], INNER, 8) }; }), out = tubes.map(function (t) { return [E.line('M' + X + ',' + t + ' H' + x1, EDGE, 5.4), E.line('M' + X + ',' + t + ' H' + x1, c.url, 4.2, { 'data-role': 'hx-tube' })]; });
+    function to(i) { return function (s) { c.set(i, s.bore); heads[i].setAttribute('fill', s.bore); stub[i].bore.setAttribute('stroke', s.bore); }; }
+    return E.done([h('defs', null, c.def), E.shell(7), room, pool, heads, h('rect', { x: IN, y: IN, width: W - 2 * IN, height: H - 2 * IN, rx: 3, fill: 'none', stroke: EDGE, strokeWidth: 0.9 }), stub[0].wall, stub[1].wall, stub[0].bore, stub[1].bore, out,
+      [X, x1].map(function (x) { return E.line('M' + x + ',' + IN + ' V' + (y - 4) + ' M' + x + ',' + (y + 4) + ' V' + B, '#8ea4b3', 1.6); }),
+      E.end('in', tubes.map(function (t, i) { return [[W - (i ? 5 : 0), t], [m, t]]; }), 5, to(0)), E.end('out', tubes.map(function (t, i) { return [[i ? 5 : 0, t], [m, t]]; }), 5, to(1)),
+      E.port('in', W, y, 'right', 'medium', false), E.port('out', 0, y, 'left', 'medium', true)], function (p) {
+      var on = !!p.on; if (on === was) return; was = on; room.setAttribute('fill', on ? steam : INNER); pool.style.display = on ? '' : 'none'; room.setAttribute('data-steam', on ? '1' : '0');
     });
   } };
 })();

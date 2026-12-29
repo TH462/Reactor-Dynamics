@@ -243,7 +243,7 @@
         '@media (prefers-reduced-motion: reduce){.rt-recv .rt-drip,.rt-recv .rt-rim{animation:none!important}.rt-recv .rt-rim{opacity:1}}';
       (document.head || document.documentElement).appendChild(st);
     }
-    /* A HORIZONTAL TANK ON TWO SADDLES, cut open (owner, 2026-12-23: the plant's equipment should "look like a machine"). It was a
+    /* A HORIZONTAL TANK (on two saddles on the classic board only: owner, 2026-12-28, no feet), cut open (owner, 2026-12-23: the plant's equipment should "look like a machine"). It was a
      * rounded box. Still no level: the inside is dark until something arrives. */
     var W = 50, H = 35, px = cfg.portOff != null ? cfg.portOff : 17, EDGE = '#0a1218';
     var SHELL = 'M6,1 H44 C51,3 51,26 44,28 H6 C-1,26 -1,3 6,1 Z', HOLLOW = 'M7,4 H43 C47.5,6 47.5,23 43,25 H7 C2.5,23 2.5,6 7,4 Z';
@@ -253,7 +253,7 @@
     var d2 = h('circle', { 'class': 'rt-drip rt-drip2', cx: px, cy: 3, r: 1.6, fill: '#cfd8dd', style: { display: 'none' } });
     var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', 'data-relief-tank': '1',
       style: { width: '100%', height: '100%', overflow: 'visible', display: 'block' } },
-      [10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25 h6 l2,8 h-10 Z', fill: '#5d7383', stroke: EDGE, strokeWidth: 0.9 }); }),
+      RD.BoardChoice && !RD.BoardChoice.classic ? null : [10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25 h6 l2,8 h-10 Z', fill: '#5d7383', stroke: EDGE, strokeWidth: 0.9 }); }),
       h('path', { d: SHELL, fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1 }), h('path', { d: HOLLOW, fill: '#121c24', stroke: EDGE, strokeWidth: 1 }),
       h('path', { d: 'M9,6.5 H41', stroke: '#3a4a56', strokeWidth: 2, strokeLinecap: 'round' }),
       wash, rim, d1, d2,

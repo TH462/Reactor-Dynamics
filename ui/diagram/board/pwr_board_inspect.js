@@ -571,6 +571,18 @@
       'It cannot be opened above 440 psi (3.03 MPa), and shuts by itself at 600 psi (4.14 MPa), because the pipes behind it are not made for more pressure.', RX, '2.7.3'),
     pvRhr: e('Cooldown suction pipe', 'Takes hot water from the hot leg to the cooldown pump and the cooler.', 'It crosses in front of the cold leg without joining it. It carries water only while the cooldown valve is open and the cooldown pump runs.', RX, '2.7.3'),
     pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', 'How cool the water is depends on Cooler flow: at 0 % it comes back as hot as it left the hot leg.', RX, '2.7.3'),
+    /* the two heat exchangers and the pipes at them (owner, 2026-12-28). MEASURED at full power, normal lineup: letdown 551 to 210 °F, charging 140 to 515 °F */
+    pvRegen: e('Regenerative Heat Exchanger', 'Here the hot water leaving the reactor loop warms the cold water going in. The two never mix.',
+      'Letdown arrives at about 550 °F (288 °C) and flows round a tube with the charging water in it. In normal operation the charging water reaches the cold leg at about 515 °F (268 °C). ' +
+      'That saves heat, and it spares the hot metal of the cold leg a stream of cold water. With letdown shut there is nothing to warm it: the charging water arrives cold.', RX, '2.5'),
+    pvHeater: e('Feedwater Heater', 'Warms the water on its way to the steam generator. The steam round its tubes comes from the turbine.',
+      'Water that arrives warm needs less heat in the steam generator, so the plant makes more electricity from the same fuel. A real plant has several heaters one after the other, some before the feed pump and some after it. ' +
+      'This one stands for all of them, and the steam pipe from the turbine is not drawn. In this simulator the water leaves the heater at 435 °F (224 °C) at every load. In a real plant it gets cooler as the load falls.', ST, '3.1'),
+    pvLetHot: e('Letdown pipe', 'Takes hot water from the cold leg to the regenerative heat exchanger.', 'It carries water while letdown is open.', RX, '2.5.4'),
+    pms3l18h7og: e('Letdown pipe', 'Takes the water that leaves the reactor loop to the volume control tank.',
+      'The water has given most of its heat to the charging water in the regenerative heat exchanger. A cooler outside the containment, which is not drawn, takes the rest of the heat.', RX, '2.5.4'),
+    pvChgCold: e('Charging pipe', 'Takes cold water from the charging pump to the regenerative heat exchanger inside the containment.', 'It carries water while the charging pump runs.', RX, '2.5.1'),
+    pms3l178g39: e('Charging pipe', 'Brings the charging water into the cold leg.', 'Letdown has warmed this water in the regenerative heat exchanger. With letdown shut, it is as cold here as at the pump.', RX, '2.5.1'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',
       'The cross-tie is why the Chemical and Volume Control System (CVCS) and safety-injection trains appear on the same panel: they share ' +
@@ -918,8 +930,7 @@
       'than arithmetic. Feed below steam means level is falling, whatever level currently reads.', ST, '3.1'),
     imrobph7xrq: e('Feed Pump',
       'The main feedwater pump — secondary-side water back into the generator.',
-      'Its speed is what the Main feed keys command, and its discharge temperature tracks load because ' +
-      'the feedwater heater train is warmed by turbine extraction steam.', ST, '3.1'),
+      'Its speed is what the Main feed keys command. The water reaches it already warm, from the feedwater heater.', ST, '3.1'),
     ims31q71cmu: e('Feedwater Junction',
       'Where main feed and auxiliary feed join on the way to the generator.',
       'Two separate trains, one line into the generator. The Auxiliary Feedwater (AFW) branch animates only when AFW is ' +
@@ -1502,7 +1513,7 @@
       ['Shown with Feed flow so matching them in MANUAL is a visual comparison rather than arithmetic.',
         'Deliberately stacked above FEED FLOW so matching them in MANUAL is a visual comparison rather than arithmetic.']] },
     imrobph7xrq: { say: [
-      ['Its speed is what the Main feed keys command, and its discharge temperature tracks load because the feedwater heater train is warmed by turbine extraction steam.',
+      ['Its speed is what the Main feed keys command. The water reaches it already warm, from the feedwater heater.',
         'Its speed is what the Steam Generator (SG) FEED card commands, and its discharge temperature tracks load because the feedwater heater train is warmed by turbine extraction steam.']] },
     imrmssto6d: { title: 'Auxiliary Feedwater' },
     imrmssoa137: { title: 'STOP (Auxiliary Feedwater (AFW))', say: [

@@ -95,7 +95,6 @@
     ]));
 
     // shell wall in section, with the turbine's exhaust and the condensate outlet cut through it
-    if (!OLD) C.push(R(258 + DX, 360 - DT, 26, 9, CUT, 1.2), R(404, 360 - DT, 26, 9, CUT, 1.2));   // two feet
     if (neckX) C.push(P(SLIM ? 'M381,' + (NT + 1) + ' V186 Q381,193 374,193 V199 H489 V' + (NT + 1) + ' Z' : ['M381', NT + 4.5, 'V' + (NT + 23.5), 'C381', NT + 34, '344', 176, '338', '190 H489 V' + (NT + 4.5), 'Z'].join(' '), CUT, SLIM ? 0 : 1.8, CUTHI));   // the neck's wall, straight down on the right, out over the tubes on the left
     C.push(P(SHELL, CUT, 1.8, CUTHI), P(CAVITY, INNER, 2));
     /* ONE MACHINE WITH THE TURBINE (owner, 2026-12-27: "It should be integrated properly into the turbine right?"). The casing's two walls stand at 381 to 389 and 481 to 489 here, as drawn there: they
