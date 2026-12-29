@@ -1139,7 +1139,7 @@
             v: function (t) {
               var f = tapFlowPct(t);
               var mode = t.pump_running ? 'FORCED' : f > 0.5 ? (t.natural_circulation ? 'NATURAL CIRC' : 'COASTING DOWN')
-                : cooldownOnly(t) ? 'PUMP OFF · cooldown system: reactor only' : 'STAGNANT';
+                : cooldownOnly(t) ? 'PUMP OFF · the cooldown system moves water through the reactor only' : 'STAGNANT';
               return f.toFixed(0) + ' % · ' + mode;
             },
             cls: function (t) { return t.pump_running ? 'q-ok' : (tapFlowPct(t) > 0.5 ? 'q-caution' : cooldownOnly(t) ? '' : 'q-alarm'); } },
@@ -3018,9 +3018,10 @@
     var cutoff = gridT - CHART_RECORD_SEC;   // retain the widest window on offer at this speed
     while (chartBuf.length > 2 && chartBuf[0].t < cutoff) chartBuf.shift();
     // THIN THE OLD HALF rather than shortening the memory: the part being read is fine, the part scrolling away is coarse. Cost is bounded at CHART_ROW_BUDGET rows at ANY acceleration or window.
-    if (chartBuf.length > CHART_ROW_BUDGET) chartBuf = chartThin(chartBuf);
+    if (chartBuf.length > CHART_ROW_BUDGET) thinChart();
     drawChart();
   }
+  function thinChart() { chartBuf = chartThin(chartBuf); }   // the one place it is thinned: the budget above, and __dev for the check of the CSV file
 
   /* THE OLDER HALF IS THINNED BY AGE: 0.8 s apart in the last 30 minutes, further back as far apart as a small part of the row's own age, and never more than a small part of the whole run. So minutes at 1x stay fine after a day at speed,
    * and the whole day stays on the chart. Until 2026-12-28 every second row went, again and again: at T+9 h of A Day on the Grid the chart had lost the first five and a half hours (#529). One even gap for the whole run came next, and it made
@@ -3472,7 +3473,7 @@
     // can stamp that reason and a string for it would be a dangling mechanism.
     // #619 item 13 — the plant is holding the clock down (the accumulator arming window).
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
-    feed_again: 'Main feed shut off again because the level kept rising. Press AUTO first, then RESTORE.',   // the alarm is still lit from the first shut-off; said at 1× too (syncSpeedUI)
+    feed_again: 'Main feed shut off again: more water came in than left as steam, so the steam generator level kept rising. Press AUTO under Main feed, which matches the feed to the steam, then RESTORE.',   // the alarm is still lit from the first shut-off; said at 1× too (syncSpeedUI)
     hold: 'Held at real time for the accumulator valve. This is planned.',
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
     watchdog: 'Dropped to real time: ',
@@ -3490,6 +3491,7 @@
   function cklSlowStands(s) { var a = cklActiveStep(s), K = RD.CklShort; return !!a && (K.most10(a.st, a.ck) || K.blkAsked(a.st, a.ck) || cklRodsMoving(s)); }
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
+    if (snap.reason === 'feed_again') base = bw(base);   // the one text here that names a control
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
@@ -3802,7 +3804,7 @@
   // command like everything else); the UI just mirrors what the snapshot reports.
   var attnStops = true;
   var lastSpeedSync = null;
-  var feedAgainWas = null;   // control_state.mfw_shut_again on the last broadcast, null before the first
+  var feedAgainWas = null, feedAgainAt = null;   // control_state.mfw_shut_again on the last broadcast, null before the first and after a load, a Rewind or a Reset; that broadcast's { epoch, t }
   var speedFlashT = null;   // #619 item 7 — the dropout flash timer
   function syncSpeedUI(s) {
     var v = s && s.metadata ? s.metadata.time_acceleration : null;
@@ -3815,7 +3817,8 @@
       if (pend.epoch === s.metadata.timeline_epoch && pend.t <= (+s.metadata.sim_time || 0) + 1e-9) snap = pend.snap;
     }
     /* the second shut-off of main feed is said at 1x and with the stops switched off too, where the service reports no drop */
-    if (s && s.control_state) { var fa = !!s.control_state.mfw_shut_again; if (fa && feedAgainWas === false && !(snap && snap.reason === 'feed_again')) showToast(SPEED_SNAP_MSG.feed_again, 'error'); feedAgainWas = fa; }
+    if (s && s.control_state && s.metadata) { var ep = s.metadata.timeline_epoch, ft = +s.metadata.sim_time || 0; if (!feedAgainAt || feedAgainAt.epoch !== ep || ft < feedAgainAt.t - 1e-6) feedAgainWas = null; feedAgainAt = { epoch: ep, t: ft };   // another plant or an earlier moment: what it holds is not news
+      var fa = !!s.control_state.mfw_shut_again; if (fa && feedAgainWas === false && !(snap && snap.reason === 'feed_again')) showToast(speedSnapText({ reason: 'feed_again' }), 'error'); feedAgainWas = fa; }
     if (snap) {
       /* Severity by kind: a WARP refusal is a caution (#625); everything else is the plant
        * interrupting you. The 'info' case was the checklist-step drop and went with it
@@ -9191,7 +9194,7 @@
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Keep the plant at 100% power while xenon, a gas that slows the reaction, builds up.' },
     pwr_grid_day:    { group: 'Full Power', name: 'A Day on the Grid', modes: 'Starts and ends in Mode 1, At Power',   /* #529 */
-                       desc: 'Run at half load for a night, then go back to full power, while xenon works first against you and then with you.' },
+                       desc: 'Run at half load for a night, then go back to full power, and make up for xenon, a gas that slows the reaction, as it builds up and then disappears.' },
     pwr_pressure_control: { group: 'Practice', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the pressure by hand, then let AUTO do it.' },
     pwr_sg_level:    { group: 'Practice', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -15031,13 +15034,13 @@
      * greatest value of the stretch, for every trace that has one. They stand after all the others: a worksheet built on the older columns still works. */
     var ext = [];
     cols.forEach(function (c) {
-      if (chartBuf.some(function (b) { var v = seriesVal(c.ser, b, c.side), e = seriesExt(c.ser, b, v, c.side); return v != null && (e[0] < v || e[1] > v); }))
+      if (chartBuf.some(function (b) { var v = seriesVal(c.ser, b, c.side), e = seriesExt(c.ser, b, v, c.side); return v == null ? e[0] != null || e[1] != null : e[0] < v || e[1] > v; }))
         ext.push({ ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_low' + c.sfx, k: 0 }, { ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_high' + c.sfx, k: 1 });
     });
     cols = cols.concat(ext);
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.k != null) v = seriesExt(c.ser, b, v, c.side)[c.k]; if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (c.k != null) v = seriesExt(c.ser, b, v, c.side)[c.k]; if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -15548,7 +15551,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { chartBuf = chartThin(chartBuf); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
+        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { thinChart(); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,

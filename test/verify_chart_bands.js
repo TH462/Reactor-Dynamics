@@ -212,11 +212,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var read = function () { var L = d.buildCsv().trim().split('\n').map(function (l) { return l.split(','); }), h = L.shift(), at = function (n) { return h.findIndex(function (x) { return x.indexOf(n + ' (') === 0; }); };
       var c = [at('pressure'), at('pressure_low'), at('pressure_high')], mx = function (i) { return L.reduce(function (m, r) { return Math.max(m, +r[i]); }, 0); };
       return { h: h, rows: L.length, v: mx(c[0]), hi: mx(c[2]), ok: c[1] > 0 && c[2] > 0 && L.every(function (r) { return +r[c[1]] <= +r[c[0]] && +r[c[0]] <= +r[c[2]]; }) }; };
-    d.chartRow(1).v[d.serCol('pressure')] = 17; var a = read(), n = d.thinChart(), b = read(); return { a: a, b: b, n: n };
+    d.chartRow(1).v[d.serCol('pressure')] = 17; var a = read(), n = d.thinChart(), b = read();
+    /* a gauge without a reading at the row's own moment: what it reached in the stretch still stands in the file (critic, 2026-12-28). INJECTION, run and seen red: `v != null &&` before `c.k != null` in buildCsv */
+    var q = d.serCol('pressure'), i = 0; while (!(d.chartRow(i).hi && d.chartRow(i).hi[q] > 16.9)) i++; d.chartRow(i).v[q] = NaN; var h = d.buildCsv().trim().split('\n').map(function (l) { return l.split(','); }), at = function (n) { return h[0].findIndex(function (x) { return x.indexOf(n + ' (') === 0; }); }, g = [h[i + 1][at('pressure')], h[i + 1][at('pressure_low')], h[i + 1][at('pressure_high')]];
+    return { a: a, b: b, n: n, g: g };
   });
   ck('CSV: low and high columns, the value between them in every row', cv.a.ok && cv.b.ok, cv.a.h.join('|') + ', ' + cv.a.rows + ' rows');
   ck('CSV: they stand after all the others, whose names and order stay', cv.a.h.length > 4 && cv.a.h.slice(0, 3).join('|').replace(/ \([^|]*\)/g, '') === 'sim_time|tavg|pressure' && cv.a.h.slice(3).every(function (x) { return /_(low|high) \(/.test(x); }), cv.a.h.join('|'));
   ck('CSV: a spike on a row that thinning takes away is still in the file', cv.a.v > 2400 && cv.b.rows < cv.a.rows && cv.b.v < 2400 && Math.abs(cv.b.hi - 17 * 145.038) < 1, 'before ' + cv.a.v + ', after thinning to ' + cv.b.rows + ' rows: value ' + cv.b.v + ', high ' + cv.b.hi);
+  ck('CSV: a row without its own reading still gives the lowest and the highest of its stretch', cv.g[0] === '' && +cv.g[1] > 2000 && Math.abs(+cv.g[2] - 17 * 145.038) < 1, cv.g.join('|'));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail) + ' passed');

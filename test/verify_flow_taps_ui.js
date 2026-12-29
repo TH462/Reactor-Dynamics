@@ -60,7 +60,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; if (!ok || process.env.VERBO
       var num = parseFloat(r.panel);
       ck(tag + 'the gauge, the panel and the chart\'s true trace agree within 1 point', r.trace !== null && Math.abs(r.gauge - num) <= 1 &&
          Math.abs(r.gauge - r.trace) <= 1 && Math.abs(num - r.trace) <= 1, note);
-      if (only) ck(tag + 'the panel says the pump is off and the cooldown system moves water through the reactor only', /PUMP OFF.*cooldown system: reactor only/.test(r.panel) && !/NATURAL/.test(r.panel), r.panel);
+      if (only) ck(tag + 'the panel says the pump is off and the cooldown system moves water through the reactor only', /PUMP OFF.*cooldown system moves water through the reactor only/.test(r.panel) && !/NATURAL/.test(r.panel), r.panel);
       if (nat) ck(tag + 'the panel says natural circulation and the meter reads it', /NATURAL CIRC/.test(r.panel) && r.gauge > 1.2, note);
     }
     ck(board + ' board: no page errors', !errors.length, errors.slice(0, 3).join(' | '));
