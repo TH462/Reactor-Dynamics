@@ -45,12 +45,13 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   // ---------------------------------------------------------------- the real plant
   var svc = new RD.SimulationService({ seed: 4242 }); svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
   svc.handleCommand({ action: 'set_attention_stops', value: false });
-  var ride = [], t0 = null, base = null, acked = false, ACK = 22;
+  var ride = [], t0 = null, base = null, acked = false, ACK = 17, fresh = [], was = {};   // fresh: the alarms that come in after the acknowledge. PZR PRESS LO does, at 24.2 s (24.9 until 1.12.2)
   for (;;) {
     svc.tick(); var s = svc.assembleSnapshot(); if (t0 === null) { t0 = s.metadata.sim_time; }
-    var t = s.metadata.sim_time - t0; if (t > 24.5) break;   // PZR PRESS LO, a new alarm, comes in at 24.9
+    var t = s.metadata.sim_time - t0; if (t > 27) break;
     if (!base) { base = slim(s); svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' }); }
     if (!acked && t >= ACK) { acked = true; svc.handleCommand({ action: 'acknowledge_all_alarms' }); s = svc.assembleSnapshot(); }
+    s.alarms.forEach(function (a) { if (acked && a.state !== 'clear' && was[a.id] === 'clear') fresh.push({ t: t, id: a.id }); was[a.id] = a.state; });
     ride.push({ t: t, s: slim(s) });
   }
   base.alarms.forEach(function (a) { a.state = 'clear'; });
@@ -159,10 +160,12 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   await render('worst', [{ t: 0, s: speed(1, alarm('warning')) }, { t: 0.5, s: worst }], 6, { clicks: [0.5, 1, 1.6, 2, 2.6] });
   var w = await measure({ name: 'worst', from: 0, to: 6 }), sum = Object.keys(codes.L).reduce(function (a, k) { return a + codes.L[k]; }, 0);
   ck('everything at once at full volume does not clip', w.peak < 0.95 && sum < 1, 'peak ' + db(w.peak) + ', levels sum to ' + sum.toFixed(2));
-  var r = await render('ride', ride, 24.5, { simTime: true }), rp = await measure({ name: 'ride', from: 0, to: 24.5 });
+  var r = await render('ride', ride, 27, { simTime: true }), rp = await measure({ name: 'ride', from: 0, to: 27 });
   var trips = r.log.filter(function (e) { return e.what === 'trip'; });
-  ck('a real loss of feedwater: one trip sound, alarms until acknowledge, none after', trips.length === 1 && r.log.some(function (e) { return e.what === 'alarm'; }) &&
-    !r.log.some(function (e) { return e.what === 'alarm' && e.t > ACK + 0.15; }) && rp.peak < 0.95, r.log.map(function (e) { return (e.hz || e.what) + '@' + e.t.toFixed(1); }).join(' ') + ', peak ' + db(rp.peak));
+  /* after the acknowledge nothing sounds until a NEW alarm comes in, and that one does at once. Until 2026-12-29 the ride ended before the new one, by a margin of 0.4 s that the plant's own changes used up */
+  var tones = r.log.filter(function (e) { return e.what === 'alarm' && e.t > ACK + 0.15; });
+  ck('a real loss of feedwater: one trip sound, alarms until acknowledge, then none until the next alarm comes in, and that one at once', trips.length === 1 && r.log.some(function (e) { return e.what === 'alarm' && e.t < ACK; }) &&
+    fresh.length > 0 && fresh[0].t > ACK + 1 && tones.length > 0 && Math.abs(tones[0].t - fresh[0].t) < 0.3 && rp.peak < 0.95, fresh.map(function (f) { return f.id + '@' + f.t.toFixed(1); }).join(' ') + ' new; ' + r.log.map(function (e) { return (e.hz || e.what) + '@' + e.t.toFixed(1); }).join(' ') + ', peak ' + db(rp.peak));
 
   // ---------------------------------------------------------------- the page
   async function shell(channelFlag, stored) {

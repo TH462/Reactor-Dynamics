@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-29-develop-b (lane/rel1122: the ten reds of the full aggregate on 1.12.2)
+
+- **TRAP: a tolerance as wide as the number it guards.** `run_start_sbloca` let every line be 45 s off. "45 s, The water boils" stayed green while the plant boiled at 81 s after #976 (43 s before, on 12 seeds). Only the page check saw it, because it looks at one moment. A line about the plant has 10 s (or 5 %) now, INJECT=boil_45. `run_start_davis_besse` still has 45 s; its boil line is on time.
+- **The pump rule moved from 42 s to 57 s, the boil from 43 s to 81 s,** so they changed places in the list (rev 3, old saves renumbered). With the pump stopped at the rule the boil comes at 84 to 85 s. Pressure at 65 s: 1132 psi (7.80 MPa), 1025 (7.07) before; the 40 % hole still boils at 36 s as chapter 6 says.
+- **The sound check ended its ride 0.4 s before the next alarm.** Pressurizer Pressure Low comes at 24.2 s, 24.9 on 1.12.1 (24.5 after #876, 24.2 after #976). The tone is right. The check waits for that alarm now. It also acknowledges at 17 s, not 22: with 22 it stayed green with the acknowledge taken out.
+- **"75 to high" at 2225 psi (15.34 MPa) is also 75 from the low alarm,** the middle of 2149 and 2300. The check guessed the side from the number, and one sample there made three turns out of one. It reads the side from the word now, and the number must fit it.
+- **Two flows since #876.** `board_check` set `pump_flow_pct` to 0 and left `rcs_tap_flow_pct`, so water still moved. It sets both. The voided loop is held to the plant's flow of the run (24 % since #970, 15 % before), no longer to "under 20".
+- **A press elsewhere comes before the refusal it causes.** pointerdown freed the digits, then the box lost the focus, refused "p" and took them again, so the next speed key was dead. Reproduced with a real click; 1.12.1 has no sentence there and did not do it.
+
 ## Session log — 2026-12-29-develop-a (lane/rel1122: the gauntlet's findings on 1.12.2)
 
 - **The missing reason was in every watchdog message, not only in those with `lead`.** `speedSnapText` added the detail after "— " and the watchdog's text ends in ": ". Both are read now, and the detail is the first sentence of `lead` where there is one.

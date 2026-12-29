@@ -530,10 +530,12 @@
         return { cue: f.classList.contains('bd-num-refused'), box: i.value };
       }
       (function () {
-        var lo = numRefused('imrsg8b7b9o', 5);
-        ck('refuse: a below-span entry is corrected AND the box flashes', lo && lo.cue === true && +lo.box === 1700, lo && (lo.box + ' / cue=' + lo.cue));
-        var hi = numRefused('imrsg8b7b9o', 9000);
-        ck('refuse: an above-span entry is corrected AND the box flashes', hi && hi.cue === true && +hi.box === 2500, hi && (hi.box + ' / cue=' + hi.cue));
+        /* 2026-12-29: a number outside the range changes nothing (it became the nearest limit until then: 15.4 typed for MPa made 1700 psi and tripped the reactor).
+         * The box keeps 2100, the setting too, and the box flashes. */
+        var sp0 = cs().pressure_setpoint, lo = numRefused('imrsg8b7b9o', 5); ticks(1); var spLo = cs().pressure_setpoint;
+        ck('refuse: a below-span entry changes nothing AND the box flashes', lo && lo.cue === true && +lo.box === 2100 && spLo === sp0, lo && (lo.box + ' / cue=' + lo.cue + ' / ' + sp0 + ' -> ' + spLo));
+        var hi = numRefused('imrsg8b7b9o', 9000); ticks(1); var spHi = cs().pressure_setpoint;
+        ck('refuse: an above-span entry changes nothing AND the box flashes', hi && hi.cue === true && +hi.box === 2100 && spHi === sp0, hi && (hi.box + ' / cue=' + hi.cue + ' / ' + sp0 + ' -> ' + spHi));
         var ok = numRefused('imrsg8b7b9o', 2100);
         ck('refuse: an IN-span entry takes with no cue at all', ok && ok.cue === false && +ok.box === 2100, ok && (ok.box + ' / cue=' + ok.cue));
       })();
@@ -1783,7 +1785,7 @@
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         // The control for the two crawl checks above: the same pipe with no measured flow is still.
         // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
-        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0;
+        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0; dead.true_state.rcs_tap_flow_pct = 0;   // the flow through the reactor and the flow past the meter are two fields since #876
         RD.PwrBoard.render(dead);
         ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
            RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
@@ -2573,7 +2575,7 @@
         ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
         /* the water's path keeps moving with the pumps off (it was tied to the pump's switch, so natural circulation stood still), and
          * stops only when the loop does. INJECTION: showFlow back on rcp_running -> red. */
-        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
+        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = s.true_state.rcs_tap_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
         var fNat = flowS(4), fNone = flowS(0);
         ck('vessel: the water streams creep in natural circulation and stand still with no flow', /^running true/.test(fNat) && /^paused/.test(fNone), fNat + ' / ' + fNone);
         function flowW(pos) {
