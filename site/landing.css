@@ -2,7 +2,7 @@
 
 /* hero */
 .hero {
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "board" "act";
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "board";
   border-bottom: 1px solid var(--border);
 }
 .intro { grid-area: intro; padding: 28px var(--g) 12px; }
@@ -44,7 +44,7 @@
   .legend { display: flex; margin: 12px 12px 0; }
 }
 @media (min-width: 1200px) {
-  .hero { grid-template-columns: 400px minmax(0, 1fr); grid-template-areas: "intro board" "act board"; grid-template-rows: auto 1fr; }
+  .hero { grid-template-columns: 400px minmax(0, 1fr); grid-template-areas: "intro board"; }
   .intro { padding: 40px 32px 0 48px; }
   .hero h1 { font-size: 54px; margin: 14px 0; }
   .hero h1 br { display: inline; }
@@ -113,9 +113,18 @@
   .tb div:last-child { border-right: 0; }
 }
 
-/* PHONES GET A SHORT HOME PAGE (owner, 2026-12-29: "The home page is really long on a phone."; it was 6164 px at 390 wide).
-   Left out below 700 px: the chips, the pictures too small to read there, the strip chart, the title block, and Read more,
-   whose three pages are in the menu at the top. Hidden pictures are lazy, so a phone does not load them. */
-@media (max-width: 699px) {
-  .hero .act, .step-shot, .whole, .sec.wide-only, .tb { display: none !important; }
-}
+
+/* the selling points: the words at the left, one picture at the right */
+.sell h2 { font-size: 34px; margin: 0 0 14px; }
+.sell p { font-size: 16px; }
+.sell .go { display: inline-block; font: 600 16px/44px var(--sans); }
+.sell figure, .sell .chart { margin: 0; align-self: start; }
+.tmi { border: 1px solid var(--border); background: var(--bg-deep); }
+.tmi img { width: 100%; }
+.tmi .figcap { padding: 10px 12px 12px; }
+.free { margin: 10px 0 0; color: #98A3AF; font-size: 14.5px; line-height: 1.45; }
+@media (min-width: 1000px) { .sell { grid-template-columns: 400px minmax(0, 1fr); gap: 56px; } .sell .step-shot { max-width: 560px; } }
+
+/* PHONES GET A SHORT PAGE (owner, 2026-12-29: "The home page is really long on a phone."): the pictures too small to read there and
+   the title block are left out. Hidden pictures are lazy, so a phone does not load them. */
+@media (max-width: 699px) { .step-shot, .whole, .chart, .tb { display: none !important; } .sec { padding: 34px var(--g); } }

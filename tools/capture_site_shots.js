@@ -10,7 +10,8 @@
  *   step    step.webp                              index.html FIG. 2
  *   board   board_*.webp                           index.html FIG. 4
  *   turbine turbine.webp                           about.html
- *   strip   strip.webp, strip_m.webp               index.html FIG. 3
+ *   strip   strip.webp, strip_m.webp               index.html FIG. 5
+ *   tmi     tmi.webp, tmi_m.webp                   index.html FIG. 3
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
  * LOAD CUT FROM 100 MWe", "STEP 1 OF 14"), drives the plant to them, compares them with the board's
@@ -146,6 +147,26 @@ function said(what, html, re) {
     await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 14) * 2), w: P.w, h: P.w * 1.13 } });
   }
 
+  if (want('tmi')) {   // the accident with the crew's own actions (the route of test/run_start_tmi2.js), to the time in the caption
+    const [H, M] = said('FIG. 3', HOME, /THREE MILE ISLAND AFTER (\d+) H (\d+) MIN/), end = (H * 60 + M) * 60;
+    const p = await sim('&dev=1&mmode=accidents');
+    await p.waitForSelector('[data-mscenario="three_mile_island"]'); await p.click('[data-mscenario="three_mile_island"]');
+    await p.waitForSelector('.sl-start'); await p.waitForTimeout(700); await p.click('.sl-start'); await p.waitForTimeout(300); await speed(p, '60×');
+    let r = { t: 0 };
+    await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; window.__ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [6060, { action: 'set_rcp', running: false }]]; });
+    while (r.t < end) {
+      r = await p.evaluate((end) => { const s = RD.__dev.service(), q = performance.now(), t = () => s.simTime - window.__t0;
+        while (performance.now() - q < 400 && t() < end) { while (window.__ev.length && t() >= window.__ev[0][0]) s.handleCommand(window.__ev.shift()[1]); s.advanceCycles(1); }
+        return { t: t(), uncovered: s.assembleSnapshot().true_state.core_uncovered_frac }; }, end);
+      await p.waitForTimeout(20);
+    }
+    console.log('tmi          ', JSON.stringify(r));
+    if (!(r.uncovered > 0.1)) throw new Error('FIG. 3 says the fuel stands above the water; uncovered ' + r.uncovered);
+    await p.waitForTimeout(1500); await keep(p, 'tmi');
+    const loop = await clip(p, 197, 297, 641, 547, 4), core = await clip(p, 197, 297, 417, 547, 4); await p.context().close();
+    await wide(loop, 'tmi.webp', 1400, 0.86); await wide(core, 'tmi_m.webp', 760, 0.84);
+  }
+
   if (want('turbine')) {
     const [pct] = said('about.html FIG. 1', ABOUT, /TURBINE[^<]* AT (\d+) % POWER/);
     const p = await sim('&dev=1'); await p.waitForTimeout(12000);
@@ -186,9 +207,9 @@ function said(what, html, re) {
   const f1 = (o) => 'low ' + o.lo.toFixed(1) + ' at ' + o.loAt.toFixed(1) + ' min, high ' + o.hi.toFixed(1) + ' at ' + o.hiAt.toFixed(1) + ' min';
 
   if (want('strip')) {   // the run the home page describes, on the board's own LOAD box and rod steps
-    const [a, b1, out, c1, inn] = said('FIG. 3, the paragraph', HOME, /load (\d+)&rarr;(\d+) MWe, rods out (\d+) steps, load \d+&rarr;(\d+) MWe, rods in (\d+) steps/);
-    const [fall] = said('FIG. 3, Tavg', HOME, /\(Tavg\) falls (\d+) °F/), [psi] = said('FIG. 3, pressure', HOME, /Pressure reaches (\d+) psi/), [climb] = said('FIG. 3, heading', HOME, /reactor power climbs (\d+) points/);
-    const [span, pct] = said('FIG. 3', HOME, /STRIP CHART, (\d+) MIN FROM (\d+) % POWER/), AT = [1, 9, 14, 25];   // minutes of the four events; the chart starts one minute into the run
+    const [a, b1, out, c1, inn] = said('FIG. 5, the list', HOME, /<li>Load (\d+)&rarr;(\d+) MWe<\/li><li>Rods out (\d+) steps<\/li><li>Load \d+&rarr;(\d+) MWe<\/li><li>Rods in (\d+) steps<\/li>/);
+    const [climb] = said('FIG. 5, the text', HOME, /reactor power climbs (\d+) points/);
+    const [span, pct] = said('FIG. 5', HOME, /STRIP CHART, (\d+) MIN FROM (\d+) % POWER/), AT = [1, 9, 14, 25];   // minutes of the four events; the chart starts one minute into the run
     const p = await sim('&dev=1'); await p.evaluate((ic) => RD.__dev.switchEngine('pwr2', ic), pct + '_percent'); await p.waitForTimeout(1500);
     if (await p.isVisible('#missionClose')) await p.click('#missionClose');
     await traces(p, ['power', 'tavg', 'pressure', 'mwe']);
