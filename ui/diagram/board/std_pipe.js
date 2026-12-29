@@ -816,12 +816,16 @@
     el.setAttribute('data-dash-sign', String(dir));
   }
 
-  function dashPhase(pts, dir, cycleDur, ox, oy) {
+  function dashPhase(pts, dir, cycleDur, ox, oy, large) {
     var p = pts.slice();
     var a = p[0], b = p[1] || p[0];
     var horiz = Math.abs(b[1] - a[1]) <= Math.abs(b[0] - a[0]);
     var back = horiz ? (b[0] < a[0]) : (b[1] < a[1]);
     if (back) { p.reverse(); dir = -dir; }
+    /* A riser that turns into a run to the left is drawn from the run's end (new board, 2026-12-28). From its top it ran against the tee it joins, and the pattern of bubbles is not the
+     * same read backwards, so it broke at that joint: the pipe from the steam generator to the letdown tee. */
+    var z = p[p.length - 1], y = p[p.length - 2] || z;
+    if (large && !horiz && y[0] - z[0] > Math.abs(z[1] - y[1])) { p.reverse(); dir = -dir; horiz = true; }
     var c0 = (horiz ? p[0][0] : p[0][1]) + (horiz ? (ox || 0) : (oy || 0));
     var ph = ((c0 % DASH_PERIOD) + DASH_PERIOD) % DASH_PERIOD;   // 0..25 along the world axis
     /* The pattern at a point s along the stroke is (s + dashoffset), so for it to read the same as the world
@@ -1035,6 +1039,9 @@
     out.push(row(d / 2 - (d - h) / 2, Math.max(0.1, d - h), 100, [[50, 99.98]], w, e * (1 - ss(0.96, 1, v))));   // the water's own colour back under it
     out[0].cap = 'butt';
     list.forEach(function (rw) {
+      var had = out.length; one(rw); if (out.length > had) out[had].from = rw;
+    });
+    function one(rw) {
       if (rw.rim) { if (e < 0.98) { var q = row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (1 - ss(0, 0.5, k))); q.k = rw.k; out.push(q); } return; }
       if (rw.big) {
         var c = rw.c.map(function (q, i) { return [q[0], q[1] + (SLUGS[i] * 100 - 0.01 - q[1]) * e]; });
@@ -1043,7 +1050,7 @@
         if (e > 0.98) out[out.length - 1].cap = 'butt';
       } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (rw.thread ? 1 : 1 - ss(0, 0.6, k) * few), rw.still));
       if (!rw.big) { var last = out[out.length - 1]; last.k = rw.k; last.wave = rw.wave; last.cap = rw.cap; last.head = rw.head; }
-    });
+    }
     // the water still moves under it, slowly
     if (moving) {
       var run = row(d / 2 - (d - h) / 2, Math.min(1, 0.36 * (d - h) / HEAD), PITCH, [[14, 1]], markRGB(w), e * few * (1 - ss(0.8, 0.93, v))); run.head = 14; out.push(run);
@@ -1077,6 +1084,13 @@
   function put(el, k, val) { val = String(val); if (el['__' + k] !== val) { el['__' + k] = val; el.setAttribute(k, val); } }
   function svgEl(tag, parent) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); e.setAttribute('fill', 'none'); parent.appendChild(e); return e; }
 
+  var cuts = 0;
+  function longer(pts, by) {
+    var all = pts; pts = pts.filter(function (p, i) { return !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.05; });   // a bend's last point can lie on the pipe's end
+    if (pts.length < 2) return all;   // a pipe of no length (a part not laid out yet)
+    function out(a, b) { var l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / l * by, a[1] + (a[1] - b[1]) / l * by]; }
+    var n = pts.length; return n < 2 ? pts : [out(pts[0], pts[1])].concat(pts.slice(1, n - 1), [out(pts[n - 1], pts[n - 2])]);
+  }
   function undress(el) {
     var D = el.__dress; if (!D) return;
     if (D.g.parentNode) D.g.parentNode.removeChild(D.g);
@@ -1102,13 +1116,14 @@
     if (key === D.key) return;
     D.key = key;
     if (gk !== D.gk) { D.gk = gk; D.pts = gk.trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }); }
-    var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [];
+    var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [], whole = 0;
     if (s.pool) { if (mixed) LOOK.pool(list, d, v); }
     else {
     if (!steamy && !empty && !s.noDash && !isOff(s.temp)) LOOK.water(list, d, w, 1 - ss(0.02, 0.22, v), fwd, moving);
-    if (mixed) LOOK.mixture(list, d, v, w);
+    if (mixed) { var n0 = list.length; LOOK.mixture(list, d, v, w); if (d === 12 && !s.noDash && !(strat > 0) && !((window.RD || {}).BoardChoice && window.RD.BoardChoice.classic)) list.slice(n0).forEach(function (rw) { rw.past = d; whole = d / 2 + 1.5; }); }
     LOOK.steam(list, d, sg, steamy ? 1 : ss(0.86, 1, v), strong);
     }
+    D.mix = mixed && !s.pool ? { v: v, strat: strat, w: w, d: d, moving: moving, rows: null } : null;   // what mixture() reads
     var n = 0, still0 = (parseFloat(el.getAttribute('data-dash-dir')) < 0 ? 100 : -100) * (parseFloat(el.getAttribute('data-dash-w')) || 0);
     // the line laid in a slow wave, fixed to world position like the marks, so a wisp curls along it and crosses a joint whole
     function wavePts(pts, rw, at, side) {
@@ -1124,6 +1139,7 @@
     D.marks = [];
     function draw(rw, pts, at, side) {
       if (rw.head != null) { D.marks.push({ line: measure(pts, el.__share ? pts.map(el.__share) : null), o: rw.o * (side || sideOf(pts)), r: HEAD * rw.w * Math.sqrt(rw.a), head: rw.head - at }); D.markCol = toHex(rw.col); return; }
+      if (rw.past) { pts = longer(pts, rw.past); at -= rw.past; }
       var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
       var c = rw.c.slice().sort(function (p, q) { return p[0] - p[1] / 2 - q[0] + q[1] / 2; }), da = [], i;
       for (i = 0; i < c.length; i++) { var end = c[i][0] + c[i][1] / 2, nx = i < c.length - 1 ? c[i + 1][0] - c[i + 1][1] / 2 : c[0][0] - c[0][1] / 2 + rw.p; da.push(Math.max(0.01, c[i][1]).toFixed(2), Math.max(0.01, nx - end).toFixed(2)); }
@@ -1149,6 +1165,12 @@
       (level ? LOOK.settled(list, d, v, strat, flip, w, sg, moving) : list).forEach(function (rw) { if (rw.a > 0.02) draw(rw, pts, at, own); });
     }
     for (var j = n; j < D.rows.length; j++) put(D.rows[j].el, 'display', 'none');
+    /* A BUBBLE ON A JOINT IS ONE BUBBLE (2026-12-28). A dot whose middle lies past the line's end is not drawn at all, so it had only the half that the line under its middle
+     * showed, and a slug a second round end inside it. So the rows run on past both ends (`past`) and the pipe is cut square there: each line shows its own part. New board; the loop. */
+    if (whole) {
+      if (!D.cut) { var cp = svgEl('clipPath', D.g); D.cutId = 'pipecut' + (++cuts); cp.setAttribute('id', D.cutId); D.cut = svgEl('polygon', cp); }
+      var far = longer(D.pts, 0.4); put(D.cut, 'points', str(sidePts(far, whole, 1).concat(sidePts(far, -whole, 1).reverse()))); D.g.setAttribute('clip-path', 'url(#' + D.cutId + ')');
+    } else if (D.cut) D.g.removeAttribute('clip-path');
     D.n = n;
     placeRows(el, D, false);
   }
@@ -1186,6 +1208,25 @@
     var p = sidePts(D.pts, LANES[i][0] * (parseFloat(el.getAttribute('data-d')) || 12), D.side), len = 0, k;
     for (k = 1; k < D.pts.length; k++) len += Math.hypot(D.pts[k][0] - D.pts[k - 1][0], D.pts[k][1] - D.pts[k - 1][1]);
     return { a: p[0], b: p[p.length - 1], first: D.pts[0], len: len, at: LANES[i][1] - D.base - D.run };
+  }
+  /* THE BUBBLES ON A DRESSED LINE, for a vessel that carries them on past the pipe's end (board_h carry): each row of the mixture as it is drawn (`off`: how far
+   * the marks have run, `side`: which way off the middle), or null with none. Mark i of a row stands c[i][0] - off along the line, and every p from there. */
+  function mixture(el) {
+    var D = el && el.__dress, m = D && D.mix; if (!m || D.base == null) return null;
+    if (!m.rows) {
+      var list = [], skin = null, small = 0, a = D.pts[0], b = D.pts[1], own = sideOf(D.pts); LOOK.mixture(list, m.d, m.v, m.w); m.rows = [];
+      if (m.strat > 0 && Math.abs(b[1] - a[1]) < 0.25 * Math.abs(b[0] - a[0])) list = settle(list, m.d, m.v, m.strat, D.side && D.side !== own ? -1 : 1, m.w, steamRGB(STEAM_LEG_C), false).filter(function (q) { return q.from; });   // on their way to one layer
+      list.forEach(function (rw) {
+        var as = rw.from || rw;
+        if (as.rim) { skin = rw; return; }
+        var k = skin; skin = null;
+        var i = as.big ? 0 : !k ? 3 : ++small;   // the big ones, the two rows of small ones, the drops
+        if (rw.a > 0.02) m.rows.push({ i: i, o: rw.o, r: rw.w / 2, a: rw.a, p: rw.p, c: rw.c, c0: as.c, k: rw.k == null ? 1 : rw.k, col: toHex(rw.col), rim: k && k.a > 0.02 ? { w: k.w - rw.w, a: k.a, col: toHex(k.col) } : null });
+      });
+      var q = sidePts(D.pts, 1, D.side)[0]; m.side = [q[0] - D.pts[0][0], q[1] - D.pts[0][1]];
+    }
+    var len = 0, i; for (i = 1; i < D.pts.length; i++) len += Math.hypot(D.pts[i][0] - D.pts[i - 1][0], D.pts[i][1] - D.pts[i - 1][1]);
+    return { v: m.v, strat: m.strat, moving: m.moving, first: D.pts[0], len: len, side: m.side, rows: m.rows, key: D.key, off: function (rw) { return D.base + D.run * rw.k; } };
   }
   var stillPrefs = null;   // a player who asks for reduced motion gets the same picture, standing still
   function wantsStill() { if (!stillPrefs) stillPrefs = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }; return stillPrefs.matches; }
@@ -1330,7 +1371,7 @@
         d = d || o.d || 12; fl = fl || resolveFluid(o.fluid);
         // 1.04s per dash period == the old 10.4s per ten periods, so speeds are unchanged
         var cyc = DASH_CYCLE_S / (o.speed || 1);
-        var ph = dashPhase(ptArray(o), o.dir == null ? 1 : o.dir, cyc, o.phaseX, o.phaseY);
+        var ph = dashPhase(ptArray(o), o.dir == null ? 1 : o.dir, cyc, o.phaseX, o.phaseY, o.d === 12 && !((window.RD || {}).BoardChoice && window.RD.BoardChoice.classic));
         return h('polyline', {
           key: 'flow', points: pointsAttr(ph.pts),
           fill: 'none', stroke: fl.flow,
@@ -1501,6 +1542,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
-  window.StdPipe = { STEAM: toHex(STEAM), steamFlow: steamFlow, frothAt: frothAt, pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, PITCH: PITCH, LANES: LANES, measure: measure, apart: apart, comets: comets, tailOf: tailOf, flowRate: flowRate, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, markOf: markOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
+  window.StdPipe = { STEAM: toHex(STEAM), steamFlow: steamFlow, frothAt: frothAt, pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, PITCH: PITCH, LANES: LANES, measure: measure, apart: apart, comets: comets, tailOf: tailOf, flowRate: flowRate, lane: lane, mixture: mixture, smooth: ss, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, markOf: markOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
