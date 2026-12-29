@@ -13,7 +13,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 
 **2 Steps**
 
-**2.1 Start adding boron before you lower the load.** (Top of the control panel, diagram)
+**2.1 Start adding boron before you lower the load.** (At power tab, diagram)
 
 - 2.1.1 Type 680 in the BORON box, or Boron on the diagram plus 30 if that is more. Press Enter.
 
@@ -58,7 +58,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 - 2.5.5 Heatup, cooldown tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.
 - 2.5.6 If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.
 - 2.5.7 After each set of taps, wait a plant-minute, then read Coolant temp and, on the Heatup, cooldown tab, COOLDOWN.
-- 2.5.8 If CONTROL reads 619 or higher and Coolant temp is still below 547 °F, lower BORON by 50 ppm, once. Then wait up to 40 plant-minutes for the water to warm.
+- 2.5.8 If CONTROL reads 619 or higher and Coolant temp is still below 547 °F, lower BORON on the At power tab by 50 ppm, once. Then wait up to 40 plant-minutes for the water to warm.
 - 2.5.9 If RATE on the At power tab reads above 2, type 2 in it and press Enter.
 - 2.5.10 Heatup, cooldown tab: wait for COOLDOWN to read between −30 and +30 °F/hr.
 - 2.5.11 Then check Coolant temp reads 547 to 561 °F and COOLDOWN reads −30 to +30 °F/hr. Above 557 °F is fine here, up to 561 °F, once the temperature holds steady.

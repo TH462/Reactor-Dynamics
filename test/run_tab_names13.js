@@ -26,7 +26,7 @@ ck('the tab over a list holds every control of its actions', !has(A.L, /tab over
 ck('no name under or beside which the panel prints another', !has(A.L, /does not print/).length, has(A.L, /does not print/));
 var two = []; (function go(o, at) { Object.keys(o).forEach(function (k) { var v = o[k]; if (/^(cmd|hl|hl_watch|until|id|category|manual_ref|control|tab|at)$/.test(k)) return; if (typeof v === 'string') { var t = A.D.BoardTabWords.text(v, 'emergency'); if (t !== v) two.push(at + '.' + k + ': ' + v + ' -> ' + t); } else if (v && typeof v === 'object') go(v, at + '.' + (v.id || k)); }); })(A.T, '');
 ck('a text already turned stays as it is', !two.length, two);
-var lost = function (X) { var raw = JSON.parse(X.raw).walk, o = [], B = X.D.BoardTabWords, C = X.D.BoardCol; X.T.walk.forEach(function (p, i) { p.steps.forEach(function (st, j) { if (st.tab) return; (st.do || []).forEach(function (d, k) { ['t', 'line'].forEach(function (q) { var a = raw[i].steps[j].do[k][q]; if (!a || !/ tab\b/.test(a) || / tab\b/.test(d[q])) return; if (d[q].split(/[.;] |, then /).some(function (e) { var b = B.boxOf(e); return b && C.TOP.indexOf(b) < 0; })) o.push(p.id + ' ' + (j + 1) + ': ' + d[q]); }); }); }); }); return o; };
+var lost = function (X) { var raw = JSON.parse(X.raw).walk, o = [], B = X.D.BoardTabWords, C = X.D.BoardCol; X.T.walk.forEach(function (p, i) { p.steps.forEach(function (st, j) { if (st.tab) return; (st.do || []).forEach(function (d, k) { ['t', 'line'].forEach(function (q) { var a = raw[i].steps[j].do[k][q]; if (!a || !/ tab\b/.test(a) || / tab\b/.test(d[q])) return; if (d[q].split(/[.;] |, then /).some(function (e) { if (/^Leave\b/.test(e)) return false; /* nothing to press there */ var b = B.boxOf(e); return b && C.TOP.indexOf(b) < 0; })) o.push(p.id + ' ' + (j + 1) + ': ' + d[q]); }); }); }); }); return o; };
 ck('no action loses its tab because its first sentence names no control', !lost(A).length, lost(A));
 /* the lines that lead back from a slip (`sd`, `block`) do not choose the tab of a step: Raise Power went from At power to Startup with them, Pressure Control lost its tab (2026-12-28) */
 var tabs = function (D) { return JSON.stringify(D.MANUAL_PROCEDURES.pwr2.map(function (p) { return p.steps.map(function (s) { return [s.tab || '', s.at]; }); })); };
@@ -37,9 +37,9 @@ var on = function (f, a, b) { return function (n, s) { if (n !== f) return s; if
 var hard = function (t) { var f = function (n, s) { return s; }; f.late = function (D) { D.MANUAL_PROCEDURES.pwr2[0].purpose = t; }; return f; };
 red('a tab that does not exist', /no such tab: Feedwater|no such tab: Primary/, hard('Primary systems. Primary tab: press OPEN.'));
 red('a line written by hand with the wrong tab', /rhr is not on Emergency/, hard('At the end: Startup tab, then on the Emergency tab, press ALIGN under RHR.'));
-red('a tab given to a control over the tabs', /needs no tab/, hard('Startup tab: type 15 in the BORON box.'));
+red('a tab given to a control over the tabs', /needs no tab/, hard('Startup tab: tap WITHDRAW once.'));
 red('a tab chosen without the table', /is not on|needs no tab|no such tab/, on('ui/board_tab_words.js', 'if (w) return before + on + w', "if (w) return before + on + 'At power'"));
-red('the tab over a list left at the first one', /tab over the list/, on('ui/board_tab_words.js', 'st.tab = C.TABS[best]', "st.tab = 'Startup'"));
+red('the tab over a list left at the first one', /tab over the list/, on('ui/board_tab_words.js', "keep(st, 'tab', C.TABS[best])", "keep(st, 'tab', 'Startup')"));
 red('the names left as the texts have them', /does not print "Heaters"/, on('ui/board_tab_words.js', "Heaters: 'HEATER'", "Heaters: 'Heaters'"));
 /* the scanner's sentences that name a place of the board before: the real ones, out of its source */
 var OLDP = /beside Safety injection|line beside SCRAM|ON THIS CARD|The panel below shows|on Panel A/, SCAN = (rd('ui/diagram/board/pwr_board_inspect.js').split('var OLD = {')[0].match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(function (q) { return q.slice(1, -1); }).filter(function (q) { return OLDP.test(q) || /^line beside SCRAM/.test(q); });

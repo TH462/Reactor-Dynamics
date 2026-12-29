@@ -123,7 +123,7 @@ function all() {
       r = await N.evaluate(async function () { var w = function () { return new Promise(function (d) { setTimeout(d, 120); }); }, t = document.querySelector('[data-item="imrsg8b7b9o"]'), q = function () { return [].map.call(document.querySelectorAll('.cc-tab.cc-want'), function (e) { return e.textContent; }).join(); }, o = []; t.classList.add('ckl-step-glow'); await w(); o.push(q(), !!t.getClientRects().length); document.querySelector('.cc-tab.cc-want').click(); await w(); o.push(q(), !!t.getClientRects().length); t.classList.remove('ckl-step-glow'); return o; });
       ck('RING: on the tab while the control is shut, then on the control alone', JSON.stringify(r) === '["At power",false,"",true]', r);
       await N.addStyleTag({ content: '[data-box="turbine"] { margin-top: 400px !important; }' }); r = await N.evaluate(panel, Object.keys(TABLE)); ck('INJECTED a box 400 px lower -> PANEL sees what is cut off', r.cut.length > 0, r.cut.slice(0, 2));
-      var X = await open('', 1600, 1000, ['board_col.js', "'blocks', 'cond', 'ltd',", "'blocks', 'ltd',"]); await X.evaluate(boot); r = await X.evaluate(panel, Object.keys(TABLE)); ck('INJECTED the condenser\'s box in no tab -> PANEL goes red', X.swapped === 1 && !okPanel(r), r.lost); await X.close();
+      var X = await open('', 1600, 1000, ['board_col.js', "'ltd', 'blocks', 'cond']", "'ltd', 'blocks']"]); await X.evaluate(boot); r = await X.evaluate(panel, Object.keys(TABLE)); ck('INJECTED the condenser\'s box in no tab -> PANEL goes red', X.swapped === 1 && !okPanel(r), r.lost); await X.close();
     }
     await N.close();
   }

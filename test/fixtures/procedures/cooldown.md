@@ -17,7 +17,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **2 Steps**
 
-**2.1 Add the boron a cold reactor needs before any cooling starts.** (Top of the control panel, diagram)
+**2.1 Add the boron a cold reactor needs before any cooling starts.** (Heatup, cooldown tab, diagram)
 
 - 2.1.1 Type 938 in the BORON box and press Enter.
 - 2.1.2 Wait for Boron on the diagram to read 880 ppm or more. The cooling starts after that.

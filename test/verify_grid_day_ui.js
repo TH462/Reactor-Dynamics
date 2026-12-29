@@ -17,7 +17,7 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   'Dump': 'Steam dump', 'Feed flow': 'Feed flow', 'Polisher': 'Polisher', 'Auxiliary feed': 'Auxiliary feed', 'Pump pressure': 'Auxiliary feed', 'Governor': 'Governor', 'Speed': 'Turbine Speed', 'Vacuum': 'Condenser Vacuum', 'Charging': 'Charging Flow', 'Seal water': 'Seal water', 'Letdown': 'Letdown Flow',
   'Injection': 'Injection', 'Water left': 'Accumulator', 'Containment': 'Containment Pressure', 'Boron': 'Boron in the coolant', 'Output': 'Output', '\u0394REF': '\u0394REF', 'Startup rate': 'Startup rate', '\u0394T': 'Core temperature rise', 'Source': 'Source range', 'Interm.': 'Intermediate range', 'Control': 'Control rods',
   'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Block valve': 'Block valve', 'Turbine steam': 'Steam to the turbine', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Heatup or cooldown rate', 'Cooler': 'Cooldown Cooler',
-  'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'WATER TEMP': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status' };
+  'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'OUTSIDE WATER': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status' };
 (async function () {
   var pw = require('playwright'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), p, S7 = saveAt(6), only = process.argv[2] || '';
   async function open(breaks, off, size) {

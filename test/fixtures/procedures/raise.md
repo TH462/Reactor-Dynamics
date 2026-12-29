@@ -27,14 +27,14 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 
 - 2.2.1 Press SLOW under CONTROL.
 - 2.2.2 At power tab: type 2 in RATE (how fast LOAD changes, in MW a minute) and press Enter.
-- 2.2.3 Type 900 in the BORON box and press Enter.
+- 2.2.3 At power tab: type 900 in the BORON box and press Enter.
 - 2.2.4 Wait for ΔREF, under SCRAM, to read above +5.0.
 
 **2.3 Raise the load to 90 MW and lower the boron again.** (Top of the control panel, diagram)
 
 - 2.3.1 If RATE on the At power tab does not read 2, type 2 in it and press Enter.
 - 2.3.2 Type 90 in LOAD and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.
-- 2.3.3 Type 860 in the BORON box and press Enter.
+- 2.3.3 At power tab: type 860 in the BORON box and press Enter.
 - 2.3.4 *Continuous action.* Keep ΔREF between −7.0 and +7.0. It falls fastest in the first 10 plant-minutes, so look at it often then. In range, leave the rods alone.
 - 2.3.5 Wait for Output to read 90 MW and for ΔREF to stay in range for 15 plant-seconds. Leave RATE at 2 MW/min.
 - 2.3.6 If ΔREF is below −7.0, hold WITHDRAW until it reads above −5.0, then let go.
@@ -42,7 +42,7 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 
 **2.4 Raise the last 10 MW at half speed.** (Top of the control panel, diagram)
 
-- 2.4.1 If BORON does not read 860, type 860 in it and press Enter.
+- 2.4.1 If BORON on the At power tab does not read 860, type 860 in it and press Enter.
 - 2.4.2 At power tab: type 1 in RATE and press Enter.
 - 2.4.3 Type 100 in LOAD and press Enter. Do not wait: less boron and the rods you withdraw warm the water, and the higher load takes that heat away.
 - 2.4.4 *Continuous action.* Keep ΔREF between 0.0 and +7.0. In range, leave the rods alone.
@@ -53,7 +53,7 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 **2.5 Let the plant settle at 100 MW.** (Top of the control panel, diagram)
 
 - 2.5.1 If LOAD reads below 100, type 100 in LOAD and press Enter.
-- 2.5.2 If CONTROL reads 619 or higher and ΔREF is below −5.0, lower BORON by 50 ppm, once: read the number in the BORON box, type a number 50 lower and press Enter. Then wait up to 40 plant-minutes for ΔREF to rise.
+- 2.5.2 If CONTROL reads 619 or higher and ΔREF is below −5.0, lower BORON on the At power tab by 50 ppm, once: read the number in the BORON box, type a number 50 lower and press Enter. Then wait up to 40 plant-minutes for ΔREF to rise.
 - 2.5.3 *Continuous action.* Keep ΔREF between −5.0 and +3.0. In range, leave the rods alone.
 - 2.5.4 Wait for ΔREF to stay in range for 5 plant-minutes without a break, with Output at 100 MW and Reactor power near 100 %.
 - 2.5.5 If ΔREF is below −5.0, hold WITHDRAW until it reads above −3.0, then let go.
@@ -93,7 +93,7 @@ The plant trips on high temperature before it trips on high power.
 
 With this much boron the water cools as the load rises, and the rods cannot make up for it.
 
-- 3.6.1 Type 860 in the BORON box and press Enter.
+- 3.6.1 At power tab: type 860 in the BORON box and press Enter.
 
 **3.7 If Coolant temp reads above 562 °F and LOAD still reads 10.** (In steps 2.2 and 2.3. Top of the control panel, diagram)
 

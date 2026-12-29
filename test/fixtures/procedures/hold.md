@@ -10,30 +10,30 @@ Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the wa
 
 **2 Steps**
 
-**2.1 Lower the boron before xenon cools the water.** (Top of the control panel)
+**2.1 Lower the boron before xenon cools the water.** (At power tab, top of the control panel)
 
 - 2.1.1 Press SLOW under CONTROL.
 - 2.1.2 Lower BORON by 10 ppm: read the number in the BORON box, type a number 10 lower and press Enter.
 
-**2.2 Let the falling boron warm the water.** (Top of the control panel, diagram)
+**2.2 Let the falling boron warm the water.** (At power tab, diagram)
 
 - 2.2.1 *Continuous action.* Keep Coolant temp between 575 and 588 °F. In range, leave the rods alone.
 - 2.2.2 Wait for BORON to read HOLD (the boron has reached the number you typed) and for Coolant temp to stay in range for 15 plant-seconds.
 
-**2.3 Let xenon cool the water, then warm it with the rods.** (Top of the control panel, diagram)
+**2.3 Let xenon cool the water, then warm it with the rods.** (At power tab, top of the control panel, diagram)
 
 - 2.3.1 *Continuous action.* Keep Coolant temp at 588 °F or less.
 - 2.3.2 Wait for Coolant temp to read below 575 °F.
 - 2.3.3 Hold WITHDRAW until Coolant temp reads 577 °F, then let go. Control rods can end near 627, the top. That is fine: the boron you lower in steps 2.4 and 2.5 warms the water, and you then move the rods back in.
 - 2.3.4 If the rods are all the way out and the water stays cool, go on. Step 2.4 lowers the boron.
 
-**2.4 Lower the boron again.** (Top of the control panel, diagram)
+**2.4 Lower the boron again.** (At power tab, diagram)
 
 - 2.4.1 Lower BORON by 20 ppm: read the number in the BORON box, type a number 20 lower and press Enter.
 - 2.4.2 *Continuous action.* Keep Coolant temp between 575 and 588 °F. In range, leave the rods alone.
 - 2.4.3 Wait for BORON to read HOLD, then for xenon to cool the water until Coolant temp reads 580 °F or less.
 
-**2.5 Lower the boron once more.** (Top of the control panel, diagram)
+**2.5 Lower the boron once more.** (At power tab, top of the control panel, diagram)
 
 - 2.5.1 Lower BORON by 20 ppm: read the number in the BORON box, type a number 20 lower and press Enter.
 - 2.5.2 *Continuous action.* Keep Coolant temp between 575 and 588 °F. In range, leave the rods alone.
@@ -42,9 +42,9 @@ Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the wa
 
 **3 If something goes wrong**
 
-**3.1 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.1 to 2.3. Top of the control panel, diagram)
+**3.1 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.1 to 2.3. Diagram)
 
-- 3.1.1 Type the diagram's number minus 10 in the BORON box and press Enter.
+- 3.1.1 At power tab: type the diagram's number minus 10 in the BORON box and press Enter.
 
 **3.2 If SLOW is not lit.** (In steps 2.2 to 2.5. Top of the control panel)
 
@@ -58,9 +58,9 @@ Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the wa
 
 - 3.4.1 Hold INSERT until it reads 586 °F, then let go.
 
-**3.5 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.4 and 2.5. Top of the control panel, diagram)
+**3.5 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.4 and 2.5. Diagram)
 
-- 3.5.1 Type the diagram's number minus 20 in the BORON box and press Enter.
+- 3.5.1 At power tab: type the diagram's number minus 20 in the BORON box and press Enter.
 
 **3.6 If SHUTDOWN is counting down, or has stopped below 627.**
 
