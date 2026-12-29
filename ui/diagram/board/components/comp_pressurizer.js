@@ -22,6 +22,7 @@
  * Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major components"): shell in
  * section, UPRIGHT immersion heaters through the lower head. The cavity is unchanged, so yForLevel is too.
  *
+ *   sprayFlow  the spray water that ARRIVES, % of full spray (new board): amount, width and speed of the drawn spray. `spray` is the classic board's on/off.
  * update({ level, heaterPower, heaterOn, spray, temp, glow, showFlow, heaterElevPct })
  *   heaterElevPct: [bottomPct, topPct] — the elevation band of the heater bank, AS A LEVEL
  *   PERCENTAGE, handed over by the plant (#473). The bank is DRAWN between them, so the drawn
@@ -280,6 +281,65 @@
     var sprayNozGlow = h('circle', { cx: spx, cy: spyMouth - 6, r: 27, fill: gSpray.paint, opacity: 0.3, style: { display: 'none' } });
     var sprayDrops = h('g', { clipPath: 'url(#' + ids.clip + ')', style: { display: 'none' } });
 
+    /* THE SPRAY (owner, 2026-12-28: "The spray animation needs work and it should vary depending on spray flow." "it should also have the correct color temp.").
+     * Drops thrown out of the nozzle: they part, fall faster and faster, and end at the water surface wherever it stands, or on the floor of an empty vessel.
+     * The flow that arrives sets how many, how wide and how fast; no flow, none, whatever the valve does. They leave in the colour of the spray line's own water
+     * (its pipe's bore) and turn to that of water at the steam's temperature on the way down. With the nozzle under water there is no fall: the pipe's marks fan
+     * out and die away. The model's continuous bypass (1/840 of full spray, about 1 gpm at a real plant) is not drawn: it is a drip, and it would say "spraying" for ever. */
+    var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic), mist = null;
+    function sprayWater() {
+      var T = 0.34, N = 28, Y0 = 141, V0 = 62, G = 170, F = { want: 0, f: 0, on: false, c: 0, c0: -1e9, c1: null, y: null, wet: false }, id = env.uid('pzrdrop');
+      var st = [0, 0.75, 1].map(function (o) { return h('stop', { offset: o }); }), g1 = h('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: Y0, y2: 300 }, st);
+      var path = h('path', { d: 'M0 0', fill: 'url(#' + id + ')' }), op = [1, 0.95, 0.75];
+      F.el = h('g', { 'data-role': 'pzr-spray', 'data-no-outline': '1', style: { display: 'none' } }, g1, path);
+      function rnd(a, b) { var x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+      function floorAt(x) { return shellBotIn + dishB * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / cavR, 2))); }
+      function pt(age, r) { return [spx + r * (5 + (4 + 39 * Math.pow(F.f, 0.65)) * (1 - Math.exp(-3 * age))), Y0 + V0 * age * (0.75 + 0.25 * F.f) + G * age * age / 2]; }
+      F.colour = function () {
+        var hot = last.temp == null ? 345 : last.temp, bore = sprayState ? sprayState.bore : StdPipe.phaseTempColor('water', lastSprayTemp == null ? 288 : lastSprayTemp).bore, w = StdPipe.phaseTempColor('water', hot).bore, k = bore + w + F.wet;
+        if (k === F.k) return; F.k = k;
+        (F.wet ? [StdPipe.markOf(bore), StdPipe.markOf(bore), StdPipe.markOf(w)] : [bore, w, w]).forEach(function (c, i) { st[i].setAttribute('stop-color', c); st[i].setAttribute('stop-opacity', F.wet ? [1, 0.6, 0][i] : op[i]); });
+      };
+      F.set = function (pct, y) {
+        var on = F.on ? pct >= 0.5 : pct >= 1, first = F.y == null;
+        F.want = Math.min(1, Math.max(0, pct / 100));
+        if (on !== F.on) { F.on = on; if (on) { if (F.c1 == null || F.f === 0) F.c0 = first || StdPipe.wantsStill() ? -1e9 : F.c; F.c1 = null; if (F.f === 0) F.f = F.want; F.el.style.display = ''; } else F.c1 = F.c; }
+        if (!on && F.c1 == null) F.c1 = -1e9;
+        if (first || Math.abs(y - F.y) >= 0.4) { F.y = y; g1.setAttribute('y2', String(Math.max(Y0 + 20, y))); }
+        var wet = F.wet ? F.y < Y0 + 11 : F.y < Y0 + 5;   // held over 6 units
+        if (wet !== F.wet || first) { F.wet = wet; if (wet) g1.setAttribute('y2', String(Y0 + 58)); }
+        F.colour(); F.ride();
+      };
+      F.ride = function (ms) {
+        if (ms != null) { var dt = F.ms == null ? 0 : Math.min((ms - F.ms) / 1000, T / 4); F.ms = ms; if (dt > 0) { F.c += dt; if (F.on) F.f += (F.want - F.f) * (1 - Math.exp(-dt / 0.35)); } }
+        if (F.el.style.display === 'none') return;
+        var d = '', left = false, j, n = 2 + (N - 2) * Math.pow(F.f, 0.8);
+        if (F.wet) {
+          left = F.on; var s = lastS || 0.55, len = sprayState ? StdPipe.tailOf(sprayState.sys) : 10;
+          if (F.on) [-1, -0.45, 0, 0.45, 1].forEach(function (r, i) { if (i % 2 && F.f < 0.3) return; var P = [], g = [], q; for (q = 0; q <= 10; q++) { P.push([spx + r * (4 + (10 + 20 * F.f) * (1 - Math.exp(-q / 4))), Y0 + 5.6 * q]); g.push(1 - q / 10); } d += StdPipe.comets(StdPipe.measure(P, g), F.c * 24 + 11 * i, 1, len, 0, 0, 1 / s); });
+        } else for (j = 0; j < N && j < n; j++) {
+          var big = Math.min(1, n - j), u = F.c / T + (j * 0.56984) % 1, k0 = Math.floor(u), k, age, a, b, m;
+          // the fine jet it breaks off from: together they are the cone
+          if (F.on && F.c - 0.2 > F.c0) { left = true; var q0 = 2 * ((0.5 + j * 0.754878) % 1) - 1, e0 = pt(0, q0), e1 = pt(0.13 + 0.09 * F.f, q0), y1 = Math.min(F.y, e1[1]), h0 = 0.75 * big; if (y1 > e0[1]) d += 'M' + (e0[0] - h0).toFixed(1) + ' ' + Y0 + 'L' + (e0[0] + h0).toFixed(1) + ' ' + Y0 + 'L' + (e0[0] + (e1[0] - e0[0]) * (y1 - e0[1]) / (e1[1] - e0[1])).toFixed(1) + ' ' + y1.toFixed(1) + 'Z'; }
+          for (k = 0; k < 16; k++) {
+            age = (u - k0 + k) * T; if (F.c - age < F.c0) break; if (F.c1 != null && F.c - age > F.c1) continue;
+            var r = Math.max(-1, Math.min(1, 2 * ((0.5 + j * 0.754878) % 1) - 1 + 0.26 * (rnd(j, k0 - k) - 0.5)));
+            b = pt(age, r); a = pt(Math.max(0, age - 0.06 - 0.03 * F.f), r); var end = Math.min(F.y, floorAt(b[0]));
+            if (a[1] >= end) break; left = true; if (b[1] > end) { m = (end - a[1]) / (b[1] - a[1]); b = [a[0] + (b[0] - a[0]) * m, end]; }
+            var L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1.5) continue; var w = (1.05 + 0.45 * rnd(j, 7) + 0.25 * F.f) * (0.5 + 0.5 * big), tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, e = Math.min(L * 0.6, w * 1.3);
+            // a drop with its streak behind it: thin above, round below
+            d += 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'L' + (b[0] - tx * e - ty * w).toFixed(1) + ' ' + (b[1] - ty * e + tx * w).toFixed(1) + 'Q' + (b[0] - ty * w * 0.8).toFixed(1) + ' ' + (b[1] + tx * w * 0.8).toFixed(1) + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) +
+              'Q' + (b[0] + ty * w * 0.8).toFixed(1) + ' ' + (b[1] - tx * w * 0.8).toFixed(1) + ' ' + (b[0] - tx * e + ty * w).toFixed(1) + ' ' + (b[1] - ty * e - tx * w).toFixed(1) + 'Z';
+          }
+        }
+        path.setAttribute('d', d || 'M0 0');
+        if (!F.on && !left) { F.el.style.display = 'none'; F.f = 0; }
+      };
+      return F;
+    }
+    if (NEW) mist = sprayWater();
+    var offBeat = NEW ? StdPipe.beat(function (ms) { if (svg.isConnected) mist.ride(ms); }) : null;
+
     // ---- spray pipework (scale-compensated StdPipe, rebuilt on scale / spray change) ----
     var sprayConns = h('g', null);
     var lastS = null, lastSprayOn = null, lastShowFlow = null, lastSprayTemp = null;
@@ -386,7 +446,7 @@
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
       surgeArt.steel, surgeBore, surgeMix, surgeNz.g, surgeArt.light, reliefG,
       heaterBubbles,
-      sprayFan, sprayNozGlow, sprayDrops,
+      NEW ? mist.el : [sprayFan, sprayNozGlow, sprayDrops],
       sprayConns,
       h('path', { 'data-role': 'pzr-nozzle', d: 'M93,118 L107,118 L107,132 L112,142 L88,142 L93,132 Z', fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 }),   // spray nozzle
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),   // over every rod, drop and bubble: nothing hides the level
@@ -605,12 +665,13 @@
         sprayFan.style.display = spray ? '' : 'none';
         sprayNozGlow.style.display = spray ? '' : 'none';
         sprayDrops.style.display = spray ? '' : 'none';
-        if (spray) { sprayFan.setAttribute('opacity', String(0.1 + 0.14 * sprayFrac)); rebuildSprayDrops(sprayFrac); }
+        if (spray && !NEW) { sprayFan.setAttribute('opacity', String(0.1 + 0.14 * sprayFrac)); rebuildSprayDrops(sprayFrac); }
         sprayPort.setAttribute('data-active', spray ? '1' : '0');
         lastSprayOn = spray;
         rebuildSprayPipes(lastS, spray, showFlow);
         last.spray = spray;
       }
+      if (NEW) mist.set(typeof props.sprayFlow === 'number' && isFinite(props.sprayFlow) ? props.sprayFlow : spray ? 100 : 0, levelY);
       if (showFlow !== last.showFlow) {
         lastShowFlow = showFlow;
         rebuildSprayPipes(lastS, !!lastSprayOn, showFlow);
@@ -634,11 +695,11 @@
         if (id === 'surge') { surgeNz.paintLeg(s); surgeState = s; mouth(); return; }
         // the relief line's first pipe; the safeties stand on the same steam (or water), at rest
         if (id === 'pressure-tap') { if (reliefNz) { reliefNz.paintLeg(s); reliefBores[1].setAttribute('fill', s.bore); } steamRun.run(reliefDx && s.moving && s.phase !== 'water'); return; }
-        var first = !sprayState; sprayState = s;
+        var first = !sprayState; sprayState = s; if (NEW) mist.colour();
         if (first) rebuildSprayPipes(lastS, !!lastSprayOn, lastShowFlow !== false); else paintSpray();
       },
       legEls: function (id) { if (id === 'surge') return surgeNz.els(); if (id === 'pressure-tap') return reliefNz ? reliefNz.els() : null; var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
-      destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
+      destroy: function () { if (offBeat) offBeat(); if (unwatch) { unwatch(); unwatch = null; } }
     };
   }
 })();

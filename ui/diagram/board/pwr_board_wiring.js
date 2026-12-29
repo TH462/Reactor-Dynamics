@@ -2367,7 +2367,8 @@
       var nb = bandsFor('ims2immon9z', s);
       return { level: DR(s).pzr_level, normLo: nb.normLo, normHi: nb.normHi, heaterPower: c.heater_power_pct, heaterElevPct: hev,
         heaterOn: (c.heater_power_pct || 0) > 0 || (c.heater_auto && (DR(s).power_range || 0) > 0),
-        spray: hyst('spray', c.spray_valve_pct, 2, 1), temp: satTempC(DR(s).primary_pressure),
+        spray: hyst('spray', c.spray_valve_pct, 2, 1), sprayFlow: c.spray_valve_pct,   /* in spite of its name the water that ARRIVES (pwr2_shell), as the spray line's marks read it */
+        temp: satTempC(DR(s).primary_pressure),
         // the spray runs carry COLD-LEG water — same live temp as the external spray pipe (#237)
         sprayTemp: DR(s).tcold, glow: true, showFlow: true };
     },
