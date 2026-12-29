@@ -7,6 +7,7 @@
  * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, feedC })
  *   cfg.readingPlate  the board writes the steam temperature and pressure in the dome: draw their backing plate
  *   feedC  feedwater temperature, degC: the feed ring's colour. Without it the ring is bare steel.
+ *   feedFlow  the feed entering here, fraction of full-power feed (main and auxiliary): how much water is drawn leaving the ring
  */
 (function () {
   'use strict';
@@ -238,6 +239,87 @@
 
     var bubbleGroup = h('g', { clipPath: 'url(#' + ids.waterclip + ')' });
 
+    /* THE FEED WATER LEAVING THE RING (owner, 2026-12-28: "the water motion indications should fan out into the SG and fade out so it looks like they are
+     * feeding into it. at low SG levels the water should realisticly go into the SG."). It leaves over the top of the ring by short hooks (Ginna UFSAR ch 10,
+     * ML20339A040: "J-tubes which discharge from the top of the feed ring") into the gap between shell and shroud, never through the shroud.
+     * One way for each side: up the hook, down through the steam to the surface if the ring is dry, then spreading and dying out in the water.
+     * Under water the marks slow down and the water keeps the feed's colour for a little way. HEIGHT, sourced: ML20339A013 5.4.2, "just above the top of the U-tubes".
+     * Not drawn: the water that goes round, down the gap and in under the shroud. The model has no such flow (pwr2_sg.js), and in the gap, 4 px wide, it cannot be read.
+     * The marks are the pipe's own (comets), on the pipe's clock; the falling part is stretched, so they run faster and longer there. */
+    var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic), RING = [131, 267.7], MOUTH = [143.5, 262], feed = null;
+    function ss(a, b, x) { x = clampN((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    function at(P, y) { for (var i = 1; i < P.length - 1 && P[i][1] < y; i++); var a = P[i - 1], b = P[i]; return a[0] + (b[0] - a[0]) * clampN((y - a[1]) / (b[1] - a[1]), 0, 1); }
+    var SHELL = [[122, 250], [122, 316], [132, 349], [132, 440]], SHROUD = [[161, 250], [161, 288], [139, 316], [139, 440]], FALL = [[143.5, 262], [143.5, 290], [135.6, 314], [135.6, 440]];
+    function feedWater() {
+      var F = { state: null, frac: null, a: 0, dry: false, y: null, col: '', lines: [] }, id = env.uid('sgfeed'), HOOK = 'M131,262 V258 A6.25 6.25 0 0 1 143.5 258 V262';
+      function both(f) { return [h('g', null, f(0)), h('g', { transform: 'translate(420 0) scale(-1 1)' }, f(1))]; }
+      function ramp(k) { return h('linearGradient', { id: id + k, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 250, y2: 340 }, [0, 0.1, 0.45, 1].map(function (o) { return h('stop', { offset: o }); })); }
+      var gP = ramp('p'), gM = ramp('m'), stops = [gP, gM].map(function (g) { return [].slice.call(g.childNodes); });
+      var plume = [], strand = [], marks = [], rings = [];
+      F.under = h('g', { 'data-role': 'sg-feed-plume', 'data-no-outline': '1' }, gP, gM, both(function (i) { return plume[i] = h('path', { fill: 'url(#' + id + 'p)' }); }));
+      F.hooks = h('g', { 'data-role': 'sg-feed-hooks', fill: 'none' }, both(function () { return [[6.6, EDGE], [5, STEEL2], [2.6, STEEL2]].map(function (q, k) { var e = h('path', { d: HOOK, stroke: q[1], strokeWidth: q[0] }); if (k === 2) (F.bores = F.bores || []).push(e); return e; }); }));
+      F.fall = h('g', { 'data-role': 'sg-feed-fall', 'data-no-outline': '1', fill: 'none' }, both(function (i) {
+        rings[i] = [0, 1].map(function () { return h('ellipse', { stroke: '#d6f7ea', strokeWidth: 1.6 }); });
+        return [strand[i] = h('path', { strokeLinejoin: 'round' }), rings[i]]; }));
+      F.over = h('g', { 'data-role': 'sg-feed-marks', 'data-no-outline': '1' }, both(function (i) { return marks[i] = h('path', { d: 'M0 0', fill: 'url(#' + id + 'm)' }); }));
+      function hide(e, v) { v = v ? '' : 'none'; if (e.style.display !== v) e.style.display = v; }
+      // the ways, for where the surface stands and how much comes in
+      F.lay = function () {
+        var s = lastS || 0.95, y0 = F.dry ? Math.max(MOUTH[1], F.y) : MOUTH[1], wet = F.y < waterBot, D = 42 + 60 * F.a, x0 = at(FALL, y0), k = [y0, F.a, wet, s].join();
+        if (k === F.laid) return; F.laid = k;
+        F.y0 = y0; F.wet = wet; F.x0 = x0;
+        var up = [RING.slice(), [131, 258], [132.7, 253.7], [137.2, 251.7], [141.7, 253.7], [143.5, 258], MOUTH.slice()], n = up.length, y;
+        for (y = MOUTH[1] + 6; y < y0; y += 6) up.push([at(FALL, y), y]);
+        if (y0 > MOUTH[1] + 0.5) up.push([x0, y0]);
+        F.lines = [[0.5, 1, 0], [0.16, ss(0.1, 0.3, F.a), 31], [0.86, ss(0.35, 0.7, F.a), 17], [0.5, F.dry ? 1 : 0, 25]].filter(function (q, i) { return !i || q[1] > 0.02; }).map(function (q) {
+          var pts = up.slice(), mid = q[0] === 0.5, more = mid && q[2], g = up.map(function (e, j) { return !mid ? 0 : j < n ? (more ? 0 : 0.85) : 0.72; })   /* `more`: twice as many marks while it falls, or a short fall stands empty half the time */, d, i, X = function (t, yy, d) { var a = at(SHELL, yy), b = at(SHROUD, yy), m = Math.min(3.8, (b - a) * 0.4); a += m; b -= m; return x0 + (a + (b - a) * t - x0) * ss(0, 0.6 * D, d); };
+          if (wet) for (d = 4; d <= D; d += 4) {
+            var yy = Math.min(waterBot - 1, y0 + d), x = X(q[0], yy, d);
+            pts.push([x, yy]);   // a side line is drawn from where it stands clear of the middle one, on a beat of its own
+            g.push((mid ? 1 : q[1] * ss(1.5, 5, Math.abs(x - X(0.5, yy, d)))) * (more ? 1 - ss(0, 10, d) : 1 - ss(0.4 * D, D, d)));
+          }
+          var L = StdPipe.measure(pts, g), c = [0];
+          for (i = 1; i < pts.length; i++) c.push(c[i - 1] + (L.c[i] - L.c[i - 1]) * (i < n ? 1 : i < up.length ? 1 / (1.2 + 0.8 * Math.min(1, (pts[i][1] - MOUTH[1]) / 90)) : 1 + 1.4 * (pts[i][1] - y0) / D));
+          L.c = c; L.L = c[c.length - 1]; L.bent = true; L.off = q[2]; return L;
+        });
+        var walls = 'M' + [0, 1, 2, 3, 4, 5, 6].map(function (j) { var q = y0 - (F.dry ? 0 : 7) + (D + 7) * j / 6; return at(SHELL, q) + ',' + q.toFixed(1); }).concat([6, 5, 4, 3, 2, 1, 0].map(function (j) { var q = y0 - (F.dry ? 0 : 7) + (D + 7) * j / 6; return at(SHROUD, q).toFixed(1) + ',' + q.toFixed(1); })).join(' L') + ' Z';
+        plume.forEach(function (e) { e.setAttribute('d', walls); });
+        [[gP, y0 - (F.dry ? 1 : 7), y0 + D], [gM, y0 - 8, y0 + D]].forEach(function (q) { q[0].setAttribute('y1', q[1].toFixed(1)); q[0].setAttribute('y2', q[2].toFixed(1)); });
+        [F.dry ? 0.8 : 0, 0.85, 0.42, 0].forEach(function (o, i) { stops[0][i].setAttribute('stop-opacity', o); });
+        [1, 1, 0.8, 0].forEach(function (o, i) { stops[1][i].setAttribute('stop-opacity', o); });
+        var d = 'M' + up.slice(n - 1).map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' L');
+        strand.forEach(function (e) { e.setAttribute('d', d); e.setAttribute('stroke-width', (3.6 + 3.4 * Math.sqrt(F.a)).toFixed(1)); });
+        rings.forEach(function (q) { q.forEach(function (e) { e.setAttribute('cx', x0.toFixed(1)); e.setAttribute('cy', y0.toFixed(1)); }); });
+        hide(F.fall, F.dry); rings.forEach(function (q) { q.forEach(function (e) { hide(e, wet); }); }); hide(F.under, wet);
+      };
+      F.paint = function (feedC, temp) {   // the pipe's own colour, so ring, hooks and pipe are one water
+        if (feedC == null && !F.state) return; var c = F.state && F.state.bore || StdPipe.phaseTempColor('water', feedC).bore, w = StdPipe.phaseTempColor('water', temp).bore, k = c + w; if (k === F.col) return; F.col = k;
+        stops[0].forEach(function (e) { e.setAttribute('stop-color', c); });
+        stops[1].forEach(function (e, i) { e.setAttribute('stop-color', StdPipe.markOf(i < 2 ? c : w)); });
+        strand.concat(F.bores).forEach(function (e) { e.setAttribute('stroke', c); }); feedRing.setAttribute('fill', c);
+      };
+      /* level, and how much: `dry` is held over 6 units of level, so a surface standing at the hooks does not flicker between the two */
+      F.set = function (y, frac) {
+        var a = clampN(frac == null ? (F.state && F.state.speed) || 0 : frac, 0, 1); if (F.frac == null || Math.abs(a - F.a) > 0.03 || (a === 0) !== (F.a === 0)) F.a = a; F.frac = a;
+        if (F.y == null || Math.abs(y - F.y) >= 0.4) F.y = y;
+        F.dry = F.dry ? F.y > MOUTH[1] + 1 : F.y > MOUTH[1] + 7;
+        F.lay(); F.ride();
+      };
+      F.ride = function (ms) {
+        if (ms != null) F.ms = ms;
+        var q = F.state, len = q && q.phase === 'water' && !q.rev && !(q.v > 0.5) ? StdPipe.tailOf(q.sys) : 0, on = len > 0.3 && F.y != null, s = lastS || 0.95;
+        [F.under, F.fall, F.over].forEach(function (e, i) { hide(e, on && (i !== 1 || F.dry) && (i || F.wet)); });
+        if (on) {
+          var op = Math.min(1, len / 6).toFixed(2); if (op !== F.op) { F.op = op; [F.under, F.fall].forEach(function (e) { e.setAttribute('opacity', op); }); }
+          var L = StdPipe.lane(NOZ['fw-in'].flow.els().flow, 0), dist = (FW[0] - 289) * s, head = 20 - dist;
+          if (L) { var in0 = L.at + 6; head = (Math.hypot(L.first[0] - FW[0] * s, L.first[1] - FW[1] * s) < 3 ? in0 : L.len - in0) - dist; }
+          var d = ''; F.lines.forEach(function (l) { d += StdPipe.comets(l, head + l.off, 1, len, 0, 0, 1 / s); }); marks.forEach(function (e) { e.setAttribute('d', d || 'M0 0'); });
+          if (F.dry && F.wet) { var p0 = (F.ms || 0) / 1100, most = Math.min(15, F.x0 - at(SHELL, F.y0) + 2); rings.forEach(function (r) { r.forEach(function (e, i) { var p = (p0 + i / 2) % 1, x = 2 + (most - 2) * p; e.setAttribute('rx', x.toFixed(1)); e.setAttribute('ry', (x * 0.26).toFixed(1)); e.setAttribute('opacity', (0.9 * (1 - p) * Math.min(1, 0.45 + F.a)).toFixed(2)); }); }); }
+        }
+      };
+      return F;
+    }
+
     /* THE FOUR CONNECTIONS, one family (RD.BoardH.neck), each bore painted from the pipe bolted to it. The hot leg comes in at the side of
      * the bowl and the cold leg leaves by its floor: there is no room beside the shell for a mirror image (the AFW panel, 1092 on the
      * stage). The flanges stand clear of the shell so that a neck shows; all four on a whole stage px at the board's size. */
@@ -319,11 +401,13 @@
       if (bub.style.display !== 'none') bub.setAttribute('stroke-dashoffset', (-(fit.now[0].at % 25) / (lastS || 0.95)).toFixed(2));
     }
     function paintStreams() { streams.style.display = dryWet[0] + dryWet[1] > 0 ? '' : 'none'; if (!legs['hot-in']) tie(); }
-    var offBeat = StdPipe.beat(function () {
+    var offBeat = StdPipe.beat(function (ms) {
+      if (feed && svg.isConnected) feed.ride(ms);
       if (!fit || !legs['hot-in'] || !svg.isConnected || (!fit.on && streams.style.visibility === 'hidden')) return;
       fit.now = [0, 1].map(function (i) { return crossing('hot-in', i); }); ride();
     });
 
+    if (NEW) feed = feedWater();
     // ---- the flanges, scale-compensated ----
     var connsGroup = h('g', null);
     function rebuildConns() {
@@ -419,7 +503,7 @@
       // the dome stands above y 50, so the surface held at 50 keeps every one of them inside the shell; the shell's own outline as a second
       // clip was a curve worked out again for each of them in every paint (2026-12-23).
       bubbleGroup,
-      internals, NOZ['fw-in'].bore, NOZ['fw-in'].flow.g, NOZ['fw-in'].art.light, feedRing,
+      internals, feed && feed.under, NOZ['fw-in'].bore, NOZ['fw-in'].flow.g, NOZ['fw-in'].art.light, feed && [feed.fall, feed.hooks], feedRing, feed && feed.over,
       // the water line is drawn after every internal and every bubble, so nothing hides the level
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),
       /* ...except this: water rises behind the two readings (87 % wide, 25 min into a tube rupture), and green digits on
@@ -443,7 +527,7 @@
       els.forEach(function (e) { if (e.tagName === 'text') { var x = e.getAttribute('x'); e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } });
     }
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildConns(); relayText(brEls); }
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildConns(); relayText(brEls); if (feed && feed.y != null) { feed.lay(); feed.ride(); } }
     });
 
     // Re-aim the EXISTING bubbles at a moved water surface without rebuilding them.
@@ -542,7 +626,7 @@
       var glowOn = props.glow !== false;
 
       if (typeof props.feedC === 'number' && isFinite(props.feedC) && !(Math.abs(props.feedC - last.feedC) < 0.5)) {
-        feedRing.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); if (!NOZ['fw-in'].flow.joined()) NOZ['fw-in'].bore.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); last.feedC = props.feedC;
+        if (!(feed && feed.state)) feedRing.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); if (!NOZ['fw-in'].flow.joined()) NOZ['fw-in'].bore.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); last.feedC = props.feedC;
       }
       if (temp !== last.temp) {
         // secondary fluid color follows the same global temperature ramp as the pipes
@@ -664,6 +748,7 @@
         last.bubbleSurfY = levelY;
       }
 
+      if (feed) { feed.paint(last.feedC, temp); feed.set(level > DRY_WIDE ? levelY : waterBot + 1, typeof props.feedFlow === 'number' ? props.feedFlow : null); }
       if (showFlow !== last.showFlow) {
         last.showFlow = showFlow; paintStreams();
       }
@@ -679,6 +764,7 @@
       paintLeg: function (id, s) {
         if (!NOZ[id]) return;
         NOZ[id].flow.paintLeg(s);
+        if (id === 'fw-in' && feed) { feed.state = s; feed.paint(last.feedC, last.temp); feed.ride(); }
         if (id === 'steam-out') steamRun.run(s.moving);
         if (id !== 'hot-in' && id !== 'cold-out') return;
         var B = id === 'hot-in' ? hotBowl : coldBowl; B.pipe = s; B.paint(id === 'hot-in' ? last.thot : last.tcold);

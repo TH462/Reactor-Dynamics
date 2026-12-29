@@ -2341,7 +2341,8 @@
         boil: Math.min(100, ((cutaway() ? DR(s).sg_steam_flow : IN(s).steam_flow) || 0) * 85),
         temp: satTempC(DR(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
+        thot: DR(s).thot, feedC: fwTemp(s), feedFlow: DR(s).fw_flow,   /* main AND auxiliary: the plant adds them up at this nozzle */
+        tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
         hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
