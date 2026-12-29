@@ -1102,6 +1102,17 @@ function runSuite(quietRec) {
     var got = [legs(0, 0), legs(40, 0), legs(0, 0.02), legs(40, 0.02)].join(' ');
     q('cold leg: the spray tee\'s branch moves with the spray valve, the ECCS tee\'s with injection, neither with the other', got === 'off,off out,off off,in out,in', got);
   })();
+  /* THE COOLDOWN SYSTEM ALONE (#876): it moves 3.9 % of the flow through the reactor and none through the generator, and the flow meter reads 0.3 %.
+   * So the reactor's side of the loop moves, and the generator's pipes stand still, on this board and in the cutaway drawing. */
+  (function () {
+    var bc = RD.BoardChoice, got = [true, false].map(function (classic) {
+      RD.BoardChoice = Object.assign({}, bc, { classic: classic });
+      var o = Object.assign({}, legBase), T = function (ring, tap) { o.true_state = Object.assign({}, legBase.true_state, { pump_flow_pct: ring, rcs_tap_flow_pct: tap }); o.instruments = Object.assign({}, legBase.instruments, { rcs_flow: tap }); o = Object.assign({}, o);
+        return ['pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p', 'pms2ktjq4ma', 'pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p'].map(function (id) { return D.pipeFlow(id, o).active ? 1 : 0; }).join(''); };
+      return [T(3.87, 0.34), T(3.24, 3.24), T(100, 100)].join();
+    }); RD.BoardChoice = bc;
+    q('cooldown system alone: the reactor\'s side of the loop moves, the steam generator\'s pipes stand still; natural circulation and full flow move all of it', got[0] === '1110000,1111111,1111111' && got[1] === got[0], got.join(' | '));
+  })();
   var HOT_PIPES = ['pms2ktktnan', 'pms2ktjq4ma', 'pms2kupl3b2'];
   var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
   function phases(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).phase; }); }
@@ -1123,7 +1134,7 @@ function runSuite(quietRec) {
     paintAt(1, 257) === paintAt(1, 441) && paintAt(0, 257) !== paintAt(0, 441) && paintAt(1, 257) !== paintAt(0, 257),
     'steam ' + paintAt(1, 257) + '/' + paintAt(1, 441) + ', water ' + paintAt(0, 257) + '/' + paintAt(0, 441));
   /* settling follows the flow (15 % and 5 %: a drawing choice, wiring settled) */
-  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.true_state.pump_flow_pct = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
+  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.true_state.pump_flow_pct = sn.true_state.rcs_tap_flow_pct = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
   var strs = [1, 0.15, 0.1, 0.05, 0].map(stratAt).join();
   q('steam and water ride mixed at 15 % flow and above, half settled at 10 %, settled at 5 % and below', strs === '0,0,0.5,1,1', strs);
 
@@ -3240,7 +3251,11 @@ var MUTS = [
   ['the Simplified start lineup sends the power drawn (#576)', SBPATH, SBSRC,
    'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)'],
   ['the seal-injection readout stays in gpm with SI units', WIRING_PATH, WSRC,
-   "{ text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN }", "{ text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN }"]
+   "{ text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN }", "{ text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN }"],
+  ['the generator\'s pipes creep on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "primary:  (i.rcs_flow || 0) / 100,", "primary:  ((i.rcs_flow || 0) + round) / 100,"],
+  ['the reactor stands still on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "core:     ((i.rcs_flow || 0) + round) / 100,", "core:     (i.rcs_flow || 0) / 100,"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
