@@ -3456,11 +3456,12 @@
     paintMsivKey();
   }
   /* at once, not at the next broadcast: a paused plant sends none */
+  function panelTile(id) { return refs && typeof document !== 'undefined' && document.querySelector ? document.querySelector('.pp-col .cc-tile[data-item="' + id + '"]') : null; }   // on the control panel with tabs, which stands beside the stage
   function paintMsivKey() {
-    var stage = refs && refs.stage, tile = stage && stage.querySelector ? stage.querySelector('[data-item="bdVlvMsiv"]') : null, b = tile && tile.querySelector('button');
+    var stage = refs && refs.stage, tile = panelTile('bdVlvMsiv') || (stage && stage.querySelector ? stage.querySelector('[data-item="bdVlvMsiv"]') : null), b = tile && tile.querySelector('button');
     if (!b) return;
     var s = snapNow(), it = { id: 'bdVlvMsiv' }, D = RD.PwrBoardDriver, on = msivArmed(s);
-    tile.classList.toggle('bd-msiv-confirm', on);
+    tile.classList.toggle('bd-msiv-confirm', on); tile.classList.toggle('pp-twice', on && !!panelTile('bdVlvMsiv'));
     b.classList.toggle('bd-warn', on); b.classList.toggle('bd-fit-y', on); b._fit = on ? 'y' : '';
     if (s && b.firstChild) { b.firstChild.nodeValue = D.buttonLabel(it, s); b.title = D.buttonTitle(it, s); b.setAttribute('aria-label', b.title); }
   }
@@ -3514,7 +3515,6 @@
     imrldz0wqds: { runs: function (s) { return eccsOn(s); }, what: 'stop safety injection' },
     ims3xfeye1q: { runs: function (s) { return CS(s).rhr_active === true; }, what: 'isolate the cooldown system' }
   }, PANEL_WORD = { imrsgjuh7l0: 'MANUAL', imrppquqg16: 'MANUAL', bdAdvMan: 'MANUAL' }, twice = null;   // PANEL_WORD: one word for one thing there; SPRAY, HEATER and CHARGING say MANUAL
-  function panelTile(id) { var g = refs && refs.stage, t = g && g.querySelector ? g.querySelector('[data-item="' + id + '"]') : null; return t && t.closest && t.closest('.pp-col') ? t : null; }
   function asks(id, s) { return !!twice && twice.id === id && epochOf(s) === twice.epoch && simOf(s) >= twice.at && TWICE[id].runs(s); }
   function askOff() { if (!twice) return; var id = twice.id; clearTimeout(twice.clock); twice = null; paintAsk(id); }
   function paintAsk(id) {
