@@ -128,7 +128,7 @@ function alarmList(L) { var b = [], A = {}; RD.PWR_PROTECTION.alarms.forEach(fun
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most three lines at 360 px (two until 2026-12-26; the strip of the new board has room for the words, measured by verify_phone_step_line_ui), and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
   [d.line || S.bare(d, d.t)].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 3) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
-  if (d.line && (d.t_1m || d.t_num)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
+  if (d.line && (d.t_1m || d.t_num && d.line.indexOf('{num}') < 0)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
 /* 11: the circle cannot stand still on an action that nothing can finish while a later one has the job: an action with no check of its own and no `until`, before the action that owns a check of its rows.
@@ -251,6 +251,7 @@ var SEEN = [];
  ['...a caution marked keeps_speed is noticed: it never drops the clock', alarmList, function (x) { at(x, 'pwr_heatup', 9).s.alarms.filter(function (e) { return e.id === 'accum_aligned'; })[0].keeps_speed = true; }],
  ['...an alarm named in a note is noticed', alarmList, function (x) { LP(x, 2).s.learn += ' You may see an alarm: Pressurizer Pressure Low.'; }],
  ['every action fits the three lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { act(LP(x, 2), 'Watch Reactor').t = 'Once a plant-minute, if Coolant temp still reads 577 °F or more after that, tap INSERT 3 times, wait until the rods stand still and Startup rate reads 0, and then read Coolant temp again.'; }],
+ ['...a phone line that leaves the number to type to the card is noticed', twoLines, function (x) { var d = LP(x, 1).s.do.filter(function (q) { return q.t_num; })[0]; d.line = d.line.replace('{num}', 'the number'); }],
  ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
  ['the circle never stands on an action that nothing can finish while a later one has the job', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
  ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); d.forEach(function (q) { delete q.wait_s; }); }],

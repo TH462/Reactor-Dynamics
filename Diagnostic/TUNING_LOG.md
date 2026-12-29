@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zi (lane/phkeys13: the phone asks CONFIRM? too, for 1.13)
+
+- **One table, two boards**: `TWICE` in `pwr_board_wiring.js` finds its key through `askTile()`, the desktop panel's tile or the phone's. The classic boards have neither and keep one press. The phone's touch code holds back only keys that act while held and the arrows of a box, so a second tap comes through: MEASURED with real taps in Chromium and WebKit, six sizes, 320 px to 844 px wide, the second tap on the spot of the first.
+- **CONFIRM? is 69 px wide at the keys' 13 px, 63 px as set now (12 px).** Two keys were too narrow, 62 px (AFW valve) and 54 px (safety injection STOP at 320 px). They have the room before they ask, 76 and 67 px, so nothing moves under the finger. The steam valve had the same fault: 62 px, and an 18 px jump from a margin meant for the desktop drawing.
+- A closed phone line (`line`) may hold `{num}` now, the number the card works out (`S.lineOwn`). Until it has one, the action is said as the card says it. `run_ckl_short` refused any `line` beside a `t_num`, which is why Lower Power's reason stood on the phone's line.
+- Seen at 320 px, not touched: WITHDRAW, Containment and the clock run past their boxes. No test looks at that width except the new one.
+
 ## Session log — 2026-12-28-develop-zg (lane/phwords13: the phone's texts name what the phone shows, for 1.13)
 
 - **The source form is the phone's.** The texts are written with the seven card tabs; `board_tab_words.js` turns them for the desktop panel, `board_words.js` for the board of 1.12. The five red sentences of `verify_walkthrough_board_ui` never reached the phone: they are `proc` texts, for the Procedures tab, which the phone does not offer. The check read them. It now reads them only when the phone offers that tab.

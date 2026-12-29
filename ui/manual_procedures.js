@@ -563,7 +563,7 @@
   /* SHUTDOWN PART 1: the order starts when Load is typed (`from`): the range belongs to the new load. Before that the water may be above it, and the lower load, not INSERT, is what the step is for */
   function LP_STAND(load) { return RP_STAND('−5.0', '+5.0', -2.805, 2.805, { from: { p: 'load_cmd_mwe', op: '~', v: load, tol: 0.5 } }); }
   /* one way in every stage (2026-12-28): boron up by 1 ppm for each MW, the load at once, the rods 5 taps at a time while ΔREF is out of range. `638` and so on: the number on the menu's plant, for the replay; the card counts from the player's own box */
-  function LP_BORON(rows, by, tab) { var T = tab ? 'Reactor tab: ' : ''; return { t: (tab ? T + 'raise' : 'Raise') + ' Boron target by ' + by + ' ppm. Type the number and press Enter.', proc: 'Raise BORON by ' + by + ' ppm, 1 ppm for each MW you take off: read the number in the BORON box, type a number ' + by + ' higher and press Enter.', t_num: (tab ? T + 'type' : 'Type') + ' {num} in Boron target and press Enter. That is ' + by + ' ppm higher, 1 ppm for each MW you take off.', num: { p: 'boron_target_ppm', from: 0, plus: by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows, hl: BO }; }
+  function LP_BORON(rows, by, tab) { var T = tab ? 'Reactor tab: ' : ''; return { t: (tab ? T + 'raise' : 'Raise') + ' Boron target by ' + by + ' ppm. Type the number and press Enter.', proc: 'Raise BORON by ' + by + ' ppm, 1 ppm for each MW you take off: read the number in the BORON box, type a number ' + by + ' higher and press Enter.', t_num: (tab ? T + 'type' : 'Type') + ' {num} in Boron target and press Enter. That is ' + by + ' ppm higher, 1 ppm for each MW you take off.', line: (tab ? T + 'type' : 'Type') + ' {num} in Boron target and press Enter. That is ' + by + ' ppm higher.', num: { p: 'boron_target_ppm', from: 0, plus: by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows, hl: BO }; }
   /* a wrong number typed (920 for 638) counts as raised, so the next step sends the player back: Hold Full Power's line, upward. MEASURED: the target stands at most 26 ppm over the water when it is typed as the card says */
   function LP_GAP(rows, by) { var g = HP_GAP(rows, by); ['t', 'proc', 'line'].forEach(function (k) { g[k] = g[k].replace(' minus ' + by, ' plus ' + by); }); g.t = 'Reactor tab: ' + g.t; g.line = 'Reactor tab: ' + g.line; return g; }
   function LP_UP(by, n) { return { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: n }, drop: { p: 'boron_target_ppm', by: -Math.ceil(by / 2) }, hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'], tick: 'Boron target ' + by + ' ppm higher', wait_speed: 1, label: 'Boron target ' + by + ' ppm higher' }; }
@@ -3388,7 +3388,7 @@
           do: [{ t: 'Type 50 in Feed by hand and press Enter.', proc: 'Type 50 in the SG FEED box (50 gpm) and press Enter.', hl: FE, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 5, latch: true } },
                { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter. If the level stops rising before that, do it then.', line: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', hl: FE, hl_when: { p: 'power_pct', op: '>=', v: 1.45 }, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 9.95, latch: true } },
                { t: 'Wait for Steam gen. level to read 60 %.', hl: [], proves: [0], rows: [0] },
-               { t: 'Press AUTO under Main feed. It reads TO 65 % while it brings the level up, then HOLDING.', proc: 'Press AUTO under SG FEED. It reads TO 65 % while it brings the level up, then HOLDING. You need not wait for HOLDING.', rows: [1] },
+               { t: 'Press AUTO under Main feed. It reads TO 65 % while it brings the level up, then HOLDING.', line: 'Press AUTO under Main feed. It reads TO 65 % while it brings the level up.', proc: 'Press AUTO under SG FEED. It reads TO 65 % while it brings the level up, then HOLDING. You need not wait for HOLDING.', rows: [1] },
                { t: 'Press STOP under Auxiliary feed.', rows: [2] },
                { t: 'Press AUTO under Auxiliary feed, for standby.', proc: 'Press AUTO under AUX FEED WATER. In AUTO it stays off for now, and starts by itself if Steam gen. level falls too low.', rows: [3] }],
           more_if: [{ p: 'power_pct', op: '>=', v: 5.05, say: 'If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.' }],
@@ -6284,6 +6284,8 @@
       'Primary pressure': /\b(?:Heaters|Spray|Spray by hand|Power by hand|Pressure setting|Relief valves?|Reactor coolant pump|Coolant flow)\b/, 'Primary inventory': /\b(?:Safety injection|Charging|Letdown|Accumulator|Water left|Cooldown system|Cooler flow|Cooldown rate|ISOLATE|ALIGN)\b/,
       Secondary: /\b(?:Auxiliary feed|Main feed|Feed by hand|Feed flow|Steam flow|Steam dump|Dump setting|Holds|Steam to air|Main steam valve)\b/, Turbine: /\b(?:TRIP|LATCH|UNLOAD|Load rate|Turbine control valve|Vacuum)\b/ },
     lineTab: function (st, t) { var r = st.tab && S.ON_TAB[st.tab]; return r && !/ tab\b/.test(t) && r.test(t) ? st.tab : ''; },
+    /* the action's own words for the closed line. `{num}` in them is the number the card works out; until it has one the action is said as the card says it */
+    lineOwn: function (st, i, num) { var l = st.do[i].line; if (!l || l.indexOf('{num}') < 0) return l || ''; return num && typeof num[i] === 'number' ? l.split('{num}').join(String(num[i])) : ''; },
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
     /* the words of an action on the closed line when it has no `line`: a `quiet` condition is left to the card */
     bare: function (d, t) { return d.cond && d.cond.quiet ? t.replace(' ' + d.cond.t, '') : t; },
@@ -6298,7 +6300,7 @@
       if (S.out(st, i, ck)) return st.do[i].cond.t;
       if (S.soonLine(st, ck, i)) return st.stand.read + ' is ' + S.standWord(st, ck, 'soon').replace(/^./, function (c) { return c.toLowerCase(); }) + ', the ' + (ck.stand.side === 'lo' ? 'low' : 'high') + ' limit.';
       if (i >= 0 && !keep && st.do[i].until && ck.do_met && ck.do_met[i] && !S.now(st, row, ck.do_met, ck.when_on, ck.do_wait).length) return 'Wait for this check: ' + st.accs[row].tick + '.';   // nothing left to do for this row
-      if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
+      if (i >= 0 && S.lineOwn(st, i, ck.do_num) && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return S.lineOwn(st, i, ck.do_num);
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
       if (keep && !(i >= 0 && S.off(st, i, ck.do_met, ck.when_on))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
       return (i >= 0 ? S.bare(st.do[i], S.say(st, i, ck.accs, ck.do_num)) : '') || st.text;
@@ -6307,7 +6309,7 @@
       var n = ck.step_index, st = pr.steps[n]; if (!st) return '';
       var row = S.nextRow(st, ck.accs), late = S.is(st) ? S.late(st, ck) : -1, un = S.is(st) && ck.awaiting_ack && late < 0 ? S.unlooked(st, ck) : -1, done = !!ck.awaiting_ack && late < 0 && un < 0, t;
       if (late >= 0) t = st.do[late].line;
-      else if (un >= 0) t = st.do[un].line || S.bare(st.do[un], S.say(st, un, ck.accs, ck.do_num));   // Continue is lit and the circle stands on a press that only opens or closes a list: its own words, as on the card
+      else if (un >= 0) t = S.lineOwn(st, un, ck.do_num) || S.bare(st.do[un], S.say(st, un, ck.accs, ck.do_num));   // Continue is lit and the circle stands on a press that only opens or closes a list: its own words, as on the card
       else if (done) t = 'Step done. Press Continue.';
       else if (ck.trip_notice) t = 'The reactor has tripped. Open this step to see the way back.';
       else if (S.is(st)) t = S.lineAct(st, row, ck);
