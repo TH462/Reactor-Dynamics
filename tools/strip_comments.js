@@ -66,16 +66,25 @@ function lex(s) {
 
 const codeOf = (toks) => toks.filter((t) => t.t === 'x').map((t) => t.s);
 
+// A space between two tokens of one line does nothing unless both sides would run together: two words, a word and
+// a dot (`1 .x`), a regex and a word, or the same or a paired operator (`a + +b`, `a / /re/`, `a < !b`). Those stay.
+const WORD = /[\w$\u0080-￿]/, GLUE = /[+\-\/*<>=!&|?.%^~]/;
+function needed(l, r) {
+  const a = l[l.length - 1], b = r[0];
+  return WORD.test(a) && (WORD.test(b) || b === '.') || GLUE.test(a) && GLUE.test(b) || a === '/' && WORD.test(b) && l.length > 1;
+}
+
+// strip(src, name, tight) -> with tight (the deployed site) also without the spaces that do nothing.
 // strip(src, name) -> stripped source, banner on line 1 (no new line). Throws if the result
 // would not compile or its code tokens differ from the original's.
-function strip(src, name) {
-  let o = '', gap = '';
-  const flush = (last) => {
+function strip(src, name, tight) {
+  let o = '', gap = '', prev = '';
+  const flush = (last, next) => {
     const nl = gap.split('\n').length - 1;
-    o += nl ? '\n'.repeat(nl) : gap && o && !last ? ' ' : '';
+    o += nl ? '\n'.repeat(nl) : gap && o && !last && (!tight || needed(prev, next)) ? ' ' : '';
     gap = '';
   };
-  for (const t of lex(src)) { if (t.t === 'g') gap += t.s; else { flush(); o += t.s; } }
+  for (const t of lex(src)) { if (t.t === 'g') gap += t.s; else { flush(false, t.s); o += t.s; prev = t.s; } }
   flush(true);
   o = BANNER + o;
   new vm.Script(o, { filename: name || 'stripped.js' });

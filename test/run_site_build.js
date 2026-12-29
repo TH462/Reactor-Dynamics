@@ -483,6 +483,17 @@ var readers = [];
 });
 check('STRIP', 'public: runtime source readers', readers.length ? readers.join(', ') : 'none',
   readers.length === 0 ? 'no shipped script fetches or introspects code (site/telemetry.js only POSTs a report)' : null);
+// the spaces that do nothing go too, on the site only (2026-12-29); each fixture is a pair that would run together
+[
+  ['a = b + c; f( x, 1 );', 'a=b+c;f(x,1);'],
+  ['a + +b; a - -b; a+ ++b; i++ + c', 'a+ +b;a- -b;a+ ++b;i++ +c'],
+  ['var r = a / /x/.y, s = /x/ in o, n = 1 .x', 'var r=a/ /x/.y,s= /x/ in o,n=1 .x'],
+  ['a < !b; return\nx; var s = " a  b " + `c  ${ d + e }  f`', 'a< !b;return\nx;var s=" a  b "+`c  ${d+e}  f`'],
+  ['if (a) return typeof b; else throw new C', 'if(a)return typeof b;else throw new C']
+].forEach(function (c) {
+  var got; try { got = STRIP.strip('function q(){' + c[0] + '}', 'fixture', true).slice(STRIP.BANNER.length); } catch (e) { got = 'THROW ' + e.message; }
+  check('STRIP', 'tight fixture ' + JSON.stringify(c[0]).slice(0, 40), JSON.stringify(got), got === 'function q(){' + c[1] + '}' ? 'only the spaces between tokens that cannot run together go' : null);
+});
 // tokenizer fixtures: each is a way a comment scanner corrupts code. Expected text is exact.
 [
   ['var a = "//x /* y */";', 'var a = "//x /* y */";'],

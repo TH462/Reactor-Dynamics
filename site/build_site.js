@@ -149,7 +149,7 @@ DIRS.filter((d) => d !== 'lab').map((d) => path.join(OUT, d)).forEach(function s
   for (const n of fs.readdirSync(dir)) {
     const p = path.join(dir, n);
     if (fs.statSync(p).isDirectory()) stripDir(p);
-    else if (n.endsWith('.js')) { fs.writeFileSync(p, strip(fs.readFileSync(p, 'utf8'), path.relative(OUT, p))); strippedFiles++; }
+    else if (n.endsWith('.js')) { fs.writeFileSync(p, strip(fs.readFileSync(p, 'utf8'), path.relative(OUT, p), true)); strippedFiles++; }
     else if (n.endsWith('.css')) { fs.writeFileSync(p, stripCss(fs.readFileSync(p, 'utf8'), path.relative(OUT, p))); strippedSheets++; }
   }
 });
