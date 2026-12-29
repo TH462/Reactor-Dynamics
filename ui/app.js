@@ -206,20 +206,21 @@
     return (ui.units === 'SI' ? si : us)[dim] || '';
   }
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
-   * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+   * (#840 F8). `psi` is absolute, as on the board. The rules, ranges, differences and typed numbers included: ui/unit_text.js. */
   function oldBoard() { return !!(RD.BoardChoice && RD.BoardChoice.classic); }
   /* a text in the names of the board drawn */
   function bw(text) { return text && RD.BoardWords ? RD.BoardWords.say(text) : text; }
   function unitText(text) {
     text = bw(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
-    return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
-      var v = +n.replace(/,/g, '');
-      if (u === 'gpm') return conv(v, 'flow').toFixed(v < 100 ? 1 : 0) + ' m³/h';
-      if (u === '°F/hr') return (v * 5 / 9).toFixed(0) + ' °C/hr';
-      if (u === '°F') return ((v - 32) * 5 / 9).toFixed(0) + ' °C';
-      return ((u === 'psig' ? v + 14.7 : v) / 145.038).toFixed(2) + ' MPa';
-    });
+    return RD.UnitText.si(text);
+  }
+  /* A WALKTHROUGH AS ITS CARD PRINTS IT: in SI its texts are turned once and kept, so the card names the figures the board shows and what its boxes take. The authored one is graded; this copy is only drawn. */
+  var cklSi = { of: null, pr: null };
+  function cklPr(pr) {
+    if (!pr || ui.units !== 'SI') return pr;
+    if (cklSi.of !== pr) cklSi = { of: pr, pr: RD.UnitText.copy(pr) };
+    return cklSi.pr;
   }
   function dispP(mpa) { return mpa == null ? '—' : conv(mpa, 'pressure').toFixed(0) + ' ' + unit('pressure'); }
   function dispT(c) { return c == null ? '—' : conv(c, 'temp').toFixed(0) + ' ' + unit('temp'); }
@@ -4507,6 +4508,7 @@
   function cklWatchHtml(wn, register) {
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
+    if (ui.units === 'SI') p = Object.keys(p).reduce(function (o, k) { o[k] = typeof p[k] === 'string' ? unitText(p[k]) : p[k]; return o; }, {});
     var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && !warpAsk && p.lead_fast) ? p.lead_fast : p.lead;
     if (wn.rule) return insRuleHtml(wn, p, lead);
     var h = '<b>' + mesc(lead) + '</b>';
@@ -5398,8 +5400,8 @@
   function cklActiveStep(s) {
     var ck = s && s.instructor && s.instructor.checklist;
     if (!ck || ck.complete) return null;
-    var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [])
-      .filter(function (x) { return x.id === ck.procedure_id; })[0];
+    var pr = cklPr(((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [])
+      .filter(function (x) { return x.id === ck.procedure_id; })[0]);
     var st = pr ? pr.steps[ck.step_index] : null;
     return st ? { ck: ck, pr: pr, st: st } : null;
   }
@@ -6672,7 +6674,7 @@
     cklSnap = s; if (ck && ck.do_look) setTimeout(cklWinSync, 0);
     var cur = $('cklRun');
     if (!cur) return;
-    var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
+    var pr = cklPr(((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0]);
     if (!pr) {
       /* mid plant-restore mismatch. This returns BEFORE applyCklStepGlow, so a glow from
        * the previous procedure would survive an engine swap or a save/restore mismatch
@@ -6818,7 +6820,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1, !!(ck.trip_rewind && ck.trip_rewind.resumed)), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      var tnText = unitText(cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1, !!(ck.trip_rewind && ck.trip_rewind.resumed))), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
       h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
@@ -6834,7 +6836,7 @@
     }
     /* #968: the walkthrough's start moved the cooling water, or the player did and OUTPUT waits on it; the runtime's own words */
     if (ck.cw_reset_notice) {
-      h += '<div class="m-caution ckl-cwreset">' + mesc(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning) + '</div>';
+      h += '<div class="m-caution ckl-cwreset">' + mesc(unitText(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning)) + '</div>';
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from
