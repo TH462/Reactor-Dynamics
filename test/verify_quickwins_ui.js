@@ -905,7 +905,7 @@ function ck(name, ok, detail) {
     document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });
     var v = RD.__dev.service(), P = v.engine.eng.pt, wait = function (ms) { return new Promise(function (d) { setTimeout(d, ms); }); }, out = [], t = function () { return (document.getElementById('appToast') || {}).textContent || ''; };
     v.attentionStops = false; v.start(); await wait(1200); P.fwi = true; P.fwi_again = false; await wait(1200); out.push(t()); P.fwi_again = true; await wait(1200); out.push(t());
-    document.getElementById('appToast').textContent = ''; await wait(1000); out.push(t()); return out;
+    var el = document.getElementById('appToast'); if (el) el.textContent = ''; await wait(1000); out.push(t()); return out;
   });
   ck('a second shut-off of main feed after a RESTORE is said at 1x too, once, and the first one is not', !/shut off again/.test(fa[0]) && fa[1] === 'Main feed shut off again because the level kept rising. Press AUTO first, then RESTORE.' && fa[2] === '', JSON.stringify(fa));
   await fq.ctx.close();
