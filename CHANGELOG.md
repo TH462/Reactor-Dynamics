@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the phone's texts name what the phone shows (2026-12-29)
+
+- **A window made as narrow as a phone gets the phone's texts.** It kept the desktop panel's names and tabs, such as "At power tab" and "SG FEED".
+- **The walkthroughs say "under Rod speed"** for SLOW and FAST on the phone, the name that stands there; it was "under Control rods". The Turbine tab writes "Turbine control valve" in full, as the texts do.
+- Two texts in Indications sent the reader to a "Physics tab" that is gone. They name the Physics column.
+
 ### For 1.13, not 1.12 — the steam line break and the spray show what the plant does (2026-12-29)
 
 - **Steam line break before the steam valve**: the steam in the steam generator and its outlet pipe moves as fast as the plant's steam flow says, up to the break. The pipe past the break stands still. Until now the steam generator stood still too, while it was emptying.

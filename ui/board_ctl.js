@@ -207,7 +207,7 @@
 
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); atFoot(false); if (!on) return null; RD.BoardCol.words();
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); atFoot(false); RD.BoardCol.words(!on); if (!on) return null;
     col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (plain) col.classList.add('pp-plain'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
