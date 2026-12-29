@@ -1,4 +1,4 @@
-/* comp_steam_valves.js: the five valves on the steam line of the NEW board (?board=new, desktop and phone), each cut open as in the
+/* comp_steam_valves.js: the valves of the NEW board (?board=new, desktop and phone). First the five on the steam line, the six older ones below them (OLD). Each cut open as in the
  * owner's drawings (Westinghouse, figures 7.1-1, 7.1-5, 7.1-6 and 7.4-4; 2026-12-28: "Do another improvement round on the valves then
  * implement as you recommend."). The classic board keeps comp_valve.js, comp_valve_horizontal.js and comp_atmospheric_dump.js.
  *
@@ -182,10 +182,104 @@
   }
   BC['Steam Governor'] = inline('governor'); BC['Steam Dump'] = inline('dump'); BC['Steam Isolation'] = inline('isolation'); BC['Steam To Air'] = standing('air'); BC['Steam Safety'] = standing('safety');
 
-  /* On the new board the four valves the plant has always had are drawn by these; the document, and with it every rule that goes by the kind of a part, stays as it is */
-  var NOW = { imrr45syy4v: 'Steam Governor', imrprmm4u5q: 'Steam Dump', imrpp99kx2y: 'Steam Isolation', imsgu6qi776: 'Steam To Air' };
+  /* ==== THE OLDER VALVES, CUT OPEN IN THE SAME WAY (owner, 2026-12-28: "we should bring up the fidelity of the old valves and PORV and PZR relief valve to the level of the steam system.") ====
+   *   gate     block valve, accumulator valve, cooldown valve: a motor-driven gate, two discs with a spring between them, pulled up clear of the bore. Ginna UFSAR table 5.4-9 (ML20339A013), block valve:
+   *            "Motor-operated double-disk gate", "Motor operator Limitorque SMB-00-15"; the accumulator and cooldown valves are motor-operated there and in WTSM 5.1, their gate is by that likeness. Shape: DOE-HDBK-1018/2-93 figures 8 and 33
+   *   globe    auxiliary feed valve: a plug on a level seat in an S-shaped passage. Motor-operated (Ginna TS Bases SR 3.7.5.4), "automatically throttled" (UFSAR 10.5.5.2); that it is a globe is by that duty. Figure 9
+   *   relief   the pressurizer's relief valve: "air operated" (WTSM 3.2, ML11223A213); a plug in a cage, held shut by a spring, pulled open by air under a diaphragm. Angle body: the pipes ask for one. Figures 11 and 34
+   *   safety2  the pressurizer's safety valve: "totally enclosed pop-open-type" (WTSM 3.2), Crosby (Ginna table 5.4-9): nozzle, disc, big spring under a closed cap, outlet to the side. Figure 29
+   * Each side of the seat has the colour of its own pipe, so a shut valve shows what stands before it and after it. The picture is the true position; the word beside it is the indication. */
+  var B = 2, T2 = 1.7, SWING = 'transform 0.4s ease', LIGHT = '#c4d3dc';   // half the bore of a small pipe; its valves' wall
+  /* a motor operator on a bonnet at height y: neck, gear case with its position window, the motor lying to one side, the handwheel at the other */
+  function motor(h, y) {
+    var win = h('circle', { 'data-role': 'sv-rim', cx: 0, cy: y - 4.7, r: 1.7, fill: OFF, stroke: EDGE, strokeWidth: 0.7 });
+    return { el: h('g', null, box(h, -2.4, y - 2, 4.8, 3, CUT, 0, 0.7), box(h, 3.4, y - 7.2, 7.6, 5, CUT, 1.3, 0.8), h('path', { d: 'M5.8,' + (y - 6.4) + ' v3.4 M7.6,' + (y - 6.4) + ' v3.4 M9.4,' + (y - 6.4) + ' v3.4', stroke: CUTHI, strokeWidth: 0.6 }),
+      h('path', { d: 'M-3.6,' + (y - 4.7) + ' h-3', stroke: ROD, strokeWidth: 1.2 }), box(h, -7.8, y - 7.7, 1.6, 6, STEEL, 0.7, 0.6), box(h, -4, y - 8, 8, 6.6, STEEL, 1.2, 0.9), win), on: function (o) { win.setAttribute('fill', o ? CYAN : OFF); } };
+  }
+  function coil(h, role) { return h('path', { 'data-role': role, d: '', fill: 'none', stroke: ROD, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' }); }
+  function zig(x0, x1, half, n, upright) { var q = [], i; for (i = 0; i <= n; i++) { var a = (x0 + (x1 - x0) * i / n).toFixed(2), b = i % 2 ? half : -half; q.push(upright ? b + ',' + a : a + ',' + b); } return 'M' + q.join(' L'); }
+  /* a moving part: the page carries it from place to place in 0.4 s, and nothing runs when it stands */
+  function mover(h, role, kids) { return h('g', { 'data-role': role, style: { transform: 'translate(0px,0px)', transition: SWING } }, kids); }
+  function go(el, x, y) { el.style.transform = 'translate(' + (+x.toFixed(2)) + 'px,' + (+y.toFixed(2)) + 'px)'; }
+
+  /* one valve: lines = the steel, a and b = the room on each side of the seat, ways = the marks' path, pa and pb = the two ports [x, y, way out, id] */
+  var OLD = {
+    gate: function (h, E) {
+      var m = motor(h, -13.2), gate = mover(h, 'sv-plug', [box(h, -0.7, -14.4, 1.4, 12.4, ROD, 0, 0.5), box(h, -1.5, -3.1, 3, 6.2, DARK, 0, 0.6), h('path', { d: 'M-1,-0.9 L1,-0.3 L-1,0.3 L1,0.9', fill: 'none', stroke: ROD, strokeWidth: 0.6 }), box(h, -3.7, -3.5, 2.5, 7, LIGHT, 0.5, 0.8), box(h, 1.2, -3.5, 2.5, 7, LIGHT, 0.5, 0.8)]);
+      return { lines: ['M-9.4,-2 H-6 Q-5,-2 -5,-3.2 V-10.6 H5 V-3.2 Q5,-2 6,-2 H9.4', 'M-9.4,2 H-6 Q-5,2 -5,3.2 Q-4.6,4.6 -3,4.6 H3 Q4.6,4.6 5,3.2 Q5,2 6,2 H9.4'],
+        a: 'M-9.4,-2 H-5 V-10.6 H0 V4.6 H-3 Q-5,4.6 -5,2 H-9.4 Z', b: 'M9.4,-2 H5 V-10.6 H0 V4.6 H3 Q5,4.6 5,2 H9.4 Z', ways: [{ pts: [[-E, 0], [E, 0]] }],
+        under: [part(h, 'M-5.6,-4 H-3.8 V-2 H-5.6 Z M5.6,-4 H3.8 V-2 H5.6 Z M-5.6,4 H-3.8 V2 H-5.6 Z M5.6,4 H3.8 V2 H5.6 Z', STEEL, 0.5)], over: [gate, box(h, -7.6, -13.4, 15.2, 2.6, STEEL, 0.6), m.el],
+        at: function (f) { go(gate, 0, -6.4 * f); m.on(f > 0.02); }, pa: [-E, 0], pb: [E, 0], end: 9.4 };
+    },
+    globe: function (h, E) {
+      var m = motor(h, -11.4), plug = mover(h, 'sv-plug', [box(h, -0.7, -15, 1.4, 12, ROD, 0, 0.5), part(h, 'M-3.7,-3.7 H3.7 V-1.6 L2.2,-0.4 H-2.2 L-3.7,-1.6 Z', LIGHT, 0.8)]);
+      return { lines: ['M-12.5,-2 H-10.6 Q-9,-2 -8.4,-4 Q-7,-8.8 -3,-8.8 H3 Q7.4,-8.8 8.4,-4.4 Q9,-2 10.6,-2 H12.5', 'M-12.5,2 H-10.6 Q-9,2 -8.4,4 Q-7,7.4 -3,7.4 H3 Q7.4,7.4 8.4,4 Q9,2 10.6,2 H12.5'],
+        a: 'M-12.5,-2 H-10.6 Q-9,-2 -8.4,-4 Q-7,-8.8 -3,-8.8 H3 Q7.4,-8.8 8.4,-4.4 L8.6,-1.6 L3,0 H-3 L-8.8,3 L-10.6,2 H-12.5 Z', b: 'M12.5,-2 H10.6 L8.6,-1.6 L3,0 H-3 L-8.6,3 Q-7,7.4 -3,7.4 H3 Q7.4,7.4 8.4,4 Q9,2 10.6,2 H12.5 Z',
+        ways: [{ pts: smooth([[-E, 0], [-11.5, 0], [-8.8, -2.6], [-5, -4.6], [0, -0.4], [5, 4.4], [8.8, 2.6], [11.5, 0], [E, 0]]) }],
+        under: [part(h, 'M10.8,-3 L8.8,-3.4 L3.6,-1.5 L2.5,-0.9 V1.1 H4.6 L9.2,-0.4 Z', CUT, 0.8), part(h, 'M-10.8,3 L-8.8,3.6 L-4.6,1.4 L-2.5,1.1 V-0.9 H-4.4 L-9.4,0.9 Z', CUT, 0.8)],
+        over: [plug, box(h, -7.2, -11.6, 14.4, 2.6, STEEL, 0.6), m.el], at: function (f) { go(plug, 0, -4 * f); m.on(f > 0.02); }, pa: [-E, 0], pb: [E, 0], end: 12.5 };
+    },
+    /* lying: its stem runs away from the pressurizer, the outlet drops into the relief tank. 0,0 = where the two pipes' lines cross */
+    relief: function (h) {
+      var dr = drum(h, -34, 9), spring = coil(h, 'adv-spring'), plug = mover(h, 'sv-plug', [box(h, 0, -0.8, 34, 1.6, ROD, 0, 0.5), box(h, 13.6, -5, 1.8, 10, ROD, 0.4, 0.6), part(h, 'M-4.4,0 L-3,-2.9 H2.4 V2.9 H-3 Z', LIGHT, 0.8)]);
+      return { lines: ['M-12.8,-2 H-4.6 V-6.2 H7.4 V6.2 H2 V14.1', 'M-12.8,2 H-4.6 V6.2 H-2 V14.1'], a: 'M-12.8,-2 H-3.6 V2 H-12.8 Z', b: 'M-4.6,-6.2 H7.4 V6.2 H2 V14.1 H-2 V6.2 H-4.6 Z', ways: [{ pts: [[-12.8, 0], [-3.4, 0]] }, { to: 1, pts: smooth([[-3, 0.5], [-1.6, 3.6], [0, 7], [0, 14.1]]) }],
+        under: [part(h, 'M-5.4,-6 V-2 H-3 L-2.4,-3 V-4.2 H-3.4 V-6 Z', STEEL, 0.6), part(h, 'M-5.4,6 V2 H-3 L-2.4,3 V4.2 H-3.4 V6 Z', STEEL, 0.6)],
+        /* the open frame round the stem has a dark ground, so a light behind the valve does not shine through it */
+        over: [h('rect', { x: 10, y: -6.4, width: 18, height: 12.8, fill: EMPTY }), plug, h('path', { d: 'M-2.4,-3.7 h2 m1.7,0 h2 m1.7,0 h2.4 M-2.4,3.7 h2 m1.7,0 h2 m1.7,0 h2.4', fill: 'none', stroke: STEEL, strokeWidth: 1.4 }), box(h, 7.4, -8, 2.6, 16, STEEL, 0.6), box(h, 10, -3, 3, 6, CUT, 0.4, 0.7),
+          h('path', { d: 'M10,-6.4 H29 M10,6.4 H29', fill: 'none', stroke: EDGE, strokeWidth: 2.6 }), h('path', { d: 'M10,-6.4 H29 M10,6.4 H29', fill: 'none', stroke: STEEL, strokeWidth: 1.5 }), spring, box(h, 26.6, -7.2, 2.2, 14.4, STEEL, 0.5, 0.7), h('g', { transform: 'rotate(90)' }, dr.el)],
+        at: function (f) { go(plug, 4.4 * f, 0); spring.setAttribute('d', zig(16.2 + 4.4 * f, 25.8, 3.8, 6)); dr.on(f > 0.02); spring.setAttribute('stroke', ROD); }, pa: [-12.8, 0, 'left', 'in'], pb: [0, 14.1, 'down', 'out'], flanges: [[-12.8, 0, 0], [0, 14.1, 90]] };
+    },
+    /* standing on the pressurizer. 0,0 = the middle of its inlet's face */
+    safety2: function (h) {
+      var spring = coil(h, 'adv-spring'), disc = mover(h, 'sv-plug', [box(h, -0.7, -30.6, 1.4, 22.6, ROD, 0, 0.5), box(h, -4, -18.6, 8, 1.6, STEEL, 0.4, 0.6), box(h, -3.3, -8.6, 6.6, 2.2, LIGHT, 0.5, 0.8)]);
+      return { lines: ['M-2,0 V-4.4 H-4.6 V-12.4 H4.6 V-9.7 H8.5', 'M2,0 V-4.4 Q2.4,-5.7 4,-5.7 H8.5'], a: 'M-2,0 V-6.4 H2 V0 Z', b: 'M-4.6,-4.4 V-12.4 H4.6 V-9.7 H8.5 V-5.7 H4 L2.8,-4.4 Z', ways: [{ pts: [[0, 0], [0, -6]] }, { to: 1, pts: smooth([[1.6, -6.6], [3.6, -7.5], [8.5, -7.7]]) }],
+        under: [box(h, -3, -6.4, 1.3, 3.4, STEEL, 0, 0.5), box(h, 1.7, -6.4, 1.3, 3.4, STEEL, 0, 0.5)],
+        over: [h('path', { d: 'M-4.8,-15.4 V-28.6 Q-4.8,-31 -2.6,-31 H2.6 Q4.8,-31 4.8,-28.6 V-15.4 Z', fill: EMPTY, stroke: CUTHI, strokeWidth: 1.4 }), disc, spring, box(h, -6.6, -16, 13.2, 2.6, STEEL, 0.6), box(h, -2.6, -35, 5.2, 4.2, STEEL, 0.9)],
+        at: function (f) { go(disc, 0, -2.8 * f); spring.setAttribute('d', zig(-29.4, -19.4 - 2.8 * f, 3.1, 5, true)); spring.setAttribute('stroke', f > 0.02 ? CYAN : ROD); }, pa: [0, 0, 'down', 'in'], pb: [8.5, -7.7, 'right', 'out'], flanges: [[0, 0, 90], [8.5, -7.7, 0]] };
+    }
+  };
+  var SIDE = { imrpp2g2m8k: -1, pvRhrValve: -1 };   // these two carry their motor on the left of the pipe, where there is room; the others on the right
+  function older(kind) {
+    return { build: function (cfg, env) {
+      styles();
+      var h = env.h, S = env.StdPipe, K = S.createKit(h), W = cfg.width || 40, H = cfg.height || 40, E = H / 2, V = OLD[kind](h, E), pipe = !V.flanges, side = SIDE[cfg.id] || 1, d = 2 * B, can = pipe ? !!cfg.clickable : cfg.control !== false;
+      /* where 0,0 stands in the tile, so that the ports are where the old drawing had them: the relief valve's box is a standing one with the valve lying across it */
+      var at = kind === 'relief' ? [W / 2 - 18.4 * W / 30, H / 2 + 2.57 * W / 30, W / 30] : kind === 'safety2' ? [W / 2 + 1.54 * W / 18, H / 2 + 18.77 * W / 18, W / 18] : [W / 2, E, 1];
+      var st = { f: pipe ? 1 : 0, contents: cfg.contents || (pipe ? 'water' : 'steam'), temp: cfg.temp != null ? cfg.temp : pipe ? 50 : 300, flow: pipe, disabled: false }, was = {}, leg = {};
+      var flow = streams(S, K, h, V.ways, d), room = ['a', 'b'].map(function (s) { return h('g', { 'data-role': 'sv-room-' + s, fill: EMPTY }, h('path', { d: V[s] })); });
+      var stubs = pipe ? [[-E - 0.5, -V.end], [V.end, E + 0.5]].map(function (x) { return K.pipe({ x1: 0, y1: x[0], x2: 0, y2: x[1], d: d, fluid: { bore: EMPTY, flow: EMPTY }, flow: false }); }) : null;   // the pipe's own ends, up to the welds
+      var ring = h('g', { className: 'vlv-hoverring porv-hoverring', fill: 'none', stroke: CYAN, strokeWidth: 2, opacity: 0, style: { pointerEvents: 'none' } }, V.lines.map(function (l) { return h('path', { d: l }); }));
+      var hit = h('circle', { className: can ? 'vlv-hit porv-hit' : undefined, cx: kind === 'relief' ? 6 : 0, cy: kind === 'safety2' ? -14 : 0, r: pipe ? E + 3 : kind === 'relief' ? 20 : 12, fill: 'rgba(0,0,0,0)', style: { cursor: can ? 'pointer' : 'default' }, onClick: can ? function () { if (!st.disabled) env.onControl('toggle', pipe ? (st.f < 0.5 ? 1 : 0) : !(st.f > 0.02)); } : undefined });
+      function dirOf(q, a) { return pipe ? a ? 'up' : 'down' : q[2]; }
+      var P = ['a', 'b'].map(function (s, i) { var q = V['p' + s], c = port(h, { fluid: cfg.fluid || (pipe ? 'coolWater' : 'steam'), psize: 'small' }, q[3] || s, q[0], q[1], dirOf(q, !i), pipe ? (cfg.flowDir === 'reverse') === !i : !!i); return c; });
+      var body = h('g', { transform: pipe ? (side < 0 ? 'scale(-1 1) ' : '') + 'rotate(90)' : undefined }, wall(h, V.lines, T2), room, V.under, flow.el, V.over, (V.flanges || []).map(function (q) { return K.flange({ x: q[0], y: q[1], angle: q[2], d: d }); }), P, hit, ring);
+      var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-valve': kind === 'safety2' ? 'pressurizer-safety' : kind, style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' } }, h('g', { transform: 'translate(' + at[0].toFixed(2) + ' ' + at[1].toFixed(2) + ') scale(' + at[2].toFixed(4) + ')' }, stubs, body));
+      /* each side: its own pipe's colour where the pipe says it, else what the valve was told stands there */
+      function tint(i) { var s = i ? 'b' : 'a', fl = K.phaseTempColor(i && st.out || st.contents, i && st.out ? st.outTemp : st.temp), c = leg[s] || (fl.empty ? EMPTY : fl.bore); if (was[s] !== c) { was[s] = c; room[i].setAttribute('fill', c); if (stubs) stubs[i].childNodes[1].setAttribute('stroke', c); } return fl; }
+      function apply() {
+        var f = step(was.f, st.f), fl = tint(0), k; tint(1); var wet = f > 0.02 && !fl.empty && st.flow;
+        if (was.f !== f) { V.at(f); svg.setAttribute('data-open', f.toFixed(2)); was.f = f; }
+        if (can && was.dis !== st.disabled) { was.dis = st.disabled; hit.style.cursor = st.disabled ? 'default' : 'pointer'; hit.style.pointerEvents = st.disabled ? 'none' : 'auto'; }
+        k = [st.contents, st.temp, wet, st.speed].join(); if (was.k === k) return; was.k = k;
+        P.forEach(function (p, i) { p.setAttribute('data-phase', i && st.out || st.contents); p.setAttribute('data-temp', String(i && st.out ? st.outTemp : st.temp)); p.setAttribute('data-active', wet ? '1' : '0'); });
+        flow.update({ bore: fl.bore, flow: fl.flow, phase: st.contents, temp: st.temp, speed: st.speed, sys: st.sys, rev: false, moving: true, still: 0 }, wet);
+      }
+      apply();
+      var ID = { in: 'a', out: 'b', a: 'a', b: 'b' };
+      return { el: svg, destroy: function () {}, joinPipe: function (id, j) { flow.joinPipe(ID[id], j); }, paintLeg: function (id, s) { leg[ID[id]] = s && s.bore; tint(0); tint(1); flow.paintLeg(ID[id], s); }, legEls: function (id) { return flow.legEls(ID[id]); }, update: function (p) {
+        if (!p) return; if (p.openFrac != null) st.f = p.openFrac; else if (p.open != null) st.f = p.open ? 1 : 0;
+        if (p.contents != null) st.contents = p.contents; if (p.temp != null && !(Math.abs(p.temp - st.temp) < 0.5)) st.temp = p.temp; if (p.outContents) { st.out = p.outContents; if (!(Math.abs(p.outTemp - st.outTemp) < 0.5)) st.outTemp = p.outTemp; }
+        if (p.speed > 0) { st.speed = p.speed; st.sys = p.sys; } if (p.flowing != null) st.flow = !!p.flowing; else if (p.flow != null) st.flow = !!p.flow; else if (!pipe) st.flow = st.f > 0.02; if (p.disabled != null) st.disabled = !!p.disabled; apply();
+      } };
+    } };
+  }
+  BC['Motor Gate'] = older('gate'); BC['Motor Globe'] = older('globe'); BC['Pressurizer Relief'] = older('relief'); BC['Pressurizer Safety'] = older('safety2');
+
+  /* On the new board the valves the plant has always had are drawn by these; the document, and with it every rule that goes by the kind of a part, stays as it is */
+  var NOW = { imrr45syy4v: 'Steam Governor', imrprmm4u5q: 'Steam Dump', imrpp99kx2y: 'Steam Isolation', imsgu6qi776: 'Steam To Air',
+    imrppb3kuav: 'Motor Gate', imrppxt2aqd: 'Motor Gate', pvRhrValve: 'Motor Gate', imrpp2g2m8k: 'Motor Globe', porv: 'Pressurizer Relief', bdSafetyValve: 'Pressurizer Safety' };
   function stand(C) {
-    ['Valve', 'Valve Horizontal', 'Atmospheric Dump'].forEach(function (k) {
+    ['Valve', 'Valve Horizontal', 'Atmospheric Dump', 'Valve Vertical', 'PORV'].forEach(function (k) {
       var old = C[k]; if (old) C[k] = { build: function (cfg, env) { return (NOW[cfg.id] && RD.BoardChoice && !RD.BoardChoice.classic ? BC[NOW[cfg.id]] : old).build(cfg, env); } };
     });
   }

@@ -808,7 +808,45 @@ function steamValves(ck) {
     var made = [['Valve', 'imrr45syy4v'], ['Valve', 'imrprmm4u5q'], ['Valve Horizontal', 'imrpp99kx2y'], ['Atmospheric Dump', 'imsgu6qi776'], ['Valve Horizontal', 'other']].map(function (q) { var c = C[q[0]].build({ id: q[1], width: 56 }, env); return c && c.el ? c.el.attrs['data-valve'] : 'old'; }).join(); return made; }); RD.BoardChoice = was;
   ck('steam valves: the new board draws its four by these and every other valve as before; the classic board draws all of them as before', seen[0] === 'old,old,old,old,old' && seen[1] === 'governor,dump,isolation,air,old', seen.join(' | '));
 }
-var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
+/* ---- THE OLDER VALVES OF THE NEW BOARD, CUT OPEN (owner, 2026-12-28, comp_steam_valves.js): block, accumulator, cooldown (gate), auxiliary feed (globe), the relief valve and the pressurizer's safety valve ---- */
+function olderValves(ck) {
+  var J = JSON.stringify, role = function (c, r) { return c.find(function (n) { return n.attrs['data-role'] === r; }); }, mv = function (c) { return (role(c, 'sv-plug')[0].style.transform || '').match(/-?[\d.]+/g).map(Number); }, blue = function (c) { return role(c, 'sv-rim')[0].attrs.fill === '#4fe3ff' ? 1 : 0; };
+  var W = function (f, o) { return Object.assign({ openFrac: f, flow: true, contents: 'water', temp: 50, speed: 1, sys: 'afw' }, o || {}); }, R = function (o, f, x) { return Object.assign({ open: o, flowing: f, contents: 'steam', temp: 345, outContents: 'steam', outTemp: 110 }, x || {}); };
+  var LIE = { width: 30, height: 65 }, STAND = { width: 18, height: 40, control: false };
+  // the ports, in px of the tile: where the drawing of 1.12 has them (comp_porv.js, 85,154 and 52,124 of its box, turned and mirrored as the board turns them), so no pipe moved
+  var at = function (n, cfg) { var c = build(n, cfg), g = c.el.childNodes[0].attrs.transform.match(/-?[\d.]+/g).map(Number); return c.find(function (q) { return q.attrs['data-port']; }).map(function (q) { q = q.attrs; return [(g[0] + q.cx * g[2]).toFixed(1), (g[1] + q.cy * g[2]).toFixed(1), q['data-dir']].join(); }).join(' '); };
+  var P = [at('Motor Gate', { width: 34, height: 34 }), at('Motor Globe', { width: 32, height: 32 }), at('Pressurizer Relief', LIE), at('Pressurizer Safety', STAND)];
+  ck('older valves: every port stands where the old drawing had it', P[2] === '-16.2,35.1,left -3.4,49.2,down' && P[3] === '10.5,38.8,down 19.0,31.1,right' && P[0] === '0.0,17.0,up 34.0,17.0,down' && P[1] === '0.0,16.0,up 32.0,16.0,down', P.join(' | '));
+  // gate and globe: shut across the bore, open clear of it, half way at half, the operator's window blue while open
+  [['Motor Gate', 34, 5.5], ['Motor Globe', 32, 3.9]].forEach(function (q) { var c = build(q[0], { width: q[1], height: q[1] }), O = [0, 0.5, 1].map(function (f) { c.update(W(f)); return [-mv(c)[1], blue(c)]; });
+    ck(q[0].toLowerCase() + ': shut it is on its seat, half open half way, open clear of the bore; the window on its motor is blue while it is open', O[0][0] === 0 && Math.abs(O[1][0] - O[2][0] / 2) < 0.02 && O[2][0] >= q[2] && O.map(function (v) { return v[1]; }).join('') === '011', J(O)); });
+  // the two that relieve: disc off its seat, the spring shorter by as much, blue
+  [['Pressurizer Relief', LIE, 0, 4, 0], ['Pressurizer Safety', STAND, 1, 2.5, 1]].forEach(function (q) { var c = build(q[0], q[1]), O = [false, true].map(function (o) { c.update(R(o, o)); var sp = role(c, 'adv-spring')[0].attrs, y = sp.d.match(/-?[\d.]+,-?[\d.]+/g).map(function (v) { return +v.split(',')[q[4]]; }); return { up: Math.abs(mv(c)[q[2]]), spring: Math.abs(y[y.length - 1] - y[0]), blue: q[2] ? sp.stroke === '#4fe3ff' ? 1 : 0 : blue(c) }; });
+    ck(q[0].toLowerCase() + ': shut the disc is on its seat; open it stands off it, the spring is shorter by as much, and it shows blue', O[0].up === 0 && !O[0].blue && O[1].up >= q[3] && O[1].blue === 1 && Math.abs(O[0].spring - O[1].spring - O[1].up) < 0.02, J(O)); });
+  // marks and live ports: only while something passes. The relief valve stuck open behind a shut block valve: disc up, nothing runs
+  var run = function (c) { var r = c.find(function (e) { return e.attrs['data-run']; }); return (r.length && r.every(shown) ? 1 : r.some(shown) ? 'x' : 0) + '' + c.find(function (e) { return e.attrs['data-port']; }).map(function (e) { return e.attrs['data-active']; }).join(''); };
+  var pass = [['Motor Gate', { width: 34, height: 34 }], ['Motor Globe', { width: 32, height: 32 }]].map(function (q) { var c = build(q[0], q[1]); return [W(1), W(1, { flow: false }), W(0)].map(function (p) { c.update(p); return run(c); }).join(' '); }).concat([['Pressurizer Relief', LIE], ['Pressurizer Safety', STAND]].map(function (q) { var c = build(q[0], q[1]); return [R(true, true), R(true, false), R(false, false)].map(function (p) { c.update(p); return run(c); }).join(' '); })).join('|');
+  ck('older valves: marks and live ports only while something passes', pass === '111 000 000|111 000 000|111 000 000|111 000 000', pass);
+  // each side of the seat has the colour of its own pipe
+  var side = function (c) { return ['sv-room-a', 'sv-room-b'].map(function (r) { return role(c, r)[0].attrs.fill; }).join(); }, k = build('Motor Gate', { width: 40, height: 40 }), v = build('Pressurizer Relief', LIE); k.update(W(0, { contents: 'steam', temp: 345 })); k.paintLeg('a', { bore: 'cold', flow: 'x', phase: 'steam', temp: 110 }); k.paintLeg('b', { bore: 'hot', flow: 'x', phase: 'steam', temp: 345 }); v.update(R(false, false, { contents: 'water', temp: 320 }));
+  ck('older valves: the room on each side of the seat has the colour of its own pipe', side(k) === 'cold,hot' && side(v) === 'water@320,steam@110', side(k) + ' ' + side(v));
+  // the valve with no key takes no click, the relief valve does; a fixed one lets go of the hand
+  var hit = function (c) { return c.find(function (n) { return /vlv-hit/.test(n.attrs.className || ''); }); }, fx = build('Motor Gate', { width: 34, height: 34, clickable: true }); fx.update(W(1, { disabled: true }));
+  ck('older valves: the relief valve and the gates can be clicked, the safety valve cannot, and neither can one the plant holds', hit(build('Pressurizer Relief', LIE)).length === 1 && hit(build('Pressurizer Safety', STAND)).length === 0 && hit(fx)[0].style.pointerEvents === 'none', '');
+  var idle = [['Motor Gate', W(1)], ['Motor Globe', W(1)], ['Pressurizer Relief', R(false, false)], ['Pressurizer Safety', R(false, false)]].map(function (q) { var c = build(q[0], { width: 34, height: 34 }), n = 0; c.update(q[1]); c.all.forEach(function (e) { var was = e.setAttribute; e.setAttribute = function (a, b) { n++; was(a, b); }; }); for (var i = 0; i < 20; i++) c.update(Object.assign({}, q[1], { temp: q[1].temp + (i % 3) * 0.1, outTemp: 110 + (i % 3) * 0.1 })); return n; });
+  ck('older valves: at rest, with a temperature that wanders by 0.2, nothing is written to the page', idle.join() === '0,0,0,0', idle.join());
+  // how far it stands open: the failure's own share of travel while it is stuck, all of it when it is told to open, none when it is shut
+  var frac = function (t, demand, sev) { return RD.PwrBoardDriver.compProps({ id: 'porv' }, { metadata: { running: true }, instruments: { porv_indicator: 'closed', primary_pressure: 15.4, porv_tailpipe_temp: 50 }, true_state: Object.assign({ pressure_mpa: 15.4, porv_tailpipe_temp_c: 50, pzr_level_pct: 60 }, t), control_state: { porv_demand: demand, porv_block_open: true }, active_failures: sev == null ? [] : [{ id: 'stuck_porv_open', severity: sev }] }).openFrac; };
+  var steam = RD.pwr2; RD.pwr2 = { water: { LIMITS: { P_MIN: 0 }, T_sat: function () { return 345; } } };
+  var FR = [frac({ porv_open: false }, 'closed'), frac({ porv_open: true, porv_stuck: true }, 'closed', 0.3), frac({ porv_open: true, porv_stuck: true }, 'open', 0.3), frac({ porv_open: true }, 'open')];
+  RD.pwr2 = steam;
+  ck('relief valve: stuck part open it stands at that share of its travel; told to open, it stands open', FR.join() === '0,0.3,1,1', FR.join());
+  // which board
+  var was = RD.BoardChoice, IDS = [['Valve Vertical', 'imrppb3kuav'], ['Valve Vertical', 'imrppxt2aqd'], ['Valve Vertical', 'pvRhrValve'], ['Valve Vertical', 'imrpp2g2m8k'], ['PORV', 'porv'], ['PORV', 'bdSafetyValve']], seen = [true, false].map(function (cl) { var C = { 'Valve Vertical': { build: function () { return 'old'; } }, PORV: { build: function () { return 'old'; } } }, all = RD.BoardComps, got = []; RD.SteamValves.stand(C); RD.BoardChoice = { classic: cl };
+    ['Motor Gate', 'Motor Globe', 'Pressurizer Relief', 'Pressurizer Safety'].forEach(function (n) { got.push([n, all[n]]); all[n] = { build: function () { return n; } }; }); var r = IDS.map(function (q) { return C[q[0]].build({ id: q[1] }, {}); }).join(); got.forEach(function (g) { all[g[0]] = g[1]; }); return r; }); RD.BoardChoice = was;
+  ck('older valves: the new board draws all six cut open, the classic board none', seen[0] === 'old,old,old,old,old,old' && seen[1] === 'Motor Gate,Motor Gate,Motor Gate,Motor Globe,Pressurizer Relief,Pressurizer Safety', seen.join(' | '));
+}
+var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); olderValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
@@ -966,6 +1004,21 @@ var MUTS = [
   ['the safety spring keeps its length', 'steam_valves', "(16 - up) * i / 5", "16 * i / 5"],
   ['the safety spring never shows blue', 'steam_valves', "f > 0.02 ? CYAN : ROD", "ROD"],
   ['a valve at rest is drawn again', 'steam_valves', "Math.abs(f - was) >= 0.01", "Math.abs(f - was) >= 0.0001"],
+  // the older valves, cut open
+  ['the relief valve\'s pipe would move', 'steam_valves', "W / 2 - 18.4 * W / 30", "W / 2 - 16 * W / 30"],
+  ['the gate stays in the bore', 'steam_valves', "go(gate, 0, -6.4 * f)", "go(gate, 0, -3 * f)"],
+  ['the auxiliary feed plug does not rise', 'steam_valves', "go(plug, 0, -4 * f)", "go(plug, 0, 0)"],
+  ['the window on the motor is always blue', 'steam_valves', "win.setAttribute('fill', o ? CYAN : OFF)", "win.setAttribute('fill', CYAN)"],
+  ['the relief valve\'s plug does not leave its seat', 'steam_valves', "go(plug, 4.4 * f, 0)", "go(plug, 0, 0)"],
+  ['the safety valve\'s spring keeps its length', 'steam_valves', "-19.4 - 2.8 * f", "-19.4"],
+  ['something runs through a shut older valve', 'steam_valves', "var wet = f > 0.02 && !fl.empty && st.flow", "var wet = !fl.empty && st.flow"],
+  ['the isolated relief valve passes steam', 'steam_valves', "var wet = f > 0.02 && !fl.empty && st.flow", "var wet = f > 0.02 && !fl.empty"],
+  ['both sides of a shut valve have one colour', 'steam_valves', "c = leg[s] || (fl.empty", "c = leg.a || (fl.empty"],
+  ['the safety valve takes a click', 'steam_valves', "cfg.control !== false", "true"],
+  ['a valve the plant holds takes a click', 'steam_valves', "hit.style.pointerEvents = st.disabled ? 'none' : 'auto'; }\n        k =", "}\n        k ="],
+  ['an older valve at rest is painted again', 'steam_valves', "if (was[s] !== c) {", "if (true) {"],
+  ['a relief valve stuck part open is drawn wide open', 'pwr_board_wiring', "f.severity < 1 ? f.severity : 1", "f.severity < 1 ? 1 : 1"],
+  ['the new board keeps the old relief valve', 'steam_valves', "porv: 'Pressurizer Relief', ", ""],
   ['the classic board gets the new valves', 'steam_valves', "!RD.BoardChoice.classic ?", "true ?"],
   ['the new board keeps an old valve', 'steam_valves', "imrpp99kx2y: 'Steam Isolation', ", ""],
   // the pipe look

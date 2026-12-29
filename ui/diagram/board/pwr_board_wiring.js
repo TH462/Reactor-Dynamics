@@ -2378,7 +2378,7 @@
     porv: function (s) {
       var open = porvDrawnOpen(s);
       var blockOpen = CS(s).porv_block_open !== false;   // the same block-valve read as the relief line and valve
-      return reliefSides(s, { open: open, flowing: open && blockOpen }, 'pms3tcop5ni', 'pms3tdwi5n9');
+      return reliefSides(s, { open: open, openFrac: open ? porvFrac(s) : 0, flowing: open && blockOpen }, 'pms3tcop5ni', 'pms3tdwi5n9');
     },
     condenser: function (s) {
       // hotwell/condensate temperature rises modestly with load (higher backpressure) but
@@ -3696,6 +3696,11 @@
     var t = s && s.true_state;
     if (!cutaway() || !t || typeof t.porv_open !== 'boolean') return porvIndOpen(s);
     return t.porv_open || t.porv_stuck === true || t.porv_manual_open === true;   // the disc: porv_open alone is false behind a shut block valve
+  }
+  /* how far: a valve stuck part open stands at the failure's own share of its travel (#408), one that is told to open stands open */
+  function porvFrac(s) {
+    var f = cutaway() && (s.true_state || {}).porv_stuck === true && CS(s).porv_demand !== 'open' && (s.active_failures || []).filter(function (a) { return a && a.id === 'stuck_porv_open'; })[0];
+    return f && f.severity > 0 && f.severity < 1 ? f.severity : 1;
   }
   function lineFrac(s) {
     var i = DR(s), c = CS(s);

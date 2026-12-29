@@ -45,6 +45,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **After a newcomer's run** (2026-12-28, Hot Standby to 100 MW with the tab). Every line names the tab or the diagram where its button or reading stands. The TRIP BLOCKS list stays open while you mark lines, and its longest row fits. Long waits suggest a time warp. After another plant is loaded, the marks stay and the page offers to clear them. A walkthrough started from the tab carries the procedure's name.
 - **Its review** (2026-12-28). The index keeps one order and marks what fits the plant now. Conditions ask for enough water in the pressurizer, steady pressure, an open main steam valve, a working condenser, main feed in AUTO, or 880 ppm of boron where a procedure needs them. In SI units the texts convert whole ranges, differences and typed numbers correctly (`ui/unit_text.js`). An instruction that holds in several steps stands once, with its steps named.
 
+### For 1.13, not 1.12 — the older valves cut open (2026-12-28)
+
+- **Six more valves of the new board are drawn as cutaways,** desktop and phone, like the steam line's: the PORV block valve, the accumulator valve and the cooldown valve (motor-driven gates), the auxiliary feed valve (a motor-driven globe valve), the pressurizer relief valve (a plug in a cage, a spring to shut it, air to open it) and the pressurizer safety valve (a disc under a big spring). They were round or eight-sided symbols.
+- **Each side of a shut valve has its own pipe's colour,** and a relief valve stuck part open stands part open. The board of 1.12 keeps its drawing.
+
 ### For 1.13, not 1.12 — lines from a mode key to its number box, and the control valve's name (2026-12-28)
 
 - **A lit line joins the mode key in use to the number box it makes count:** green from AUTO, yellow from MANUAL, the box framed in the same colour. Pressurizer heaters and spray (AUTO to the pressure setting, MANUAL to its percent box), SG FEED, STEAM DUMP, ATMOS DUMP; desktop panel and phone. A mode without a number has no line. A box nothing reads now is gray.
