@@ -10,6 +10,7 @@
  */
 'use strict';
 var fs = require('fs'), path = require('path');
+global.setTimeout = global.setInterval = function () { return 0; };   // the page's own timers never fire here: a check drives every beat itself
 var DIR = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components');
 global.window = globalThis;
 var RD = globalThis.RD = globalThis.RD || {};
@@ -985,8 +986,10 @@ function PLACED() {
   return out;
 }
 
+/* the mutations run in their own processes, a slice each (`--muts=i/n`): every one leaves the document it was drawn on behind, and past 260 of them one process ran out of memory (2026-12-28). A slice skips the clean pass, which the parent has made */
+var SLICE = /^--muts=(\d+)\/(\d+)$/.exec(process.argv[2] || ''), SLICES = 8, AT_ONCE = Math.min(4, require('os').cpus().length);
 var pass = 0, fail = 0;
-suite(function (name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (ok || !note ? '' : '  -- ' + note)); });
+if (!SLICE) suite(function (name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (ok || !note ? '' : '  -- ' + note)); });
 
 var MUTS = [
   // the feed water and the spray
@@ -1269,17 +1272,30 @@ var MUTS = [
   ['the shaft leaves its rod', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", "moved(tops[i], -w * TOPS);"],
   ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""]
 ];
-var blind = 0;
-if (!fail) MUTS.forEach(function (m) {
+var blind = 0, caught = 0;
+if (SLICE) {
+  MUTS.forEach(function (m, i) { if (i % +SLICE[2] === +SLICE[1]) mutate(m); });
+  process.exit(0);
+}
+function mutate(m) {
   var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0;
   if (s === src) { blind++; console.log('  ANCHOR MISS  ' + m[0]); return; }
   (0, eval)(s); glow(); suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); glow();
   if (!red) blind++;
   console.log((red ? '  caught     ' : '  BLIND TO   ') + m[0] + (red ? '  (' + red + ' red)' : ''));
-});
+}
+function slices(done) {
+  var left = SLICES, i = 0; if (fail) return done();
+  (function more() { if (i >= SLICES) return; var k = i++, out = ''; var c = require('child_process').spawn(process.execPath, [__filename, '--muts=' + k + '/' + SLICES], { stdio: ['ignore', 'pipe', 'inherit'] });
+    c.stdout.on('data', function (d) { out += d; }); c.on('close', function (code) { process.stdout.write(out); caught += (out.match(/^ {2}caught /gm) || []).length; if (code) console.log('  slice ' + k + ' ended with ' + code); if (!--left) return done(); more(); });
+    if (k < AT_ONCE - 1) more(); })();
+}
+slices(function () {
+blind = fail ? 0 : MUTS.length - caught;   // what was not seen, missed its anchor or never ran
 console.log('\n  largest picture change for one per cent of steam, mixed and settled (of 255):' + look.worst.split(' ').slice(0, 3).join(' '));
 console.log('  ...in the pump, the bowl and the tubes, settling included: ' + steamIn.worst + '\n  share of the tubes visibly changed, at most (%): ' + steamIn.most + '\n  pump paler (+) or darker than its pipe, turning then settled, at 25 50 75 90 100 %: ' + steamIn.gap);
 console.log('\n  pumps as placed:\n    ' + suite.table.join('\n    '));
 console.log('\n  injection self-test: ' + (fail ? 'NOT RUN on a red clean pass' : (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught'));
 console.log('  run_pwr2_board_art: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail || blind ? 1 : 0);
+});
