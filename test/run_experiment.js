@@ -57,7 +57,7 @@ const ROUTES = {
     t0 = G.svc.simTime; G.cmd(LOAD(80)); G.for(30); ck('on the way: said, and the box is no longer marked', /on its way to 80 MW/.test(G.note()) && !G.X.marks().length, G.note());
     { G.svc.timeAcceleration = 1; const s = G.svc.assembleSnapshot(); G.X.feed(s, true); ck('at 1x the 10x key is marked', G.X.marks().join() === 'speed', G.X.marks().join()); }
     G.until(() => G.X.canGo(), 900); const K = G.X.kept, flow = G.s.instruments.steam_flow;
-    ck('settled 4.5 to 7 minutes after the press', mid((G.metAt.cut - t0) / 60, 4.5, 7), ((G.metAt.cut - t0) / 60).toFixed(1));
+    ck('settled 9.5 to 12 minutes after the press (4.5 to 7 at the old Load rate of 5)', mid((G.metAt.cut - t0) / 60, 9.5, 12), ((G.metAt.cut - t0) / 60).toFixed(1));
     G.until(() => 0, 120); const now = k => fmt(k, X.read(G.s)[k], ''), X = RD.ExperimentRunner; G.X.go();
     ck('"settled" is the reading at the press of Continue', K.after.t === G.s.metadata.sim_time && G.last().paras[0].includes(now('power')), K.after.t);
     const seen = []; ck('the reasons come one at a time, each with its reading marked', G.X.def.steps[2].parts.every((q, i) => { G.for(15); const n = G.last().paras.length; seen.push(G.X.marks().join()); const more = !!G.last().more; if (i < 3) { G.X.go(); return n === i + 2 && !more && G.X.step().id === 'why'; } return n === 5 && more; }) && seen.join() === 'steam,cold,power,temp', seen.join());
@@ -65,7 +65,7 @@ const ROUTES = {
     ck('and the text says what stands on the board at that moment', cost.includes('about ' + now('dref') + ' too hot') && Math.abs(K.look.dref - K.after.dref) < 1.2, now('dref'));
     G.for(60); G.X.go(); ck('the second guess is asked before the goal, from what the board shows now', G.last().choices.length === 3 && !G.X.canGo() && G.last().paras[0].includes('about ' + now('power') + ' to 90 %'), G.last().paras[0]); G.X.choose('rise'); G.for(5);
     ck('the goal is not met by itself', !G.until(() => G.X.canGo(), 200)); t0 = G.svc.simTime; G.cmd(LOAD(90)); G.until(() => G.X.canGo(), 900);
-    ck('goal met 2.5 to 6 minutes after the press', mid((G.metAt.goal - t0) / 60, 2.5, 6), ((G.metAt.goal - t0) / 60).toFixed(1));
+    ck('goal met 5 to 8 minutes after the press (2.5 to 6 at the old Load rate of 5)', mid((G.metAt.goal - t0) / 60, 5, 8), ((G.metAt.goal - t0) / 60).toFixed(1));
     G.X.go(); const cool = G.last().paras.join(' '); G.for(60); G.X.go(); const rods = G.last().paras.join(' '); ck('the text at the rods says what the board shows', rods.includes('about ' + now('dref') + ' above its target'), rods.slice(0, 90));
     ck('the rod goal is not met by itself', !G.until(() => G.X.canGo(), 200)); const r0 = G.s.instruments.mwe_output; t0 = G.svc.simTime; insert(G, 1.4); G.until(() => G.X.canGo(), 600);
     ck('INSERT held until the yellow goes out meets the goal in 2 to 4 minutes', G.X.canGo() && mid((G.metAt.rods - t0) / 60, 2, 4), ((G.metAt.rods - t0) / 60).toFixed(1) + ' ' + G.note());
@@ -80,9 +80,9 @@ const ROUTES = {
     ck('the words say up and down as the numbers do', K.after.temp > K.start.temp && K.after.steam > K.start.steam && K.after.target < K.start.target && K.end.steam < K.goal.steam && K.end.temp < K.goal.temp && K.end.dref < K.goal.dref);
     ck('about a fifth less steam at 80 MW', mid(flow, 0.77, 0.83), flow); const all = [why, cost, end].join(' ');
     ck('no number is missing and none is left in braces', !/[{}…]|undefined|NaN/.test(all), (/.{20}([{}…]|undefined|NaN).{20}/.exec(all) || [''])[0]);
-    ck('every number in the text is one of the kept ones', /from 82\d psi to about 9[789]\d psi/.test(why) && /fell to about (78|79|80) %/.test(why) && /: 55\d °F before, about 56\d °F now/.test(why) && /about 1[4-7] °F too hot/.test(cost) && /580 °F at 100 MW, but only 57[34] °F at 80 MW/.test(cost) && /It got about [4-8] °F cooler/.test(end) && /fell to about 8[345] %.*came back to about (89|90) %.*(9|10|11) °F cooler/.test(end), end.slice(-700));
+    ck('every number in the text is one of the kept ones', /from 82\d psi to about 9[789]\d psi/.test(why) && /fell to about (78|79|80) %/.test(why) && /: 55\d °F before, about 56\d °F now/.test(why) && /about 1[4-7] °F too hot/.test(cost) && /580 °F at 100 MW, but only 57[34] °F at 80 MW/.test(cost) && /It got about [4-8] °F cooler/.test(end) && /fell to about 8[345] %.*came back to about (89|90) %.*(8|9|10|11) °F cooler/.test(end), end.slice(-700));
     ck('neither "right" nor "wrong" nor praise', !/\b(right|wrong|correct|incorrect|well done|great|good job|left)\b/i.test(all), (/\b(right|wrong|correct|left)\b/i.exec(all) || [''])[0]);
-    const S = G.X.sections(fmt), w = S.reduce((a, s) => a + words(s.paras), 0); ck('reading at 200 words a minute, the waits at 10x and 14 presses take 5 to 8 minutes', mid(w / 200 + (300 + 230 + 180) / 600 + 14 * 4 / 60, 5, 8), w + ' words, ' + (w / 200 + 710 / 600 + 14 * 4 / 60).toFixed(1) + ' min');
+    const S = G.X.sections(fmt), w = S.reduce((a, s) => a + words(s.paras), 0); ck('reading at 200 words a minute, the waits at 10x and 14 presses take 5 to 8 minutes', mid(w / 200 + (620 + 365 + 180) / 600 + 14 * 4 / 60, 5, 8), w + ' words, ' + (w / 200 + 1165 / 600 + 14 * 4 / 60).toFixed(1) + ' min');
     if (!printed && (printed = true)) S.forEach(s => console.log('\n## ' + s.head + '\n' + s.paras.join('\n\n') + (s.choices ? s.choices.map(c => '\n- ' + c.text).join('') : '') + (s.more ? '\n\nMore: ' + s.more.join(' ') : '')));
   },
   skip(ck) {
@@ -102,7 +102,7 @@ const ROUTES = {
     ck('the save is small', JSON.stringify(X.save()).length < 6000, JSON.stringify(X.save()).length);
   },
   rods(ck) {
-    const G = game(); G.X.choose('stay'); G.cmd(LOAD(80)); G.for(100); G.cmd(RODS(-12)); G.for(400);
+    const G = game(); G.X.choose('stay'); G.cmd(LOAD(80)); G.for(100); G.cmd(RODS(-12)); G.for(760);
     ck('rods moved: said, with the number to go back to, and no Continue', /rods are at 594 steps/.test(G.note()) && /back at 606/.test(G.note()) && !G.X.canGo(), G.note());
     G.cmd(RODS(12)); ck('rods back: it goes on', G.until(() => G.X.canGo(), 600), G.note());
     G.X.go(); read(G.X); G.X.choose(null); G.for(5); G.cmd(RODS(20)); G.for(60); ck('rods in the goal: said', /rods are at 6\d\d steps/.test(G.note()) && !G.X.canGo(), G.note());
@@ -127,7 +127,7 @@ const ROUTES = {
     for (let i = 0; i < 8 && !mid(G.X.r.power, 88.8, 91.2); i++) { p += (90 - G.X.mean().power) * 2; G.cmd({ action: 'set_steam_dump', mode: 'manual', pct: Math.round(p) }); G.for(200); }
     ck('90 % by the steam dump, load at 80: counts', G.until(() => G.X.canGo(), 600), G.note() + ' power ' + G.X.r.power.toFixed(1)); if (G.X.go()) ck('and the text says where the steam goes', /other steam is leaving/.test(G.last().paras.join(' ')) && !/turbine took more/.test(G.last().paras.join(' ')), G.last().paras.join(' '));
   },
-  pass(ck) { const G = toGoal(game()); G.cmd(LOAD(100)); G.for(500); ck('passing through 90 % does not count', !G.X.canGo() && G.X.r.power > 97, G.X.r.power); G.cmd(LOAD(90)); ck('back at 90 it does', G.until(() => G.X.canGo(), 900)); },
+  pass(ck) { const G = toGoal(game()); G.cmd(LOAD(100)); G.for(800); ck('passing through 90 % does not count', !G.X.canGo() && G.X.r.power > 97, G.X.r.power); G.cmd(LOAD(90)); ck('back at 90 it does', G.until(() => G.X.canGo(), 900)); },
   rewind(ck) { const G = toGoal(game()); const c = G.svc.checkpoints.filter(k => k.metadata.sim_time < 60)[0]; const a = JSON.stringify(G.X.sections(fmt).slice(0, 4)); G.back(c); ck('the clock went back', G.svc.simTime < 80, G.svc.simTime); ck('rewound to before the cut: the text stands', JSON.stringify(G.X.sections(fmt).slice(0, 4)) === a); G.cmd(LOAD(90)); ck('and the goal can still be reached', G.until(() => G.X.canGo(), 900)); G.X.go(); ck('with words that fit', !/[…]|undefined/.test(G.last().paras[0]), G.last().paras[0]); },
   over(ck) {
     const G = toRods(game(42), 'match', 'fall'); insert(G, -2, 'fast'); G.for(200); ck('too far in: said, and no Continue', /now too cool/.test(G.note()) && !G.X.canGo(), G.note());

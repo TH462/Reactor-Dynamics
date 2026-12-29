@@ -18,6 +18,8 @@
  *   80 to 90 MW: power 88.8 to 90.7 %, coolant 582.5 to 584.7 degF, +5.7 to +7.9 degF, steam about 893 psi (6.16 MPa). No alarm. In the range about 3 minutes after the press.
  *   100 to 75 MW brings two caution alarms, to 70 MW also a warning (coolant temperature high): 80 MW is the largest round step without one.
  *   Faster than 5 MW a minute (10, 20 and 200 tried) the steam dump opens and power stays near 92 %.
+ *   AT 2 MW A MINUTE, the default since 2026-12-28, same seeds: 80 MW after 10 minutes, power 78.8 to 79.0 %, coolant 589 to 590 degF, +15.4 to +16.2 degF (peak +16.6), steam 983 psi;
+ *   90 MW after 5: power 89.7 to 90.1 %, coolant 582 to 583 degF, +5.4 to +6.5 degF, steam 886 psi. No alarm. Settled 10.3 and 6.1 minutes after the presses.
  *   Rods 20 steps in at 80 MW: power back at 79 %, coolant 589 -> 584 degF. Rods 10 steps in at 90 MW: power back at 89 to 90 %, coolant 584 -> 581.5 degF.
  *   Rods at 90 MW, INSERT held at MED until the yellow goes out (about 47 s, 36 to 40 steps), seeds as above: power 89.5 -> 83.3 to 83.8 % -> back within 0.9 % of where
  *   it was two minutes after the rods stop; coolant 584 -> 574 to 575 degF; temperature minus target +7 -> -1.3 to -2.8 degF. No alarm, no trip; 60 steps, and FAST until -2 degF, neither.
@@ -50,7 +52,7 @@
   ];
   RD.EXPERIMENTS.experiment_load = {
     id: 'experiment_load', plant_id: 'pwr2', initial_state: 'hot_full_power', number: 1,
-    title: 'Who sets the power?', mins: 'About 7 minutes',
+    title: 'Who sets the power?', mins: 'About 8 minutes',
     desc: 'Lower the turbine\'s load, leave the control rods alone, and see what the reactor does.',
     steps: [
       { id: 'question', kind: 'choice', head: 'Question',
@@ -67,7 +69,7 @@
       { id: 'cut', kind: 'do', head: 'Try it',
         text: [
           '**Set Load to 80 MW.** Load is the electric power the turbine is asked to make. The box is outlined in the control panel. Type 80 and press Enter.',
-          'The turbine lowers its load by 5 MW a minute, so this takes four minutes. Press 10× under Time warp to pass them in about half a minute.',
+          'The turbine lowers its load by 2 MW a minute, so this takes ten minutes. Press 10× under Time warp to pass them in about one minute.',
           'Watch these three readings while it happens. Rest the pointer on a name to see where it is.'],
         table: ['power', 'temp', 'steam'], from: 'start', keep: 'after', cols: ['Start', 'Now', 'Settled'],
         mark: [['load', [['load', 99.5, 100.5]]], ['speed', [['load', 79.5, 80.5], ['mwe', 82, 999], ['speed', 0, 5]]]],
@@ -118,7 +120,7 @@
         until: [['power', 88, 92], ['loadGap', -1.5, 1.5], ['rodsMoved', -2, 2], ['boronMoved', -4, 4], ['scram', 0, 0], ['tripped', 0, 0]], hold: 90,
         met: 'The plant has settled at the goal, and time is back at 1×.',
         help: ['Power came down because the turbine took less steam. It goes up when the turbine takes more.',
-          'Set Load to 90 MW. The turbine needs two minutes to get there from 80, and the reactor follows it.'],
+          'Set Load to 90 MW. The turbine needs five minutes to get there from 80, and the reactor follows it.'],
         notes: OFF.concat(RODS_OFF, [
           { when: [['power', 88, 92]], text: 'Power is in the range. Hold it there.' },
           { when: [], text: 'The goal is 88 to 92 %.' }]) },

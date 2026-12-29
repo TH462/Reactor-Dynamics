@@ -302,7 +302,7 @@ function follows(o, want) {
   });
 }
 function loadFollow() {
-  console.log('\n' + B + 'LOAD FOLLOW at the shipped 5 MWe/min (full stack)' + X);
+  console.log('\n' + B + 'LOAD FOLLOW at the shipped 2 MWe/min (full stack)' + X);
   var rods = INJECT !== 'norods';
   var a = follow([[5, null], [35, 70], [35, 100]], false);
   ck('lf-mtc-100-70-100', 'rods untouched, 100 -> 70 -> 100: power follows the load on temperature feedback alone, no safety lift, no trip',
@@ -311,13 +311,14 @@ function loadFollow() {
   ck('lf-rods-100-50-100', 'operator holds Tavg on program with the rods, 100 -> 50 -> 100: power follows, no safety lift, no trip, no warning',
     follows(b, [100, 50, 100]) && b.safetyAt === null && !b.trip && !Object.keys(b.alarms).some(function (id) { return b.alarms[id].priority !== 'caution' && b.alarms[id].priority !== 'status'; }),
     legText(b) + (b.safetyAt !== null ? '; SG safety at ' + b.safetyAt.toFixed(1) + ' min' : '') + (b.trip ? '; trip ' + b.trip : ''));
-  var c = follow([[5, null], [30, 50], [40, null]], INJECT === 'rods');
+  var c = follow([[5, null], [45, 50], [50, null]], INJECT === 'rods');
+  /* at the old default of 5 MWe/min: safety at 10 to 20 min, trip at 50 to 75; 2 since 2026-12-28 */
   var at30 = c.legs[1];
-  ck('lf-handsoff-50-safety', 'FINDING: rods untouched, LOAD 50: SG safety valves lift at 10-20 min and power stays above 58 %',
-    c.safetyAt !== null && c.safetyAt >= 10 && c.safetyAt <= 20 && at30.pwr > 58 && at30.pwr < 70,
+  ck('lf-handsoff-50-safety', 'FINDING: rods untouched, LOAD 50: SG safety valves lift at 20-35 min and power stays above 58 %',
+    c.safetyAt !== null && c.safetyAt >= 20 && c.safetyAt <= 35 && at30.pwr > 58 && at30.pwr < 70,
     'safety at ' + (c.safetyAt === null ? 'never' : c.safetyAt.toFixed(1) + ' min') + ', power ' + at30.pwr.toFixed(1) + ' % at LOAD 50');
-  ck('lf-handsoff-50-trip', 'FINDING: left there, the plant trips on SG low-low level between 50 and 75 min with the condensate tank drained',
-    c.trip === 'sg_lolo_level' && c.tripAt >= 50 && c.tripAt <= 75 && c.legs[2].cst < 5,
+  ck('lf-handsoff-50-trip', 'FINDING: left there, the plant trips on SG low-low level between 70 and 95 min with the condensate tank drained',
+    c.trip === 'sg_lolo_level' && c.tripAt >= 70 && c.tripAt <= 95 && c.legs[2].cst < 5,
     c.trip ? 'trip "' + c.trip + '" at ' + c.tripAt.toFixed(1) + ' min, CST ' + c.legs[2].cst.toFixed(1) + ' %' : 'no trip');
 }
 

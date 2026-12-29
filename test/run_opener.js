@@ -214,7 +214,7 @@ function fiddle(until) {
   for (var t = 2; t <= until; t += 6) a.push({ at: t, cmd: { action: 'set_spray', auto: true } });
   return a;
 }
-/* #959: a cut walks at the turbine card's RATE (default 5 %/min), the dump stays shut, so every default-RATE route takes
+/* #959: a cut walks at the turbine card's RATE (default 2 MW/min since 2026-12-28, 5 before), the dump stays shut, so every default-RATE route takes
  * o3_small and none says the dump-open o5_settled line. */
 var ROUTE_PATH = {
   typical:   ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
@@ -498,7 +498,7 @@ Object.keys(ROUTES).forEach(function (name) {
     var pk = max(window_(r, 'o1_load', o3, function (s) { return psi(I(s, 'primary_pressure')); }));
     var tk = max(window_(r, 'o1_load', 'o4_rods', function (s) { return degF(I(s, 'tavg')); }));
     var dk = max(window_(r, 'o1_load', 'o4_rods', function (s) { return I(s, 'steam_dump_valve'); }));
-    ck('o3: pressure rose after the load cut', '+' + (pk - p0).toFixed(0) + ' psi (peak ' + pk.toFixed(0) + ')', pk - p0 > 15, '> +15 psi');
+    ck('o3: pressure rose after the load cut', '+' + (pk - p0).toFixed(0) + ' psi (peak ' + pk.toFixed(0) + ')', pk - p0 > 6, '> +6 psi')   /* 15 until 2026-12-28: MEASURED +10 to +11 at 2 MW a minute (heaters and spray keep up better with the slower rise); the reading's own noise peaks at +2.7 */;
     ck('o3: Tavg rose', '+' + (tk - t0).toFixed(1) + ' °F (peak ' + tk.toFixed(1) + ')', tk - t0 > 1.5, '> +1.5 °F');
     if (o3 === 'o3_dump') ck('o3_dump: "the steam dump opened" — it did', I(S3, 'steam_dump_valve').toFixed(1) + ' %', I(S3, 'steam_dump_valve') > 10, '> 10 %');
     else ck('o3_small: "the steam dump stayed shut" — it did', 'max ' + dk.toFixed(1) + ' % through the watch', dk < 1, '< 1 %');
@@ -648,7 +648,7 @@ test('a rod hold is never overtaken by the help or a clock change', function (ck
   // The windows moved from 120 s quiet to 46 s plain (#811, 2026-10-09): each hold spans it.
   [['hold +30..+60 (spans the 46 s window)', hold(30, 60), 30, 60],
    ['probe hold +10..+13, then +35..+65', hold(10, 13).concat(hold(35, 65)), 35, 65]].forEach(function (c) {
-    var r = play(holdRoute(c[1]), 420);
+    var r = play(holdRoute(c[1]), 900);
     var a0 = r.at.o4_rods, hs = a0 + c[2], he = a0 + c[3];
     var during = r.fired.filter(function (id) { return r.at[id] > hs && r.at[id] < he; });
     var accs = r.trace.filter(function (x) { return x.t > hs + 0.5 && x.t < he; }).map(function (x) { return x.s.metadata.time_acceleration; });
@@ -660,14 +660,14 @@ test('a rod hold is never overtaken by the help or a clock change', function (ck
   });
   // NOT QUIET ANY MORE (#811, OWNER RULING 2026-10-09 "help after ~30 s regardless of fiddling"): a
   // 3-step tap at +20, then nothing, gets the help at the window (+46 s), not 46 s after the tap.
-  var r2 = play(holdRoute([{ at: 20, cmd: { action: 'rod_nudge', group_id: 'control_rods', steps: -3, speed: 'fast' } }]), 420);
+  var r2 = play(holdRoute([{ at: 20, cmd: { action: 'rod_nudge', group_id: 'control_rods', steps: -3, speed: 'fast' } }]), 900);
   var h = r2.at.o4_help != null ? r2.at.o4_help - r2.at.o4_rods : null;
   ck('tap at +20, then idle: help at the window, not restarted by the tap', h == null ? 'never' : '+' + h.toFixed(1) + ' s', h != null && h >= 46 && h < 48, '+46 s');
   // A LOST RELEASE (the UI never sends rod_stop): the hold heals when the bank stops at its travel
   // limit, so the help still comes. Held OUT because an IN hold at full power trips the plant
   // before the bank bottoms; o4_wrong fires on the way and re-arms the window (37 s). With the
   // `moving === false` heal removed the help never fires (QA 2026-09-28: was unguarded).
-  var r3 = play(holdRoute([{ at: 5, cmd: { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' } }]), 420);
+  var r3 = play(holdRoute([{ at: 5, cmd: { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' } }]), 900);
   var h3 = r3.at.o4_help != null ? r3.at.o4_help - r3.at.o4_rods : null;
   ck('lost release (OUT hold, never released): the hold heals at the limit and the help comes', h3 == null ? 'never' : '+' + h3.toFixed(1) + ' s', h3 != null && h3 >= 50 && h3 < 65, '+50..65 s');
   /* ACTED ON THE FIRST LINE (#811 QA, 2026-10-09): a FAST hold at +2..+15 s lies inside o4's 15.8 s
@@ -676,7 +676,7 @@ test('a rod hold is never overtaken by the help or a clock change', function (ck
    * steps" (56 in, power 79.9 %). The baseline is the bank at the ask: met on the release. */
   // (30 steps now grade the ask, so the first 13 s hold alone is 15 steps = help_more: a SECOND hold
   // +18..+38 adds ~24; met on that release only if the first one's ~15 were counted from the ask.)
-  var r4 = play(holdRoute(hold(2, 15).concat(hold(18, 38))), 420);
+  var r4 = play(holdRoute(hold(2, 15).concat(hold(18, 38))), 900);
   var d4 = r4.at.o5_rods_watch != null ? r4.at.o5_rods_watch - r4.at.o4_rods : null;
   ck('hold inside the reading time (+2..+15) then +18..+38: graded on the release, no help', (d4 == null ? 'never' : 'o5 at +' + d4.toFixed(1) + ' s') + ', help ' + !!(r4.at.o4_help || r4.at.o4_help_more),
      d4 != null && d4 >= 36 && d4 < 42 && !r4.at.o4_help && !r4.at.o4_help_more, 'o5 at the +38 s release, no help');
@@ -719,17 +719,17 @@ test('board scope: set by beats, lifted by a beat, early trip handled', function
   ck('early SCRAM: still reaches the finish card', early.lc ? 'yes' : 'no', !!early.lc, 'yes');
 
   /* EARLY SCRAM DURING A 5x WATCH (QA 2026-09-28: the trip explanation ran on at 5x). Cut load,
-   * then trip in o2_watch, which runs at 5x: ox_trip_early's `speed: 1` must take the clock back.
+   * then trip in o2_watch, which runs at 10x (5x until 2026-12-28): ox_trip_early's `speed: 1` must take the clock back.
    * Run with the event DROPOUTS OFF (a Settings choice): with them on, the scram itself drops the
    * clock to 1x and this check passes with `speed: 1` deleted (measured, injection 2026-09-28). */
   var fast = play({ o0_hello: [{ at: 3, cmd: READY }], o1_load: [{ at: 6, cmd: { action: 'set_load_target', mwe: 80 } }],
                     o2_watch: [{ at: 5, cmd: { action: 'scram' } }] }, 900, true);
   var fo2 = fast.snaps.o2_watch, fox = fast.snaps.ox_trip_early, fo11 = fast.snaps.ox_trip_explain;
-  ck('early SCRAM at 5x: the clock was 5x, ox_trip_early brings it back to 1x',
+  ck('early SCRAM at 10x: the clock was 10x, ox_trip_early brings it back to 1x',
      (fo2 ? fo2.metadata.time_acceleration : '?') + 'x at o2 -> ' + (fox ? fox.metadata.time_acceleration : 'never') + 'x at ox -> ' +
        (fo11 ? fo11.metadata.time_acceleration : 'never') + 'x at ox_trip_explain',
-     !!fo2 && fo2.metadata.time_acceleration === 5 && !!fox && fox.metadata.time_acceleration === 1 && !!fo11 && fo11.metadata.time_acceleration === 1,
-     '5 -> 1 -> 1');
+     !!fo2 && fo2.metadata.time_acceleration === 10 && !!fox && fox.metadata.time_acceleration === 1 && !!fo11 && fo11.metadata.time_acceleration === 1,
+     '10 -> 1 -> 1');
 
   /* RESTART OR CARRY ON (#811, OWNER RULING 2026-10-09 "do 1,2"). ox_trip_explain names no number,
    * so it must be true on a PROMPT carry-on and on the 60 s default alike: neutron power falling,
