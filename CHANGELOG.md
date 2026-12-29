@@ -30,6 +30,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — two heat exchangers, and no feet under the machines (2026-12-28)
+
+- **Regenerative heat exchanger**, inside the containment: letdown gives its heat to the charging water. Letdown goes in green and leaves blue, charging goes in blue and leaves green. With letdown shut the charging water stays blue to the loop.
+- **Feedwater heater** between the polisher and the feed pump: the water goes in blue and leaves teal. Without main feed it is gray and dark. One drawn heater stands for the several of a real plant.
+- The colors of both come from the plant's own temperatures (`charging_temp_c`, `letdown_cooled_temp_c`, `feedwater_temp_c`, `sg_feed_temp_c` in `true_state`), on the desktop and on the phone. The physics is unchanged.
+- **No feet or mounting blocks** under the turbine, generator, condenser, pressurizer, pumps and tanks. The classic board keeps them.
+- **"Volume tank" is now "Volume control tank"**, in three lines inside the tank.
+- Coolant flow: the percent stands on the name's line. A small window shows the gpm at the pump without the name.
+- New hover texts for both heat exchangers and the pipes at them.
+
 ### For 1.13, not 1.12 — every reading beside its own part (2026-12-28)
 
 - **Steam to air stands at the end of its own short pipe** under the main steam line, below "Steam valve", with its reading under it. Open, it blows upward into the free space there. The safety valve keeps the top of the line alone.

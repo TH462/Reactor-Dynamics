@@ -652,7 +652,7 @@ When spray is asked for and cannot flow, **Spray** gives the reason:
 <<<
 Two small flows keep the right amount of water in the reactor loop. The charging pump puts water in. Letdown takes water out. Both pass through the volume control tank on the drawing. Boron is dissolved in the same water. It absorbs neutrons, so it does slowly what the rods do quickly.
 ===
-Two small flows keep the right amount of water in the reactor loop. The charging pump puts water in. Letdown takes water out. Both pass through the volume control tank. Boron is dissolved in the same water. It absorbs neutrons, so it does slowly what the rods do quickly.
+Two small flows keep the right amount of water in the reactor loop. The charging pump puts water in. Letdown takes water out. On its way out the hot letdown water warms the charging water in the regenerative heat exchanger. Both pass through the volume control tank. Boron is dissolved in the same water. It absorbs neutrons, so it does slowly what the rods do quickly.
 >>>
 <<<
 | To do this | Do this |
@@ -824,7 +824,7 @@ You cannot start or stop the sprays or the fans yourself.
 <<<
 Feedwater replaces the water that boils away. The main feed pumps take it from the bottom of the condenser. The **SG FEED** card controls them. SG means steam generator.
 ===
-Feedwater replaces the water that boils away. The main feed pumps take it from the bottom of the condenser. Their controls are under **SG FEED** on the At power tab and on the Startup tab. SG means steam generator.
+Feedwater replaces the water that boils away. The main feed pumps take it from the bottom of the condenser. A feedwater heater, warmed by steam from the turbine, heats the water on its way. The pump controls are under **SG FEED** on the At power tab and on the Startup tab. SG means steam generator.
 >>>
 <<<
 | **STEAM GENERATOR LEVEL** | 65 % | How much water is there |

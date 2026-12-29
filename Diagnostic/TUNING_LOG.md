@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zb (lane/heat13: two heat exchangers, no feet, Volume control tank, for 1.13)
+
+- **MEASURED**, full power: letdown 551 to 210 °F (288 to 99 °C), charging 140 to 515 °F (60 to 268 °C), main feed 435 °F (224 °C) at every load. Letdown shut: charging 140 °F (60 °C) up to the loop. WTSM 4.1 gives 550 to 290 °F and 130 to 500 °F; ours cools letdown further because the engine warms the 5 gpm of seal water in the same exchanger. Drawing only: the engine's heat balance was there before and is unchanged.
+- **The feed line's color was a stand-in**: a driver rule that followed the load. The plant has always held 962 kJ/kg. On the 1.13 board the color now is the plant's; the classic board keeps the stand-in.
+- `set_letdown_flow` reads `normalized`, not `pct`: with `pct` it is accepted and does nothing.
+- **The charging pump hunts, and the water behind the exchanger flickered with it**: 34,459 redraws a minute at steady power, now 28,562 with the drawn water 8 s behind. `verify_failart_ui` STEADY had the board on its gauges as its bound; that cost fell from 31,622 to 21,310 because the feed line no longer follows the load gauge. The bound is now a number, 30,000.
+- NEAREST was red on 2983b8cb already (Steam valve, Accumulator valve: the round valves came in after the check). Both readings moved up or left by 3 to 4 units.
+- The Coolant flow box shares its room with the new exchanger: the percent stands on the name's line; the small window has the number alone, framed, with its line to the pump.
+- NO FEET counts `data-role="foot"`: it sees a foot switched back on, not one drawn new without the role.
+
+---
+
 ## Session log — 2026-12-28-develop-za (lane/steam13: every reading beside its own part, for 1.13)
 
 - **NEAREST** (`verify_card_drawing_ui`): the ink of a reading against sampled outlines of every machine and pipe. Boxes round the drawings are not good enough: a pump's casing and the steam generator's dome leave corners free. Before: 7 offenders of 40 at 1863x998, 8 of 33 at 1366x768 (measured with this check on 37b12140); now 0 and 0.
