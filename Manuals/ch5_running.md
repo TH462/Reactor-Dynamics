@@ -280,7 +280,7 @@ A grid needs less electricity at night. You can run the plant at half load for s
 Xenon makes the night harder. For about 6 hours after the load goes down it builds up, to 128 % of its full-power value, and cools the water. After the load goes up again, neutrons destroy it faster than it is made. It falls under its old value within about 3 hours and warms the water.
 
 1. Set **RATE** to 2 and type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
-2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. That is the reserve for the morning.
+2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. In the morning you pull those rods out again to warm the water for full load.
 3. In the morning, about 5¾ hours after the load went down, type 100 in **LOAD** and withdraw the rods as the water cools.
 4. After 40 minutes at full load type 573 in **BORON**, 40 ppm more.
 

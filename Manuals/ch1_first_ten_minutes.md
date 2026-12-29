@@ -77,7 +77,7 @@ The clock drops back to 1×. Watch the first minute at that speed:
 | **REACTOR POWER** falls to 4 %, and **OUTPUT** to 0 | 5 seconds |
 | **STEAM GENERATOR LEVEL** falls to about 39 %, then rises again | 15 seconds |
 | The alarm **Pressurizer Pressure Low** comes on | 15 seconds |
-| **PRIMARY PRESSURE** is lowest, near 2080 psi (14.34 MPa), then recovers | 30 seconds |
+| **PRIMARY PRESSURE** is lowest, near 2075 psi (14.31 MPa), then recovers | 40 seconds |
 | **AVG COOLANT TEMPERATURE** is down to about 550 °F (287.8 °C) | 45 seconds |
 | **PRESSURIZER LEVEL** is down to about 42 % | 45 seconds |
 

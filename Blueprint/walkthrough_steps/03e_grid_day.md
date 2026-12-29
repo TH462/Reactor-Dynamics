@@ -54,6 +54,18 @@ The tables of this section and "Why it is so" were measured on the 1.13 lane bef
 
 The boron reads HOLD after about 15 plant-minutes; xenon falls from about 116 to 112 % in that time. So the water cools first, the rods come out, and about an hour later they go back in. Step 7 says so.
 
+**Why step 7 waits 40 plant-minutes.** The full day on the full stack with a plain rod controller at the card's limits, 573 typed so long after 100 MW was reached (1.12.2 plant, seeds 42 / 7; 90 minutes seed 42 only):
+
+| 573 typed after | Rods at most (627 is the top) | Holds from there on, out and in | Rods 4 plant-hours after 100 MW |
+|---|---|---|---|
+| 0 min | 624 / 625 | 11 / 11 | 499 / 503 |
+| 40 min | 572 / 568 | 8 / 7 | 491 / 504 |
+| 90 min | 552 | 9 | 498 |
+
+Typed at once, the boron rises while the xenon has hardly begun to fall, and the rods have to come almost all the way out to keep the water warm. The card says so.
+
+**The water left too cool in the night.** 693 left standing and the rods at the top: −69 °F (−38 °C) at the end of the night, and 69.8 MW, not 100, four plant-hours after Load was typed. Rods left alone in the morning: 100 MW after 165 minutes. Rods left alone at night only (−9 °F) and worked in the morning: 100 MW after 25 minutes, as usual. So the message says "if this goes on into the morning".
+
 **Without the boron of step 7** (one ride): the rods reach the insertion limit about 3½ plant-hours after the load went up (margin 13 steps at 9 h, 0 at 10 h) and the plant warns. With 573 ppm the margin is 56 at 10 h, no alarm.
 
 **Pressurizer Pressure Low in step 5.** On the usual route never. With WITHDRAW held on too long and an INSERT to put it right: up to +8.3 °F and back, no alarm (1.13 plant); up to +14.1 and back, 2117 psi (14.60 MPa), the alarm stands 4 plant-minutes. Step 5 says why it comes.

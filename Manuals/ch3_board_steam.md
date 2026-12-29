@@ -190,7 +190,7 @@ The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card 
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | Shut. Only the safety valves are left |
 
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. With the plant hot and the reactor shut down, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 
 In **MAN** the valve still opens further if the pressure passes 1055 psi.
 
@@ -353,7 +353,7 @@ The chart under the board draws readings over time.
 - **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
 - **Shading** beside a line marks a swing too short for the line to show, such as a relief valve that opened and shut between two points. A steady line has none.
 - **Small ticks** along the bottom are your own actions. Point at one to see what you did and when.
-- **CSV** saves the chart as a table for a spreadsheet. Older points are kept further apart. Where a reading moved between two of them, columns named **_low** and **_high** at the end hold its lowest and highest value.
+- **CSV** saves the chart as a table for a spreadsheet. The older a reading is, the longer the gap to the next stored one. Columns ending in **_low** and **_high**, at the end of the table, hold the lowest and highest value a reading had inside each gap.
 
 ### 3.6.3 Going back in time
 

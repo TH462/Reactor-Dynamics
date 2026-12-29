@@ -12,7 +12,7 @@
    "With the rods already at the top, the water would stay too cool, and the turbine would not reach full load until enough of the xenon was gone, more than an hour and a half after you raise Load."
   ],
   "pwr_grid_day-7": [
-   "The boron works faster than the xenon: for the first minutes after you type 573, it rises faster than the xenon falls, so the water cools and you pull the rods out."
+   "For about 15 plant-minutes after you type 573, the boron rises faster than the xenon falls, so the water cools and the rods come out."
   ],
   "pwr_grid_day-8": [
    "Then the iodine from full power catches up, and the xenon returns to 100 % over the next day or so."

@@ -94,7 +94,7 @@
       if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? at\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
-    t = low ? t : cap(t); if (tick) t = t.replace(/^The (?=BORON target )/, ''); cache[key] = t; return t;
+    t = low ? t : cap(t); if (tick) t = t.replace(/(^|; |; then )[Tt]he (?=BORON target )/g, '$1'); cache[key] = t; return t;
   }
   function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (i === 'watch' && Array.isArray(o[i]) && typeof o[i][0] === 'string') return;   // the gauges S.trimWatch leaves a check: labels of the board's controls, as in hl_watch
     if (KEEP[i] && !(i === 'next' && (typeof o[i] === 'object' || / /.test(o[i])))) return;   // a rule's `next` holds sentences, a walkthrough's an id

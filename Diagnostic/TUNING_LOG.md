@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-u (lane/rel1122: the writing review and the first code review of 1.12.2)
+
+- **TRAP: a check compared a live reading with itself, half a second apart.** `verify_number_box_ui` was red in both engines on a loaded computer: with the heaters on AUTO their box follows the plant, 13 % at the click and 9 % after the refusal. The page was right. Reproduced with the browser slowed 6 times, green at full speed. The plant stands still for each number now, and the check also sees that nothing was sent (a refusal that says "Nothing was changed" and sends was not caught before).
+- **ΔREF in SI, three ways to miss a figure without a unit:** the number in the sentence after its name ("ΔREF is low. Hold WITHDRAW until it reads above −3.0"), the limits of a range (`stand.lim`), and "10 °F above Tref", a difference that lost 32. `run_unit_text` 9 holds card, phone line, the rule's own end and the limits together.
+- **Why A Day on the Grid waits 40 plant-minutes before the boron:** typed at once, the rods reach 624 of 627; after 40 minutes 572 (seed 42; 625 and 568 on seed 7). Tables: `Blueprint/walkthrough_steps/03e_grid_day.md`.
+- **Lowest pressure after SCRAM at full power:** 2073 to 2075 psi (14.29 to 14.31 MPa) at 39 to 40 s, seeds 42, 7, 3, 1. The manual's first chapter said 2080 at 30 s.
+- **A cold leg break and the fuel, seed 42, 70 to 90 minutes:** pump running, 60, 80 and 100 % never damaged (cladding at most 664 °F, 351 °C), 65 and 100 % not even with charging off. Pump stopped at 1 minute: 65 % not damaged (1821 °F, 994 °C), 70 % at 32 min, 80 % at 27, 100 % at 22; 65 % with charging off at 38.6. Blackout for the first 10 minutes, 70 %: 30.4 min (it was 22.9 before #970 and #976).
+- **Main feed shut off again does not always mean a hand feed that is too high.** With the failure "feed runs far too high" at 10 MW it shuts four times on AUTO as well. So the message names what is always true: more water came in than left as steam.
+
 ## Session log — 2026-12-28-develop-t (lane/grid1122, from lane/gridday13: the walkthrough A Day on the Grid, #529, for 1.12.2)
 
 - **`pwr_grid_day`, 8 steps:** 100 to 50 MW, boron 613 to 533 against xenon, 3½ plant-hours of night, 100 MW, boron 573, 2½ hours of day. Numbers and mistakes: `Blueprint/walkthrough_steps/03e_grid_day.md`.

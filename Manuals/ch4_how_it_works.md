@@ -207,6 +207,7 @@ This is a small plant designed for learning. It behaves like a real pressurized 
 - **One of each.** There is one coolant loop, one steam generator and one coolant pump. Real plants of this type have two to four loops, so one pump can stop while others run. Here losing the only pump trips the reactor in about 5 seconds, and all forced flow is gone.
 - **One button for two pumps.** A real plant has two separate sets of safety pumps. Here one button works both, and you cannot run one set alone.
 - **One gauge for most readings.** Real plants compare three or four, so one failed gauge does not decide. Here one bad gauge can mislead you and the controls.
+- **The core is one piece.** In a real plant, xenon can build up more in one half of a tall core than in the other, and the power then moves between the top and the bottom. Here the core has no top and no bottom, so you do not see that.
 
 **The controls**
 
