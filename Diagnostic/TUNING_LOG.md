@@ -49,6 +49,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-28-develop-u (lane/proc13: the Procedures tab, first round with Lower power, for 1.13)
 
+**Second round.** The expected low-pressure alarm of Raise power goes down to 2036 psi (14.04 MPa), not 2000: at 2000, two scripted mistakes (RATE 10: 1999 psi; rods 60 steps too far: 2001 psi) read Expected (`run_walkthrough_routes_b`); a careful player ten seconds late reaches 2038 to 2041.
+The time warps the tab suggests for Heat up, Cool down, Hold, Lower and Pressure, ridden once each, seed 42, ten seconds late at every look: no trip, no fuel damage. With nobody watching the band, Hold step 2.4 reaches 591.8 °F (311 °C) at 60×, over its 588 °F.
+
 **Its review, same day.** Conditions, measured with the tab's own plants: tube leak 0.3 for 90 s (1289 psi (8.89 MPa), level 0 %, safety injection on), a large break 0.02 for 90 s (13.6 %), stuck spray 120 s (1895 psi (13.07 MPa)), seal leak 900 s (18.2 %, settles at 17.5 %)
 all fitted Cool the plant down before and do not now; healthy plants read 21.5 to 26 % (the critic's rides from every leg's own end, seeds 42 and 7), 25 to 26 % after a trip or from the menu. Boron: with the shutdown rods out, 880 ppm leaves -636 pcm. Shut the reactor down asks nothing about leaks on purpose. `proc` is a text of the Procedures tab alone; `written` is
 the card's own. The walkthrough cards never go through the unit converter: in SI they still print US numbers (open).

@@ -3,7 +3,7 @@
  * No DOM and no plant here: ui/procedures_view.js draws it (the Procedures tab), markdown() writes it for the manual. The steps have ONE source, RD.MANUAL_PROCEDURES (ui/manual_procedures.js), and the
  * troubles one, RD.INSTRUCTOR_RULES. Nothing is copied here; test/run_procedures_tab.js goes red when a step is changed on one side only.
  *
- * build(id) -> { id, title, group, purpose, start: { kind, title, rows }, steps: [{ no, goal, tab, minutes, why, lines }], wrong: [{ no, goal, why, lines }], outcome }
+ * build(id) -> { id, title, group, purpose, start: { kind, title, rows }, steps: [{ no, goal, tab, place, minutes, why, lines }], wrong: [{ no, goal, place, why, lines }], outcome }
  *   start.kind 'conditions' (1.1 ...: what has to be so before you begin) or 'signs' (an emergency begins with what the player sees; INDEX entry `signs`, none written yet)
  *   a line: { no, kind, t, hl }.  kind 'do' = to be done, in order;  'keep' = holds until the step is over (the walkthrough's Continuous action);  'if' = only when its words are true
  *
@@ -39,25 +39,25 @@
    * After a trip from full power the pressure falls to 2088 psi within a minute and is back over 2165 in 12 (level never under 25 %); with a tube leak of 0.05 it is 1983 at 3 min and still falling at 30. A good cold plant stands at 323 to 379 psi, one with a break in it at 7 to 107: 200 is CHOSEN between. Under 2050 psi after a trip is deeper than the healthy dip (2076) */
   var LEVEL = { p: 'pzr_level_pct', op: '>', v: 20, text: 'No water being lost: Pressurizer level above 20 %' }, LEAK = 'The plant holds too little water. If the level is falling, water is leaking out: find the leak and deal with it first.';
   var STEADY = { p: 'pressure_mpa', op: '>', v: 14.82, text: 'At pressure: Primary pressure above 2150 psi' }, UNSTEADY = [{ when: OFF, say: '' }, { say: 'The pressure dips for some minutes while the load changes, and comes back by itself: wait. If it keeps falling and you did not lower it, the plant is losing water or the spray is stuck open: deal with that first.' }];
-  var MSIV = { p: 'msiv_open', op: '>', v: 0.5, text: 'Main steam valve open: the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does' }, OPEN_MSIV = { say: 'Steam cannot reach the steam dump. Emergency tab: press OPEN beside MSIV.', hl: ['MSIV'] };
-  var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam: STEAM DUMP on the Startup tab does not read NO VACUUM or NO CIRC WTR' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
+  var MSIV = { p: 'msiv_open', op: '>', v: 0.5, text: 'Main steam valve open: on the Emergency tab the button beside MSIV reads CLOSE. The button names what a press would do, so CLOSE means the valve is open' }, OPEN_MSIV = { say: 'Steam cannot reach the steam dump. Emergency tab: press OPEN beside MSIV.', hl: ['MSIV'] };
+  var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam: STEAM DUMP on the Startup tab reads neither NO VACUUM nor NO CIRC WTR (no cooling water for the condenser)' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
   var DIPS = { when: TRIP, unless: [{ p: 'pzr_level_pct', op: '<=', v: 20 }, { p: 'hpi_active', op: '>', v: 0.5 }, { p: 'pressure_mpa', op: '>', v: 15.41 }, { p: 'pressure_mpa', op: '<', v: 14.13 }], say: 'After a trip the pressure falls, and the heaters bring it back in about 12 plant-minutes. Wait. If it keeps falling, the plant is losing water: find the leak and deal with it first.' };
-  var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
+  var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'No safety injection: ECCS on the Emergency tab reads STANDBY, RHR, NO AUTO or NOT AUTO' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
   /* Full power left alone after Raise power (BORON 860, rods 612): xenon cools the water, 97.7 MW after 60 min, 91 after 120, and Hold, Lower and Raise sent the player round in a circle. MEASURED, seeds 42 and 7, 45 to 300 min: 20 ppm less and 20 min of waiting, again until Output is back */
   var COLD = function (end) { return { when: { p: 'tavg_tref_dev_c', op: '<', v: -4 }, unless: [{ p: 'boron_ppm', op: '>=', v: 900 }, { p: 'load_cmd_mwe', op: '<=', v: 60 }].concat(OFF), say: 'Xenon, a gas that absorbs neutrons, has cooled the water, so the plant makes less than LOAD asks for. Lower BORON by 20 ppm, press Enter, and wait 20 plant-minutes for Coolant temp to rise. Repeat until ' + end + '.', hl: ['Boron'] }; };
   var PARTLY = { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' };
   /* THE LIMITS, by riding each walkthrough from good and bad starts (full stack, 2026-12-28; the numbers: Diagnostic/TUNING_LOG.md, 2026-12-28-develop-u). MEASURED = a start on each side was ridden; CHOSEN = it lies between them */
   var INDEX = [
     { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', warp: { 8: '60×', 10: '60×' }, troubles: ['heatup.tanks_locked_out'], ready: true, own: true,
-      also: [{ p: 'pump_flow_pct', op: '<', v: 50, text: 'Reactor coolant pumps off: Coolant flow below 50 %', says: 1 }, { p: 'boron_ppm', op: '>=', v: 880, text: 'Enough boron to keep the reactor shut down: Boron 880 ppm or more' }, { p: 'pressure_mpa', op: '>', v: 1.379, text: 'Still at pressure: Primary pressure above 200 psi' }, LEVEL, NO_ECCS],
+      also: [{ p: 'pump_flow_pct', op: '<', v: 50, text: 'Reactor coolant pumps off: Coolant flow below 50 %', says: 1 }, { p: 'boron_ppm', op: '>=', v: 880, text: 'Enough boron to keep the reactor shut down: Boron 880 ppm or more' }, { p: 'pressure_mpa', op: '>', v: 1.379, text: 'The plant holds its pressure: Primary pressure above 200 psi' }, LEVEL, NO_ECCS],
       unmet: {
         tavg_c: [{ when: RUNS, unless: TRIP, say: 'The reactor is running, so the plant is hot already.', go: ['raise', 'hold', 'lower', 'shutdown'] }, { when: { p: 'tavg_c', op: '>', v: 278 }, say: 'The plant is already hot.', go: ['startup', 'cooldown'] }, { say: 'The plant is partly warm. Read the steps and begin at the first one that is not done yet.' }],
         hpi_active: [INJECTS], pressure_mpa: [{ when: { p: 'pressure_mpa', op: '<', v: 1.379 }, say: 'If you did not lower the pressure yourself, water is leaking out of the plant: find the leak and deal with it first.' }, { when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'Heatup, cooldown tab: press OFF under HEATER and type 50 in the SPRAY box, press Enter, press MANUAL under SPRAY, and wait for Primary pressure to read below 725 psi.', hl: ['Pressurizer Heater — Off'] }],
         boron_ppm: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'With less boron, pulling the shutdown rods out in step 2.2 can start the reactor. Type 938 in the BORON box, press Enter, and wait.', hl: ['Boron'] }],
         pzr_level_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: LEAK }],
         power_pct: [{ say: '' }],
-        pump_flow_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'The pumps are already running. Leave out 2.1.3 and 2.1.5.' }] } },
-    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', warp: { 10: '5×', 11: '5×', 12: '60× while Reactor power reads 0.0 %, then 10×' }, troubles: ['startup.turbine_tripped', 'startup.feed_too_late'], ready: true, own: true,
+        pump_flow_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'The pumps are already running. Leave out lines 2.1.3 and 2.1.5.' }] } },
+    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', warp: { 10: '5×', 11: '5×', 12: '10×' }, troubles: ['startup.turbine_tripped', 'startup.feed_too_late'], ready: true, own: true,
       also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'control_bank_steps', op: '<', v: 0.5, text: 'Control rods all the way in: CONTROL reads 0 of 627', says: 2 }, { p: 'shutdown_bank_steps', op: '>', v: 626.5, text: 'Shutdown rods all the way out: SHUTDOWN on the Startup tab reads 627 of 627', says: 2 }, { p: 'mfw_isolated', op: '<', v: 0.5, text: 'Main feed not shut off: RESTORE under SG FEED on the Startup tab is dark' }, { p: 'xenon_pct_eq', op: '<', v: 20, text: 'Little xenon left from the last run: Xenon below 20 % on the Indications tab. Xenon is a gas that absorbs neutrons' }, LEVEL, MSIV, COND],
       unmet: {
         power_pct: [COOLS, { say: 'The reactor is already running.', go: ['raise', 'lower', 'shutdown', 'hold'] }],
@@ -79,7 +79,7 @@
         boron_ppm: [{ when: OFF, say: '' }, { when: { p: 'mwe_output', op: '>=', v: 98.5 }, say: '' }, { say: 'The numbers in the steps do not fit this plant. Typing 900 would add boron and shut the reactor down.' }],
         ir_high_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }],
         pr_low_setpoint_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }] } },
-    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold full power', desc: 'While xenon builds up', ready: true, own: true, also: [STEADY],
+    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold full power', desc: 'While xenon builds up', needless: { row: 'boron_ppm', when: { p: 'xenon_pct_eq', op: '>', v: 90 }, say: 'Not needed: xenon has settled' }, ready: true, own: true, also: [STEADY],
       unmet: {
         mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, COLD('Output reads what LOAD asks for'), { say: 'The plant is not at full power yet.', go: ['raise'] }],
         boron_ppm: [{ when: { p: 'mwe_output', op: '<', v: 98.5 }, say: '' }, { say: 'Xenon has settled on this plant, so there is nothing to make up for. Leave the plant as it is.', go: ['lower'] }], pressure_mpa: UNSTEADY } },
@@ -95,14 +95,14 @@
     { id: 'shutdown', group: 'run', walk: 'pwr_shutdown', part: 'Shutdown Part 2', title: 'Shut the reactor down', desc: '15 MW to Hot Standby', ready: true, own: true,
       unmet: { power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'startup', 'heatup'] }, { when: { p: 'power_pct', op: '>', v: 30 }, say: 'Lower the power first.', go: ['lower'] }, { say: 'Reactor power is below 9 % already. You can shut the reactor down from here too.' }] } },
     { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', warp: { 4: '60×', 8: '10×', 11: '10× until the spray is off, then 60×' }, troubles: ['cooldown.blocks_released'], ready: true, own: true,
-      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'sg_level_pct', op: '>', v: 30, text: 'Water in the steam generator: Steam gen. level above 30 %', says: 1 }, { p: 'steam_dump_press_mode', op: '>', v: 0.5, text: 'Steam dump holding Steam pressure: STEAM DUMP on the Heatup, cooldown tab reads STM PRESS', says: 2 }, MSIV, COND, { p: 'pressure_mpa', op: '~', v: 15.41, tol: 0.5, text: 'At pressure: Primary pressure 2165 to 2305 psi' }, LEVEL, NO_ECCS],
+      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'sg_level_pct', op: '>', v: 30, text: 'Water in the steam generator: Steam gen. level above 30 %', says: 1 }, { p: 'steam_dump_press_mode', op: '>', v: 0.5, text: 'Steam dump holding Steam pressure: STEAM DUMP on the Heatup, cooldown tab reads HOLDS PRESSURE', says: 2 }, MSIV, COND, { p: 'pressure_mpa', op: '~', v: 15.41, tol: 0.5, text: 'At pressure: Primary pressure 2165 to 2305 psi' }, LEVEL, NO_ECCS],
       unmet: {
         power_pct: [COOLS, { say: 'The reactor is still running.', go: ['shutdown', 'lower'] }],
         tavg_c: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 95 }, say: 'The plant is already cold.', go: ['heatup'] }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The plant is partly cooled. Read the steps and begin at the first one that is not done yet.' }, { say: 'The water is still too hot. Startup tab: press AUTO under STEAM DUMP and wait.', hl: ['Steam Dump — Auto'] }],
         pump_flow_pct: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, { say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
         msiv_open: [PARTLY, OPEN_MSIV], steam_dump_c9: [PARTLY, NO_COND], pzr_level_pct: [{ say: LEAK }], hpi_active: [INJECTS],
         pressure_mpa: [PARTLY, DIPS, { when: { p: 'pressure_mpa', op: '>', v: 15.41 }, say: 'Heatup, cooldown tab: type 2235 in SET PZR PRESSURE, press AUTO under HEATER and SPRAY, and wait.', hl: ['Pressure SP'] }, { say: 'If you did not lower the pressure yourself, the plant is losing water or the spray is stuck open. Deal with that first. Then, on the Heatup, cooldown tab, type 2235 in SET PZR PRESSURE and press AUTO under HEATER and SPRAY.', hl: ['Pressure SP'] }],
-        sg_level_pct: [{ say: 'Startup tab: press AUTO under AUX FEED WATER and wait.', hl: ['AFW — Auto'] }],
+        sg_level_pct: [{ say: 'Startup tab: press AUTO under AUX FEED and wait.', hl: ['AFW — Auto'] }],
         steam_dump_press_mode: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, { say: 'Startup tab: press AUTO under STEAM DUMP, even if it is already green. After a trip it still holds Coolant temp until you press it.', hl: ['Steam Dump — Auto'] }] } },
     { id: 'xenon', group: 'run', title: 'Start again after a trip', desc: 'With xenon in the core' },
     { id: 'pressure', group: 'systems', walk: 'pwr_pressure_control', part: 'Pressure Control', title: 'Control the pressure by hand', desc: 'Heaters and spray, then AUTO', ready: true, own: true,
@@ -191,9 +191,9 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
     var e = entry(id), p = walk(e); if (!p) return null; STEPS = p.steps.length; var W3 = trouble(e, p);
     var row = function (q) { return { text: q.proc || q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }, rows = e.signs || (p.precond || []).concat(e.also || []).map(row);
     var o = { id: id, walk: e.walk, title: e.title, group: e.group, purpose: said(p.purpose) + (e.minutes ? ' About ' + e.minutes + ' plant-minutes.' : ''), from: p.from, outcome: said(p.outcome_proc || p.outcome || ''),
-      start: { kind: e.signs ? 'signs' : 'conditions', title: e.signs ? 'Signs' : 'Before you start', rows: rows.map(function (r, i) { return { no: '1.' + (i + 1), text: said(r.text).replace(/\.$/, ''), check: r.check || null }; }) } };
+      start: { kind: e.signs ? 'signs' : 'conditions', title: e.signs ? 'Signs' : 'Prerequisites', rows: rows.map(function (r, i) { return { no: '1.' + (i + 1), text: said(r.text).replace(/\.$/, ''), check: r.check || null }; }) } };
     o.steps = p.steps.map(function (st, n) {
-      var L = [], kept = false, no = '2.' + (n + 1), later = function (d) { return d.fix && !d.sd && !d.block && st.do.slice(st.do.indexOf(d) + 1).filter(function (x) { return !x.fix && !x.when && !x.pace && same(hlOf(st, x), d.hl); })[0]; }, push = function (kind, t, hl) { L.push({ kind: kind, t: t, hl: hl || [] }); }, keep = function () { if (st.stand && !kept) { kept = true; push('keep', said(st.stand.t), []); } };
+      var L = [], kept = false, no = '2.' + (n + 1), later = function (d) { return d.fix && !d.sd && !d.block && st.do.slice(st.do.indexOf(d) + 1).filter(function (x) { return !x.fix && !x.when && !x.pace && same(hlOf(st, x), d.hl); })[0]; }, push = function (kind, t, hl) { L.push({ kind: kind, t: t, hl: hl || [] }); }, keep = function () { if (st.stand && !kept) { kept = true; push('keep', said(st.stand.proc || st.stand.t), []); } };
       (st.do || []).filter(function (d) { return !later(d); }).reduce(function (A, d) { return A.concat(d, (st.do || []).filter(function (f) { return later(f) === d; })); }, []).sort(function (a, b) { return !!a.proc_last - !!b.proc_last; }).forEach(function (d) {
         if (d.sd || d.block || d.card_only || d.fix && (covered(d, st) || told(said(d.t), W3, n + 1))) return; var t = said(d.proc || d.written || d.t); if (!t) return;
         if (d.band) keep();
@@ -209,10 +209,20 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
       return { no: no, goal: said(st.proc || st.text), tab: st.tab || '', minutes: st.takes || null, warp: warp(e, st, n + 1), why: said(st.learn || ''), lines: number(L, no) };
     });
     lift(o, W3); o.wrong = W3.map(function (w, i) { return { no: '3.' + (i + 1), goal: w.goal, span: w.many ? up(inMany(w.many)) : w.span ? up(inSteps(w.span)) : '', why: w.why, lines: number(w.lines, '3.' + (i + 1)) }; });
+    return show(o);
+  }
+  /* EVERY LINE HAS ITS NUMBER (owner, 2026-12-28, after a day without some of them: "it probably makes sense to be able to refer to any line in a procedure with a paragraph number"): 1.3, 2.12, 2.12.4, 3.2.1; the marks in a save are filed by it.
+   * `place`: where the step's lines are done or read, beside the tabs they name themselves. `warp` of a line: the time warp, on the lines that wait */
+  var TOPS = /\b(?:LOAD|Load|BORON|CONTROL|FAST|MED|SLOW|SCRAM|\u0394REF|(?:INSERT|WITHDRAW)(?! under SHUTDOWN))\b/, READS = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
+  function show(o) {
+    o.steps.concat(o.wrong).forEach(function (s) {
+      var n = /^2\./.test(s.no), T = s.lines.map(function (l) { return l.t; }).concat(n ? [] : s.goal).join(' | ').replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''), W = !s.warp ? [] : s.lines.filter(function (l) { return l.kind === 'do' && /(?:^|: |, )wait\b|\bleave [^.]* until\b/i.test(l.t); }), two = /^(\S+) until .*, then (\S+)$/.exec(s.warp || '');
+      s.place = [s.tab && s.tab + ' tab', TOPS.test(T) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
+    });
     return o;
   }
-  /* THE TIME WARP of a step of 5 plant-minutes or more: the walkthrough's own number for it, or a slower one (`warp` of INDEX). The walkthrough brings the clock down when the player's hand is asked for and this tab does not, so a player who looks up five seconds late must lose nothing:
-   * 5 s are 50 plant-seconds at 10, 5 plant-minutes at 60, 50 at 600. So 600 only where the wait ends by itself (boron at HOLD, pressure in AUTO); 60 where the water changes by 1 to 2 °F a plant-minute; 10 where the rods, the load or the pressure ask for a hand */
+  /* THE TIME WARP of a step of 5 plant-minutes or more: the walkthrough's own number for it, or a slower one (`warp` of INDEX). The walkthrough brings the clock down when the player's hand is asked for and this tab does not, so a player who looks up ten seconds late must lose nothing:
+   * 10 s are 100 plant-seconds at 10, 10 plant-minutes at 60, 100 at 600. MEASURED, step 12 of Start the reactor with Startup rate +0.25 and ten seconds late: at 60 the reactor trips on steam generator level, at 10 the level stays above 30 % (test/run_procedures_ride.js). So 600 only where the wait ends by itself (boron at HOLD, pressure in AUTO); 60 where the water changes by 1 to 2 °F a plant-minute; 10 where the rods, the load or the pressure ask for a hand */
   function warp(e, st, n) {
     if (e.warp && e.warp[n]) return e.warp[n]; if (!(+[].concat(st.takes || 0).pop() >= 5)) return '';
     var S = RD.CklShort, top = Math.max.apply(null, [0].concat((st.accs || []).map(function (a, i) { return +(/(\d+)\u00d7(?!.*\d\u00d7)/.exec(S.warp(st, i)) || [0, 0])[1]; }))); return top > 1 ? top + '\u00d7' : '';
@@ -232,13 +242,15 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   /* ---- readings, in US units; the page turns them where SI is chosen */
   var NAME = { power_pct: 'Reactor power', mwe_output: 'Output', load_cmd_mwe: 'Load', feed_coupled: 'Main feed', pzr_level_pct: 'Pressurizer level', tavg_c: 'Coolant temp', pressure_mpa: 'Primary pressure', control_bank_steps: 'Control rods', boron_ppm: 'Boron', pump_flow_pct: 'Coolant flow', sg_level_pct: 'Steam gen. level' };
   function fmt(p, v) {
-    if (v == null || !isFinite(v)) return '\u2014'; if (/_coupled$|_auto$/.test(p)) return v ? 'AUTO' : 'not in AUTO'; if (/_blocked$/.test(p)) return v ? 'BLOCKED' : 'not blocked'; if (p === 'steam_dump_press_mode') return v ? 'STM PRESS' : 'not STM PRESS'; if (p === 'msiv_open') return v ? 'open' : 'shut'; if (p === 'steam_dump_c9') return v ? 'ready' : 'not ready'; if (p === 'hpi_active') return v ? 'running' : 'off'; if (p === 'mfw_isolated') return v ? 'amber' : 'dark';
+    if (v == null || !isFinite(v)) return '\u2014'; if (/_coupled$|_auto$/.test(p)) return v ? 'AUTO' : 'not in AUTO'; if (/_blocked$/.test(p)) return v ? 'BLOCKED' : 'not blocked'; if (p === 'steam_dump_press_mode') return v ? 'HOLDS PRESSURE' : 'not HOLDS PRESSURE'; if (p === 'msiv_open') return v ? 'open' : 'shut'; if (p === 'steam_dump_c9') return v ? 'ready' : 'not ready'; if (p === 'hpi_active') return v ? 'running' : 'off'; if (p === 'mfw_isolated') return v ? 'amber' : 'dark';
     return /_mpa$/.test(p) ? Math.round(v * 145.038) + ' psi' : /_c$/.test(p) ? Math.round(v * 9 / 5 + 32) + ' \u00b0F' : /mwe/.test(p) ? Math.round(v) + ' MW' : /_pct(?:_eq)?$/.test(p) ? (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)) + ' %' : /_ppm$/.test(p) ? Math.round(v) + ' ppm' : String(Math.round(v));
   }
 
   /* ---- does it fit the plant now?  grade(pred) -> { met, value }: the Instructor layer's own (instrument first), given by the caller */
   function checks(id) { var e = entry(id), p = walk(e); return p ? (p.precond || []).concat(e.also || []) : []; }
   function fits(id, grade) { var C = checks(id); return !!C.length && C.every(function (q) { return grade(q).met; }); }
+  /* why a procedure that is not applicable is not needed either, in a few words for the index: only where that is the one thing it lacks (`needless` of INDEX). Hold full power on a plant whose xenon has settled: nothing left to make up for */
+  function needless(id, grade) { var n = entry(id).needless, no = n ? checks(id).filter(function (q) { return !grade(q).met; }) : []; return no.length === 1 && no[0].p === n.row && grade(n.when).met ? n.say : ''; }
   function offer(go, grade) { if (!go || !go.length) return null; return go.filter(function (g) { return fits(g, grade); })[0] || go[0]; }
   /* the conditions as they stand: [{ met, value, say, go, hl }] */
   function state(id, grade) {
@@ -253,15 +265,15 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   function lines(o) { var L = o.start.rows.slice(); o.steps.concat(o.wrong).forEach(function (s) { L = L.concat(s.lines); }); return L; }
   function marks(all, o) { var q = all && all[o.id]; return q && q.of === lines(o).length && q.m || {}; }
   function step(all, o, no) { var m = Object.assign({}, marks(all, o)), v = ((m[no] || 0) + 1) % 3; if (v) m[no] = v; else delete m[no]; if (Object.keys(m).length) { var old = all[o.id] && all[o.id].old; all[o.id] = { of: lines(o).length, m: m }; if (old) all[o.id].old = 1; } else delete all[o.id]; return v; }
-  /* what counts toward "4 of 11 done": the conditions and the lines to be done in order. An 'if' or 'keep' line, and what stands under 3, can be marked but may never come up */
-  function counted(o) { return o.start.rows.concat([].concat.apply([], o.steps.map(function (s) { return s.lines.filter(function (l) { return l.kind === 'do'; }); }))); }
+  /* what counts toward "4 of 11 done": the lines to be done in order. A prerequisite shows its own state, so a mark on it is the player's own (owner, 2026-12-28); an 'if' or 'keep' line, and what stands under 3, can be marked but may never come up */
+  function counted(o) { return [].concat.apply([], o.steps.map(function (s) { return s.lines.filter(function (l) { return l.kind === 'do'; }); })); }
   function progress(all, o) { var m = marks(all, o), C = counted(o); return { any: Object.keys(m).length > 0, old: Object.keys(m).length > 0 && !!all[o.id].old, done: C.filter(function (l) { return m[l.no] === 2; }).length, of: C.length }; }
   function stepDone(all, o, s) { var m = marks(all, o), D = s.lines.filter(function (l) { return l.kind === 'do'; }); return D.length > 0 && D.every(function (l) { return m[l.no] === 2; }); }
 
   /* ---- the same procedure for the manual */
   function markdown(o) {
-    var T = ['### ' + o.title, '', o.purpose, '', '**1 ' + o.start.title + '**', ''], sec = function (s, m) { T.push('**' + s.no + ' ' + s.goal.replace(/[.]?$/, '.') + '**' + (s.tab ? ' (' + s.tab + ' tab)' : s.span ? ' (' + s.span + ')' : '')); T.push(''); if (m) T.push(m, ''); s.lines.forEach(function (l) { T.push('- ' + l.no + ' ' + (l.kind === 'keep' ? '*Continuous action.* ' : '') + l.t); }); T.push(''); };
+    var T = ['### ' + o.title, '', o.purpose, '', '**1 ' + o.start.title + '**', ''], sec = function (s, m) { T.push('**' + s.no + ' ' + s.goal.replace(/[.]?$/, '.') + '**' + (s.place || s.span ? ' (' + [s.span, s.place].filter(Boolean).join('. ') + ')' : '')); T.push(''); if (m) T.push(m, ''); s.lines.forEach(function (l) { T.push('- ' + l.no + ' ' + (l.kind === 'keep' ? '*Continuous action.* ' : '') + l.t); }); T.push(''); };
     o.start.rows.forEach(function (r) { T.push('- ' + r.no + ' ' + r.text + '.'); }); T.push('', '**2 Steps**', ''); o.steps.forEach(function (s) { sec(s); }); T.push('**3 If something goes wrong**', ''); o.wrong.forEach(function (s) { sec(s, s.why); }); T.push(o.outcome); return T.join('\n') + '\n';
   }
-  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, state: state, fmt: fmt, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
+  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, needless: needless, state: state, fmt: fmt, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

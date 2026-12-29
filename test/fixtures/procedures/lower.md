@@ -2,7 +2,7 @@
 
 Bring the plant down from full power to low power in stages. In each stage you lower the turbine's Load first and let the reactor follow it down. Then you insert rods so Coolant temp does not stay above its band, the range where its number reads green. About 40 plant-minutes.
 
-**1 Before you start**
+**1 Prerequisites**
 
 - 1.1 Reactor at power: Reactor power above 10 %.
 - 1.2 Turbine running: Output above 5 MW.
@@ -13,11 +13,11 @@ Bring the plant down from full power to low power in stages. In each stage you l
 
 **2 Steps**
 
-**2.1 Start adding boron before you lower the load.**
+**2.1 Start adding boron before you lower the load.** (Top of the control panel, diagram)
 
 - 2.1.1 Type 680 in the BORON box, or Boron on the diagram plus 30 if that is more. Press Enter.
 
-**2.2 Lower the load to 75 MW. The reactor follows the turbine.**
+**2.2 Lower the load to 75 MW. The reactor follows the turbine.** (Top of the control panel, diagram)
 
 - 2.2.1 If RATE (how fast LOAD changes, in MW a minute) on the At power tab does not read 5, type 5 in it and press Enter.
 - 2.2.2 Type 75 in LOAD and press Enter.
@@ -28,7 +28,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 - 2.2.7 After each set of taps, wait a plant-minute, then read Coolant temp again.
 - 2.2.8 Wait for Reactor power to read below 80 %.
 
-**2.3 Lower the load to 50 MW. Insert rods to cool the water.**
+**2.3 Lower the load to 50 MW. Insert rods to cool the water.** (Top of the control panel, diagram)
 
 - 2.3.1 Type 50 in LOAD and press Enter.
 - 2.3.2 *Continuous action.* After LOAD reads 50: bring Coolant temp below 569 °F and keep it there.
@@ -38,7 +38,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 - 2.3.6 Wait for Reactor power to read below 70 %.
 - 2.3.7 If Coolant temp reads below 559 °F, leave the rods. The next load drop warms the water.
 
-**2.4 Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.**
+**2.4 Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.** (Top of the control panel, diagram)
 
 - 2.4.1 At power tab: type 2 in RATE and press Enter.
 - 2.4.2 Type 30 in LOAD and press Enter.
@@ -49,7 +49,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 - 2.4.7 Wait for Reactor power to read below 45 %.
 - 2.4.8 If Coolant temp reads below 552 °F, leave the rods. The next load drop warms the water.
 
-**2.5 Lower the load to 15 MW. Steady the temperature.**
+**2.5 Lower the load to 15 MW. Steady the temperature.** (Top of the control panel, diagram)
 
 - 2.5.1 Type 15 in LOAD and press Enter.
 - 2.5.2 *Continuous action.* After LOAD reads 15: keep Coolant temp between 547 and 557 °F.
@@ -71,7 +71,7 @@ The shutdown rods must be all the way out, so they can drop in and stop the reac
 
 - 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Steam pressure is above 1035 psi.** (In steps 2.4 and 2.5)
+**3.2 If Steam pressure is above 1035 psi.** (In steps 2.4 and 2.5. Top of the control panel, diagram)
 
 The water is too hot for this load. The steam generator pressure alarm lights if it gets hotter.
 
@@ -92,7 +92,7 @@ Letdown takes water out. It shuts by itself when Pressurizer level falls under 1
 
 - 3.4.1 At power tab: press OPEN under LETDOWN.
 
-**3.5 If the alarm "Pressurizer Pressure Low" comes on.** (In steps 2.2 to 2.4)
+**3.5 If the alarm "Pressurizer Pressure Low" comes on.** (In steps 2.2 to 2.4. Diagram)
 
 - 3.5.1 Leave it, because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers. This holds only while Primary pressure reads above 2100 psi.
 

@@ -4,25 +4,35 @@
 .pr-pane { font-size: 14px; line-height: 1.4; color: var(--text); }
 .pr-pane button { font-family: inherit; }
 .pr-find { box-sizing: border-box; width: 100%; height: 30px; padding: 0 8px; margin-bottom: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-elevated); color: var(--text); font: inherit; font-size: 13px; }
-.pr-group { margin: 12px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
-.pr-item { display: grid; grid-template-columns: 1fr 60px; gap: 0 8px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.pr-group { margin: 10px 0 2px; font-size: 13px; font-weight: 700; color: var(--text); }
+/* a heading that folds what is under it: the whole width is the button, the arrow points at what is open */
+.pr-fold { display: flex; align-items: baseline; gap: 0 6px; box-sizing: border-box; width: 100%; min-height: 28px; padding: 4px 8px 4px 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pr-fold:hover { background: rgba(106, 169, 224, .13); } .pr-under[hidden], .pr-how[hidden] { display: none; }
+.pr-arrow { position: relative; flex: 0 0 22px; height: 12px; } .pr-arrow::before { content: ''; position: absolute; left: 7px; top: 2px; width: 6px; height: 6px; border: solid #9cc8ee; border-width: 0 2px 2px 0; transform: rotate(45deg); } .pr-fold[aria-expanded="false"] .pr-arrow::before { left: 5px; top: 3px; transform: rotate(-45deg); }
+.pr-ft { flex: 1 1 0; min-width: 0; } .pr-n, .pr-alld { flex: 0 0 auto; font-size: 12.5px; font-style: normal; font-weight: 400; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; } .pr-lack .pr-n { color: #ffd166; }
+.pr-run { position: relative; flex: 0 0 auto; width: 0; } .pr-run:not(:empty) { width: 18px; height: 14px; align-self: flex-start; } .pr-run .ckl-mark { left: 0; top: 2px; }
+.pr-item { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
 .pr-item b { font-size: 14px; font-weight: 600; line-height: 20px; } .pr-item span { grid-column: 1 / 3; font-size: 12.5px; color: var(--text-2); } .pr-item i { font-style: normal; } .pr-item i { float: right; }
-.pr-fit { font-size: 12px; font-style: normal; font-weight: 600; line-height: 20px; text-align: right; color: #7fd6a0; }
-.pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-quiet b { font-weight: 400; color: var(--text-2); }
-.pr-back { font-size: 12.5px; padding: 4px 8px; } .pr-title { margin: 8px 0 2px; font-size: 18px; font-weight: 700; outline: none; }
-.pr-purpose { margin: 4px 0 8px; font-size: 13.5px; } .pr-note, .pr-why { font-size: 13px; color: var(--text-2); } .pr-why { margin: 0 0 2px 62px; }
+.pr-fit { font-size: 12px; font-style: normal; font-weight: 600; line-height: 20px; white-space: nowrap; text-align: right; color: #7fd6a0; }
+.pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-item .pr-lone { grid-column: 2; grid-row: 1; line-height: 20px; } .pr-fit.pr-need { font-weight: 400; color: var(--text-2); } .pr-quiet b { font-weight: 400; color: var(--text-2); }
+.pr-top { display: flex; justify-content: space-between; } .pr-back { font-size: 12.5px; padding: 4px 8px; } .pr-q { width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 700; } .pr-how { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; } .pr-how p { margin: 0 0 4px; } .pr-title { margin: 8px 0 2px; font-size: 18px; font-weight: 700; outline: none; }
+.pr-purpose { margin: 4px 0 8px; font-size: 13.5px; } .pr-note, .pr-why { font-size: 13px; color: var(--text-2); } .pr-why { margin: 0 0 2px 28px; }
 .pr-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .pr-walk p { flex: 1 0 100%; margin: 0; font-size: 13.5px; } .pr-walk .btn { padding: 6px 12px; }
 .pr-link { padding: 3px 0; border: 0; background: none; color: #9cc8ee; font-size: 13px; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pr-bar { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 6px; font-size: 13px; color: var(--text-2); } .pr-clear { font-size: 12.5px; padding: 3px 8px; }
-.pr-h { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 15px; font-weight: 700; }
-.pr-goal { display: flex; gap: 6px; margin: 12px 0 2px; padding-left: 28px; font-weight: 700; } .pr-goal .pr-no { color: var(--text); } .pr-goal small { display: block; font-weight: 400; } .pr-all .pr-t > span { color: var(--text-2); }
-.pr-alld { margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 400; color: #7fd6a0; } .pr-t small { font-size: 12px; color: var(--text-2); } .pr-line small { display: block; }
-.pr-line { display: flex; gap: 0 6px; } .pr-t { flex: 1 1 0; min-width: 0; padding: 3px 0; } .pr-no { flex: 0 0 auto; min-width: 28px; padding: 3px 0; font-variant-numeric: tabular-nums; color: var(--text-2); }
-.pr-line:not(.pr-cond) .pr-no { flex-basis: 46px; } .pr-if > .pr-t { padding-left: 10px; border-left: 2px solid var(--rule); } .pr-did .pr-t > span { color: var(--text-2); }
-/* the whole line is the place to click; the ring at its left says so. Empty: thin and dim. The player's: the walkthrough's thick bright one */
-.pr-how { margin-top: 2px; font-size: 12.5px; color: var(--text-2); } .pr-line { border-radius: 4px; cursor: pointer; } .pr-line:hover { background: rgba(106, 169, 224, .13); }
+.pr-h { margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 15px; font-weight: 700; }
+.pr-goal { margin: 8px 0 0; font-weight: 700; } .pr-fold .pr-no { padding: 0; } .pr-h .pr-no { font-size: 13px; } .pr-goal small { display: block; font-size: 12px; font-weight: 400; color: var(--text-2); } .pr-all .pr-ft > span { color: var(--text-2); }
+.pr-all .pr-alld { color: #7fd6a0; } .pr-t small { font-size: 12px; color: var(--text-2); } .pr-line small { display: block; }
+.pr-line { display: flex; gap: 0 6px; } .pr-t { flex: 1 1 0; min-width: 0; padding: 3px 0; } .pr-no { flex: 0 0 auto; padding: 3px 0; font-size: 11.5px; line-height: 20px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.pr-line .pr-no, .pr-cond .pr-no { flex-basis: 40px; } .pr-when { font-weight: 400; color: #d9b8f2; } /* what a press did, in a word behind the line */ .pr-word { margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; color: #9cc8ee; } .pr-word:empty { display: none; } .pr-did .pr-word { font-weight: 400; color: #7fd6a0; } .pr-now { background: rgba(106, 169, 224, .1); } .pr-did .pr-when, .pr-did .pr-t > span { color: var(--text-2); }
+/* a prerequisite: its state at the right */
+.pr-cond { padding-right: 8px; } .pr-live { flex: 0 0 auto; max-width: 45%; padding: 3px 0; text-align: right; }
+/* a Continuous action and the lines it holds for: one bar beside them all */
+.pr-held { position: relative; } .pr-held::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: #6aa9e0; } .pr-keep small { font-weight: 700; color: #9cc8ee; }
+/* the whole line is the place to click; the ring at its left says so. Empty: thin, with a dark middle, as an empty box to tick; dashed on a line that may not come up. The player's: the walkthrough's thick bright one */
+.pr-line { border-radius: 4px; cursor: pointer; } .pr-line:hover { background: rgba(106, 169, 224, .13); }
 .pr-mark { position: relative; flex: 0 0 28px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; } .pr-mark .ckl-mark { left: 5px; top: 5px; }
-.pr-spot { position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border: 1px solid #9cc8ee; border-radius: 50%; opacity: .42; } .pr-line:hover .pr-spot { opacity: .75; }
-@media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-goal { padding-left: 44px; } }
-.pr-live { float: right; margin-left: 8px; font-style: normal; font-variant-numeric: tabular-nums; } .pr-ok { color: #7fd6a0; } .pr-un { color: #ffd166; font-weight: 700; } .pr-help { font-size: 13px; } .pr-help span { margin-right: 8px; }
+.pr-spot { position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border: 1.5px solid #9cc8ee; border-radius: 50%; background: var(--bg-elevated); opacity: .8; } .pr-if .pr-spot { border-style: dashed; } .pr-line:hover .pr-spot { opacity: 1; box-shadow: 0 0 0 3px rgba(156, 200, 238, .3); } .pr-line:active { background: rgba(106, 169, 224, .26); }
+@media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-fold, .pr-q { min-height: 44px; } .pr-q { width: 44px; } }
+.pr-live { font-style: normal; font-variant-numeric: tabular-nums; } .pr-ok { color: #7fd6a0; } .pr-un { color: #ffd166; font-weight: 700; } .pr-help { font-size: 13px; } .pr-help span { margin-right: 8px; }
 .pr-more { margin: 2px 0 0 80px; font-size: 13px; color: var(--text-2); } .pr-more summary { cursor: pointer; } .pr-more p { margin: 2px 0 6px; }

@@ -37,6 +37,11 @@ Object.keys(WHY).forEach((k) => { SAVES['file_' + k] = 'A file did not load: ' +
 SAVES.continue_unreadable = 'The automatic save could not be read';
 Object.keys(AGES).forEach((k) => { SAVES['continue_walkthrough_' + k] = 'Continued a walkthrough, save ' + AGES[k]; SAVES['continue_free_' + k] = 'Continued free play, save ' + AGES[k]; });
 const PANELS = { indications: 'Indications', instructor: 'Instructor', procedures: 'Procedures', failures: 'Inject Failure' };
+/* the procedures of the Procedures tab, by the names a player sees (ui/procedures.js INDEX; test/run_usage_page.js compares them) */
+export const PROCEDURES = {
+  heatup: 'Heat the plant up', startup: 'Start the reactor', raise: 'Raise power', hold: 'Hold full power', lower: 'Lower power', shutdown: 'Shut the reactor down', cooldown: 'Cool the plant down',
+  pressure: 'Control the pressure by hand', sg_level: 'Control the steam generator level by hand',
+};
 const STARTS = {
   hot_full_power: 'Full power', '50_percent': 'Half power', low_power: 'Low power', hot_zero_power: 'Hot, reactor off', cold_shutdown: 'Cold shutdown',
 };
@@ -47,7 +52,14 @@ const plain = (map) => (id) => {
   return own(map, k) ? map[k] : k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') : '(none)';
 };
 export const controlName = plain(CONTROLS);
-export const panelName = plain(PANELS);
+const tabName = plain(PANELS);
+/* the "?" of a procedure is a panel_open too (`help:procedures:<procedure>[:<step the player was in>]`): where the page did not explain itself */
+export const isHelp = (id) => /^help:/.test(String(id == null ? '' : id));
+export const panelName = (id) => {
+  if (!isHelp(id)) return tabName(id);
+  const p = String(id).split(':');
+  return '"?" in ' + (own(PROCEDURES, p[2]) ? PROCEDURES[p[2]] : tabName(p[2] || p[1])) + (p[3] ? ', step ' + p[3] : '');
+};
 export const newsName = plain(NEWS);
 export const saveName = plain(SAVES);
 export const startName = plain(STARTS);
