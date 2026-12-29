@@ -1312,7 +1312,7 @@
     pr.afas_sig = aSig;
     /* THE FEED ISOLATION RE-ARMS ON A SETTLED READING, NOT ON ONE SAMPLE (1.12.1). RESTORE is accepted with
      * the level still over 90 %; one noisy sample under it cleared the block and the next ones over it isolated
-     * main feed again while the level fell with no feed at all (MEASURED, 10 MWe start, RESTORE and AUTO at
+     * main feed again while the level fell with no feed at all (MEASURED from the 10 MWe start, RESTORE and AUTO at
      * 90.4 to 92.5 %: 12 of 96 rides). So: under the set point without a break for FWI_REARM.quiet_s, or over it
      * and FWI_REARM.rise above the lowest reading since the reset -- a level that climbs again still isolates.
      * The gauge ends at 100 %, so from 97 % up it cannot read 3 points more: FWI_REARM.over_s without a break over
