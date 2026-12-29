@@ -3865,16 +3865,18 @@
   // RCS shrinks. It was drawn as a fixed one-way run, so it showed a permanent flow into a
   // pressurizer whose level was falling.
   //
-  // Derived from the INDICATED level rate rather than from a published surge term, because
-  // there is no published surge term — and level rate is exactly the quantity a surge IS
-  // (#337 states the whole law per unit pressurizer level rate). Sign: rising level = insurge
-  // = flow INTO the pressurizer = the authored direction.
+  // THE PLANT'S OWN FLOW (`pzr_surge_kgs`, + into the pressurizer = the authored direction), where it is published. The rate
+  // of the level stood for it until 2026-12-28 and has the wrong sign with the relief valve open: MEASURED at full power, turbine
+  // tripped, 28 to 54 s after the opening the level falls 78 -> 72.6 % while 0.2 to 3.3 kg/s flow IN. SURGE_KG is that insurge's
+  // own ratio (30 to 34 kg/s at 1.17 to 1.25 %/s), so the speeds and the thresholds below stay what they were. A plant without
+  // the field keeps the level's rate.
   //
   // The rate is smoothed over SURGE_TAU seconds of SIM time. Two reasons, and the second is
   // the load-bearing one: the raw difference of a damped indication across one broadcast is
   // mostly quantisation, and an unsmoothed sign would flip the line's direction several times
   // a second on a plant that is merely holding level.
   var SURGE_TAU = 8;             // s — smoothing on the level derivative
+  var SURGE_KG = 0.0375;         // %/s of level for each kg/s of surge
   var SURGE_FULL = 0.60;         // %/s of pressurizer level that reads as a full-speed surge
   /* STARTS at one rate, STOPS at a lower one, and reverses only on a real rate. One deadband of 0.012 %/s against an
    * indicated level whose own noise is 0.3 % was 457 stops and starts in the Three Mile Island run, the commonest flash
@@ -3893,7 +3895,7 @@
     var dt = t - _surge.t;
     if (dt > 0) {
       var tau = Math.max(SURGE_TAU, 2 * dt);
-      _surge.rate += ((lv - _surge.level) / dt - _surge.rate) * (dt / (tau + dt));
+      _surge.rate += ((isFinite(ts.pzr_surge_kgs) && ts.pzr_surge_kgs !== null ? ts.pzr_surge_kgs * SURGE_KG : (lv - _surge.level) / dt) - _surge.rate) * (dt / (tau + dt));
       _surge.t = t; _surge.level = lv;
       var a = Math.abs(_surge.rate);
       _surge.on = _surge.on ? a > SURGE_OFF : a >= SURGE_ON;

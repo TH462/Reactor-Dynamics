@@ -267,7 +267,7 @@ function boot() {
   var okLow = function (r) { return Math.abs(r.low.drawn - r.low.plant) < 0.01 && r.low.plant > 60 && r.low.gauge < 21 && r.low.at < r.level0.at && /20/.test(r.low.tile) && r.solid.join() === 'water,water'; };
   var okBoil = function (r) { return r.dump.turbine < 0.01 && r.dump.out > 0.1 && r.dump.boil > 8 && r.dump.bubbles > 0 && r.dump.bubbles < r.bubFull && r.dump.cond > 10 && r.dump.fails === 0; };
   var okDrift = function (r) { return r.drift.gauge < -5 && r.drift.plant > 40 && r.drift.boil === 0; };
-  var okLoop = function (r) { return r.loop.gauge > 30 && r.loop.plant < 20 && r.loop.drawn <= 0.3; };   // at 15 % a mark runs at 0.16 + 0.84 x the flow (pwr_board_wiring speedOf); at the tap's 38 % it would be 0.48
+  var okLoop = function (r) { var at = function (f) { return 0.16 + 0.84 * f / 100; }; return r.loop.gauge - r.loop.plant > 15 && Math.abs(r.loop.drawn - at(r.loop.plant)) < 0.05 && at(r.loop.gauge) - r.loop.drawn > 0.1; };   // a mark runs at 0.16 + 0.84 x the flow (pwr_board_wiring speedOf); measured against the plant's flow of this run, not against 15 % (24 % since the large break's new flow)
   var okBlind = function (r) { return Object.keys(r.moved).length === 0; };
   r = await p.evaluate(plant);
   ck('PLANT level sensor stuck: the water falls with the plant, the figure stands', okLevel(r), [r.level0, r.stuck]);

@@ -14,7 +14,7 @@
 var path = require('path'), fs = require('fs'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&board=new&init=', pass = 0, fail = 0, LIST = process.argv.indexOf('--list') > 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 1200) + ')' : '')); }
 
-/* The true way of each pipe on this board (ui/board_layout.js): 1 from its first end to its second, -1 back. The surge line goes both ways: it is read against the pressurizer's own level. */
+/* The true way of each pipe on this board (ui/board_layout.js): 1 from its first end to its second, -1 back. The surge line goes both ways: it is read against the plant's own flow in it. */
 var TO = { pvHotSg: -1, pms2ktjq4ma: -1, pms2ktktnan: -1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 1, pms3yu3x86i: 1, pms3x37ze9p: 1, pms3yu50gqp: 1,
   pms3ytzwwqw: -1, pms3x3czo4r: 1, pms3l053p3x: 1, pms3l178g39: 1, pms3x29yoq0: 1, pms3x28fhhm: 1, pms3l18h7og: -1, pvMake: 1, pvAcid: 1, pms3x1rbkod: 1, pvSiOut: 1, pms3ytv6lm2: 1, pvRhr: 1, pvRhrBack: 1,
   pmsgu7y5cn4: 1, pmsgu7yzs7q: 1, pmsgu7mar1c: 1, pmsgu156z57: 1, pmrr499yfkb: 1, pmsgu16h63l: 1, pmrr0u9nib3: 1, pms2ihy5skm: 1, pmrr0uryodr: 1, pmrr0ustj2z: 1, pms31qm4iqh: 1, pms31qjbqhy: 1, pms31ro0qi0: 1, pms3kx59u4x: 1,
@@ -26,7 +26,7 @@ async function drive(J) {
   var s = RD.__dev.service(), i; s.stop(); s.attentionStops = false;
   function go(t) { var e = s.simTime + t; s.timeAcceleration = 1; while (s.simTime < e) { s.advanceCycles(1); if (++go.n % 10 === 0) RD.BoardSystems.stateOf('makeup', s.assembleSnapshot()); } } go.n = 0;
   for (i = 0; i < J.length; i++) typeof J[i] === 'number' ? go(J[i]) : J[i].until ? (function (k) { for (var t = 0; t < 120 && !s.assembleSnapshot().instruments[k]; t++) go(0.5); })(J[i].until) : J[i].show ? 0 : s.handleCommand(J[i]);
-  var l0 = s.assembleSnapshot().instruments.pzr_level; go(1); window.LEVEL = s.assembleSnapshot().instruments.pzr_level - l0;
+  go(1); window.SURGE = s.assembleSnapshot().true_state.pzr_surge_kgs;   /* the plant's own flow in the surge line; the level's rate has the other sign with the relief valve open */
   var n = s._assembleWithInstructor(), q0 = n.instruments; n.metadata.running = true; window.HOW = { safe: q0.sg_safety_open === true, msiv: !!q0.msiv_open, adv: q0.adv_valve || 0, dump: q0.steam_dump_valve || 0, gov: q0.governor_valve || 0 }; J.forEach(function (q) { if (q.show) { Object.assign(n.instruments, q.show); Object.assign(n.true_state, q.show); } }); s._broadcast(n);
   if (J.some(function (q) { return q.show; })) for (i = 0; i < 40; i++) { n = JSON.parse(JSON.stringify(n)); n.metadata.sim_time += 2; s._broadcast(n); }   /* the drawn readings are damped */
   await new Promise(function (d) { setTimeout(d, 600); }); for (i = 0; i < 40; i++) StdPipe._advanceClock(250);   /* a flow that has stopped glides to a halt first */
@@ -75,12 +75,12 @@ function look(TO) {
     [].forEach.call(t.querySelectorAll('path[data-role="flow-marks"]'), function (e) { if (!shown(e)) return; var L = A.get(e) || []; L.forEach(function (m) { m.C.forEach(function (p) { var x = up ? p[0] - c[0] : p[1] - c[1], y = (up ? p[1] - c[1] : p[0] - c[0]) * s; if (y > 5) (o = o || { n: 0, side: 0 }).n++; }); }); });
     var L0 = [].filter.call(t.querySelectorAll('polyline[data-dash-cyc]'), function (e) { var Q = pts(e); return Q.length > 6; })[0]; if (L0) { var Q = pts(L0).map(function (q) { return X(L0.getScreenCTM(), q); }), far = 0; Q.forEach(function (p) { var x = up ? p[0] - c[0] : p[1] - c[1]; if (Math.abs(x) > Math.abs(far)) far = x; }); bends[id] = Math.sign(far); } else if (o) bends[id] = 0;
   });
-  return { bad: bad, ran: ran, half: half, bends: bends, level: window.LEVEL, how: window.HOW };
+  return { bad: bad, ran: ran, half: half, bends: bends, surge: window.SURGE, how: window.HOW };
 }
 /* the way every pipe ran against the truth, and which pipes had to run in this state */
 function judge(o, must) {
   var out = o.bad.slice(); Object.keys(o.ran).forEach(function (id) { var r = o.ran[id]; if (r.p && r.m) out.push(id + ' runs both ways'); else if (TO[id] && Math.sign(r.p - r.m) !== TO[id]) out.push(id + ' runs backwards'); });
-  var u = o.ran.pms2kupl3b2; if (u && !o.broken && Math.sign(u.p - u.m) !== Math.sign(o.level)) out.push('the surge line runs ' + (u.p > u.m ? 'up' : 'down') + ' while the level goes by ' + o.level);
+  var u = o.ran.pms2kupl3b2; if (u && !o.broken && Math.sign(u.p - u.m) !== Math.sign(o.surge)) out.push('the surge line runs ' + (u.p > u.m ? 'up' : 'down') + ' while the surge is ' + o.surge + ' kg/s');
   must.forEach(function (id) { if (!o.ran[id]) out.push(id + ' stands'); }); return out;
 }
 var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0ustj2z', 'pms3l83etan'] /* pmrr0uryodr, condensate pump to polisher, is 1 unit long since 2026-12-28: a joint, no mark fits in it */, CHG = ['pms3l178g39', 'pms3x29yoq0', 'pms3l18h7og'];
@@ -90,8 +90,8 @@ var STATES = [
   ['spray by hand', 'hot_full_power', [{ action: 'set_spray', pct: 100 }, 20], LOOP.concat(['pms3ytzwwqw']), { bdSprayTee: 1 }],
   ['turbine tripped: steam dump and auxiliary feed', 'hot_full_power', [{ action: 'trip_turbine' }, 25], LOOP.concat(['pmsgu16h63l', 'pmrr0u9nib3']), { imsgu024ehh: -1 }],
   ['load cut from 100 to 50 MW: water into the pressurizer', 'hot_full_power', [{ action: 'set_load_rate', mwe_per_min: 200 }, { action: 'set_load_target', mwe: 50 }, 20], LOOP.concat(['pms2kupl3b2']), { ims2kt7fu64: -1 }],
-  ['relief valve open; auxiliary feed and accumulator shown running', 'hot_full_power', [{ action: 'trip_turbine' }, { action: 'open_porv_manual' }, 30, { show: { afw_active: true, afw_flow: 0.33, afw_flow_normalized: 0.33, afw_motor_pump_turning: true, accumulators_discharging: true, accumulator_flow: 0.5, accumulator_flow_normalized: 0.5 } }], ['pms3tcop5ni', 'pms3tda86bw', 'pms3tdwi5n9', 'pms31ro0qi0', 'pms3kx59u4x', 'pms3x3czo4r', 'pms3l053p3x'], { ims31q71cmu: -1, ims3x2n4o2p: -1 }],
-  ['large break: accumulator and injection', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }, 40], ['pms2kupl3b2'], { ims2kt7fu64: 1, ims3yt5oyp8: -1 }],
+  ['relief valve open; auxiliary feed and accumulator shown running', 'hot_full_power', [{ action: 'trip_turbine' }, { action: 'open_porv_manual' }, 45, { show: { afw_active: true, afw_flow: 0.33, afw_flow_normalized: 0.33, afw_motor_pump_turning: true, accumulators_discharging: true, accumulator_flow: 0.5, accumulator_flow_normalized: 0.5 } }], ['pms3tcop5ni', 'pms3tda86bw', 'pms3tdwi5n9', 'pms31ro0qi0', 'pms3kx59u4x', 'pms3x3czo4r', 'pms3l053p3x', 'pms2kupl3b2'], { ims31q71cmu: -1, ims3x2n4o2p: -1 }],
+  ['large break: accumulator and injection', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }, 20], ['pms2kupl3b2'], { ims2kt7fu64: 1, ims3yt5oyp8: -1 }],
   ['cooldown system alone', 'cold_shutdown', [5], ['pvRhr', 'pvRhrBack', 'pms3ytv6lm2', 'pms2ktktnan'], { pvRhrTee: -1, ims3yt5oyp8: -1, pvRhrRet: -1 }]
 ];
 /* nothing leaves through the main steam valve: which of the two pieces before it runs. [name, start, what is done, the pieces that must run, how the plant must stand] */
@@ -142,7 +142,9 @@ var DRAWN = { cross: ['CROSSINGS: the spray line and the cooldown line are drawn
   space: ['SPACING on the cold leg: cooldown line, injection, charging and pump stand 24 px apart or more, within 2 px of each other', function (o) { return Math.min.apply(0, o.space) >= 24 && Math.max.apply(0, o.space) - Math.min.apply(0, o.space) <= 2; }], neck: ['NECK: the condenser\u2019s neck is 36 px or less from casing to tubes; it was about 70', function (o) { return o.neck > 15 && o.neck <= 36; }] };
 var OLD = ['board_systems.js', "active: past || id === TO_SAFE && lifts(s)", 'active: m.active || id === TO_SAFE && lifts(s)'];
 var L = 'board_layout.js', T = 'diagram/board/components/comp_tee.js';
-var INJ = [['the hot leg at the steam generator drawn from its other end (as it was)', 0, ['phone_layout.js', ' pvHotSg: 1,', ''], function (o) { return judge(o, []).indexOf('pvHotSg runs backwards') >= 0 && !loopOk(o); }],
+var INJ = [
+  ['the surge line drawn against its flow', 4, ['diagram/board/pwr_board_wiring.js', 'ts.pzr_surge_kgs * SURGE_KG', '-ts.pzr_surge_kgs * SURGE_KG'], function (o) { return judge(o, ['pms2kupl3b2']).some(function (t) { return /^the surge line runs down|^pms2kupl3b2 stands/.test(t); }); }],   // the pipe is short: running down it may hold no whole mark at the six moments
+  ['the hot leg at the steam generator drawn from its other end (as it was)', 0, ['phone_layout.js', ' pvHotSg: 1,', ''], function (o) { return judge(o, []).indexOf('pvHotSg runs backwards') >= 0 && !loopOk(o); }],
   ['tails that point ahead', 0, ['diagram/board/std_pipe.js', 'var s = h - way * st[i][0]', 'var s = h + way * st[i][0]'], function (o) { return o.bad.length > 5; }],
   ['branches that bend against the flow', 0, [T, 'heading(q) === -w) to = q', 'heading(q) === w) to = q'], function (o) { return o.bends.ims2k1rhzh3 === 1; }],
   ['branches that run straight in', 6, [T, 'if (!CURVE) return;', 'return;'], function (o) { return o.bends.pvRhrTee !== -1; }],

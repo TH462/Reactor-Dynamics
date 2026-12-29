@@ -73,7 +73,7 @@ var CASES = [
       function (o) { return o === '0,0,true,off'; }, 'board_systems.js', 'mean += (n - mean) * Math.min(0.1, 1 - Math.exp(-dt / 30))', 'mean = n'],
     ['HOVER: each cooldown pipe says where its water goes', COLD, function () {
       var S = document.querySelector('.pwr-board-stage'), R = S.getBoundingClientRect(), z = R.width / 2400 ; return [[866, 640], [895, 700]].map(function (q) { var x = R.left + q[0] * z, y = R.top + q[1] * z, t = document.elementFromPoint(x, y); ['pointerover', 'pointermove', 'mouseover', 'mousemove'].forEach(function (k) { t.dispatchEvent(new MouseEvent(k, { bubbles: true, clientX: x, clientY: y })); }); return document.getElementById('scannerPanel').textContent; }).join(' '); },
-      function (o) { return /Takes hot water from the hot leg/.test(o) && /into the cold leg/.test(o); }, 'app.js', 'if (!id && desk13)', 'if (false)'],
+      function (o) { return /Takes hot water from the hot leg/.test(o) && /into the cold leg/.test(o); }, 'app.js', 'if (!id && desk13) { id = board.pipeIdAt', 'if (false) { id = board.pipeIdAt'],
     ['RANGE: in Raise Power the green band of \u0394REF is the step\u2019s own range, yellow outside, on the cluster, in the panel and in the figure; without a step the plant\u2019s bands', 'low_power', range, function (o) { return o === '-7..7 -7..7 in green out yellow | 0..7 0..7 in green out yellow | -5..3 -5..3 in green out yellow | none'; }, 'board_cluster.js', 'return !!q && fin(q.lo) && fin(q.hi) && q.hi > q.lo;', 'return false;']
   ];
   /* the ten pieces of the loop, from the reactor round and back: 1 moves. Read off the lines themselves; the tubes and the bowl of the steam generator, the pump's necks and the tees follow the pipe they are joined to */
