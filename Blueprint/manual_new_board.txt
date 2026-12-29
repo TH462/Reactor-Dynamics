@@ -1455,6 +1455,11 @@ Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.
 1. On the At power tab, set **RATE** to 2. The climb leaves it at 1.
 >>>
 <<<
+4. Start the next stage when **OUTPUT** has arrived and **ΔREF** has stayed in its range for 2 minutes.
+===
+4. Start the next stage when **Output** has arrived and **ΔREF** has stayed in its range for 2 minutes.
+>>>
+<<<
 | **LOAD** | Raise the boron target by | **BORON CHEM** at the end | **CONTROL ROD POSITION** | Coolant |
 ===
 | **LOAD** | Raise the **BORON** target by | **Boron** at the end | **CONTROL** | Coolant |

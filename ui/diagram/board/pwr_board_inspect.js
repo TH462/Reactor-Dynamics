@@ -573,11 +573,11 @@
     pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', 'How cool the water is depends on Cooler flow: at 0 % it comes back as hot as it left the hot leg.', RX, '2.7.3'),
     /* the two heat exchangers and the pipes at them (owner, 2026-12-28). MEASURED at full power, normal lineup: letdown 551 to 210 °F, charging 140 to 515 °F */
     pvRegen: e('Regenerative Heat Exchanger', 'Here the hot water leaving the reactor loop warms the cold water going in. The two never mix.',
-      'Letdown arrives at about 550 °F (288 °C) and flows round a tube with the charging water in it. In normal operation the charging water reaches the cold leg at about 515 °F (268 °C). ' +
+      'Letdown arrives at about 550 °F (287.8 °C) and flows round a tube with the charging water in it. In normal operation the charging water reaches the cold leg at about 515 °F (268.3 °C). ' +
       'That saves heat, and it spares the hot metal of the cold leg a stream of cold water. With letdown shut there is nothing to warm it: the charging water arrives cold.', RX, '2.5'),
     pvHeater: e('Feedwater Heater', 'Warms the water on its way to the steam generator. The steam round its tubes comes from the turbine.',
       'Water that arrives warm needs less heat in the steam generator, so the plant makes more electricity from the same fuel. A real plant has several heaters one after the other, some before the feed pump and some after it. ' +
-      'This one stands for all of them, and the steam pipe from the turbine is not drawn. In this simulator the water leaves the heater at 435 °F (224 °C) at every load. In a real plant it gets cooler as the load falls.', ST, '3.1'),
+      'This one stands for all of them, and the steam pipe from the turbine is not drawn. In this simulator the water leaves the heater at 435 °F (223.9 °C) at every load. In a real plant it gets cooler as the load falls.', ST, '3.1'),
     pvLetHot: e('Letdown pipe', 'Takes hot water from the cold leg to the regenerative heat exchanger.', 'Hot water flows here while letdown is open. With letdown shut the pipe stands gray.', RX, '2.5.4'),
     pms3l18h7og: e('Letdown pipe', 'Takes the water that leaves the reactor loop to the volume control tank.',
       'The water has given most of its heat to the charging water in the regenerative heat exchanger. A cooler outside the containment, which is not drawn, takes the rest of the heat.', RX, '2.5.4'),

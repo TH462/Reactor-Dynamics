@@ -64,7 +64,7 @@ const RED = {
   clicks: js(() => document.addEventListener('click', e => { if (e.target.closest('#viewArea')) RD.ExperimentView.runner().choose('stay'); }, true)), still: css('body:has([data-xp-step="why"]) #scannerPanel { height: 40px !important }'),
   scanner: css('#scanner { display: none !important }'), clock: js(() => { const f = RD.ExperimentRunner.prototype.feed; RD.ExperimentRunner.prototype.feed = function () { f.apply(this, arguments); return false; }; }),
   marks: css('.xp-mark { outline: none !important }'), keys: css('.xp-go { min-width: 420px !important }'), reload: js(() => { RD.ExperimentView.save = () => null; }),
-  fast10: css('.xp-mark[data-speed] { outline-offset: 2px !important }'), agree: js(() => { const f = RD.PwrBoardDriver.dampedInstruments; RD.PwrBoardDriver.dampedInstruments = s => Object.assign({}, f(s), { steam_pressure: s.instruments.steam_pressure + 0.007 }); }),
+  fast10: css('.xp-mark[data-speed] { outline-offset: 2px !important }'), agree: js(() => { const f = RD.PwrBoardDriver.dampedInstruments; RD.PwrBoardDriver.dampedInstruments = s => Object.assign({}, f(s), { steam_pressure: s.instruments.steam_pressure + 0.014 }); }),
   parts: js(() => { RD.EXPERIMENTS.experiment_load.steps[2].parts[1].mark = 'steam'; }), names: css('.xp-name { pointer-events: none }'), hint: css('#mainMenuTip { display: block !important }'), choice: css('.xp-choices .btn { background: #0f141b !important }'), trip: js(() => { RD.EXPERIMENTS.experiment_load.steps[1].notes.shift(); })
 };
 (async function () {
