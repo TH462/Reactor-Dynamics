@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-29 | The first line of the roadmap page: "One person builds this, so there are no dates." | "Saying \"one person builds this...\" reads strongly of AI. We need to try not to sound like AI as much as possible. You could use first person and say that I am a solo developer and so there are no release dates but I do make constant progress and put out regular updates." | Where the site speaks about its maker, the maker speaks: "I", in ordinary sentences, not a clipped remark about a person |
 | 2026-12-26 | Raise Power 3: "Keep ΔREF ..." as one numbered action among others, typed numbers first | "it sat waiting for me to type 860 in boron target while pressure got low. It wasn't obvious to me I should have been pulling rods at some point." | A thing to keep stands apart, says its state in a word, and takes over when it is due |
 | 2026-12-26 | The introduction of a walkthrough, on step 1, opening "In this part you ..." with ranges and worksteps in it | "I don't like the \"In this part\" for one don't say in this part it sounds odd." Then: "The current one give too much fine detail and work steps/info on how to complete it." | What the plant is doing, where you take it, by what means. On the menu, before the start; the step card holds the step |
 | 2026-12-26 | The walkthrough step card: a section "Checks" under the numbered actions | "It shows checks below the worksteps. Shouldn't checks be part of the worksteps?  The location under the steps is confusing as to when they should be completed. Is it part of the current workstep or a later one?" Then: "We could just make the check a part of the workstep. Why does it have to be a separate line?" | One list, not two. A thing to do and the proof that it is done are one line; where something stands must say when it counts |
@@ -184,6 +185,7 @@ item it keeps.
 | 22 | **The demonstrative payoff sentence**: "That is what fooled…", "This is where…", "Here's the thing:" | A short second sentence that points back at the first and announces its significance. Pure LLM cadence. |
 | 23 | **Cute personification**: "hands its heat to", "the water pushes back", "watch the plant answer", "try to save the plant" | Makes machinery into characters to sound vivid; reads as written by no one. |
 | 24 | **Compressed parallel slogans**: "Reactivity in, heat out." | A slogan that rhymes in shape and means nothing. |
+| 25 | **The maker in the third person, clipped**: "One person builds this, so there are no dates." | Nobody talks about themselves like that. Say "I'm a solo developer" in a normal sentence. *(owner, 2026-12-29)* |
 
 ## 3. Checks run
 
