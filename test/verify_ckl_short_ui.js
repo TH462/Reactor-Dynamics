@@ -92,7 +92,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     for (var i = 0; i < 4; i++) { await run(25); await p.waitForTimeout(500); k0 = await kb(); kOn = kOn && k0.on; if (k0.fresh) kNew++; }
     v = await look(); ck('More stays open through 100 plant-seconds of a running plant', v.more);
     ck('...and the keyboard stays on it: opened with Enter, the card redrawn ' + (kNew > 1 ? 'more than once' : 'TOO SELDOM TO TELL'), kOn && kNew > 1);
-    ck('with 75 typed, the mark leaves "Type 75" and is on the INSERT rule and its wait', v.now.length === 1 && /^Wait for OUTPUT to be steady near 75 MW/.test(v.now[0]) && v.lit.length === 2 && /tap INSERT 3 times/.test(v.lit[0]), v);
+    ck('with 75 typed, the mark leaves "Type 75"; with ΔREF in range no rod line is lit', v.now.length === 1 && /^(?:Watch REACTOR POWER fall|Wait for OUTPUT to be steady near 75 MW)/.test(v.now[0]) && v.lit.length === 0, v);
     ck('no pointer while the dump card is not ARMED', v.say === '');
     for (var w of [393, 360]) {
       await p.evaluate(function (w) { var d = document.getElementById('ph') || document.createElement('div'); d.id = 'ph'; d.className = 'ckl-phone'; d.style.cssText = 'position:fixed;z-index:99999;left:0;top:0;padding:8px;box-sizing:border-box;width:' + w + 'px'; document.body.appendChild(d); d.appendChild(document.getElementById('cklRun')); }, w);
@@ -101,20 +101,20 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
       await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); s = await sz(); ck(w + ' px: its press opens the step, inside the width, and says it is open', s.open && s.right <= w && s.aria === 'true');
       await run(30); await p.waitForTimeout(400); s = await sz(); ck(w + ' px: still open, and still says so, after the plant redraws the card', s.open && s.aria === 'true'); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150);
     }
-    /* RATE left at 20 while the rest of step 2 gets done: three taps a plant-minute from 577 °F, as the card says */
+    /* RATE left at 20 while the rest of step 2 gets done: five taps a plant-minute outside ΔREF ±5, as the card says */
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(400);
-    var acc = function () { return p.evaluate(function () { var c = RD.__dev.service(), a = c.instructor._lastSnapshot, k = c.instructor.checklist; return { t: Math.round(a.instruments.tavg * 9 / 5 + 32), idx: k.idx }; }); };
+    var acc = function () { return p.evaluate(function () { var c = RD.__dev.service(), a = c.instructor._lastSnapshot, k = c.instructor.checklist; return { d: a.instruments.tavg_tref_dev * 1.8, idx: k.idx }; }); };
     var see = function () { return p.evaluate(function () { var l = document.querySelector('#ph .ckl-line-act'); return { line: l && l.textContent, now: [].map.call(document.querySelectorAll('#ph .ckl-do-now'), function (e) { return e.textContent; }), n: document.querySelectorAll('#ph .ckl-do > li').length,
       ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-ack-note') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), wt: (document.querySelector('#ph .ckl-short-warp') || {}).textContent, open: [].map.call(document.querySelectorAll('#ph .ckl-do > li:not(.ckl-do-done)'), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }), all: (document.querySelector('#ph .ckl-do') || {}).textContent, h: document.querySelector('#ph .ckl-chk-h').getBoundingClientRect().height }; }); };
-    var z = await see(); ck('RATE at 20: a third action shows, "Type 5 in it"', z.now.length === 1 && /RATE does not read 5\. Type 5 in it/.test(z.now[0] || ''), z); var zn = z.n;
-    for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /Type 5 in it/.test(z.open[0])) break; }
-    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'RATE does not read 5. Type 5 in it and press Enter.' && !z.ready);
+    var z = await see(); ck('RATE at 20: a third action shows, "Type 2 in it"', z.now.length === 1 && /RATE does not read 2\. Type 2 in it/.test(z.now[0] || ''), z); var zn = z.n;
+    for (i = 0; i < 40; i++) { await run(60); var dr = (await acc()).d; if (Math.abs(dr) > 5) await cmd({ action: 'rod_nudge', group_id: 'control', steps: dr > 0 ? -5 : 5, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /Type 2 in it/.test(z.open[0])) break; }
+    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'RATE does not read 2. Type 2 in it and press Enter.' && !z.ready);
     ck('...and the time warp line moved to that row\'s speed', z.wt === 'Suggested time warp: 10×.');
-    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /RATE does not read 5\. Type 5 in it/.test(z.now[0]));
-    await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 5 }); await run(20); await p.waitForTimeout(500); z = await see();
-    ck('5 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === zn - 1 && /press Continue/i.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
+    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /RATE does not read 2\. Type 2 in it/.test(z.now[0]));
+    await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 2 }); await run(20); await p.waitForTimeout(500); z = await see();
+    ck('2 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === zn - 1 && /press Continue/i.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
-    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in it" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in it/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
+    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 2 in it" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 2 in it/.test(z.all)) && !(z.ready && /Type 2 in it/.test(z.line || '')));
     if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
     /* the generated "How long this takes depends on the plant" line is for a step with no suggested time warp of its own; Raise Power's last step once drew both */
     await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 4; }); await run(3);
@@ -222,7 +222,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     ck('at 1× a 1× step says nothing about the time warp', c.warp === '' && !/time warp/i.test(c.text), c.warp);
     await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 }); }); await run2(p, 1); await p.waitForTimeout(400); c = await card(p);
     ck('...with the clock at 10× it advises 1×, and nothing below it moves', c.warp === 'Suggested time warp: 1×.' && Math.abs(c.tick - d1.tick) < 0.5, [c.warp, c.tick, d1.tick]);
-    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }); }); await run2(p, 5); await p.waitForTimeout(400); var lit = await card(p);
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 638 }); }); await run2(p, 5); await p.waitForTimeout(400); var lit = await card(p);
     ck('the step done: "Press Continue" is said once on the desktop card', !lit.cont.off && says(lit.text, /press continue/gi) === 1, lit.text);
     await go(p, 2); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 75 }); }); await run2(p, 3); await p.waitForTimeout(400); c = await card(p); var dark = c;
     ck('a finished action reads at 4.5 to 1 or better on the desktop card', c.done >= 4.5, c.done);
@@ -230,7 +230,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var rows = function (z) { var num = z.rows.filter(function (x) { return !/ckl-do-fix/.test(x.c); }); return { no: num.every(function (x, i) { return x.no === 'attr(data-n) "."' || x.no.replace(/["\s]/g, '') === (i + 1) + '.'; }), x: num.every(function (x) { return x.x === num[0].x; }), kinds: num.map(function (x) { return /ckl-do-now/.test(x.c) ? 'O' : /ckl-do-done/.test(x.c) ? 'X' : '-'; }).join(''), rings: num.every(function (x) { return x.rings === (/ckl-do-next/.test(x.c) ? 0 : 1); }) }; }, m1 = rows(d1), m2 = rows(c), m0 = rows(lit);
     ck('every workstep keeps its number, and nothing shifts between circle, circle X and none', [m0, m1, m2].every(function (m) { return m.no && m.x && m.rings; }), [m0, m1, m2, c.rows]);
     ck('...one circle on the one in work; when all are done only X marks', (m1.kinds.match(/O/g) || []).length === 1 && (m2.kinds.match(/O/g) || []).length === 1 && /^X+$/.test(m0.kinds), [m0.kinds, m1.kinds, m2.kinds]);
-    ck('no number is parted from its unit', /577\u00a0°F/.test(c.ends) && /75\u00a0MW/.test(c.ends) && /2\u00a0plant\u2011minutes/.test(c.ends) && !/plant-(?:minute|second|hour)/.test(c.ends) && !/\d (?:°F|%|MW|psi|times|plant-)/.test(c.ends), c.ends);
+    ck('no number is parted from its unit', /75\u00a0MW/.test(c.ends) && /2\u00a0plant\u2011minutes/.test(c.ends) && !/plant-(?:minute|second|hour)/.test(c.ends) && !/\d (?:°F|%|MW|psi|times|plant-)/.test(c.ends), c.ends);
     var at = c.up; await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(300); var sh = await card(p); await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(400); c = await card(p); ck('desktop: More shut and opened again, its text under Continue, the page unmoved', !sh.more && c.more && c.more.below >= 0 && c.more.h > 40 && c.up === at && sh.up === at, [sh, c.more]);
     await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 0; }); await run2(p, 40); await p.waitForTimeout(500); c = await card(p); ck('...the reader is at the top, the plant redraws the card, it stays', c.top < 2 && !!c.more, c.top);
     await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(200);
@@ -251,7 +251,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await go(p, 2); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); c = await card(p);
     ck('phone form: an unlit Continue looks as on the desktop card, its edge no brighter than Rewind step\'s', c.cont.off && c.cont.bg === dark.cont.bg && c.cont.edge === dark.cont.edge && c.cont.color === dark.cont.color, [c.cont, dark.cont]);
     ck('phone form: a finished action reads at 4.5 to 1 or better', c.done >= 4.5, c.done);
-    await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 0; RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 681 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }); }); await run2(p, 5); await p.waitForTimeout(500); c = await card(p);
+    await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 0; }); await run2(p, 3); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 663 }); /* step 1 opens again with 638 in the box, so it asks for 25 more */ }); await run2(p, 5); await p.waitForTimeout(500); c = await card(p);
     ck('...a lit one is solid, the same green as on the desktop card', !c.cont.off && c.cont.bg === lit.cont.bg && !/, 0\)/.test(c.cont.bg), [c.cont, lit.cont]);
     ck('...and "Press Continue" is said once on the open step', says(c.text, /press continue/gi) === 1, c.text); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); c = await card(p); ck('...and once on the closed line', says(c.text, /press continue/gi) === 1, c.text);
     await p.close(); if (br && br !== 'tab_twice' && FAR[br] < 3) return { n: n, bad: bad };
@@ -320,9 +320,9 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var q0 = await paints(false), q1 = clean ? null : await paints(true); [['More open and a row ticks: at most one read of its layout in 20 paints', q0.open && q0.reads <= 1, q0], ['...and when More closes, the live row is in view', q0.up, q0]].concat(q1 ? [['red by injection: the wait kept while More is open', q1.hit && q1.reads >= 15, q1]] : []).forEach(function (c) { n++; if (!c[1]) f++; console.log((c[1] ? '  PASS  ' : '  FAIL  ') + c[0] + ' ' + JSON.stringify(c[2])); });
     for (var a of all) { var r = await a[1](null); n += r.n; f += r.bad.length; }
     if (!clean) for (a of all) for (var k of Object.keys(a[0])) { var x = await a[1](k); n++; if (!x.bad.length) f++; console.log((x.bad.length ? '  PASS  ' : '  FAIL  ') + 'red by injection ' + k + ': ' + x.bad.join('; ')); } }
-  /* the word and the line follow the verdict on the raise, not the alarm's name: a real low pressure alarm in Lower Power 3, called the expected raise and then another one */
+  /* the word and the line follow the verdict on the raise, not the alarm's name: a real low pressure alarm in Raise Power 3 (Lower Power has none since 2026-12-28), called the expected raise and then another one */
   async function expected() {
-    var p = await b.newPage({ viewport: { width: 1863, height: 998 } }); p.setDefaultTimeout(15000); await start(p); await go(p, 3);
+    var p = await b.newPage({ viewport: { width: 1863, height: 998 } }); p.setDefaultTimeout(15000); await start(p, null, '', 'pwr_raise_power'); await go(p, 3);
     var see = function (ok) { return p.evaluate(function (ok) { var v = RD.__dev.service(); v.stop(); v.instructor._alarmIds = function (w) { return w === ok ? ['pzr_pressure_low'] : []; }; var s = v._assembleWithInstructor();
       s.alarms = [{ id: 'pzr_pressure_low', state: 'unacked', priority: 'warning', tile_label: 'Pressurizer Pressure Low' }]; v._broadcast(s); return new Promise(function (d) { setTimeout(function () { d([document.querySelectorAll('.ckl-active .ckl-alarm-on').length, document.querySelectorAll('.ckl-active .ckl-alarm').length, document.querySelectorAll('.alarm-pred').length].join()); }, 400); }); }, ok); };
     var r = [await see(true), await see(false)]; await p.close(); return r;

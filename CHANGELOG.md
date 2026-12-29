@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the turbine load moves 2 MW a minute (2026-12-28)
+
+- **Load rate starts at 2 MW a minute, not 5** (owner, 2026-12-28). The box takes 1 to 200 as before, and above 5 a cut still arms the steam dump. A saved game keeps its rate; one from an older version that never touched the box keeps its 5.
+- **Shutdown Part 1, Lower Power, goes down in stages**: boron and load together, 1 ppm for each megawatt. About 55 plant-minutes and 20 to 25 rod taps, no alarm on the way.
+- **A Day on the Grid has seven steps**, not eight: the first only typed 2 in Load rate. A game saved in the middle opens on the step with the same work.
+- Raise Power, Steam Generator Level, the first scenario, the experiment "Who sets the power?", the Instructor's messages and the manual follow the new rate.
+
 ### For 1.13, not 1.12 — two heat exchangers, and no feet under the machines (2026-12-28)
 
 - **Regenerative heat exchanger**, inside the containment: letdown gives its heat to the charging water. Letdown goes in green and leaves blue, charging goes in blue and leaves green. With letdown shut the charging water stays blue to the loop.

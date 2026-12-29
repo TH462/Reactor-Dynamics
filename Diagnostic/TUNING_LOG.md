@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zd (lane/rate13: the default load rate 2 MW/min, for 1.13)
+
+- **`LOAD_RATE.def` 2, `before` 5** (`pwr2_shell.js`): a save without the field was made while an untouched box read 5, so it loads 5; every new save carries its rate. The envelope's 5 %/min stays sourced data and the C-7 limit.
+- **Lower Power in stages, 1 ppm a MW.** MEASURED, 100 to 15 MW: one addition at rate 2, 63 min, 49 taps, ΔREF −8.9 to +13.3 °F (−4.9 to +7.4 °C); staged, 53 to 56 min, 20 to 25 taps, within ±6.2 °F (±3.4 °C), no alarm. At rate 5 staged:
+- **A check on "raised by" fought its own rescue line** (found by the wait and phone-line runners, fixed). The boron does most of the work now, so the rods end higher (586 to 591, 533 before) and leave less room for the xenon that comes. After 60 plant-minutes away at 30 MW the rods reached the top, the card asked for 50 ppm less boron, that took back the tick of "Boron target 15 ppm higher", the card asked for it again, and the reactor tripped at 300 min. Steps 3 to 5 keep that tick now, and the rescue line shows from the first check on. MEASURED after it, away 60 or 200 min after step 2, 3, 4 or 5 (seed 42): 8 of 8 finish.
+- **Shutdown 2 holds its Steam pressure check 20 s, not 10:** from the new end state the pressure falls through 1015 to 1025 psi (7.00 to 7.07 MPa) in 17 s before it settles there. **Cooldown 1 is done on arrival** after a climb and this way down: the boron stands at 945 ppm, over its 938.
+  50 min and 120 taps, or 60 and 205 after a fresh climb, with Pressurizer Pressure Low: boron arrives at 2 to 3 ppm a minute, so a faster load saves next to nothing.
+- **ΔREF no longer rises when the load falls** at that pace (+0.7 to +1.1 °F, or down after a climb), so step 2 shows power falling with Output instead.
+- **Raise Power stays as it is.** Staged it needs 35 to 50 taps instead of 100 and 53 minutes instead of 64, but ends with the rods at 532 and 830 ppm, not at 606 (owner ruling 2026-12-09).
+- **Pressurizer level hardly swells** in a 20 MW drop at 2 (62 to 63 %; 70 at 5): level AUTO keeps up. The manual's first page said otherwise.
+
 ## Session log — 2026-12-28-develop-zc (lane/heat13: two heat exchangers, no feet, Volume control tank, for 1.13)
 
 - **MEASURED**, full power: letdown 551 to 210 °F (288 to 99 °C), charging 140 to 515 °F (60 to 268 °C), main feed 435 °F (224 °C) at every load. Letdown shut: charging 140 °F (60 °C) up to the loop. WTSM 4.1 gives 550 to 290 °F and 130 to 500 °F; ours cools letdown further because the engine warms the 5 gpm of seal water in the same exchanger. Drawing only: the engine's heat balance was there before and is unchanged.

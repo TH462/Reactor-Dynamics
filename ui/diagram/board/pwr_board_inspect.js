@@ -1207,10 +1207,10 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
     bdLoadRate: e('Load rate',
-      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedures use 5 MWe/min or less.',
+      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. It starts at 2, the number the procedures use.',
       'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
-      'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
-      'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +
+      'At 5 MWe/min or less a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
+      'and the reactor follows part of the way on its own, to about 75 MWe. Boron and the rods do the rest, and boron is slow: at 2 it can keep up. Above 5 the dump arms and opens. ' +
       'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
       'UNLOAD and TRIP do not walk: they take the load off at once.', ST, '3.4.1'),
     turbineGenerator: e('Turbine and Generator',

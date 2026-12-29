@@ -50,7 +50,6 @@ export const WALKTHROUGH_STEPS = {
   "Lower the boron once more."
  ],
  "pwr_grid_day": [
-  "Set how fast the load will change.",
   "Lower the load to 50 MW for the night.",
   "Watch xenon cool the water.",
   "Lower the boron, so that the rods keep room to come out in the morning.",
@@ -76,11 +75,11 @@ export const WALKTHROUGH_STEPS = {
   "Lower the load and let AUTO control the feed."
  ],
  "pwr_lower_power": [
-  "Start adding boron before you lower the load.",
+  "Raise the boron for the first stage.",
   "Lower the load to 75 MW. The reactor follows the turbine.",
-  "Lower the load to 50 MW. Insert rods to cool the water.",
-  "Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.",
-  "Lower the load to 15 MW. Steady the temperature."
+  "Raise the boron again and lower the load to 50 MW.",
+  "Raise the boron again and lower the load to 30 MW.",
+  "Raise the boron once more and lower the load to 15 MW. Steady the temperature."
  ],
  "pwr_shutdown": [
   "Shut the reactor down.",

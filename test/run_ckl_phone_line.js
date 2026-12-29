@@ -80,7 +80,7 @@ function play(svc, id, opt) {
     if ((m = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(line))) { n = +m[2].replace('−', '-'); if (opt.taps) { if (wall - (done.tp || -9) >= opt.taps) { done.tp = wall; out.taps++; tap1(m[1] === 'WITHDRAW' ? 1 : -1); } return; }
       return press(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(line) ? 'dref' : 'tavg', n); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
-    if (/^Boron target is over 50 ppm from/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    if (/^Boron target is over 50 ppm from/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; m = /(minus|plus) (\d+)/.exec(line); return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) + (m[1] === 'plus' ? 1 : -1) * m[2] }); }
     /* once each time the line comes up */
     if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target| box)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
@@ -173,7 +173,7 @@ if (process.argv.indexOf('--chain-only') < 0) {
   var early = function () { var v5 = boot('low_power'); v5.running = true; v5.tick(); v5.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); v5.handleCommand({ action: 'set_load_target', mwe: 100 }); return play(v5, 'pwr_raise_power', { react_s: 3, max_min: 90 }); }, e5 = early();
   ck('Raise Power, Load 100 at Load rate 20 before step 1: sent back to Load rate 2, and finished', good(e5), say(e5));
   var S5 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps, was5 = S5.map(function (q) { return q.do; });
-  S5.forEach(function (q) { q.do = q.do.filter(function (d) { return !/2 in Load rate/.test(d.t); }); }); e5 = early(); S5.forEach(function (q, i) { q.do = was5[i]; }); ck('   red when broken: nothing asks for Load rate 2', !good(e5), say(e5));
+  S5.forEach(function (q) { q.do = q.do.filter(function (d) { return !/Load rate on the Turbine tab does not read 2/.test(d.t); }); }); e5 = early(); S5.forEach(function (q, i) { q.do = was5[i]; }); ck('   red when broken: nothing asks for Load rate 2', !good(e5), say(e5));
   /* the turbine trips while the load is on its way to 50: the line says LATCH. 140 plant-minutes, not 70, since a trip sets Load to 0 (2026-12-26): the climb at 2 MW a minute starts again from nothing */
   var trip = function () { var v2 = boot('low_power'), d = 0; return play(v2, 'pwr_raise_power', { react_s: 3, max_min: 140, watch: function (s2, o, st) { if (st === 2 && !d && s2.control_state.load_target_mwe > 40) { d = 1; v2.engine.eng.tb.tripped = true; } if (d && !v2.engine.eng.tb.tripped) o.latched = 1; } }); }, tr = trip();
   ck('the turbine trips in Raise Power 3: LATCH is asked for and the walkthrough is finished', good(tr) && tr.latched === 1, say(tr));

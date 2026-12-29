@@ -155,8 +155,8 @@
         ],
         ask_buttons: SHOW_ME,
         branches: [
-          /* #959: LOAD walks at the turbine card's RATE (5 %/min = 5 MW a plant-minute), so OUTPUT leaves 100 within seconds
-           * but takes 4 plant-minutes to reach 80; the watch starts on the first megawatt, not the fourth. */
+          /* #959: LOAD walks at the turbine card's RATE (2 MW a plant-minute since 2026-12-28, 5 before), so OUTPUT leaves 100
+           * within seconds but takes 10 plant-minutes to reach 80; the watch starts on the first megawatt, not the fourth. */
           { trigger: inst('mwe_output', 'below', 99), goto: 'o2_watch' },
           showMe('o1_help'),
           helpAfter(44, 'o1_help'),                  // lines read 14.3 s, + 30
@@ -168,26 +168,26 @@
         advance: 'wait_for_trigger' },
       { id: 'o2_watch',
         trigger: delay(1),
-        speed: 5,
+        speed: 10,   /* 5 until 2026-12-28: at 2 MW a minute the same rise takes 2.5 times the plant time (delay 225, was 90). About 23 real seconds, as before */
         highlight: { control_label: 'Tavg' },
         dialogue: [
-          say('Clock to 5× so this moves along. Less steam leaves, so the primary heats up. Watch Tavg climb.',
-              'Clock 5×. Steam demand reduced; RCS heating up. Monitor Tavg.'),
+          say('Clock to 10× so this moves along. Less steam leaves, so the primary heats up. Watch Tavg climb.',
+              'Clock 10×. Steam demand reduced; RCS heating up. Monitor Tavg.'),
         ],
-        // Two endings, because the plant has two. Since #959 a cut walks at the turbine card's RATE: at the procedure's
-        // 5 %/min the steam dump never arms and the reactor follows by itself (o3_small, the route the board defaults to);
+        // Two endings, because the plant has two. Since #959 a cut walks at the turbine card's RATE: at the default
+        // 2 MW/min, and up to 5, the steam dump never arms and the reactor follows by itself (o3_small, the route the board defaults to);
         // a player who raised RATE first gets the loss-of-load dump (o3_dump). The text must be true on the route taken.
         branches: [
           { trigger: { type: 'all', triggers: [inst('steam_dump_valve', 'above', 15), delay(15)] }, goto: 'o3_dump' },
-          { trigger: inst('mwe_output', 'below', 81), goto: 'o3_small' },   /* the walk's end: 4 plant-min at 5 %/min */
-          { trigger: delay(90), goto: 'o3_small' },
+          { trigger: inst('mwe_output', 'below', 81), goto: 'o3_small' },   /* the walk's end, for a player who raised RATE to 5 */
+          { trigger: delay(225), goto: 'o3_small' },
         ] },
       { id: 'o3_small',
         trigger: delay(0),
         highlight: { control_label: 'Tavg' },
         dialogue: [
-          sayAt('Pressurizer', 'Warmer water swelled into the pressurizer and pushed pressure up. The turbine walked down at 5 MW a minute, so the steam dump stayed shut.',
-              'Tavg and pressure up; ramp load decrease at 5 %/min, below the C-7 arming rate, steam dumps not armed.'),
+          sayAt('Pressurizer', 'Warmer water swelled into the pressurizer and raised pressure a little. The turbine unloads at 2 MW a minute, so the steam dump stays shut.',
+              'Tavg up, pressure up about 10 psi; ramp load decrease at 2 %/min, below the C-7 arming rate, steam dumps not armed.'),
           say('Warmer water also trimmed reactor power a few percent by itself. That is moderator temperature feedback.',
               'Negative moderator temperature coefficient has reduced power several percent.'),
         ],

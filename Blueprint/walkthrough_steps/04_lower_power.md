@@ -19,6 +19,11 @@
 > after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
 > and wording in the records at the end are in git history.
 
+> **2026-12-28, the way down in stages (owner: "we should change the default turbine rate to 2mw/min instead of 5").** Newer than the text below, which is the one-addition form. Each stage raises the boron
+> target and lowers Load together: +25 and 75 MW (the first 25 in step 1), +25 and 50, +20 and 30, +15 and 15, all at Load rate 2; five taps when ΔREF leaves ±5.0 °F (±2.8 °C). MEASURED, full stack,
+> 100 to 15 MW: typical player seeds 42 / 7 / 123: 55.5 / 53.9 / 54.2 plant-minutes, 20 / 25 / 25 taps, lowest pressure 2210 psi (15.24 MPa), no alarm, rods 586 to 591 at the end. The one addition at
+> rate 2: 63 minutes, 49 taps, ΔREF −9 to +13 °F, SG pressure high; from a fresh climb 118 taps, −12 to +25 °F, four alarms. The rods alone: 180 taps.
+
 ---
 
 1. Start adding boron before you lower the load.

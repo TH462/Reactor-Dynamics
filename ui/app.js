@@ -6336,7 +6336,7 @@
     governor_valve_pct:     { label: 'Turbine control valve', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
     load_cmd_mwe:           { label: 'Load', u: 'MWe' },   /* the number typed in the LOAD box (raise power 3, 2026-12-24) */
     load_target_mwe:        { label: 'Load', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
-    load_rate_mwe_min:      { label: 'Load rate', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
+    load_rate_mwe_min:      { label: 'Load rate', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the number the step names */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
     decay_heat_pct:         { label: 'Decay heat', u: '%' },
     sg_level_pct:           { label: 'Steam gen. level', u: '%' },

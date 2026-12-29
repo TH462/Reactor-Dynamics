@@ -47,7 +47,7 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 - 2.6.1 Type 50 in LOAD and press Enter. Wait for Output to stay near 50 MW for 10 plant-seconds.
 - 2.6.2 Wait for Feed flow to stay near 500 gpm for 90 plant-seconds.
 - 2.6.3 Check Steam gen. level reads near 65 %.
-- 2.6.4 Type 5 in RATE and press Enter. That is the value it had at the start.
+- 2.6.4 Type 2 in RATE and press Enter. That is the value it had at the start.
 
 **3 If something goes wrong**
 

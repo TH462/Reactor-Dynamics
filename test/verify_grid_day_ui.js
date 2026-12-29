@@ -1,7 +1,7 @@
 /* verify_grid_day_ui.js -- what the newcomer of 2026-12-28 met on the new desktop board in A Day on the Grid (#529), in a real page:
- *   SPEED: step 7, the reading leaves its range and is brought back: the speed the step asks for comes back and "Slowed to 10x... Do the line marked Now." goes; with Auto warp off, and after a speed the player pressed, that speed is left alone.
+ *   SPEED: step 6, the reading leaves its range and is brought back: the speed the step asks for comes back and "Slowed to 10x... Do the line marked Now." goes; with Auto warp off, and after a speed the player pressed, that speed is left alone.
  *   SCANNER: every caption and figure of the diagram, the round gauges and the control panel shows the text of its own item (the table SAYS), none keeps the text shown before.
- *   CHART: step 8 shows the whole run; a span the player picks after that wins; the span of before comes back when the walkthrough ends. The names on the chart are the names on the gauges.
+ *   CHART: step 7 shows the whole run; a span the player picks after that wins; the span of before comes back when the walkthrough ends. The names on the chart are the names on the gauges.
  *   HEATUP: the word before the rate follows the direction.   Each is run again on a broken copy of its source and must go red.   Run: node test/verify_grid_day_ui.js [speed | scanner | heat | chart: one part only] */
 'use strict';
 var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'), pass = 0, fail = 0;
@@ -19,7 +19,7 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Block valve': 'Block valve', 'Turbine steam': 'Steam to the turbine', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Heatup or cooldown rate', 'Cooler': 'Cooldown Cooler',
   'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'OUTSIDE WATER': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status' };
 (async function () {
-  var pw = require('playwright'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), p, S7 = saveAt(6), only = process.argv[2] || '';
+  var pw = require('playwright'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), p, S6 = saveAt(5), only = process.argv[2] || '';
   async function open(breaks, off, size) {
     if (p) await p.context().close(); var c = await b.newContext({ viewport: size || { width: 1600, height: 1000 } }); p = await c.newPage(); p.errs = []; if (off) await p.addInitScript(function () { localStorage.setItem('rd_ckl_auto_warp', '0'); }); p.on('pageerror', function (e) { p.errs.push(e.message); });
     var by = {}; (breaks || []).forEach(function (q) { (by[q[0]] = by[q[0]] || []).push(q); });
@@ -34,9 +34,9 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   async function until(f, ms) { var t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await p.waitForTimeout(100); } return false; }
   var dref = function () { return p.evaluate(function () { return RD.__dev.service().assembleSnapshot().instruments.tavg_tref_dev * 1.8; }); };
   var rods = function (a, dir) { return p.evaluate(function (q) { RD.__dev.service().handleCommand(q); }, dir ? { action: a, group_id: 'control', direction: dir, speed: 'normal' } : { action: a, group_id: 'control' }); };
-  /* step 7: out of range on the cold side by an INSERT, back by a WITHDRAW. mode: auto, off (Auto warp off), hand (10x pressed by the player) */
+  /* step 6: out of range on the cold side by an INSERT, back by a WITHDRAW. mode: auto, off (Auto warp off), hand (10x pressed by the player) */
   async function speed(breaks, mode) {
-    await open(breaks, mode === 'off'); await start(); await p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = false; v.loadState(JSON.parse(s)); v.start(); }, S7); await p.waitForTimeout(800); var o = {};
+    await open(breaks, mode === 'off'); await start(); await p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = false; v.loadState(JSON.parse(s)); v.start(); }, S6); await p.waitForTimeout(800); var o = {};
     if (mode) await p.click('[data-speed="' + (mode === 'off' ? 60 : 10) + '"]');
     o.open = await until(async function () { return await rate() === (mode === 'hand' ? 10 : 60); }, 12000) ? await rate() : 'x' + await rate();
     await rods('rod_start', -1); await until(async function () { return await dref() < -5.6; }, 40000); await rods('rod_stop'); await p.waitForTimeout(700); o.out = [await rate(), /Slowed to/.test(await note())];
@@ -45,7 +45,7 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   var A = 'ui/app.js', M = 'ui/manual_procedures.js', noteRule = [A, 'else if (slowedByStep(warpNote.reason) && !cklSlowStands(s)) warpNote = null;', ''], r;
   var good = function (o) { return o.open === 60 && o.out[0] === 10 && o.out[1] && o.back[0] === 60 && !o.back[1]; };
   if (!only || only === 'speed') {
-  r = await speed(); ck('SPEED: step 7 runs at 60x, 10x while the reading is out, 60x again after it, and the line about 10x is gone', good(r) && !p.errs.length, [r, p.errs]);
+  r = await speed(); ck('SPEED: step 6 runs at 60x, 10x while the reading is out, 60x again after it, and the line about 10x is gone', good(r) && !p.errs.length, [r, p.errs]);
   r = await speed([[M, 'hold: 5400, wait_first: true,', 'hold: 5400,']]); ck('INJECTED the first row is not a wait -> SPEED goes red', !good(r), r);
   r = await speed([noteRule], 'off'); ck('INJECTED the line is not taken away -> it stands on', r.back[1] === true, r);
   r = await speed(null, 'hand'); ck('SPEED: 10x pressed by the player stays 10x, and the line is gone', r.back[0] === 10 && !r.back[1], r);
@@ -82,26 +82,26 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   await open([['ui/board_ctl.js', "hv > 0 ? 'Heatup rate' : 'Cooldown rate'", "'Cooldown rate'"]]); await start(); await p.click('.pp-read button'); r = await heat(); ck('INJECTED one word for both -> HEATUP goes red', !hot(r), r);
 
   }
-  /* CHART: eight plant-hours, then step 8 */
+  /* CHART: eight plant-hours, then step 7 */
   async function chart(breaks, size) {
-    await open(breaks, false, size); await start(); var o = {}; await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.running = true; s.attentionStops = false; s.timeAcceleration = 600; while (s.simTime < 28800) { s.timeAcceleration = 600; s.advanceCycles(1); } s.instructor.checklist.idx = 7; s.instructor.checklist.accsState = null; s.timeAcceleration = 1; s.advanceCycles(5); }); await p.waitForTimeout(1200);
+    await open(breaks, false, size); await start(); var o = {}; await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.running = true; s.attentionStops = false; s.timeAcceleration = 600; while (s.simTime < 28800) { s.timeAcceleration = 600; s.advanceCycles(1); } s.instructor.checklist.idx = 6; s.instructor.checklist.accsState = null; s.timeAcceleration = 1; s.advanceCycles(5); }); await p.waitForTimeout(1200);
     var span = function () { return p.evaluate(function () { return Math.round(RD.__dev.chartSpan() / 360) / 10; }); };
-    o.step8 = await span(); var ends = function () { return p.evaluate(function () { return ['.lc-panel .chart-xaxis', '#chartXAxis'].map(function (q) { return [].map.call(document.querySelectorAll(q + ' span'), function (e) { return e.textContent; }).join(); }); }); }; o.axes = await ends(); o.names = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.lane-name'), function (e) { return e.textContent.replace(/\u2011/g, '-'); }); });
+    o.step7 = await span(); var ends = function () { return p.evaluate(function () { return ['.lc-panel .chart-xaxis', '#chartXAxis'].map(function (q) { return [].map.call(document.querySelectorAll(q + ' span'), function (e) { return e.textContent; }).join(); }); }); }; o.axes = await ends(); o.names = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.lane-name'), function (e) { return e.textContent.replace(/\u2011/g, '-'); }); });
     await p.evaluate(function () { document.querySelector('#graphWindow [data-win="1800"]').click(); }); await p.waitForTimeout(400); o.picked = await span(); o.axes2 = await ends(); await p.evaluate(function () { RD.__dev.cmd({ action: 'stop_checklist' }); RD.__dev.service().advanceCycles(2); }); await p.waitForTimeout(600); o.after = await span(); return o;
   }
-  var whole = function (o) { return o.step8 >= 7.9 && o.step8 <= 8.3 && o.picked === 0.5 && o.after < 0.5; };
+  var whole = function (o) { return o.step7 >= 7.9 && o.step7 <= 8.3 && o.picked === 0.5 && o.after < 0.5; };
   if (!only || only === 'chart') {
-  r = await chart(); ck('CHART: step 8 shows the whole run, and a span picked after that wins', whole(r), r); ck('CHART: the names are those of the gauges', r.names.indexOf('Coolant temp') >= 0 && !/Tavg|Tref/.test(r.names.join()), r.names);
-  r = await chart([[M, "pair: ['xenon', 'tavg'], window: 'all',", "pair: ['xenon', 'tavg'],"], [A, "!oldBoard() && !engSimp() && BOARD_NAME[s.id] ||", '']]); ck('INJECTED no span in step 8 -> 6 hours', !whole(r), r); ck('INJECTED the names of the old board -> Tavg', /Tavg/.test(r.names.join()), r.names);
+  r = await chart(); ck('CHART: step 7 shows the whole run, and a span picked after that wins', whole(r), r); ck('CHART: the names are those of the gauges', r.names.indexOf('Coolant temp') >= 0 && !/Tavg|Tref/.test(r.names.join()), r.names);
+  r = await chart([[M, "pair: ['xenon', 'tavg'], window: 'all',", "pair: ['xenon', 'tavg'],"], [A, "!oldBoard() && !engSimp() && BOARD_NAME[s.id] ||", '']]); ck('INJECTED no span in step 7 -> 6 hours', !whole(r), r); ck('INJECTED the names of the old board -> Tavg', /Tavg/.test(r.names.join()), r.names);
   }
   if (!only || only === 'chart') {
   var WIDE = { width: 2560, height: 1200 }, one = function (o) { return o.axes[0].length > 8 && o.axes[0] === o.axes[1] && o.axes2[0] === o.axes2[1] && o.axes2[0] !== o.axes[0] && whole(o); };
-  r = await chart(null, WIDE); ck('CHART: at 2560x1200 the charts left of the diagram and the strip chart begin at the same time in step 8, and after a span the player picks', one(r), [r.axes, r.axes2]);
+  r = await chart(null, WIDE); ck('CHART: at 2560x1200 the charts left of the diagram and the strip chart begin at the same time in step 7, and after a span the player picks', one(r), [r.axes, r.axes2]);
   r = await chart([[A, 'cklChart = { whole: was[6].whole };', 'cklChart = {};']], WIDE); ck('INJECTED the left charts do not know the whole day -> two beginnings', !one(r) && r.axes[0] !== r.axes[1], r.axes);
-  /* More information of step 7: two paragraphs */
-  var paras = async function (breaks) { await open(breaks); await start(); await p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = false; v.loadState(JSON.parse(s)); v.start(); }, S7); await p.waitForTimeout(900); await p.evaluate(function () { var t = document.querySelector('#cklLog .ckl-why-tog, .ckl-why-tog'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); }); await p.waitForTimeout(500);
+  /* More information of step 6: two paragraphs */
+  var paras = async function (breaks) { await open(breaks); await start(); await p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = false; v.loadState(JSON.parse(s)); v.start(); }, S6); await p.waitForTimeout(900); await p.evaluate(function () { var t = document.querySelector('#cklLog .ckl-why-tog, .ckl-why-tog'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); }); await p.waitForTimeout(500);
     return p.evaluate(function () { return [].map.call(document.querySelectorAll('.ckl-more-box .ckl-why-body p'), function (e) { var q = e.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom), e.textContent.slice(0, 24)]; }); }); }, two = function (q) { return q.length === 2 && q[1][0] - q[0][1] >= 5; };
-  r = await paras(); ck('MORE: the text of step 7 stands in two paragraphs', two(r), r);
+  r = await paras(); ck('MORE: the text of step 6 stands in two paragraphs', two(r), r);
   r = await paras([[A, "split('\\n\\n')", "split('#')"]]); ck('INJECTED one paragraph -> MORE goes red', !two(r), r);
   }
   await b.close(); console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);

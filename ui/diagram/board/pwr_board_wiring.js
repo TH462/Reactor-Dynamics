@@ -179,7 +179,7 @@
   // and auto-corrects an out-of-range entry to the nearest bound (both min and max).
   // Sourced from the engine limits so a retune keeps the UI honest.
   /* the RATE box's bounds — the engine's own when loaded (pwr2_shell LOAD_RATE), else the same numbers */
-  var _LR = (window.RD && RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.LOAD_RATE) || { min: 1, max: 200 };
+  var _LR = (window.RD && RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.LOAD_RATE) || { min: 1, max: 200, def: 2 };
   var NUM_BOUNDS_BASE = {
     imro8rmka2y: [0, _ID.mwe_rated || 100],                          // generator load, MW (rated)
     bdLoadRate: [_LR.min, _LR.max],                                  // RATE, MWe/min (#959: pwr2_shell LOAD_RATE)
@@ -1257,7 +1257,7 @@
      * and GOVERNOR move down one row (CARD_LAYOUT) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
     { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1465, top: 249, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate mwe_per_min ⇄ cs.load_rate_mwe_min',
-      left: 1522, top: 244, label: '', width: 123, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: 'MW/min' },
+      left: 1522, top: 244, label: '', width: 123, value: 2, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: 'MW/min' },
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
     // RCP FLOW, under the RCP card *(OWNER DIRECTIVE, 2026-08-04: "RCP needs flow indication.
@@ -1648,9 +1648,9 @@
      * fast the plant may move. Falls back to the reference before any load is set. */
     /* RATE (#959, OWNER RULINGS 2026-12-18). How fast the turbine's load reference walks to the LOAD box's
      * target, both directions, in MWe/min; LOAD still sets WHERE. Typed like LOAD (Enter), arrows 1 MWe/min,
-     * default 5; the engine rounds to a whole number and clamps to pwr2_shell LOAD_RATE. */
+     * default 2 (5 until 2026-12-28, owner); the engine rounds to a whole number and clamps to pwr2_shell LOAD_RATE. */
     bdLoadRate: { set: function (v) { cmd({ action: 'set_load_rate', mwe_per_min: v }); },
-      get: function (s) { var r = CS(s).load_rate_mwe_min; return r != null ? r : 5; } },
+      get: function (s) { var r = CS(s).load_rate_mwe_min; return r != null ? r : _LR.def; } },
     imro8rmka2y: { set: function (v) { cmd({ action: 'set_load_target', mwe: v }); },
       get: function (s) { var c = CS(s); return c.load_cmd_mwe != null ? c.load_cmd_mwe : c.load_target_mwe; } },   // Generator Load MW
     /* A SETPOINT BOX READS BACK THE SETPOINT, NOT THE DELIVERY (#516 item 1, 2026-08-29) — but

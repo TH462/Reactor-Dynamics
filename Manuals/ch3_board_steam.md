@@ -239,16 +239,18 @@ The plant can lower **LOAD** by itself when the core gets too close to a tempera
 
 ### 3.4.3 How LOAD and RATE work
 
-The load moves from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load moves from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 2 MWe a minute. At that rate, going from 100 to 75 MWe takes about 12 minutes, and from 0 to 100 MWe takes 50. Boron is slow, and at 2 it can keep up with the load.
 
 Trips and **UNLOAD** do not use **RATE**. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
 
-**Going down.** At 5 MWe a minute the steam dump stays shut. At 6 it arms and opens.
+**Going down.** Up to 5 MWe a minute the steam dump stays shut. At 6 it arms and opens.
 
 | From full power, rods left alone | What happened |
 |---|---|
+| 100 to 75 MWe at 2 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 592 °F (304 to 311 °C) |
 | 100 to 75 MWe at 5 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 591 °F (304 to 311 °C) |
 | 100 to 75 MWe at 6 a minute | The dump opened. Reactor power went back up to 92 % |
+| 100 to 0 MWe at 2 a minute | The coolant stayed too hot, and the reactor tripped after 42 minutes |
 | 100 to 0 MWe at 5 a minute | The coolant stayed too hot the whole time, and the reactor tripped after 22 minutes |
 
 Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
