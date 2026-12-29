@@ -941,8 +941,8 @@ var BASELINES = {
   'run_instructor_rules_a.js': { code: 0, score: '65passed 0failed', secs: 1250 },   // 64 -> 65: see part b   // 62 -> 64 MEASURED 2026-12-27 (lane/int112, gauntlet of rc5): Cooldown 11: message and card name the same Cooldown rate.   /* 58 -> 62 MEASURED 2026-12-27: Cooldown 11's message says the card's own number, and nothing while the card counts a wait */   /* 59 -> 58 MEASURED 2026-12-26: the note sentences the rules replaced are gone, and their check. parts a to i +1 each MEASURED 2026-12-24: Raise Power's forgotten load (two cases) and boron typed too high, both seeds, and a red run without each rule; j to p re-run, still 18 */   /* 2026-12-24: sixteen parts, not eight (CI run 51548500233: a part took up to 2474 s and timed its shard out) */   /* 57 -> 59 MEASURED 2026-12-24 (lane/rc1): the merged raise and heat-up cases */
   'run_instructor_rules_b.js': { code: 0, score: '20passed 0failed', secs: 1250 },   // 19 -> 20 (and p 18 -> 19, a +1) MEASURED 2026-12-27 (lane/pt6walk): raise.load_late_100, two seeds and its broken copy: 271 -> 274 runs
   'run_instructor_rules_c.js': { code: 0, score: '20passed 0failed', secs: 1250 },   // 19 -> 20 MEASURED 2026-12-29 (lane/textfix13): lower.load_too_low_4
-  'run_instructor_rules_d.js': { code: 0, score: '19passed 0failed', secs: 1250 },
-  'run_instructor_rules_e.js': { code: 0, score: '19passed 0failed', secs: 1250 },
+  'run_instructor_rules_d.js': { code: 0, score: '20passed 0failed', secs: 1250 },   // 19 -> 20 MEASURED 2026-12-29 (lane/textfix13): see part f
+  'run_instructor_rules_e.js': { code: 0, score: '20passed 0failed', secs: 1250 },   // 19 -> 20 MEASURED 2026-12-29 (lane/textfix13): see part f
   'run_instructor_rules_f.js': { code: 0, score: '20passed 0failed', secs: 1250 },   // 19 -> 20 MEASURED 2026-12-29 (lane/textfix13): two runs more in the whole list, lower.load_too_low_3 and _4
   'run_instructor_rules_g.js': { code: 0, score: '19passed 0failed', secs: 1250 },
   'run_instructor_rules_h.js': { code: 0, score: '19passed 0failed', secs: 1250 },
