@@ -46,14 +46,14 @@ red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].ste
 red('a wrong name in front of "on the X tab"', 'reads "Load speed"', function (P) { var d = act(P, 'pwr_raise_power', 3, 'on the Turbine tab does'); d.t = d.t.replace('Load rate', 'Load speed'); });
 red('the wrong tab after "on the"', 'does not name the tab of "Spray"', function (P) { var d = act(P, 'pwr_cooldown', 11, 'OFF is lit under Spray'), D = P.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[10].do; d.t = d.t.replace('Primary pressure', 'Turbine'); D.forEach(function (e) { e.t = e.t.replace('Primary pressure tab: ', ''); }); });
 red('ΔREF asked for with the Turbine tab open', 'does not name the tab a phone has it on: ΔREF', function (P) { act(P, 'pwr_raise_power', 4, 'hold WITHDRAW').line = 'ΔREF went below 0.0. Hold WITHDRAW until it reads above +2.0, then let go.'; });
-red('SLOW with no tab', 'does not name the tab a phone has it on: SLOW', function (P) { act(P, 'pwr_raise_power', 5, 'SLOW').line = 'SLOW is not lit. Press SLOW under Control rods.'; });
+red('SLOW with no tab', 'does not name the tab a phone has it on: SLOW', function (P) { act(P, 'pwr_raise_power', 5, 'SLOW').line = 'SLOW is not lit. Press SLOW under Rod speed.'; });
 red('no tab', 'does not name the tab of "Letdown"', function (P) { delete P[0].steps[5].tab; });
 red('a header the board does not have', 'names a tab "Pressurizer"', function (P) { P[0].steps[6].tab = 'Pressurizer'; });
 red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Primary inventory tab: press AUTO under Spray.'; });
 red('a heading the board does not have', 'has no heading "Emergency cooling', function (P) { var d = act(P, 'pwr_cooldown', 3, 'Safety injection'); d.t = d.t.replace('Safety injection', 'Emergency cooling'); });
 red('a card of the old board', 'names "SG FEED"', function (P) { act(P, 'pwr_sg_level', 5, 'Main feed').t = 'Secondary tab: press AUTO on SG FEED.'; });
 red('a reading under its old name in the fold', 'names "PRIMARY PRESSURE"', function (P) { P[0].steps[7].learn += ' PRIMARY PRESSURE rises.'; });
-red('a box the board does not have', 'types in "Rate"', function (P) { var d = act(P, 'pwr_raise_power', 2, 'Load rate'); d.t = d.t.replace('Load rate', 'Rate'); });
+red('a box the board does not have', 'types in "Rate"', function (P) { var d = act(P, 'pwr_raise_power', 3, 'Type 90 in Load'); d.t = d.t.replace('in Load', 'in Rate'); });   // step 2 types no Load rate since the plant starts at 2 (2026-12-28)
 red('a reading the board does not have', 'reads "Check Loop temperature"', function (P) { act(P, 'pwr_heatup', 1, 'Coolant temp').t = 'Check Loop temperature reads below 200 °F.'; });
 red('a place', 'says a place, "beside"', function (P) { act(P, 'pwr_heatup', 1, 'press ON').t += ' It is beside the pump.'; });
 red('a tab the board renames', 'names a tab "Secondary"', function () { var k = KEY.Secondary; delete KEY.Secondary; red.k = k; }); KEY.Secondary = red.k;

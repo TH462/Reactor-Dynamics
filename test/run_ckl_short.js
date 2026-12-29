@@ -529,7 +529,7 @@ withTen(function () {
     return S.lineAct(st, il._m, ck2); }
   var a, sees = function (n, met, D, q) { var il = layer(n, met), o; for (var i = 0; i < 40; i++) o = put(il, D, q); return o; };
   a = [sees(3, 3, -8), sees(3, 3, 8)]; ck('Raise Power 3, ΔREF −8.0 and +8.0: hold until it is well inside the range, −5.0 or +5.0, then let go', /^Reactor tab: ΔREF is low\. Hold WITHDRAW until it reads above −5\.0, then let go\.$/.test(a[0]) && /^Reactor tab: ΔREF is high\. Hold INSERT until it reads below \+5\.0, then let go\.$/.test(a[1]), a.join(' | '));
-  a = sees(3, 3, -8, { speed: 'normal' }); ck('...with MED lit the line asks for SLOW first', a === 'SLOW is not lit. Reactor tab: press SLOW under Control rods.', a);
+  a = sees(3, 3, -8, { speed: 'normal' }); ck('...with MED lit the line asks for SLOW first', a === 'SLOW is not lit. Reactor tab: press SLOW under Rod speed.', a);
   /* the line under the range says what the reading is, also while a `fix` puts the rod rules out (critic, 2026-12-25: "in range" at −9 with Load rate 5, at −8 with the rods at 621, at +12 with the turbine tripped) */
   var bands = function () { return [sees(3, 3, 0, { state: 1 }), sees(3, 3, -9, { state: 1 }), sees(3, 3, -9, { rate: 5, state: 1 }), sees(5, 2, -8, { bank: 621, state: 1 }), sees(5, 2, 12, { trip: 1, state: 1 }), sees(3, 3, -9, { speed: 'normal', state: 1 })].join(); };
   a = bands(); ck('the line under the range: in, out, and "first" while another line is marked', a === 'in,out,first,first,first,first', a);

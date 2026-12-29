@@ -46,6 +46,7 @@
     [/\b([Pp])ress (OPEN|CLOSE) under Accumulator\b/g, '$1ress $2 at the accumulator valve (just above the ACCUMULATORS tile)'],
     [/\bunder (<b>|\*\*)?(?:Reactor c|C)oolant pump\b/g, 'beside the $1reactor coolant pump'],
     [/\bCheck Steam dump reads\b/g, 'Check the % beside the STEAM DUMP valve on the diagram reads'],
+    [/\b(SLOW|MED|FAST)(<\/b>|\*\*)? under (<b>|\*\*)?Rod speed(<\/b>|\*\*)?/g, '$1$2 beside the rods'],   // the phone's row of the three keys
     [/\b(SLOW|MED|FAST)(<\/b>|\*\*)? under (<b>|\*\*)?Control rods(<\/b>|\*\*)?/g, '$1$2 beside the rods'],
     [/\b(SLOW|MED|FAST), then (hold )?(WITHDRAW|INSERT)\b/g, '$1, then $2$3'],
     [/\bControl rods and Shutdown rods both read\b/g, 'CONTROL and SHUTDOWN ROD POSITION both read'],
