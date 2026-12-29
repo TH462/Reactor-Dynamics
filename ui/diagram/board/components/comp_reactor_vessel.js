@@ -199,6 +199,9 @@
       // all the water inside the barrel, from its surface down, and the outlet
       h('clipPath', { id: gid + 'WetClip' }, R.wetClipRect = h('rect', { 'data-role': 'rv-wet-clip', x: coreL, y: hotresFullTop, width: 424 - coreL, height: 600 - hotresFullTop })),
       gMelt.def,
+      NEW ? [h('clipPath', { id: gid + 'GoClip' }, R.goRect = h('rect', { 'data-role': 'rv-go-clip', x: 150, y: dcTop, width: 273, height: headBot + 20 - dcTop })),
+        h('clipPath', { id: gid + 'HotGoClip' }, R.hotGoRect = h('rect', { x: coreL, y: hotresFullTop, width: OUT + 0.5 - coreL, height: coreTop - hotresFullTop })),
+        [['Bleed', 424, 397], ['Fade', 424, 392], ['Fall', 424, 392], ['Veil', OUT, OUT + 17]].map(function (q) { return h('linearGradient', { id: gid + q[0], gradientUnits: 'userSpaceOnUse', x1: q[1], x2: q[2], y1: 0, y2: 0 }, R['g' + q[0]] = [1, 0].map(function (a, i) { return h('stop', { offset: i, stopOpacity: a }); })); })] : null,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
       // CHERENKOV: radiance from the core. objectBoundingBox units, so the falloff stretches with the ellipse it fills.
@@ -313,6 +316,10 @@
     // instrument tubes through the bottom head, behind the streams
     if (NEW) svgKids.push(h('g', { 'data-role': 'rv-instrument-tubes' }, [238, 280, 322].map(function (x) { return box(x - 2.5, 512, 5, x === 280 ? 100 : 97, '#54697a'); })));
     svgKids.push(h('g', { clipPath: 'url(#' + gid + 'BodyClip)' }, streaksG));
+    /* THE COLD PIPE'S STEAM ON ITS WAY DOWN (owner, 2026-12-28), behind the forging and the core plate like the streams: its bubbles (board_h carry), and what a settled pipe
+     * hands over at the mouth, its layer of steam and the water under it (mouths). */
+    if (NEW) svgKids.push(R.coldMouth = h('g', { 'data-role': 'rv-cold-mouth', 'data-no-outline': '1' },
+      R.patch = h('rect', { x: 396, y: 282.9, width: 28, height: 24.2, fill: 'url(#' + gid + 'Bleed)', display: 'none' }), R.spill = h('path', { 'data-role': 'rv-spill', d: 'M0 0', display: 'none' }), R.nose = h('path', { 'data-role': 'rv-steam-nose', d: 'M0 0', display: 'none' })));
     // lower internals: support columns and the flow-distribution plate; or the support forging under short columns
     if (NEW) svgKids.push(h('g', null, [206, 238, 280, 322, 354].map(function (x) { return box(x - 4, 474, 8, 26, '#54697a'); }), box(BL, FY, BR - BL, FH, PLATE, 1.2, 1.5)),
       R.forgeHoles = h('g', { 'data-role': 'rv-forging-holes' }, ctrlXs.map(function (x) { return h('rect', { x: x - 12, y: FY + 1.2, width: 24, height: FH - 2.4 }); })));
@@ -357,9 +364,12 @@
     R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: OUT, y: 201.9, width: NZX + 2 - OUT, height: 24.2 });
     R.coldThroat = h('rect', { 'data-role': 'cold-inlet', x: 422.5, y: 282.9, width: NZX + 2 - 422.5, height: 24.2 });
     var hotNz = RD.BoardH.nozzle(h, env.StdPipe, K, R.hotThroat, 12, true), coldNz = RD.BoardH.nozzle(h, env.StdPipe, K, R.coldThroat, 12, true);
+    var coldGo = RD.BoardH.carry(h, env.StdPipe, { nz: coldNz, clip: 'url(#' + gid + 'GoClip)', role: 'rv-cold-bubbles' }), hotGo = RD.BoardH.carry(h, env.StdPipe, { nz: hotNz, clip: 'url(#' + gid + 'HotGoClip)', role: 'rv-hot-bubbles' });
+    if (NEW && coldGo.g) R.coldMouth.appendChild(coldGo.g);
     var joints = [[214, 377], [295, 408]].map(function (q) { return RD.BoardH.neck(h, { x: NZX, y: q[0], dir: 'right', d: 24.2, u: 24.2 / 12, fill: CUT, flare: 14, reach: NZX - 400, skin: function () { return NZX - 422; }, inner: function () { return NZX - 408; } }); });
     svgKids.push(h('path', { fill: PLATE, stroke: EDGE, strokeWidth: 1.2, d: NEW ? 'M380,197 H409 V202 H380 Z M380,226 H409 V231 H380 Z' : 'M382,197.5 H409 V202 H382 Z M382,226 H409 V230.5 H382 Z' }));   // the outlet's sleeve through the annulus
-    svgKids.push(joints[0].steel, joints[1].steel, R.hotThroat, R.coldThroat, hotNz.g, coldNz.g, joints[0].light, joints[1].light);
+    svgKids.push(joints[0].steel, joints[1].steel, R.hotThroat, R.coldThroat, hotNz.g, coldNz.g,
+      NEW ? R.outVeil = h('rect', { 'data-role': 'rv-outlet-veil', x: OUT - 0.5, y: 201.9, width: 18, height: 24.2, fill: 'url(#' + gid + 'Veil)', display: 'none' }) : null, joints[0].light, joints[1].light);
     /* CORE DAMAGE, behind the rods: the overheat halo, then (in front, below) the debris bed and the pool */
     svgKids.push(R.meltGlow = h('rect', { 'class': 'rv-core-pulse', x: coreL - 30, y: coreTop - 30, width: coreW + 60, height: coreH + 70, rx: 30,
       fill: gMelt.paint, opacity: 0, display: 'none', style: { pointerEvents: 'none' } }));
@@ -380,7 +390,7 @@
       return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeLinejoin: 'round', display: 'none' });
     });
     svgKids.push(R.fuelG = h('g', { strokeWidth: 0.7 }, R.intact, R.bentRods, R.foot = h('g', null, grids([414], 450))));
-    svgKids.push(h('g', { clipPath: 'url(#' + gid + 'WetClip)' }, riseG));
+    svgKids.push(h('g', { clipPath: 'url(#' + gid + 'WetClip)' }, riseG), hotGo.g);
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
     svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
@@ -510,6 +520,38 @@
       if (R.fall) R.fall.setAttribute('fill', R.mark[0]);
     }
 
+    /* THE TWO MOUTHS (new drawing). What stands behind the nozzle decides: water (`wet`), froth, or steam over a level below it. How each ends is a drawing choice, what
+     * is there is the plant's: a settled pipe's steam runs out in a rounded nose under the roof of the inlet and lets go of bubbles that rise to the annulus's own surface; over a
+     * drained annulus its water runs over the lip (falling only while the loop flows); into froth both fade. The outlet's own end fades out of the froth or the steam it draws from. */
+    function mouths() {
+      if (!NEW || !R.at) return;
+      var A = R.at, C = legs['cold-in'], H = legs['hot-out'], S = env.StdPipe, key = [A.wet, A.froth, A.yDc, A.top, A.hot, A.hotTop, st.dcVoid, st.lpVoid, st.tcold, st.thot].concat([C, H].map(function (L) { return L ? [L.bore, L.v, L.strat, L.moving, L.speed, L.temp].join() : '-'; })).join('|');
+      if (key === last.mouthKey) return; last.mouthKey = key;
+      var v = C ? C.v || 0 : 0, e = C ? S.settledAt(C.temp, v, C.strat) : null, TOP = 282.9, y = TOP + 24.2 * v;
+      function wr(el, a, q) { var w = el.__was = el.__was || {}; if (w[a] !== q) { w[a] = q; el.setAttribute(a, q); } }   // a temperature that wanders in its last decimals writes nothing
+      function see(el, on) { if (el.__seen !== !!on) { el.__seen = !!on; show(el, on); } }
+      function put(el, on, d, fill, op) { see(el, on && op > 0.01); if (!on) return; if (d) wr(el, 'd', d); wr(el, 'fill', fill); wr(el, 'opacity', op.toFixed(3)); }
+      function tone(g, col) { g.forEach(function (s) { wr(s, 'stop-color', col); }); }
+      var gas = C && (C.phase === 'steam' || v >= 0.995), run = C && !A.wet && !gas ? (v > 0 ? e.as : A.froth ? 0 : 1) : 0;   // how much of the pipe's water leaves as a layer of its own
+      if (C) { tone(R.gBleed, C.bore); tone(R.gFade, S.STEAM); tone(R.gFall, e.water); }
+      put(R.patch, C && !A.wet && !gas, null, 'url(#' + gid + 'Bleed)', 1 - run);
+      put(R.nose, C && v > 0 && e.as > 0 && !gas, A.froth ? 'M396,282.9 H424 V' + y + ' H396 Z' : 'M424,282.9 V' + y + ' C414,' + y + ' 403,' + (TOP + 17 * v) + ' 403.5,' + (TOP + 5 * v) + ' Q404,282.9 408,282.9 Z', A.froth ? 'url(#' + gid + 'Fade)' : S.STEAM, C ? e.as * S.smooth(0.6, 0.95, C.strat) : 0);
+      var fall = C && C.moving && A.yDc > 312, yb = Math.min(A.yDc + 1, 560);
+      put(R.spill, C && run > 0, A.froth ? 'M396,307.1 H424 V' + y + ' H396 Z' : 'M424,307.1 V' + y + (fall ? ' C414,' + y + ' 402,' + (y + 8) + ' 401,' + (y + 34) + ' L400.5,' + yb + ' H408 V307.1 Z' : ' C417,' + y + ' 410.5,' + (y + 3) + ' 408,307.1 Z'), A.froth ? 'url(#' + gid + 'Fall)' : e ? e.water : 'none', run);
+      if (H) { tone(R.gVeil, A.hot === 'froth' ? S.frothAt((st.tcold + st.thot) / 2, H.v || 0).body : S.STEAM); }
+      see(R.outVeil, !!H && A.hot !== 'wet' && !(H.phase === 'steam' || H.v >= 0.995));
+      wr(R.goRect, 'y', String(A.wet ? A.yDc : A.froth ? A.top : TOP)); wr(R.goRect, 'height', String(headBot + 20 - (A.wet ? A.yDc : A.froth ? A.top : TOP)));
+      wr(R.hotGoRect, 'y', String(A.hotTop));
+      // the annulus keeps its own share of steam; what the pipe brings beyond it condenses on the way. How far that takes is drawn, not known: 16 px, and up to 56 at full flow
+      var dc = st.dcVoid, lp = st.lpVoid == null ? dc : Math.min(st.lpVoid, dc), reach = A.wet || A.froth ? 16 + 40 * Math.min(1, C ? C.speed || 0 : 0) : 10;
+      coldGo.set({ on: !!C && v > 0, share: function (z, v, w) {
+        if (w.rise) return A.wet && C.moving ? Math.max(Math.min(1, dc / v), 1 - S.smooth(0, 22, z)) : 0;
+        if (!A.wet && !A.froth) return w.far ? 0 : 1 - S.smooth(0, reach, z);
+        var a = Math.min(1, dc / v), b = Math.min(1, lp / v); a += (b - a) * S.smooth(w.turn, w.turn + 30, z);
+        return w.far ? a : a + (1 - a) * (1 - S.smooth(0, reach, z));
+      } });
+      hotGo.set({ on: !!H && H.v > 0 && A.hot !== 'steam', share: function (z) { return 1 - S.smooth(4, 44, z); } });
+    }
     function runSteam() { var L = legs['hot-out']; R.steamRun.run(L && L.moving && st.hotVoid > 0.9); }
     function applyInventory(force) {
       if (!force && last.coreInv === st.coreInv && last.hotVoid === st.hotVoid && last.lpVoid === st.lpVoid &&
@@ -552,6 +594,7 @@
       show(R.bodyFroth, bodyFroth);
       R.bodyFrothRect.setAttribute('y', String(bf));
       R.bodyFrothRect.setAttribute('height', String(Math.max(0, yDc - bf)));
+      R.at = { yDc: yDc, wet: yDc < 295, froth: yDc >= 295 && bodyFroth && bf < 295, top: bf, hot: yIn < 214 ? 'wet' : topY < 214 && yIn > topY ? 'froth' : 'steam', hotTop: topY };
       /* the steam above the water is the pipes' own (std_pipe STEAM); the froth goes toward it with the steam it holds: what its height would hold as water, less what is there */
       show(R.bodyTint, topY > hotresFullTop + 0.1 && yDc > dcTop + 4); if (!NEW) show(R.domeSteam, topY > hotresFullTop + 0.1); runSteam();
       if (yIn > topY) { var fz = env.StdPipe.frothAt((st.tcold + st.thot) / 2, k ? k.steam(topY) : 0.5); R.foam0.setAttribute('fill', fz.body); R.foam1.setAttribute('fill', fz.bubble); }
@@ -700,7 +743,7 @@
       applyFluidTemp(force);
       applyInventory(force); applyHead(force);
       applyBubbles(force);
-      applyFlow(force);
+      applyFlow(force); mouths();
     }
 
     // ---- scale-compensated flange + circulation group (watchScale pattern) ----
@@ -715,6 +758,13 @@
       R.cdashG.setAttribute('y1', String(coreBot * s)); R.cdashG.setAttribute('y2', String(coreTop * s));
       hotNz.place(s, [[NZX, 214], [OUT, 214]]);
       coldNz.place(s, [[NZX, 295], [422.5, 295]]);
+      if (NEW) {   // round the turn, down the annulus, round the head, up through the forging's holes to the core plate; and the way round the barrel, on the other side
+        var down = [[422.5, 295]].concat(bez([417, 295], [404, 295], [397.5, 303], [397.5, 324]), [[397.5, 500]]), ways = [[343, 556, [0, 2]], [301, 584, [1, 3]]], mouth = NZX - 422.5;
+        coldGo.place(s, ways.map(function (q) { return { p: [[NZX, 295]].concat(down, bez([397.5, 500], [397.5, q[1]], [q[0], q[1]], [q[0], 492]), [[q[0], 468]]), rows: q[2], mouth: mouth, wide: 0.8, turn: 205 * s }; })
+          .concat(ways.map(function (q) { return { p: [[162.5, G.fall], [162.5, 500]].concat(bez([162.5, 500], [162.5, q[1]], [560 - q[0], q[1]], [560 - q[0], 492]), [[560 - q[0], 468]]), rows: q[2], wide: 0.8, grow: 16, far: true, turn: 286 * s }; }),
+            { p: [[NZX, 285]].concat(bez([420, 285], [406, 285], [400, 280], [400, 262]), [[400, dcTop]]), rows: [0], mouth: mouth, rise: true }));
+        hotGo.place(s, [{ p: [[NZX, 214], [OUT, 214]].concat(bez([362, 214], [340, 214], [322, 226], [322, 262])), mouth: NZX - OUT, rows: [0, 1, 2, 3] }]);
+      }
       fit = null; R.ways = WAYS.map(function (w) { return { w: w }; });
       streaksG.appendChild(R.fall = h('path', { 'data-role': 'rv-stream', fill: R.mark ? R.mark[0] : '#123', d: 'M0 0' }));
       riseG.appendChild(R.rise = h('path', { 'data-role': 'rv-stream', fill: 'url(#' + ids.cdash + ')', d: 'M0 0' }));
@@ -773,6 +823,7 @@
       R.fall.setAttribute('d', down || 'M0 0'); R.rise.setAttribute('d', up || 'M0 0');
     }
     var offBeat = S.beat(function () {
+      if (svg.isConnected) { coldGo.ride(); hotGo.ride(); }
       if (!fit || !svg.isConnected || (S.tailOf('primary') === 0 && streaksG.style.visibility === 'hidden')) return;
       fit.H = [0, 1].map(function (i) { return crossing('hot-out', i, 214); }); ride();
     });
@@ -818,7 +869,7 @@
     var nozzles = { 'hot-out': hotNz, 'cold-in': coldNz };   // painted from the leg pipes on them
     return { el: root, update: update, destroy: destroy,
       joinPipe: function (id, j) { if (!nozzles[id]) return false; nozzles[id].joinPipe(j); legs[id] = null; },
-      paintLeg: function (id, s) { if (nozzles[id]) { nozzles[id].paintLeg(s); legs[id] = s; tie(); if (id === 'hot-out') runSteam(); } },
+      paintLeg: function (id, s) { if (nozzles[id]) { nozzles[id].paintLeg(s); legs[id] = s; tie(); if (id === 'hot-out') runSteam(); mouths(); } },
       legEls: function (id) { return nozzles[id] ? nozzles[id].els() : null; } };
   }
 })();

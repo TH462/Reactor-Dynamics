@@ -237,6 +237,97 @@
     };
   }
 
+  /* THE BUBBLES GO ON PAST THE NOZZLE (owner, 2026-12-28: "steam bubbles seem to end abruptly as they enter the reactor on the cold inlet."). The nozzle's line
+   * ends at its mouth and its bubbles were cut there. This draws the SAME marks on: the pipe's own rows (std_pipe mixture), at the same place, size, speed and
+   * beat, on paths that start where the nozzle's line does, so a bubble in the mouth is one bubble in two drawings. New board only.
+   *   o: { nz the nozzle; clip an url (it cuts at the mouth); role }
+   *   place(s, ways): each way { p points in drawing units from the pipe's end inward; mouth how far in the mouth is (units); rows which of the pipe's rows it takes
+   *     (0 the big ones, 1 and 2 the small, 3 the drops of water in steam); wide the width there / the pipe's; grow px over which marks come in from nothing;
+   *     rise: only the steam let go by a settled pipe }
+   *   set({ on, share(z, v, way) }): how much of the pipe's steam is still there z px past the mouth, 0 to 1. The plant decides it; HOW it looks is a drawing choice:
+   *     fewer and smaller together, each bubble with its own place in the order of going, and a slug necks into round bubbles within SPLIT px of the mouth. */
+  var SPLIT = 20, BEAD = [0.95, 0.6, 0.8, 0.5, 0.7], RANK = [[0.45, 1, 0.2], [0.9, 0.3, 0.6, 0.1, 0.75], [0.4, 0.85, 0.15, 1, 0.55], [0.2, 0.6, 0.9, 0.4]];
+  function carry(h, S, o) {
+    var no = function () {};
+    if (!(RD.BoardChoice && !RD.BoardChoice.classic) || !S.mixture) return { g: null, place: no, set: no, ride: no };
+    var els = [0, 1, 2, 3, 4].map(function () { return h('path', { d: 'M0 0', 'paint-order': 'stroke', strokeLinejoin: 'round' }); }), inner = h('g', null, els), g = h('g', { 'data-role': o.role, 'data-no-outline': '1', clipPath: o.clip, style: { display: 'none' } }, inner);
+    var ways = [], cfg = { on: false }, seen = false, inked = [], ss = S.smooth;
+    function hide() { if (seen) { seen = false; g.style.display = 'none'; } }
+    function n2(v) { return Math.round(v * 10) / 10; }   // a tenth of a px: short to write and to read, many times a second
+    function dot(q, r) { return 'M' + n2(q[0] - r) + ' ' + n2(q[1]) + 'a' + n2(r) + ' ' + n2(r) + ' 0 1 0 ' + n2(2 * r) + ' 0a' + n2(r) + ' ' + n2(r) + ' 0 1 0 ' + n2(-2 * r) + ' 0Z'; }
+    function ride() {
+      var M = cfg.on && ways.length ? S.mixture(o.nz.els().flow) : null;
+      if (!M) { hide(); return; }
+      var here = Math.hypot(M.first[0] - ways[0].line.p[0][0], M.first[1] - ways[0].line.p[0][1]) < 3, d = ['', '', '', '', ''], lie = 1 - ss(0.6, 0.95, M.strat);
+      ways.forEach(function (w) {
+        if (w.rise && M.strat <= 0.3) return;   // nothing rises out of a pipe that is mixed: it would be drawn at no strength
+        var line = w.line, c = line.c, seg = 0, sg = M.side[0] * w.n0[0] + M.side[1] * w.n0[1] < 0 ? -1 : 1, last = line.c.length - 1;
+        // place `u` px along the way, `off` px off its middle, `up` px further off
+        function at(u, off, up) {
+          u = Math.max(0, Math.min(line.L, u)); if (c[seg] > u) seg = 0; while (seg < last - 1 && c[seg + 1] < u) seg++;
+          var a = line.p[seg], b = line.p[seg + 1], l = c[seg + 1] - c[seg] || 1, f = (u - c[seg]) / l, tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l;
+          var q = off * (1 + (w.wide - 1) * ss(0, 15, u - w.z0)) + up; return [a[0] + (b[0] - a[0]) * f + ty * q, a[1] + (b[1] - a[1]) * f - tx * q];
+        }
+        // what is left of a mark z px past the mouth, 0 to 1 of its size
+        function left(z, rank) {
+          var q = cfg.share(Math.max(0, z), M.v, w), e = Math.min(w.grow ? ss(0, w.grow, z) : 1, ss(0, 14, line.L - w.z0 - z));
+          if (w.dry) q *= 1 - ss(0, 24, z);
+          return q <= 0 ? 0 : Math.sqrt(q >= 1 ? 1 : ss(0.72 * rank, 0.72 * rank + 0.28, q)) * e;
+        }
+        M.rows.forEach(function (rw) {
+          var k = rw.i;
+          if (w.rows.indexOf(k) < 0 || k === 3 && w.grow) return;
+          w.dry = k === 3;   // drops of water fall into the water they reach
+          var off = rw.o * sg, run = M.off(rw), out = '';
+          (w.rise ? rw.c0 : rw.c).forEach(function (q, i) {
+            var hl = q[1] / 2, r = rw.r, half = hl + r, rank = RANK[k][i % RANK[k].length], u0 = q[0] - run, u;
+            if (!here) u0 = M.len - u0;
+            var lo = (w.grow || w.rise ? 0 : w.z0) - half; u = u0 - Math.floor((u0 - lo) / rw.p) * rw.p;
+            for (; u < line.L + half; u += rw.p) {
+              var z = u - w.z0;
+              if (w.rise) { var R1 = Math.min(r, 2.6) * left(z, rank) * ss(0, 5, z); if (R1 > 0.25) out += dot(at(u, 0, 0), R1); continue; }
+              if (hl < 0.3) { var R0 = r * left(z - r, rank); if (R0 > 0.25) out += dot(at(u, off, 0), R0); continue; }
+              var m = Math.max(2, Math.round(half / (r * 0.92))), gap = 2 * half / m, rb = Math.min(r, gap * 0.48), j;
+              // the bubbles a slug leaves: of different sizes, to either side of the middle, so they read as a loose cluster and not as a string of beads
+              function bead(j) { return rb * BEAD[(i + j) % 5] * left(z - half + gap * (j + 0.5) - rb, (rank + 0.37 * j) % 1); }
+              function aside(j) { return (r - rb * BEAD[(i + j) % 5]) * (j % 2 ? 1 : -1) * 0.95; }
+              if (z - half > SPLIT || w.grow) { for (j = 0; j < m; j++) { var R2 = bead(j); if (R2 > 0.25) out += dot(at(u - half + gap * (j + 0.5), off, aside(j) * ss(SPLIT, SPLIT * 1.6, z - half + gap * (j + 0.5))), R2); } continue; }
+              // still in the mouth: one outline, whole at the mouth and necked further in
+              var A = [], B = [], x, n, Rb, t0, wide; for (j = 0; j < m; j++) for (Rb = bead(j), x = ss(0, SPLIT, z - half + gap * (j + 0.5)), t0 = x, wide = gap / 2 * (1 - x) + Math.min(gap / 2, Rb) * x, n = 0; n < 9; n++) {
+                if (!n && t0 > 0.95 && A.length > 1) { shut(); A = []; B = []; }
+                x = -half + gap * (j + 0.5) - wide * Math.cos(Math.PI * n / 8); var far = Math.max(0, Math.abs(x) - hl), full = Math.sqrt(Math.max(0, r * r - far * far)), y = x + half - gap * (j + 0.5), t = ss(0, SPLIT, z + x);
+                var hw = full * (1 - t) + Math.sqrt(Math.max(0, Rb * Rb - y * y)) * t;
+                A.push(at(u + x, off, hw)); B.push(at(u + x, off, -hw));
+              }
+              if (A.length > 1) shut();
+              function shut() { out += 'M' + A.concat(B.reverse()).map(function (q) { return n2(q[0]) + ' ' + n2(q[1]); }).join('L') + 'Z'; }
+            }
+          });
+          d[w.rise ? 4 : k] += out;
+          var ink = [rw.col, rw.a, rw.rim && [rw.rim.w, rw.rim.a, rw.rim.col], lie, w.level !== false, M.strat].join(), e = w.rise ? 4 : k;
+          if (ink !== inked[e]) {
+            inked[e] = ink; var P = els[e], a = w.rise ? 0.95 * ss(0.3, 0.8, M.strat) : rw.a * (w.level === false ? 1 : lie);
+            P.setAttribute('fill', rw.col); P.setAttribute('fill-opacity', a.toFixed(3));
+            if (rw.rim) { P.setAttribute('stroke', rw.rim.col); P.setAttribute('stroke-width', rw.rim.w.toFixed(2)); P.setAttribute('stroke-opacity', (rw.rim.a / rw.a * a).toFixed(3)); } else P.setAttribute('stroke', 'none');
+          }
+        });
+      });
+      d.forEach(function (q, k) { if (q !== els[k].__d) { els[k].__d = q; els[k].setAttribute('d', q || 'M0 0'); } });
+      if (!seen) { seen = true; g.style.display = ''; }
+    }
+    return { g: g, clip: o.clip, ride: ride,
+      set: function (q) { cfg = q; ride(); },
+      place: function (s, list) {
+        inner.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
+        ways = list.map(function (w) {
+          var p = w.p.map(function (q) { return [q[0] * s, q[1] * s]; }), l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1, t = [(p[1][0] - p[0][0]) / l, (p[1][1] - p[0][1]) / l];
+          p[0] = [p[0][0] - t[0], p[0][1] - t[1]];   // a px up the pipe, as the nozzle's line starts
+          return Object.assign({ wide: 1, rows: [0, 1, 2, 3] }, w, { line: S.measure(p), n0: [t[1], -t[0]], z0: (w.mouth || 0) * s + 1 });
+        });
+        ride();
+      } };
+  }
+
   /* A WELDED JOINT, ONE FOR EVERY CONNECTION (owner, 2026-12-26: "lets try to make seamless, smooth pipe connections to compoenents and use flanges only when
    * appropriate"). A forged nozzle: it leaves the pipe with the pipe's own wall, thickens slowly and runs into the component's face on that face's own line. The
    * steel, the light on it and the shade in the water go on from the pipe without a step and die out in the component; nothing marks the weld.
@@ -338,6 +429,7 @@
     reliefLit: reliefLit,
     valveFlow: valveFlow,
     nozzle: nozzle,
+    carry: carry,
     neck: neck, skins: skins,
     JOINT: JOINT,
     hollow: hollow,
