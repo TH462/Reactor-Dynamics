@@ -13,24 +13,25 @@ Keep the plant steady at any load. After every change of load xenon, a gas that 
 
 **2.1 Bring the water to the temperature that fits the load.** (Top of the control panel)
 
-- 2.1.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone.
+- 2.1.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
 - 2.1.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
 - 2.1.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
-- 2.1.4 After each set of taps, wait a plant-minute, then read ΔREF again.
-- 2.1.5 If ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower in the BORON box instead, press Enter, and wait 10 plant-minutes.
-- 2.1.6 Wait for BORON to read HOLD (the boron has reached the number you typed), with ΔREF in range.
+- 2.1.4 If ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.
+- 2.1.5 Wait for BORON to read HOLD (the boron has reached the number you typed), with ΔREF in range.
 
 **2.2 Look every 15 plant-minutes and correct the boron.** (Top of the control panel)
 
-- 2.2.1 Wait 15 plant-minutes, then read ΔREF.
-- 2.2.2 If Xenon on the Indications tab reads below 80 %, use 5 instead of 10 in the next two lines.
-- 2.2.3 If ΔREF reads −4.0 or less, type a number 10 lower in the BORON box and press Enter.
-- 2.2.4 If ΔREF reads +4.0 or more, type a number 10 higher in the BORON box and press Enter.
-- 2.2.5 Repeat step 2.2 for as long as you hold the load.
+- 2.2.1 In this step leave the rods alone. Correct with the boron only.
+- 2.2.2 Wait 15 plant-minutes, then read ΔREF.
+- 2.2.3 If Xenon on the Indications tab reads below 80 %, use 5 instead of 10 in the next two lines.
+- 2.2.4 If ΔREF reads −4.0 or less, type a number 10 lower than the one in the BORON box and press Enter.
+- 2.2.5 If ΔREF reads +4.0 or more, type a number 10 higher than the one in the BORON box and press Enter.
+- 2.2.6 If ΔREF falls below −5.0 in the first hour at a low load, keep to this step. It can fall to about −14.0 and then comes back.
+- 2.2.7 Repeat step 2.2 for as long as you hold the load.
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If the SHUTDOWN number is falling, or has stopped below 627.**
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
@@ -38,20 +39,19 @@ The shutdown rods must be all the way out, so they can drop in and stop the reac
 
 **3.2 If LETDOWN reads ISOLATED.**
 
-Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
+Letdown is the pipe that takes water out of the reactor's water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 
 - 3.2.1 At power tab: press OPEN under LETDOWN.
 
 **3.3 If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list.**
 
-Both blocks release by themselves when Reactor power falls below 8 %. Without them the reactor trips at 25 % on the way up.
+These two are automatic shutdowns of the reactor that are meant for startup only. A block switches one off. Both blocks release by themselves when Reactor power falls below 8 %. Without the blocks the reactor shuts down at 25 % on the way up.
 
-- 3.3.1 At power tab: press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.
-- 3.3.2 Press BLOCK on the PR HIGH (LOW SETPT) row.
-- 3.3.3 If a row does not read BLOCKED, wait a plant-minute and repeat.
+- 3.3.1 At power tab: press TRIP BLOCKS, then press BLOCK on the IR HIGH FLUX row and on the PR HIGH (LOW SETPT) row.
+- 3.3.2 If a row does not read BLOCKED, wait a plant-minute and repeat.
 
 **3.4 If the reactor trips.**
 
-- 3.4.1 Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.
+- 3.4.1 Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.
 
 You can leave this load at any time: with "Raise power", "Lower power" or, at 15 MW, "Shut the reactor down".

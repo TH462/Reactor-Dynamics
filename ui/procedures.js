@@ -46,9 +46,9 @@
   var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam: STEAM DUMP on the Startup tab reads neither NO VACUUM nor NO CIRC WTR (no cooling water for the condenser)' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
   var DIPS = { when: TRIP, unless: [{ p: 'pzr_level_pct', op: '<=', v: 20 }, { p: 'hpi_active', op: '>', v: 0.5 }, { p: 'pressure_mpa', op: '>', v: 15.41 }, { p: 'pressure_mpa', op: '<', v: 14.13 }], say: 'After a trip the pressure falls, and the heaters bring it back in about 12 plant-minutes. Wait. If it keeps falling, the plant is losing water: find the leak and deal with it first.' };
   var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'No safety injection: ECCS on the Emergency tab reads STANDBY, RHR, NO AUTO or NOT AUTO' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
-  var FEED = { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED on the At power tab' }, SET_FEED = { say: 'At power tab: press AUTO under SG FEED.', hl: ['SG Feed AUTO'] };
+  var FEED = { p: 'feed_coupled', op: '>', v: 0, get text() { return 'AUTO is lit under SG FEED' + onTab('feed'); } }, SET_FEED = { get say() { return atTab('feed', 'press AUTO under SG FEED.'); }, hl: ['SG Feed AUTO'] };
   /* the three procedures of a running plant send nobody round in a circle: Hold power fits every load and warms cool water itself, so Raise power may send there and Hold power sends to none of them. A row that another row already explains stays without a word */
-  var TURBINE = { p: 'mwe_output', op: '>', v: 5, text: 'Turbine running: Output above 5 MW' }, LOAD_IT = [{ when: OFF, say: '' }, { say: 'The turbine makes no power yet. Startup tab: press LATCH, then type 10 in LOAD.', hl: ['Turbine — Latch'] }];
+  var TURBINE = { p: 'mwe_output', op: '>', v: 5, text: 'Turbine running: Output above 5 MW' }, LOAD_IT = [{ when: OFF, say: '' }, { get say() { return 'The turbine makes no power yet. ' + atTab('turbine', 'press LATCH, then type 10 in LOAD.'); }, hl: ['Turbine — Latch'] }];
   var PARTLY = { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' };
   /* THE LIMITS, by riding each walkthrough from good and bad starts (full stack, 2026-12-28; the numbers: Diagnostic/TUNING_LOG.md, 2026-12-28-develop-u). MEASURED = a start on each side was ridden; CHOSEN = it lies between them */
   var INDEX = [
@@ -76,7 +76,7 @@
     { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: 'To any higher load, up to 100 MW', ready: true, own: true, example: 'from 10 MW to full power',
       start: [{ p: 'power_pct', op: '>', v: 9, text: 'Reactor at power: Reactor power above 9 %' }, TURBINE, { p: 'load_cmd_mwe', op: '<', v: 99.5, text: 'Not at full load yet: LOAD reads below 100 MW' }, { p: 'tavg_tref_dev_c', op: '>', v: -5 / 1.8, text: 'Water warm enough: ΔREF, under SCRAM, reads above −5.0' },
         FEED, STEADY,
-        { p: 'ir_high_blocked', op: '>', v: 0.5, text: 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list on the Startup tab' }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, text: 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list on the Startup tab' }],
+        { p: 'ir_high_blocked', op: '>', v: 0.5, get text() { return 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list' + onTab('blocks'); } }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, get text() { return 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list' + onTab('blocks'); } }],
       walk_also: [{ p: 'boron_ppm', op: '>', v: 900 }],
       unmet: {
         power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }], mwe_output: LOAD_IT,
@@ -142,84 +142,91 @@
    * A box of the panel is named by its name; where it stands comes from RD.BoardCol: tabOf() is '' for the top of the panel and else the tab, so a box that moves takes its texts with it */
   var CHANGES = { rate: 2, stage: 25, rows: [25, 20, 15], per: 1, high: 1.5, high_at: 600, band: 5, wait_up: 3, low: 15 };
   function tabOf(box) { var C = RD.BoardCol, L = !C || C.TOP.indexOf(box) >= 0 ? [] : Object.keys(C.TABS).filter(function (k) { return C.IN[k].indexOf(box) >= 0; }); return L.length ? C.TABS[L.indexOf('power') >= 0 ? 'power' : L[0]] : ''; }
-  function inBoron(t) { var k = tabOf('boron'); return k ? k + ' tab: ' + low(t) : t; }
+  function atTab(box, t) { var k = tabOf(box); return k ? k + ' tab: ' + t : up(t); }
+  function onTab(box) { var k = tabOf(box); return k ? ' on the ' + k + ' tab' : ''; }
+  function inBoron(t) { return atTab('boron', tabOf('boron') ? low(t) : t); }
   function table(up) {
     var C = CHANGES, ppm = function (n) { return Math.round(n) + ' ppm'; }; return !up ? { head: ['Load change', 'BORON higher by'], rows: C.rows.map(function (m) { return [m + ' MW', ppm(m * C.per)]; }).concat([['any other', C.per + ' ppm for each MW']]) } :
       { head: ['Load change', 'BORON lower by', 'if CONTROL reads ' + C.high_at + ' or more'], rows: C.rows.map(function (m) { return [m + ' MW', ppm(m * C.per), ppm(m * C.high)]; }).concat([['any other', C.per + ' ppm for each MW', C.high + ' ppm for each MW']]) };
   }
   var DREF = '\u0394REF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (\u2212) the temperature that fits the load.', XE = 'xenon, a gas that absorbs neutrons,';
   /* the plant starts with RATE at 2 (owner, 2026-12-28); a saved plant may still read 5 */
-  var SET_RATE = ['if', 'At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.', ['Load Rate']];
+  function setRate() { return ['if', atTab('turbine', 'if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.'), ['Load Rate']]; }
   /* the rods, and the boron where the rods have no room left: the same lines in all three */
-  function RANGE() { return [
-    ['keep', 'Keep \u0394REF between \u22125.0 and +5.0. In range, leave the rods alone.', []],
+  function RANGE(end) { return [
+    ['keep', 'Keep \u0394REF between \u22125.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read \u0394REF again.', []],
     ['if', 'If \u0394REF reads +5.0 or more, tap INSERT 5 times.', ['Insert']],
     ['if', 'If \u0394REF reads \u22125.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.', ['Withdraw']],
-    ['if', 'After each set of taps, wait a plant-minute, then read \u0394REF again.', []],
-    ['if', inBoron('If \u0394REF reads \u22125.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower in the BORON box instead, press Enter, and wait 10 plant-minutes.'), ['Boron Target']]
+    ['if', inBoron('If \u0394REF reads \u22125.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.' + (end || '')), ['Boron Target']]
   ]; }
-  var W_SHUT = ['If SHUTDOWN is counting down, or has stopped below 627', '', 'The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.', [['do', 'Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.', ['Shutdown Bank \u2014 Withdraw']]]];
-  var W_LETDOWN = ['If LETDOWN reads ISOLATED', '', 'Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.', [['do', 'At power tab: press OPEN under LETDOWN.', ['Letdown \u2014 Open']]]];
-  var W_BLOCKS = ['If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list', '', 'Both blocks release by themselves when Reactor power falls below 8 %. Without them the reactor trips at 25 % on the way up.', [['do', 'At power tab: press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', ['Trip Blocks']], ['do', 'Press BLOCK on the PR HIGH (LOW SETPT) row.', ['Trip Blocks']], ['if', 'If a row does not read BLOCKED, wait a plant-minute and repeat.', []]]];
-  var W_TRIP = ['If the reactor trips', '', '', [['do', 'Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.', []]]];
+  function wShut() { return ['If the SHUTDOWN number is falling, or has stopped below 627', '', 'The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.', [['do', atTab('shut', 'press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.'), ['Shutdown Bank \u2014 Withdraw']]]]; }
+  function wLetdown() { return ['If LETDOWN reads ISOLATED', '', 'Letdown is the pipe that takes water out of the reactor\'s water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.', [['do', atTab('ltd', 'press OPEN under LETDOWN.'), ['Letdown \u2014 Open']]]]; }
+  function wBlocks() { return ['If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list', '', 'These two are automatic shutdowns of the reactor that are meant for startup only. A block switches one off. Both blocks release by themselves when Reactor power falls below 8 %. Without the blocks the reactor shuts down at 25 % on the way up.', [['do', atTab('blocks', 'press TRIP BLOCKS, then press BLOCK on the IR HIGH FLUX row and on the PR HIGH (LOW SETPT) row.'), ['Trip Blocks']], ['if', 'If a row does not read BLOCKED, wait a plant-minute and repeat.', []]]]; }
+  /* what to do under the limit. RIDDEN from the same low pressure, 30 plant-minutes: LOAD 10 under Output, with the rods in range, was the one way that never tripped and always brought the pressure up; WITHDRAW alone and LOAD typed at Output tripped from 10 MW and changed nothing with the rods out (TUNING_LOG.md, 2026-12-28-develop-x) */
+  function lowPressure(psi, up) { return ['If the alarm "Pressurizer Pressure Low" comes on', 'In step 2.2', (up ? 'The higher load cools the water. ' : 'The boron cools the water. ') + 'Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again.', [
+    ['do', 'Leave it only while Primary pressure reads above ' + psi + ' psi. It goes out by itself once Primary pressure recovers.', []],
+    ['if', 'If Primary pressure reads ' + psi + ' psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep \u0394REF in range with the rods as in step 2.2.', ['Load Setpoint']]]]; }
+  var W_TRIP = ['If the reactor trips', '', '', [['do', 'Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.', []]]];
   /* THE BORON THE WRONG WAY ROUND (the owner did it, 2026-12-28: 100 to 80 MW with 20 ppm less, rods in to 532). Ridden both ways: the box is off by twice the change, and typing that brings the plant back */
   function wrongWay(up) { return up ?
-    ['If \u0394REF falls to \u22125.0 while you wait for +3.0, or the rods run toward 627', 'In steps 2.1 and 2.2', 'Look at the BORON number. If you raised it in this stage, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.', [
-      ['do', inBoron('Type a number lower by twice the change in the table, and press Enter. Example, 20 MW: 40 lower.'), ['Boron Target']],
+    ['If \u0394REF falls to \u22125.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out)', 'In steps 2.1 and 2.2', 'Look at the BORON number. If you typed a higher number in line 2.1.4, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.', [
+      ['do', inBoron('Type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.'), ['Boron Target']],
       ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2.', []],
-      ['if', 'If Reactor power fell below 8 %, set the two trip blocks again, as below under IR HIGH FLUX.', ['Trip Blocks']],
-      ['do', 'Wait for BORON to read HOLD, then go on with the wait for +3.0 in step 2.1.', []]]] :
-    ['If the rods run far in: CONTROL falls by 40 or more in one stage', 'In step 2.2', 'Look at the BORON number. If you lowered it in this stage, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.', [
-      ['do', inBoron('Type a number higher by twice the change in the table, and press Enter. Example, 20 MW: 40 higher.'), ['Boron Target']],
+      ['if', 'If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.', ['Trip Blocks']],
+      ['do', 'Wait for BORON to read HOLD, then go back to line 2.1.5.', []]]] :
+    ['If CONTROL falls by 40 or more in one stage (the rods go far in)', 'In step 2.2', 'Look at the BORON number. If you typed a lower number in line 2.1.4, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.', [
+      ['do', inBoron('Type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.'), ['Boron Target']],
       ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2. \u0394REF can fall to about \u221214.0 before it comes back.', []],
       ['do', 'Wait for BORON to read HOLD, with \u0394REF in range.', []]]]; }
   var OWN = {
     raise: function () { return {
-      purpose: 'Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW or less. In each stage you lower the BORON number first: less boron warms the water. Then you raise LOAD, and the turbine takes that heat away. The rods correct what is left. ' + DREF + ' A stage takes about 20 plant-minutes.',
+      purpose: 'Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes DOWN, LOAD goes UP. You lower BORON first: less boron lets the reactor make more heat, so the water warms. Then you raise LOAD, and the turbine takes that heat away. The rods correct what is left. ' + DREF + ' A stage takes about 20 plant-minutes.',
       steps: [
-        { goal: 'Lower the BORON number and let the water warm up.', minutes: [5, 12], why: 'Boron absorbs neutrons, so less boron lets the reactor make more power. A reactor that makes more power has hotter fuel, and hot fuel absorbs more neutrons. Less boron makes up for that: on this plant about 1 ppm for each MW. The boron falls slowly, about 2 ppm a plant-minute, so it gets a start before the load. With the rods almost out, they have little room left to help, so you take off half as much again.', lines: [
-          ['if', 'If the load has fallen by more than 50 MW in the last 2 plant-hours, hold it for 2 plant-hours first, with "Hold power". Xenon is still growing fast then, and it cools the water while you go up.', []],
-          ['do', 'Choose the next load: at most 25 MW above the number in LOAD.', ['Load Setpoint']], SET_RATE,
-          ['do', inBoron('Lower the BORON number: read it, type a lower one in the BORON box and press Enter. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:'), ['Boron Target'], table(1)],
+        { goal: 'BORON goes down first, and the water warms up.', minutes: [5, 12], why: 'Neutrons are the particles that keep the reaction going. Boron in the water absorbs them, so less boron lets the reactor make more power. A reactor that makes more power has hotter fuel, and hotter fuel takes up more neutrons without making power from them. That slows the reactor again. Less boron makes up for it: on this plant about 1 ppm for each MW. The boron falls slowly, about 2 ppm a plant-minute, so you start it before the load. When the rods are almost all the way out (CONTROL 600 or more), they have little room left to help, so you lower the boron by 1.5 times as much: the right column of the table. After a large fall of the load, xenon, a gas that absorbs neutrons, is still growing fast, and it cools the water while you go up.', lines: [
+          ['if', 'If the load has fallen by more than 50 MW in the last 2 plant-hours, hold it for 2 plant-hours first, with "Hold power".', []],
+          ['do', 'Choose the next load: at most 25 MW above the number in LOAD.', ['Load Setpoint']], setRate(),
+          ['do', inBoron('Lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:'), ['Boron Target'], table(1)],
           ['do', 'Wait for \u0394REF to read +3.0 or more.', []] ] },
-        { goal: 'Raise the load and keep the water at its temperature.', minutes: [10, 20], why: 'The higher load takes more heat out of the water at once, and the reactor follows it up. The boron is still falling meanwhile, so \u0394REF swings to both sides. Five taps move it a few degrees, and the water needs about a minute to answer.', lines: [
+        { goal: 'Raise the load and keep the water at its temperature.', minutes: [10, 20], why: 'The higher load takes more heat out of the water right away, and the reactor\'s power rises a little later, so the water cools first. The boron is still falling meanwhile and warms it again, so \u0394REF swings to both sides. Five taps move it a few degrees, and the water takes about a minute to show it.', lines: [
           ['do', 'Type the new load in LOAD and press Enter.', ['Load Setpoint']]].concat(RANGE(), [
           ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
-        { goal: 'Go on to the next stage, or stay at this load.', why: 'After every change of load ' + XE + ' changes too, for hours. It moves Coolant temp by itself, so no load stays steady without a hand on the boron.', lines: [
+        { goal: 'Go on to the next stage, or stay at this load.', why: 'After every change of load ' + XE + ' changes too, for hours. It moves Coolant temp by itself, so no load stays steady unless you keep correcting the boron.', lines: [
           ['if', 'If you want a higher load, repeat steps 2.1 and 2.2.', []],
           ['do', 'At the load you want, go to "Hold power" within 15 plant-minutes.', []] ] } ],
-      wrong: [ wrongWay(1), ['If TRIP is lit on the At power tab', '', 'The turbine has stopped.', [['do', 'At power tab: press LATCH. Then type your load in LOAD again and press Enter.', ['Turbine \u2014 Latch', 'Load Setpoint']]]],
+      wrong: [ wrongWay(1), ['If TRIP is lit beside LOAD', '', 'The turbine has stopped.', [['do', atTab('turbine', 'press LATCH. Then type your load in LOAD again and press Enter.'), ['Turbine \u2014 Latch', 'Load Setpoint']]]],
         ['If LOAD reads less than the number you typed', 'In step 2.2', 'The plant lowered it because the water was too hot.', [['do', 'Tap INSERT 5 times, wait a plant-minute, and repeat until \u0394REF reads below +5.0.', ['Insert']], ['do', 'Type your number in LOAD again and press Enter.', ['Load Setpoint']]]],
-        W_BLOCKS, W_SHUT, W_LETDOWN,
-        ['If the alarm "Pressurizer Pressure Low" comes on', 'In step 2.2', '', [['do', 'Leave it, because the higher load cools the water. Cooler water shrinks, so the pressure falls until the water warms again. This holds only while Primary pressure reads above 2036 psi.', []]]], W_TRIP ],
+        wBlocks(), wShut(), wLetdown(),
+        lowPressure(2036, 1), W_TRIP ],
       outcome: 'The plant is at the load you chose. ' + up(XE) + ' keeps changing for hours. Next: "Hold power".' }; },
     hold: function () { return {
       purpose: 'Keep the plant steady at any load. After every change of load ' + XE + ' grows or shrinks for a day or more, and it cools or warms the water. You make up for it with small changes of the boron. ' + DREF,
       steps: [
-        { goal: 'Bring the water to the temperature that fits the load.', why: 'After a change of load the boron is still on its way for some minutes, and it moves the water temperature. The rods act within a minute, so they do the first correction.', lines: RANGE().concat([['do', 'Wait for BORON to read HOLD (the boron has reached the number you typed), with \u0394REF in range.', []]]) },
-        { goal: 'Look every 15 plant-minutes and correct the boron.', minutes: 15, why: 'Leave the rods where they are: they stay free for the next change of load. A number typed now shows in \u0394REF only 10 to 20 plant-minutes later, so one small change at each look is enough. Below 80 % xenon moves the temperature more slowly, so half of it will do. More would push \u0394REF out on the other side. At a low load xenon is stronger than this for the first hour: \u0394REF can fall to about \u221214.0 before the boron catches up, and then it comes back.', lines: [
+        { goal: 'Bring the water to the temperature that fits the load.', why: 'After a change of load the boron is still changing toward the number you typed for some minutes, and it moves the water temperature. The rods act within a minute, so they do the first correction.', lines: RANGE().concat([['do', 'Wait for BORON to read HOLD (the boron has reached the number you typed), with \u0394REF in range.', []]]) },
+        { goal: 'Look every 15 plant-minutes and correct the boron.', minutes: 15, why: 'The rods stay where they are, so there is room to move them at the next change of load. A number typed now shows in \u0394REF only 10 to 20 plant-minutes later, so one small change at each look is enough. A larger one would push \u0394REF out on the other side. When Xenon reads below 80 %, it moves the temperature more slowly, so a change of 5 is enough. At a low load xenon grows fastest in the first hour, faster than one change of 10 can follow.', lines: [
+          ['do', 'In this step leave the rods alone. Correct with the boron only.', []],
           ['do', 'Wait 15 plant-minutes, then read \u0394REF.', []],
           ['if', 'If Xenon on the Indications tab reads below 80 %, use 5 instead of 10 in the next two lines.', []],
-          ['if', inBoron('If \u0394REF reads \u22124.0 or less, type a number 10 lower in the BORON box and press Enter.'), ['Boron Target']],
-          ['if', inBoron('If \u0394REF reads +4.0 or more, type a number 10 higher in the BORON box and press Enter.'), ['Boron Target']],
+          ['if', inBoron('If \u0394REF reads \u22124.0 or less, type a number 10 lower than the one in the BORON box and press Enter.'), ['Boron Target']],
+          ['if', inBoron('If \u0394REF reads +4.0 or more, type a number 10 higher than the one in the BORON box and press Enter.'), ['Boron Target']],
+          ['if', 'If \u0394REF falls below \u22125.0 in the first hour at a low load, keep to this step. It can fall to about \u221214.0 and then comes back.', []],
           ['do', 'Repeat step 2.2 for as long as you hold the load.', []] ] } ],
-      wrong: [ W_SHUT, W_LETDOWN, W_BLOCKS, W_TRIP ],
+      wrong: [ wShut(), wLetdown(), wBlocks(), W_TRIP ],
       outcome: 'You can leave this load at any time: with "Raise power", "Lower power" or, at 15 MW, "Shut the reactor down".' }; },
     lower: function () { return {
-      purpose: 'Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you raise the BORON number and lower the turbine\'s LOAD at the same time: more boron slows the reactor down. The rods correct what is left. ' + DREF + ' A stage takes about 15 plant-minutes.',
+      purpose: 'Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes UP, LOAD goes DOWN. More boron slows the reactor down, so it makes less heat. The rods correct what is left. ' + DREF + ' A stage takes about 15 plant-minutes.',
       steps: [
-        { goal: 'Raise the BORON number and lower the load.', why: 'Boron absorbs neutrons, so more boron slows the reactor down. The turbine takes less heat and the fuel gets cooler. Cool fuel absorbs fewer neutrons, which would push the power up again. More boron makes up for that: on this plant about 1 ppm for each MW. The rest comes from ' + XE + ' which grows for hours after the load falls. Below 15 MW the reactor comes too close to 8 % power, where two trip blocks release.', lines: [
-          ['do', 'Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.', ['Load Setpoint']], SET_RATE,
-          ['if', 'If \u0394REF reads \u22125.0 or less, the water is cool already: leave out line 2.1.4.', []],
-          ['do', inBoron('Raise the BORON number: read it, type a higher one in the BORON box and press Enter. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:'), ['Boron Target'], table(0)],
+        { goal: 'BORON goes up, LOAD goes down.', why: 'Neutrons are the particles that keep the reaction going. Boron in the water absorbs them, so more boron slows the reactor down. At a lower load the reactor makes less power, so its fuel is cooler. Cooler fuel takes up fewer neutrons without making power from them, so more are left and the power would rise again. More boron makes up for that: on this plant about 1 ppm for each MW. ' + up(XE) + ' grows for hours after the load falls and adds to the boron. Below 15 MW the reactor comes too close to 8 % power, where two trip blocks release.', lines: [
+          ['do', 'Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.', ['Load Setpoint']], setRate(),
+          ['if', 'If \u0394REF reads \u22125.0 or less, the water is cool already: skip line 2.1.4 and do not change BORON.', []],
+          ['do', inBoron('Raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:'), ['Boron Target'], table(0)],
           ['do', 'Type the new load in LOAD and press Enter. Do not wait for the boron.', ['Load Setpoint']] ] },
-        { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat at once, and the reactor follows a little later, so the water warms first. The boron arrives slowly and cools it again. Five taps move \u0394REF a few degrees, and the water needs about a minute to answer.', lines: RANGE().concat([
+        { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat right away, and the reactor\'s power falls a little later, so the water warms first. The boron rises slowly and cools it again. Five taps move \u0394REF a few degrees, and the water takes about a minute to show it.', lines: RANGE(' This is the only case in this procedure where BORON goes down.').concat([
           ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
-        { goal: 'Go on to the next stage, or stay at this load.', why: up(XE) + ' keeps growing for some hours after the load has fallen, and it cools the water. No load stays steady without a hand on the boron.', lines: [
+        { goal: 'Go on to the next stage, or stay at this load.', why: up(XE) + ' keeps growing for some hours after the load has fallen, and it cools the water. No load stays steady unless you keep correcting the boron.', lines: [
           ['if', 'If you want a lower load, repeat steps 2.1 and 2.2.', []],
           ['do', 'At the load you want, go to "Hold power" within 15 plant-minutes. At 15 MW you can go to "Shut the reactor down" instead.', []] ] } ],
-      wrong: [ wrongWay(0), W_SHUT, W_LETDOWN,
-        ['If the alarm "Pressurizer Pressure Low" comes on', 'In step 2.2', '', [['do', 'Leave it, because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers. This holds only while Primary pressure reads above 2100 psi.', []]]], W_TRIP ],
+      wrong: [ wrongWay(0), wShut(), wLetdown(),
+        lowPressure(2100, 0), W_TRIP ],
       outcome: 'The plant is at the load you chose. ' + up(XE) + ' keeps changing for hours. Next: "Hold power", or at 15 MW "Shut the reactor down".' }; }
   };
   function written(e, p) {
