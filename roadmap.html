@@ -56,7 +56,7 @@
 <main class="doc has-toc">
   <div class="doc-head">
     <h1>Roadmap</h1>
-    <p>One person builds this, so there are no dates. This is the order of work.</p>
+    <p>One person builds this, so there are no dates. This is the order of work, and it can change.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
@@ -64,24 +64,24 @@
       <nav aria-label="On this page">
         <a href="#open-now">Open now</a>
         <a href="#in-testing">In testing</a>
-        <a href="#being-worked-on">Being worked on</a>
+        <a href="#v1-13">1.13</a>
+        <a href="#v1-14">1.14</a>
+        <a href="#v1-15">1.15</a>
         <a href="#later">Later</a>
       </nav>
     </details>
   </div>
   <div class="body">
-  <!-- TIERED 2026-08-06, ordered by nearness, each tier anchored to something checkable.
-       "In testing" is what site/flags.js holds at stage:'preview' on the released site
-       (owner decision #241); "Being worked on" is the open issues with recent activity
-       (#613, #818, #819 as of 2026-10-06); "Later" is open PWR feature issues (#529, #530,
-       #316). Move an item between tiers when its evidence moves, re-check flags.js after
-       every flag flip (#748), and keep the no-dates line. -->
-  <p>What ships is in the <a href="changelog.html">changelog</a>.</p>
+  <!-- BY VERSION since 2026-12-29 (owner: "Yes make free play 1.15. We should put this roadmap on the
+       roadmap page on the website."). "Open now" is what the released site has; each version section is
+       the owner's plan for it, not a promise. When a version ships, move its items to "Open now" in the
+       release change. Re-check site/flags.js after every flag flip (#748), and keep the no-dates line. -->
+  <p>What ships is in the <a href="changelog.html">changelog</a>. Fixes from player reports come out in small releases between the versions below.</p>
 
   <h2 id="open-now">Open now</h2>
   <ul>
     <li>Free play on the SLS-100 pressurized water reactor, cold shutdown to full power</li>
-    <li>Nine walkthroughs: pressure control, steam generator level, startup in three parts, holding full power and shutdown in three parts</li>
+    <li>Ten walkthroughs: pressure control, steam generator level, startup in three parts, holding full power, a day on the grid and shutdown in three parts</li>
     <li>A plant diagram made for phones, in free play</li>
     <li>Five accident scenarios: Three Mile Island, Davis-Besse 1977, a small pipe break, and a steam pipe break inside and outside containment</li>
     <li>Failures you inject yourself, including pipe breaks, steam pipe breaks, stuck valves and loss of condenser vacuum</li>
@@ -94,19 +94,37 @@
     <li>Arcade PWR: a simpler, faster plant with its own board</li>
   </ul>
 
-  <h2 id="being-worked-on">Being worked on</h2>
+  <h2 id="v1-13">1.13: a new board</h2>
+  <p>Built, and being tested now.</p>
   <ul>
-    <li>Speed on long sessions and older computers</li>
-    <li>An Instructor that says what went wrong in a walkthrough and how to fix it</li>
-    <li>A new phone layout: a simple main screen, and a screen for each component</li>
-    <li>Control-room fixes from player reports</li>
+    <li>A new plant diagram, with all controls in one panel beside it</li>
+    <li>The same board on a phone, arranged to fit</li>
+    <li>Leaks and breaks drawn at the place where they are, and as large as they are</li>
+    <li>The size of a failure as a number you type, from a trickle to a pipe broken in two</li>
+    <li>A Procedures tab: the steps for running the plant, beside the board in free play</li>
+    <li>An Instructor in the walkthroughs that says what went wrong and how to put it right</li>
+  </ul>
+
+  <h2 id="v1-14">1.14: a more realistic plant</h2>
+  <ul>
+    <li>Plant conditions you choose before you start: the age of the fuel, the time since the last shutdown, the weather and how much power the grid needs</li>
+    <li>An estimate, before a startup, of where the control rods will stand when the chain reaction can keep itself going</li>
+    <li>Cold water without boron as a failure, with a choice of where it enters. Boron absorbs neutrons, so water without it raises the power.</li>
+    <li>Radiation monitors, and steam generator tube leaks small enough that you need the monitors to find them</li>
+  </ul>
+
+  <h2 id="v1-15">1.15: the Instructor in free play</h2>
+  <ul>
+    <li>Pick what you want to do, such as raising power, and the Instructor tells you the next step. If something goes wrong, it finds a new way from where the plant is. You can ignore it or turn it off.</li>
   </ul>
 
   <h2 id="later">Later</h2>
   <ul>
-    <li>Turbine load following</li>
+    <li>A second board that shows only what the plant&rsquo;s instruments measure, in the style of a modern control room</li>
+    <li>Lessons as experiments: say what you expect, try it, then see why it happened</li>
     <li>A single stuck control rod</li>
-    <li>Response checklists for the main casualties</li>
+    <li>Response checklists for the main accidents</li>
+    <li>A second plant, after this one is finished: the reactor of the NS <i>Savannah</i>, the first nuclear-powered merchant ship</li>
   </ul>
   </div>
 </main>
