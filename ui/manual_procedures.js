@@ -4980,7 +4980,7 @@
           do: [{ t: 'Press AUTO under Steam dump, even if it is already green. Holds then reads Steam pressure.', line: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
                { t: 'Check Pressure under Steam dump stays at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
-               { t: 'Check Steam dump reads above 0 %.', proc: 'On the diagram: check Dump reads above 0 %. It is shown only while the steam dump is open.', rows: [3] }],
+               { t: 'Check Steam dump reads above 0 %.', proc: 'On the diagram: check Steam dump reads above 0 %. It is shown only while the steam dump is open.', rows: [3] }],
           /* cycle layman pass S-3 (2026-10-15): 3b's note calls it expected either way, and the typical route raises it
            * in this step (MEASURED seed 42 standalone, 2064 psia / 559.7 degF; not raised on the chain) -- a consequence of the
            * dump taking the decay heat. */

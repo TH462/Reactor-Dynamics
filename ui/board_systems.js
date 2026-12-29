@@ -47,7 +47,7 @@
   var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
     pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
   /* THE SAFETY VALVE ON THE STEAM PIPE (owner, 2026-12-28), drawn from the plant's own flag. It stands between the atmospheric dump and the main steam valve, so that short stretch also runs while it alone passes steam */
-  var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld'; function lifts(s) { return I(s).sg_safety_open === true; }
+  var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld', ADV = 'imsgu6qi776', TO_AIR = 'pvToAir', FIRST = 'pmsgu7y5cn4'; function lifts(s) { return I(s).sg_safety_open === true; }
   var RUN = { pvRhr: ['rhr', 1], pvRhrBack: ['rhr', 1], pvMake: ['make', 0.6], pvAcid: ['acid', 0.4] };
   function line(s) { return stateOf('injection', s) === 'run' ? 'injection' : stateOf('cooldown', s) === 'run' && PICKS.returnByInjection ? 'cooldown' : 'injection'; }   // whose water stands in the shared pipe
   function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
@@ -77,6 +77,10 @@
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
     if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
     /* the two pieces before the main steam valve: past the safety valve's branch steam moves only while the pipe behind the valve runs, up to that branch also while the safety valve blows. With one clock for the whole header both ran against a shut valve whenever only the relief to air was open */
+    /* the branch down to the relief to air: on this board the valve stands at its end (owner, 2026-12-28), so the pipe runs while the valve passes steam, faster the wider it is open, in steps so that a small change writes nothing */
+    if (id === TO_AIR) { var a = base.comp({ id: ADV }, s) || {}, am = base.flow(TO_MSIV, s); return am && Object.assign({}, am, { active: !!a.flowing, speed: 0.3 + 0.25 * Math.ceil(3 * (a.openFrac || 0) - 0.05), sys: 'toair' }); }
+    /* the first pipe from the steam generator, whose break before the main steam valve stands at its very start: past the hole steam moves only toward something open (review, 2026-12-28: marks ran on into three shut valves) */
+    if (id === FIRST) { var g = base.flow(FIRST, s); return g && Object.assign({}, g, { active: !!g.active && (!!(flow(TO_SAFE, s) || {}).active || !!(base.comp({ id: ADV }, s) || {}).flowing) }); }
     if (id === TO_SAFE || id === TO_MSIV) { var m = base.flow(TO_MSIV, s), past = !!(base.flow(PAST, s) || {}).active; return m && Object.assign({}, m, { active: past || id === TO_SAFE && lifts(s), speed: m.speed || 0.3, sys: id === TO_SAFE ? 'tosafe' : 'tomsiv' }); }
     var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
     if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
@@ -85,7 +89,7 @@
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
     if (id === 'pvHotSg') return base.temp('pms2ktjq4ma', s);
-    if (id === TO_SAFE) return base.temp(TO_MSIV, s);
+    if (id === TO_SAFE || id === TO_AIR) return base.temp(TO_MSIV, s);
     if (!(id in OF)) return base.temp(id, s);
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
     return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
@@ -100,7 +104,7 @@
     if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
     if (id === SG_SAFE) { p = base.comp({ id: 'imsgu6qi776' }, s); return p && { openFrac: lifts(s) ? 1 : 0, flowing: lifts(s), contents: p.contents, temp: p.temp }; }
     if (id === SAFE_TEE) { p = base.comp({ id: T_ADV }, s); q = flow(TO_SAFE, s) || {}; return p && Object.assign({}, p, { flowing: !!q.active, speed: q.speed || 0.3, legA: 'in', legC: lifts(s) ? 'out' : 'off' }); }
-    if (id === T_ADV) { p = base.comp(item, s); return p && lifts(s) ? Object.assign({}, p, { legB: 'out' }) : p; }
+    if (id === T_ADV) { p = base.comp(item, s); return p && Object.assign({}, p, { flowing: !!(flow(FIRST, s) || {}).active }, lifts(s) ? { legB: 'out' } : null); }
     if (id === T_DUMP) { p = base.comp(item, s); return p && Object.assign({}, p, { legB: p.legB === 'out' && toTurbine(s) ? 'out' : 'off' }); }
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
     if (id === 'pvRhrRet') { if (!PICKS.returnByInjection) return Object.assign({}, base.comp({ id: 'ims3yt5oyp8' }, s), { legC: stateOf('cooldown', s) === 'run' ? 'in' : 'off' }); q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
@@ -117,7 +121,7 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV].forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST].forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
@@ -179,7 +183,7 @@
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvToAir: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own

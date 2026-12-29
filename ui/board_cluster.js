@@ -85,7 +85,8 @@
   /* which rows are main ones now: the range in use, and the shutdown rods while the reactor runs without having them all out, which is not normal */
   function main(s, R) {
     var F = s.instruments || {}, g = ((s.control_state || {}).rod_groups || []).filter(function (q) { return q.id === 'shutdown_rods'; })[0], on = !!F.sr_energized, full = g && (g.max_steps || g.steps_max || 627), short = !!g && F.power_range > 1 && F.rps_scrammed !== true && g.steps < full - 1, ch = false;
-    [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } if (q[0] !== 'imrpnzfsfcx') R[q[0]].off = !q[1]; });   // the range that is not in use reads nothing: it stands there only when a step names it return ch;
+    [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } if (q[0] !== 'imrpnzfsfcx') R[q[0]].off = !q[1]; });
+    return ch;   // true: the readings are shown afresh. The range that is not in use reads nothing: it stands there only when a step names it
   }
   function lines(R) { if (el) el.classList.toggle('pp-short', R.imrpnzfsfcx.e.style.visibility !== 'hidden'); if (G.sLine) G.sLine.style.display = R.imrpnzfsfcx.e.style.visibility === 'hidden' ? 'none' : ''; }
   RD.BoardCluster = { design: D, on: function (small) { return D === 'd' || D !== 'list' && !small; }, build: build, draw: draw, ranged: ranged, main: main, lines: lines };

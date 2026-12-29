@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-za (lane/steam13: every reading beside its own part, for 1.13)
+
+- **NEAREST** (`verify_card_drawing_ui`): the ink of a reading against sampled outlines of every machine and pipe. Boxes round the drawings are not good enough: a pump's casing and the steam generator's dome leave corners free. Before: 7 offenders of 40 at 1863x998, 8 of 33 at 1366x768 (measured with this check on 37b12140); now 0 and 0.
+- **A `return` behind a `//` comment on its own line.** `board_cluster.js` main() ended in "... names it return ch;", inside the comment, so it always answered undefined and the readings were not shown afresh after a rebuild. It looked like a fault of the resize; the next plant update hid it.
+- **The steam pipe before the first branch** runs only for what a branch takes (safety valve, relief to air) or for the turbine and dump. With the break in that piece it stands; it had run at 0.43.
+- The leader line of Steam flow on the phone passes over the two relief valves: they stand between the row of readings and the pipe, and there is no other way to it.
+- `verify_flow_direction_ui`, "relief valve open": the surge line runs up while the level goes by -0.42 in the last second. Red on 37b12140 too, the same number both times: not from this lane.
+
+---
+
 ## Session log — 2026-12-28-develop-z (lane/round13: one round valve wherever the player opens and shuts, ruling 159, for 1.13)
 
 - **The line:** a part the player operates looks like a control; a part that works by itself may show its insides. `round()` in `comp_steam_valves.js`, by item id and only off the classic board; `gate`, `globe` and `motor` are deleted.
@@ -52,7 +62,6 @@ Full stack, 10x, the player follows the lines literally (taps of 5, a plant-minu
 - **Under the limit of the "Pressurizer Pressure Low" entry** (2036 psi (14.04 MPa) raising, 2100 psi (14.48 MPa) lowering). Six ways out of the same saved plant, 30 min each, seed 42. Raising from 10 MW: WITHDRAW alone, LOAD typed at Output with the rods, and the boron back: reactor trip after 17 to 28 min; nothing at all: 1940 psi, or a trip after 9 min. Lowering with the rods out: WITHDRAW and LOAD at Output change nothing, 1958 psi and still there after 30 min.
   LOAD 10 under Output with the rods in range: no trip in any of 5 cases; low 1945 to 2096, in 4 of 5 above the limit again at 30 min. The fifth also had 25 ppm too much boron, 1956 psi: that is entry 3.1. Seed 7 the same in the two rides kept in the runner.
 - **No wait for +3:** 10 to 57 MW reaches −11.4 (−6.1 with it). RATE 5: −19.6..+9.1. Three times the boron: +10.5, 2104 psi (14.51 MPa).
-
 ## Session log — 2026-12-28-develop-x (lane/porv13: the older valves cut open, for 1.13)
 
 - **In `comp_steam_valves.js`** (`OLD`, `older()`), by item id and only off the classic board, as the steam valves. The ports stand where `comp_porv.js` and `comp_valve_vertical.js` have them, so no pipe moved.

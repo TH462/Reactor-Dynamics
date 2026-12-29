@@ -19,7 +19,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
 var TO = { pvHotSg: -1, pms2ktjq4ma: -1, pms2ktktnan: -1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 1, pms3yu3x86i: 1, pms3x37ze9p: 1, pms3yu50gqp: 1,
   pms3ytzwwqw: -1, pms3x3czo4r: 1, pms3l053p3x: 1, pms3l178g39: 1, pms3x29yoq0: 1, pms3x28fhhm: 1, pms3l18h7og: -1, pvMake: 1, pvAcid: 1, pms3x1rbkod: 1, pvSiOut: 1, pms3ytv6lm2: 1, pvRhr: 1, pvRhrBack: 1,
   pmsgu7y5cn4: 1, pmsgu7yzs7q: 1, pmsgu7mar1c: 1, pmsgu156z57: 1, pmrr499yfkb: 1, pmsgu16h63l: 1, pmrr0u9nib3: 1, pms2ihy5skm: 1, pmrr0uryodr: 1, pmrr0ustj2z: 1, pms31qm4iqh: 1, pms31qjbqhy: 1, pms31ro0qi0: 1, pms3kx59u4x: 1,
-  pms3l83etan: -1, pms3l89l83h: 1, pms3tcop5ni: -1, pms3tda86bw: -1, pms3tdwi5n9: 1, pmSafetyDisch: 1, pvToSafe: 1 };
+  pms3l83etan: -1, pms3l89l83h: 1, pms3tcop5ni: -1, pms3tda86bw: -1, pms3tdwi5n9: 1, pmSafetyDisch: 1, pvToSafe: 1, pvToAir: 1 };
 /* branch: [the tee, its main pipe's piece on the side of its run a, on the side of b] */
 var TEE = { pms2kupl3b2: ['ims2kt7fu64', 'pms2ktjq4ma', 'pvHotSg'] };
 
@@ -99,11 +99,12 @@ var STATES = [
 var SHUT = [
   ['safety valve open, main steam valve shut', 'hot_full_power', [{ action: 'close_msiv' }, { until: 'sg_safety_open' }], ['pvToSafe'], { safe: true, msiv: false }],
   ['only the relief to air open, main steam valve shut', 'hot_zero_power', [{ action: 'close_msiv' }, { action: 'set_adv', mode: 'manual', pct: 30 }, 10], [], { safe: false, msiv: false, adv: true }],
-  ['blackout, dump and governor shut', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }, 240], null, { shut: true }]
+  ['blackout, dump and governor shut', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }, 240], null, { shut: true }],
+  ['steam line broken before the valve, all it leads to shut', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'steam_line_break_upstream', severity: 1 }, 60], [], { safe: false, msiv: false, still: true }]
 ];
 function stands(o, c) {
-  var h = o.how, w = c[4], out = []; if (w.safe != null && h.safe !== w.safe || w.msiv != null && h.msiv !== w.msiv || w.adv && !(h.adv > 2) || w.shut && (h.dump > 0.5 || h.gov > 0.5)) out.push('the plant is not in this state');
-  var must = c[3] || (h.safe ? ['pvToSafe'] : []); ['pmsgu7yzs7q', 'pvToSafe'].forEach(function (i) { if (!!o.ran[i] !== (must.indexOf(i) >= 0)) out.push(i + (o.ran[i] ? ' runs' : ' stands')); }); return out;
+  var h = o.how, w = c[4], out = []; if (w.safe != null && h.safe !== w.safe || w.msiv != null && h.msiv !== w.msiv || w.adv && !(h.adv > 2) || w.still && h.adv > 0.5 || w.shut && (h.dump > 0.5 || h.gov > 0.5)) out.push('the plant is not in this state');
+  var air = h.adv > 2, must = (h.safe ? ['pvToSafe'] : []).concat(air ? ['pvToAir'] : [], h.safe || air ? ['pmsgu7y5cn4'] : []); /* from the steam generator to the first branch only what a branch takes; a break in that piece takes its steam before it (critic, 2026-12-28) */ ['pmsgu7yzs7q', 'pvToSafe', 'pvToAir', 'pmsgu7y5cn4'].forEach(function (i) { if (!!o.ran[i] !== (must.indexOf(i) >= 0)) out.push(i + (o.ran[i] ? ' runs' : ' stands')); }); return out;
 }
 async function main() {
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
@@ -123,6 +124,8 @@ async function main() {
   Object.keys(DRAWN).forEach(function (k) { ck(DRAWN[k][0], DRAWN[k][1](first.drawn), first.drawn[k]); });
   for (h of SHUT) { y = await run(h, OLD); n = stands(y, h); ck('INJECTED the marks of the whole steam header, ' + h[0] + ': seen', y.hit && ['pmsgu7yzs7q'].concat(h[3] && !h[3].length ? ['pvToSafe'] : []).every(function (i) { return n.indexOf(i + ' runs') >= 0; }), y.hit ? n : 'the text to change is not there'); }
   y = await run(SHUT[0], ['board_systems.js', 'id === TO_SAFE && lifts(s)', 'false']); ck('INJECTED no steam toward the open safety valve: seen', y.hit && stands(y, SHUT[0]).indexOf('pvToSafe stands') >= 0, y.hit ? null : 'the text to change is not there');
+  y = await run(SHUT[3], ['board_systems.js', 'active: !!g.active && (', 'active: !!g.active || (']); ck('INJECTED steam past the break into the shut branches: seen', y.hit && stands(y, SHUT[3]).indexOf('pmsgu7y5cn4 runs') >= 0, y.hit ? y.how : 'the text to change is not there');
+  y = await run(SHUT[1], ['board_systems.js', 'active: !!a.flowing, speed', 'active: false, speed']); ck('INJECTED no steam toward the open relief to air: seen', y.hit && stands(y, SHUT[1]).indexOf('pvToAir stands') >= 0, y.hit ? y.how : 'the text to change is not there');
   for (var q of INJ) { var x = await run(STATES[q[1]], q[2]); ck('INJECTED ' + q[0] + ': seen', x.hit && q[3](x), x.hit ? null : 'the text to change is not in ' + q[2][0]); }
   var v = await valves(b); ck('ROUND VALVES: five of one size, each disc along its pipe when open and across it when shut; a press on one opens the tab of its key; shut the auxiliary feed valve turns across, opened it turns back', valvesOk(v), v);
   v = await valves(b, "(90 * (1 - f)).toFixed(1)", "(0 * (1 - f)).toFixed(1)"); ck('INJECTED a disc that does not turn: seen', v.hit && !valvesOk(v), v.hit ? null : 'the text to change is not there');
