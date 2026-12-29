@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the phone's texts name what the phone shows (2026-12-29)
+
+- **A window made as narrow as a phone gets the phone's texts.** It kept the desktop panel's names and tabs, such as "At power tab" and "SG FEED".
+- **The walkthroughs say "under Rod speed"** for SLOW and FAST on the phone, the name that stands there; it was "under Control rods". The Turbine tab writes "Turbine control valve" in full, as the texts do.
+- Two texts in Indications sent the reader to a "Physics tab" that is gone. They name the Physics column.
+
 ### For 1.13, not 1.12 — the turbine load moves 2 MW a minute (2026-12-28)
 
 - **Load rate starts at 2 MW a minute, not 5** (owner, 2026-12-28). The box takes 1 to 200 as before, and above 5 a cut still arms the steam dump. A saved game keeps its rate; one from an older version that never touched the box keeps its 5.

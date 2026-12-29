@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zf (lane/phwords13: the phone's texts name what the phone shows, for 1.13)
+
+- **The source form is the phone's.** The texts are written with the seven card tabs; `board_tab_words.js` turns them for the desktop panel, `board_words.js` for the board of 1.12. The five red sentences of `verify_walkthrough_board_ui` never reached the phone: they are `proc` texts, for the Procedures tab, which the phone does not offer. The check read them. It now reads them only when the phone offers that tab.
+- **The desktop's words did reach a phone-sized window**, by another way: `RD.BoardCol.words()` writes the panel's names into the tables in place, and nothing took them back when the panel went. MEASURED: 1366x768 made 393x852 kept "At power tab: check AUTO is lit under SG FEED", with no such tab on the board. `words(true)` undoes it, also the entries of `CklShort.ON_TAB`. Turning a phone was right before and after: both ways it is the phone's board.
+- The phone's row over SLOW, MED and FAST says "Rod speed", written by the stylesheet, so no check saw it; five texts said "SLOW under Control rods". They say "under Rod speed" now. The turned texts of both other boards are the same, letter for letter.
+- Two fixtures were stale since the plant starts at 2 MW a minute (red on the base too): `run_walkthrough_names` broke a Load rate that step 2 no longer types, `verify_phone_cards_ui` waited for the Turbine tab that step 3 no longer needs. Still red on the base and here: `verify_phone_step_line_ui`, 8 of 122, Lower Power 1 to 4 one word too long at 844x390 and Startup 13 at 375x667 with the chart open.
+- MEASURED on the phone, 390x844, the four keys that ask CONFIRM? on the desktop: nearest key 3 px (ISOLATE, from the Cooler flow box), 5 px (both STOP keys, from AUTO and START), 25 px (the auxiliary feed valve's CLOSE). They take one press there.
+
 ## Session log — 2026-12-28-develop-ze (lane/panfix13: what the review of the control panel found, for 1.13)
 
 - **"The same tab" was right in no arrangement.** By system it named the wrong tab in 8 places of the manual; by activity in one (ECCS is under Emergency only, chapter 5 twice). `place()` in `ui/board_tab_words.js` resolves it against the control beside it. The check before read two lines written for it; `run_tab_names13` now reads the whole manual, both ways, with a list of names of its own.
