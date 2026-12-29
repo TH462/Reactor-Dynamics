@@ -662,6 +662,10 @@ physical-quantity vocabulary.
     "charging_flow_actual": float,    // TRUE CVCS charging (0 with pump off; AUTO-modulated) — feeds instruments.charging_flow, ≠ setpoint
     "letdown_flow_actual": float,     // TRUE CVCS letdown — feeds instruments.letdown_flow
     "seal_injection_flow_actual": float, // TRUE RCP seal injection (gpm/450,000; 0 with charging pump unpowered or CVCS isolated) — feeds instruments.seal_injection_flow (PWR2 only)
+    "charging_temp_c": number,        // charging water where it leaves the regenerative heat exchanger: warm with letdown flowing, 60 °C at most without (PWR2 only; the drawing's color)
+    "letdown_cooled_temp_c": number,  // letdown water where it leaves the same exchanger, before the cooler outside the containment (PWR2 only; the drawing's color)
+    "feedwater_temp_c": number,       // main feedwater past the feedwater heaters: 224 °C at every load, a declared simplification (PWR2 only; the drawing's color)
+    "sg_feed_temp_c": number,         // the water entering the steam generator: main feed mixed with cold auxiliary feed (PWR2 only; the drawing's color)
     "leak_flow": float,               // primary break flow, normalized (LOCA/SGTR) — feeds instruments.primary_leak_flow
     "steam_break_kgs": number,        // steam leaving through a steam line break now (kg/s), 0 with none or isolated (PWR2 only; failure drawings)
     "relief_flow_kgs": number,        // pressurizer relief valves + code safeties discharging to the relief tank (kg/s) (PWR2 only; failure drawings)

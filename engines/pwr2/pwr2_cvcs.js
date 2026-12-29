@@ -506,6 +506,10 @@
       h_in = h_charge + CVCS.regen_effectiveness
                         * (Math.min(inFlow, letdown) / inFlow) * (h_node - h_charge);
     }
+    /* THE TWO STREAMS PAST THE EXCHANGER, for the drawing only (owner, 2026-12-28: the water that "mysteriously heats up at
+     * the pump"). What charging gains letdown gives up. The loop still loses letdown at h_node and takes charging at h_in,
+     * so nothing here enters the physics. */
+    var h_letOut = letdown > 0 ? h_node - (h_in - h_charge) * inFlow / letdown : h_node;
 
     return {
       charging_kgs: charging,
@@ -515,6 +519,7 @@
        * orifice lineup at low pressure produces the same zero) */
       letdown_isolated: iso,
       net_kgs: charging + seal - letdown,
+      charging_temp_c: TFH(h_in, sys.P), letdown_cooled_temp_c: TFH(h_letOut, sys.P),
       boron_ppm: cv.boron_ppm,
       rho_coldleg: rho,
       /* Layer 3's boundary-source shape. Letdown leaves at the node's OWN enthalpy (it is RCS
