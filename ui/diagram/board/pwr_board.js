@@ -129,7 +129,7 @@
   var splitV = null, splitH = null, splitC = null;   // C: between the diagram and the control panel (ui/board_ctl.js)
   /* THE CONTROLS HAVE NO DIVIDER (owner, 2026-12-27: "I don't think we need one to the left of the control panels. Why would we need to resize them?"): their width follows the window. ?ctlgrip=1 brings it back for a comparison;
      a width dragged while there was one stays stored and counts only there. */
-  var CTL_MIN = 172, CTL_MAX = 340, CTL_GRIP = /[?&]ctlgrip=1\b/.test(location.search || '');
+  var CTL_MIN = 173, CTL_MAX = 340, CTL_GRIP = /[?&]ctlgrip=1\b/.test(location.search || '');
   function ctlCol() { var c = document.getElementById('ctlCol'); return c && c.offsetWidth ? c : null; }
   function ctlBase() { return RD.BoardCol ? RD.BoardCol.base() : CTL_MIN; }   // until the player drags it
 

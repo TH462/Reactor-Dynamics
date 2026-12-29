@@ -5,14 +5,14 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}; if (RD.BoardChoice && RD.BoardChoice.classic || !RD.BoardCtl) return;
-  var OLD = /[?&]ctl=old\b/.test(location.search || ''), W = 195, LEAST = 0.842, KEY = 'RD_CTL_TAB';
+  var OLD = /[?&]ctl=old\b/.test(location.search || ''), W = 195, LEAST = 0.846, KEY = 'RD_CTL_TAB';
   function T(x, y, t) { return { x: x, y: y, t: t }; }
   function N(x, y, t) { return { x: x, y: y, t: t, name: 1 }; }   // the title of a card that has no line of its own for it: the same letters
   function C(y, t, id) { return { y: y, t: t, copy: id }; }   // a word and a reading at the right end
   /* name: [height, title, loop (P primary, S steam, C cooling water), [[tile, x, y, width, height] | text], half as wide] . x of a figure is its right end */
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
-    rod: [173, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 149, 55, 22], ['imrpk8grvcz', 70, 149, 55, 22], ['imrpk8kjsjs', 130, 149, 55, 22]]],
+    rod: [172, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 149, 55, 22], ['imrpk8grvcz', 70, 149, 55, 22], ['imrpk8kjsjs', 130, 149, 55, 22]]],
     load: [54, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 49.5, 22, 85.5, 30], ['imro8lddxi', 142, 24, 43, 25]]],
     boron: [60, 'BORON', 'P', [['ims2jva1ff5', 185, 3], ['ims3wy5oym4', 185, 16], ['imrqp6avzkw', 10, 33, 55, 24], ['imrpq29jo7t', 75, 32, 110, 26]]],   // the word has a line of its own: boron()
     shut: [58, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
@@ -21,12 +21,12 @@
     turbine: [83, 'TURBINE', 'S', [T(10, 29, 'RATE'), ['bdLoadRate', 62, 22, 123, 30], ['imro8ktzs3u', 10, 55, 85, 25], ['imro8len0oi', 100, 55, 85, 25]]],
     pzr: [164, 'PRESSURIZER (PZR)', 'P', [T(10, 29, 'SPRAY'), ['imro929i738', 105, 22, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 51), [T(10, 85, 'HEATER'), ['imro96mj15p', 105, 78, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 106), [T(10, 133, 'SET PZR'), T(10, 148, 'PRESSURE'), ['imrsg8b7b9o', 85, 133, 100, 30]])],
     feed: [83, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 22), [['bdMfwRestore', 10, 51, 66, 28], ['imro8xhy2me', 82, 52, 103, 28]])],
-    dump: [82, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 22), [T(10, 50, 'DUMP'), T(10, 65, 'SETPOINT'), ['ims31tq7mgc', 82, 52, 103, 28]])],
+    dump: [81, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 22), [T(10, 50, 'DUMP'), T(10, 65, 'SETPOINT'), ['ims31tq7mgc', 82, 52, 103, 28]])],
     afw: [55, '', 'S', [N(8, 2, 'AUX FEED'), ['ims3xw3vue6', 88, 13.6], ['imrmssoa137', 6, 32, 40, 21], ['imrmssr9ihq', 49, 32, 40, 21]], 1],
     adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 101, 3, 84, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
     cond: [34, '', 'C', [N(10, 10, 'OUTSIDE WATER'), ['ims3v42jghn', 113, 4, 72, 26]]],   // the water that cools the condenser comes from outside the plant (Manuals/ §3.5): not a control of the plant, so it stands last and apart (owner, 2026-12-28)
     ltd: [55, '', 'P', [N(8, 2, 'LETDOWN'), ['bdLetdownStatus', 88, 13.6], ['imrmtimyxef', 6, 32, 40, 21], ['imrmtin8wm3', 49, 32, 40, 21]], 1],
-    accum: [28, '', 'P', [N(10, 7, 'ACCUMULATORS'), ['bdVlvAccum', 130, 1.5, 55, 25]]],
+    accum: [27, '', 'P', [N(10, 6, 'ACCUMULATORS'), ['bdVlvAccum', 130, 1, 55, 25]]],
     rhr: [72, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [55, 'CHARGING', 'P', [['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],

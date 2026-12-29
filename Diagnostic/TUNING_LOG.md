@@ -34,7 +34,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - Owner's points 152 to 155. What changed is in `CHANGELOG.md`; the orders and why are in the comment above `ARR` in `ui/board_col.js`.
 - **Moving BORON under the tabs broke SAME SPOT** (`verify_card_board_ui.js`): auxiliary feed STOP came to lie under coolant pump OFF, charging AUTO and its own AUTO of other tabs, at every size. A frequency order chosen by hand failed; the orders now were searched
   over all row orders at both row gaps, nearest to the order of use first. LETDOWN left of AUX FEED is what makes the emergency order fit (ECCS, auxiliary feed, the valves).
-- **The panel's smallest zoom is written twice**: `LEAST` in `ui/board_col.js` and `CTL_MIN` in `ui/diagram/board/pwr_board.js` clamp the same width. Lowering one alone changes nothing. It is 0.841 at 1366x768 (0.846 before), for the cards' gaps.
+- **The panel's smallest zoom is written twice**: `LEAST` in `ui/board_col.js` and `CTL_MIN` in `ui/diagram/board/pwr_board.js` clamp the same width. Lowering one alone changes nothing. Kept as it was: a column 1 px narrower moves the diagram and costs a reading its 4 px (`verify_reading_boxes_ui.js`).
 - **A tab name with a comma cannot be a system tab**: `ui/procedures.js` splits sentences at commas. Tab names also need four different first letters for the keys.
 
 ## Session log — 2026-12-28-develop-w (lane/heaters13: pressurizer heaters stuck on, #576, for 1.13)

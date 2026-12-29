@@ -1195,7 +1195,7 @@ function ck(name, ok, detail) {
   for (const nb7 of [false, true]) for (const qv of [[1600, 1000], [1366, 768]]) {
     var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE + (nb7 ? '&board=new' : '')); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
     if (await qp.isVisible('#missionOverlay')) await qp.click('#missionClose');
-    /* the new board (2026-12-27): the word stands at the right of the title BORON in the box over the tabs, without the ppm still to come (both numbers stand under it). INJECTION: the word at 2.2 times its size -> red */
+    /* the new board (2026-12-27): the word stands under the title BORON in its card, without the ppm still to come. INJECTION: the word at 2.2 times its size -> red */
     if (nb7) await require('./card_tabs').reach(qp, 'ims3wy5oym4');
     var qb = await qp.evaluate(async function (nb) {
       var v = RD.__dev.service(), out = []; v.stop();
@@ -1205,7 +1205,7 @@ function ck(name, ok, detail) {
         for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
         await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
         var card = nb ? I('ims3wy5oym4').closest('.pp-box') : I('imrmtlyf64y'), a = T(nb ? card.querySelector('.bd-box-title') : I('ims3wxqn8e2')), z = T(I('ims3wy5oym4')), c = card.getBoundingClientRect();
-        out.push({ title: nb ? card.querySelector('.bd-box-title').textContent : '', t: I('ims3wy5oym4').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
+        out.push({ title: nb ? card.querySelector('.bd-box-title').textContent : '', t: I('ims3wy5oym4').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top - (nb ? (a.height + z.height) * 0.15 : 0)) /* the letters: a capital fills 0.73 of 1.21 em, and since 2026-12-28 the word stands on a line of its own under the title */, out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
       }
       return out; }, nb7);
     if (nb7) ck('QW17 the boron word, DILUTING and BORATING, clears the title BORON and stays in its box at ' + qv.join('x') + ', new board',
