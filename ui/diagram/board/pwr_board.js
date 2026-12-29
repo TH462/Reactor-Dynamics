@@ -696,9 +696,10 @@
       // nearest acceptable value (both min and max). Bounds come from the plant driver.
       var b = d && d.boundsFor && d.boundsFor(it);
       var refused = false;
-      /* A NUMBER PAST 100 IN A PERCENT BOX IS MEANT FOR ANOTHER BOX: a player typed 2235 (psi) under Heaters, the box made 100 % of it and took the heaters out of AUTO (playtest, 2026-12-28). Keep the old number and say why.
+      /* A TYPED NUMBER OUTSIDE THE RANGE IS REFUSED: the old number stays, and the box says the range. 2235 (psi) under Heaters became 100 % and took them out of AUTO (playtest, 2026-12-28); 15.4 (MPa) or a "22" left with Tab in
+       * SET PZR PRESSURE became 1700 psi, opened the relief valve and tripped the reactor in 54 s (gauntlet, 2026-12-29). The driver names the boxes where the nearest limit is harmless (`nearestLimit`).
        * Typed numbers only: an arrow at 100 stops there (the old number was a stale one then, and a held arrow ran round from it; critic, 2026-12-28) */
-      if (byHand && b && b[0] === 0 && b[1] === 100 && v > 100 && d.refuseOverPct) { rec.editing = false; input.value = rec.preEdit != null ? rec.preEdit : input.value; d.refuseOverPct(it, rec.frameEl || input); return; }
+      if (byHand && b && (v < b[0] || v > b[1]) && !(d.nearestLimit && d.nearestLimit(it))) { rec.editing = false; input.value = rec.preEdit != null ? rec.preEdit : input.value; refuse({ k: 'over', b: b }); return; }
       if (b) { if (v < b[0]) { v = b[0]; refused = true; } else if (v > b[1]) { v = b[1]; refused = true; } }
       rec.editing = false;
       input.value = v.toFixed(rec.digits);
@@ -749,6 +750,7 @@
       rec.pendingVal = v;
       rec.pendingPrev = (d && d.numberFor) ? d.numberFor(it, lastSnap) : null;
       rec.pendingAge = 0;
+      if (byHand && !refused && d && d.numberTaken) d.numberTaken(it);   // before the command: that may have something to say of its own
       if (d && d.onNumber) d.onNumber(it, v);
     }
     input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });   // the whole number is selected: numberBoxes(), end of this file

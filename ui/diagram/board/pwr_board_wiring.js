@@ -6460,10 +6460,13 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
-    refuseOverPct: function (item, el) { this.refuseNumber(item, el, { k: 'over', b: [0, 100], unit: this.numberUnit(item) || '%' }); },
+    /* WHERE A NUMBER OUTSIDE THE RANGE STILL BECOMES THE NEAREST LIMIT: Load rate and Cooling water, whose limits move the plant slowly. Every other box refuses it: pressure, Dump setting, Boron target, Feed by hand, Charging,
+     * Load and the percent boxes, where the jump trips the reactor, drains or floods something (2026-12-29) */
+    nearestLimit: function (item) { return item.id === 'bdLoadRate' || item.id === 'ims3v42jghn'; },
+    numberTaken: function () { if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-taken')); },
     /* THE BOX SAYS WHY (2026-12-28). Every number a box does not take as it was typed comes here: the red flash, and one sentence where a refused button puts its reason (ui/app.js listens). `q.k`, what was wrong:
-     *   unit  another unit behind the number (`got`)     text  no plain number (`raw`)     minus  a minus sign where the box has none     over  past 100 in a percent box     enter  left without Enter: nothing changed
-     *   far   an arrow pressed on a typed number outside the range     limit  outside the range: the nearest number went in (`set`)     arrow  an arrow at the end of the range: the flash alone */
+     *   unit  another unit behind the number (`got`)     text  no plain number (`raw`)     minus  a minus sign where the box has none     over  outside the range: nothing changed     enter  left without Enter: nothing changed
+     *   far   an arrow pressed on a typed number outside the range     limit  outside the range of a `nearestLimit` box: the nearest number went in (`set`)     arrow  an arrow at the end of the range: the flash alone */
     refuseNumber: function (item, el, q) {
       flashRefused(el, 'bd-num-refused');
       if (q.k === 'arrow' || typeof document === 'undefined' || !document.dispatchEvent) return;

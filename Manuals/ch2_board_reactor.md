@@ -31,7 +31,7 @@ The board reads gauges. A failed gauge shows a wrong number, and the automatic c
 ### 2.1.2 Buttons, boxes and valves
 
 - **Buttons.** The lit button is the setting in force.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range becomes the nearest one it takes, and the message says that too. A number over 100 in a percent box changes nothing, because it is usually meant for another box.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range changes nothing: the old number stays, and the message gives the range. Two boxes, **RATE** and **WATER TEMP**, take the nearest number they allow instead, and the message says so.
 - **Valves on the drawing.** A small button beside each valve says **OPEN** or **CLOSE**. It names what a press will do, not where the valve is now.
 - **Scanner.** Point at anything on the board. The line under it says what the thing is. Click the line to see more.
 
