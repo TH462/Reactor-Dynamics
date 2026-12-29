@@ -3868,7 +3868,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0, _rate = { req: 0, t0: 0, t: 0, avg: 0 };
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3894,6 +3894,12 @@
     straining = _strainShown;
     var cls = '', text = '';
     if (req > 1 && ach != null) {
+      /* A DIP IS NOT A RATE (owner, 2026-12-28: "sometimes for a split second it says something much longer"): one late tick at 10x read
+       * "Running at 9x (10x asked)" on the tab. The figure is the average of the last seconds, and stands at the speed set for the first four. */
+      if (_rate.req !== req) _rate = { req: req, t0: nowW, t: nowW, avg: ach };
+      var w = nowW - _rate.t0 < 4000 ? (nowW - _rate.t) / Math.max(1, nowW - _rate.t0) : 1 - Math.exp((_rate.t - nowW) / 4000);
+      _rate.avg += (ach - _rate.avg) * w; _rate.t = nowW;
+      ach = nowW - _rate.t0 < 4000 ? req : _rate.avg;
       var ratio = ach / req;
       /* NO FLICKER (owner, 2026-12-11: "still some strobing ... time controls"). MEASURED headless, 10 s: at 600x
        * the ratio sat on 0.90 and the colour flapped green/amber 13 times; at 60x the figure flipped 58/59/60 23 times.
@@ -3901,7 +3907,7 @@
        * 60x, owner 2026-12-11), and the figure moves only when the rate leaves the shown one by more than 3 %
        * (review: at 600x it flipped 540/550 22 times in 10 s). */
       cls = straining ? 'bad' : (ratio < 0.9 || (ratio < 0.95 && el.classList.contains('warn'))) ? 'warn' : 'ok';
-      var shown = Math.abs(ratio - 1) <= 0.02 ? req
+      var shown = ratio >= (_shownReq === req && _shownRate < req ? 0.96 : 0.93) ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
       if (shown > req) shown = req;   // never faster than the speed set: the tab says the same number

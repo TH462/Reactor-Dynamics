@@ -39,6 +39,7 @@ var INJECTS = {
   reading:  { file: A, from: 'return id ? s.instruments[id]', to: 'return id ? s.true_state[e.p]' },
   anyrow:   { file: A, from: ' || e.cmd || e.hold_s || e.still_s) return null;', to: ') return null;' },
   until:    { file: A, from: 'out.ends = !!accs[h].act_first', to: 'out.ends = true || !!accs[h].act_first' },
+  dip:      { file: A, from: 'ach = nowW - _rate.t0 < 4000 ? req : _rate.avg;', to: '' },
   claim:    { file: A, from: "return _shownReq === rate && _badgeRate < rate ? 'Running at '", to: "return false ? 'Running at '" },
   cardkey:  { file: A, from: "warpAsk ? 'ask' + warpAsk.want : '',", to: '' },
   staywatch: { file: A, from: '!otherStop && !warpStay && want', to: '!otherStop && want' },
@@ -318,19 +319,29 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     await ctx.close(); ctx = await open();
     /* a clock that cannot keep up */
     await page.evaluate(function () { var s = window.__w.svc(); Object.defineProperty(s, '_achieved', { get: function () { return 240; }, set: function () {}, configurable: true }); });
-    await play([step([P2400])]); await until(function (q) { return q.rate === 600; }, 5000); await wait(1700); var c1 = await read();
+    await play([step([P2400])]); await until(function (q) { return q.rate === 600; }, 5000); await wait(5200); var c1 = await read();
     ck('a clock short of the speed asked says the speed it runs at', /^Running at 240× \(600× asked\) · /.test(c1.tab), c1.tab);
-    /* the achieved rate wanders over 200 to 620: whatever the badge says, the tab says (read together, every frame, 4 s) */
+    /* the achieved rate wanders over 200 to 620: whatever the badge says, the tab says (read together, every frame, 9 s; the figure is an average of the last seconds) */
     var same = await page.evaluate(function () { return new Promise(function (res) {
       var s = window.__w.svc(), t0 = performance.now(), o = { n: 0, bad: [], nums: {} };
-      Object.defineProperty(s, '_achieved', { get: function () { return 410 + 210 * Math.sin((performance.now() - t0) / 640); }, set: function () {}, configurable: true });
+      Object.defineProperty(s, '_achieved', { get: function () { return 410 + 210 * Math.sin((performance.now() - t0) / 1500); }, set: function () {}, configurable: true });
       (function tick() {
         var b = (document.getElementById('ffRate').textContent.match(/[\d,]+(?=×)/) || [])[0], t = (document.getElementById('warpTabText').textContent.match(/^(?:Running at )?([\d,]+)×/) || [])[1];
         o.n++; o.nums[b] = 1; if (b !== t && o.bad.length < 5) o.bad.push([b, t]);
-        if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else { o.nums = Object.keys(o.nums).length; res(o); }
+        if (performance.now() - t0 < 9000) requestAnimationFrame(tick); else { o.nums = Object.keys(o.nums).length; res(o); }
       })();
     }); });
-    ck('the tab and the speed badge give the same number while the speed reached wanders', same.n > 20 && same.nums >= 8 && !same.bad.length, same);
+    ck('the tab and the speed badge give the same number while the speed reached wanders', same.n > 20 && same.nums >= 5 && !same.bad.length, same);
+    /* a late tick is not a rate (owner, 2026-12-28: "sometimes for a split second it says something much longer") */
+    var dip = await page.evaluate(function () { return new Promise(function (res) {
+      var s = window.__w.svc(), t0 = performance.now(), o = { n: 0, low: 0, said: {} };
+      Object.defineProperty(s, '_achieved', { get: function () { var d = (performance.now() - t0) % 2500 < 250; if (d) o.low++; return d ? 480 : 600; }, set: function () {}, configurable: true });
+      (function tick() {
+        var t = performance.now() - t0; if (t > 18000) { o.n++; o.said[document.getElementById('warpTabText').textContent.split(' · ')[0] + ' | ' + document.getElementById('ffRate').textContent] = 1; }
+        if (t < 28000) requestAnimationFrame(tick); else { o.said = Object.keys(o.said); res(o); }
+      })();
+    }); });
+    ck('a late tick now and then does not change the speed the tab and the badge give', dip.n > 20 && dip.low > 3 && dip.said.length === 1 && dip.said[0] === '600× | actual 600×', dip);
     /* a loaded save and a Rewind have passed no time */
     var sv = await page.evaluate(function () { var s = window.__w.svc(); delete s._achieved; var st = JSON.parse(JSON.stringify(s.saveState())); return new Promise(function (res) { setTimeout(function () { s.handleCommand({ action: 'set_speed', value: 1 }); s.loadState(st); s.handleCommand({ action: 'set_speed', value: 1 }); setTimeout(function () { res(window.__w.read()); }, 250); }, 600); }); }).catch(function (e) { return { tab: String(e) }; });
     ck('loading a save while fast: the frame goes and no time is said to have passed', sv.rate === 1 && !sv.frame && !/passed/.test(sv.tab || ''), [sv.frame, sv.tab]);
@@ -347,8 +358,8 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     }
     ck('narrow windows: the tab stays inside the board, 16 px high, keeps its button and drops words to fit', nar.every(function (n) { return /^Speeding up to 600×/.test(n[1]) && n[2] && /600×/.test(n[3]) && n[4] && n[5] === 16 && !n[6]; }), nar);
     /* the new phone board (?board=new) has the frame and no tab: the line under its clock says the speed */
-    ctx = await open({ viewport: { width: 390, height: 844 } }, base + '&board=new'); await press(600); await wait(1500);
-    var pl = await page.evaluate(function () { var f = document.getElementById('warpFrame'), t = f && f.querySelector('.wf-t'), r = t && t.getBoundingClientRect(), top = document.querySelector('.bp-play').parentNode; return { on: RD.BoardPhone.active(), tab: !!document.getElementById('warpTab').getBoundingClientRect().height, says: /At \d+× /.test(top.parentNode.textContent), top: top.parentNode.textContent.slice(0, 120) }; });
+    ctx = await open({ viewport: { width: 390, height: 844 } }, base + '&board=new'); await page.evaluate(function () { Object.defineProperty(window.__w.svc(), '_achieved', { get: function () { return 240; }, set: function () {}, configurable: true }); }); await press(600); await wait(5500);
+    var pl = await page.evaluate(function () { var f = document.getElementById('warpFrame'), t = f && f.querySelector('.wf-t'), r = t && t.getBoundingClientRect(), top = document.querySelector('.bp-play').parentNode; return { on: RD.BoardPhone.active(), tab: !!document.getElementById('warpTab').getBoundingClientRect().height, says: /At 240× /.test(top.parentNode.textContent), top: top.parentNode.textContent.slice(0, 120) }; });
     ck('the phone board: no tab over the plant, and the line under the clock says the speed', pl.on && !pl.tab && pl.says, pl); await ctx.close();
     ctx = await open({ reducedMotion: 'reduce' }); var red = [];
     for (v of [5, 60, 3600]) { await press(v); await until(function (q) { return q.frame === WANT[v]; }, 2000); red.push(await page.evaluate(function () { var f = document.getElementById('warpFrame'); return [f.querySelector('.wf-t').style.getPropertyValue('--wf-d'), f.getAnimations({ subtree: true }).length]; })); }
