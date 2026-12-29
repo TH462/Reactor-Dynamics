@@ -6460,10 +6460,24 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
-    refuseOverPct: function (item, el) {
+    refuseOverPct: function (item, el) { this.refuseNumber(item, el, { k: 'over', b: [0, 100], unit: this.numberUnit(item) || '%' }); },
+    /* THE BOX SAYS WHY (2026-12-28). Every number a box does not take as it was typed comes here: the red flash, and one sentence where a refused button puts its reason (ui/app.js listens). `q.k`, what was wrong:
+     *   unit  another unit behind the number (`got`)     text  no plain number (`raw`)     minus  a minus sign where the box has none     over  past 100 in a percent box     enter  left without Enter: nothing changed
+     *   far   an arrow pressed on a typed number outside the range     limit  outside the range: the nearest number went in (`set`)     arrow  an arrow at the end of the range: the flash alone */
+    refuseNumber: function (item, el, q) {
       flashRefused(el, 'bd-num-refused');
-      var why = 'Nothing was changed. This box takes 0 to 100 ' + (this.numberUnit(item) || '%') + '.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the pressure box.' : '');
-      if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
+      if (q.k === 'arrow' || typeof document === 'undefined' || !document.dispatchEvent) return;
+      var num = function (v) { return q.digits ? v.toFixed(q.digits) : trimNum(v); }, unit = q.unit === 'F' || q.unit === 'C' ? '\u00b0' + q.unit : q.unit;
+      var range = q.b ? num(q.b[0]) + ' to ' + num(q.b[1]) + ' ' + unit : '', type = range ? ' Type a number from ' + range : '';
+      var pct = (item.id === 'imro96mj15p' || item.id === 'imro929i738') && (q.k === 'over' || /psi|pa$/i.test(q.got || '')) ? ' A pressure goes in the pressure box.' : '';
+      var say = q.k === 'unit' ? 'Nothing was changed. This box takes ' + unit + ', not ' + q.got + '.' + (type && type + '.')
+        : q.k === 'text' ? 'Nothing was changed. "' + String(q.raw).slice(0, 20) + '" is not a number this box can read.' + (type && type + '.')
+        : q.k === 'minus' ? 'Nothing was changed.' + type + ', without a minus sign.'
+        : q.k === 'enter' ? 'Nothing was changed. Press Enter after typing the number.'
+        : q.k === 'far' ? 'The number you typed is outside ' + range + ', so the arrow started from the old number.'
+        : q.k === 'limit' ? 'This box takes ' + range + ', so it was set to ' + num(q.set) + ' ' + unit + '.'
+        : 'Nothing was changed. This box takes ' + range + '.';
+      document.dispatchEvent(new CustomEvent(q.k === 'limit' || q.k === 'far' ? 'rd-box-note' : 'rd-box-locked', { detail: say + pct }));
     },
     /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
     pressLocked: function (item, el, s) {
