@@ -28,7 +28,7 @@
   function differs(before, after) {
     var S = before.slice(Math.max(before.lastIndexOf('. '), before.lastIndexOf('\n'), before.lastIndexOf('! ')) + 1), a = Math.max(S.search(/(?:Subcooling|SUBCOOLING|subcooling|margin|\u0394REF)(?![\s\S]*(?:Subcooling|SUBCOOLING|subcooling|margin|\u0394REF))/)), b = S.search(/(?:Coolant temp|Hot leg|Cold leg|water (?:at|boils)|boils at|heat the plant)(?![\s\S]*(?:Coolant temp|Hot leg|Cold leg|water (?:at|boils)|boils at|heat the plant))/);
     if (a >= 0 && a > b) return true;
-    return /(?:\u00b1|\b(?:difference of|rises|falls|fell|rose|drops|drop of|by|warmed|cooled|within)\s*(?:about |more than |only |up to |another )*)$/.test(S) || /^ (?:an|in an|per|each|every) hour\b|^ for (?:each|every)\b|^ (?:hotter|cooler|warmer|colder|apart|too |more |less )/.test(after);
+    return /(?:\u00b1|\b(?:difference of|rises|falls|fell|rose|drops|drop of|by|warmed|cooled|within)\s*(?:about |more than |only |up to |another )*)$/.test(S) || /^ (?:an|in an|per|each|every) hour\b|^ for (?:each|every)\b|^ (?:hotter|cooler|warmer|colder|apart|too |more |less |(?:above|below) (?:Tref|program)\b)/.test(after);
   }
   function si(text) {
     if (!text) return text; var t = String(text), done = [];
@@ -46,8 +46,8 @@
       var a = fig(x, k, diff), b = y ? fig(y, k, diff) : ''; if (y && u === '\u00b0F/hr') { var r = num(x) < num(y); a = inward(x, r); b = inward(y, !r); }
       return keep(a + (y ? w + b : '') + ' ' + (SAYS[u] || 'MPa'));
     });
-    /* ΔREF's own numbers, written without a unit: one decimal, always */
-    t = t.replace(/\u0394REF(?:[^.\n]|\.(?=\d))*/g, function (m) { return m.replace(/(^|[^\d.\u0001])([-\u2212+]?\d+\.\d)(?![\d\u0002])(?!e)/g, function (q, a, n) { return a + keep(fig(n, 'dref')); }); });
+    /* ΔREF's own numbers, written without a unit: one decimal, always. Also in the sentence that goes on about it: "ΔREF is low. Hold WITHDRAW until it reads above −3.0" (the phone's line; critic, 2026-12-28) */
+    t = t.replace(/\u0394REF(?:[^.\n]|\.(?=\d)|\.(?= Hold (?:WITHDRAW|INSERT) until it reads ))*/g, function (m) { return m.replace(/(^|[^\d.\u0001])([-\u2212+]?\d+\.\d)(?![\d\u0002])(?!e)/g, function (q, a, n) { return a + keep(fig(n, 'dref')); }); });
     for (var i = 0; i < 3 && t.indexOf('\u0001') >= 0; i++) t = t.replace(/\u0001(\d+)\u0002/g, function (m, k) { return done[+k]; }); return t.replace(/(\d[\d.]* (?:\u00b0C|MPa)) \(\1\)/g, '$1');   // a text that gave both
   }
   /* a deep copy of a walkthrough with its texts in SI. Ids, commands and the labels the highlights look for stay; a condition drawn yellow (`cond.t`) is cut out of its turned sentence, because on its own it lost the reading it speaks of */
@@ -59,6 +59,7 @@
     if (Array.isArray(o)) return o.map(function (x) { return copy(x, k); });
     var r = {}; Object.keys(o).forEach(function (q) { r[q] = copy(o[q], q); });
     if (o.cond && typeof o.cond.t === 'string' && typeof o.t === 'string') r.cond.t = cond(o.t, o.cond.t);
+    if (o.read === '\u0394REF' && o.lim) ['lo', 'hi'].forEach(function (q) { if (typeof o.lim[q] === 'string') r.lim[q] = si('\u0394REF ' + o.lim[q]).slice(5); });   // the limits of a range stand alone, without the name of their reading
     return r;
   }
   RD.UnitText = { si: si, copy: copy };
