@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.1-rc1] — 2026-12-28
+## [1.12.1] — 2026-12-29
 
 ### Changed — main feed AUTO (2026-12-28)
 
