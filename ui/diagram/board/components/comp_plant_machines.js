@@ -211,8 +211,8 @@
       var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-machine': cfg.comp, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', display: 'block' } }, kids);
       return { el: h('div', { style: { position: 'absolute', inset: 0 } }, svg), update: update || function () {}, destroy: function () {},
         legEls: function (n) { return ends[n]; },
-        joinPipe: function (n, j) { var q = ends[n]; if (!q) return false; q.lines.forEach(function (l) { S.seat(l[0], l[1], j, l[2]); }); },
-        paintLeg: function (n, s) { var q = ends[n]; if (!q) return; q.paint(s); q.lines.forEach(function (l) { S.follow(l[0], s); }); } };
+        joinPipe: function (n, j) { var q = ends[n]; if (!q) return false; q.key = ''; q.lines.forEach(function (l) { S.seat(l[0], l[1], j, l[2]); }); },
+        paintLeg: function (n, s) { var q = ends[n]; if (!q) return; var k = JSON.stringify(s); if (q.key === k) return; q.key = k; if (q.was !== s.bore) { q.was = s.bore; q.paint(s); } q.lines.forEach(function (l) { S.follow(l[0], s); }); } };
     };
     return E;
   }

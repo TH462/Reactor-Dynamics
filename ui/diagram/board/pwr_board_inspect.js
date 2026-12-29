@@ -578,10 +578,10 @@
     pvHeater: e('Feedwater Heater', 'Warms the water on its way to the steam generator. The steam round its tubes comes from the turbine.',
       'Water that arrives warm needs less heat in the steam generator, so the plant makes more electricity from the same fuel. A real plant has several heaters one after the other, some before the feed pump and some after it. ' +
       'This one stands for all of them, and the steam pipe from the turbine is not drawn. In this simulator the water leaves the heater at 435 °F (224 °C) at every load. In a real plant it gets cooler as the load falls.', ST, '3.1'),
-    pvLetHot: e('Letdown pipe', 'Takes hot water from the cold leg to the regenerative heat exchanger.', 'It carries water while letdown is open.', RX, '2.5.4'),
+    pvLetHot: e('Letdown pipe', 'Takes hot water from the cold leg to the regenerative heat exchanger.', 'Hot water flows here while letdown is open. With letdown shut the pipe stands gray.', RX, '2.5.4'),
     pms3l18h7og: e('Letdown pipe', 'Takes the water that leaves the reactor loop to the volume control tank.',
       'The water has given most of its heat to the charging water in the regenerative heat exchanger. A cooler outside the containment, which is not drawn, takes the rest of the heat.', RX, '2.5.4'),
-    pvChgCold: e('Charging pipe', 'Takes cold water from the charging pump to the regenerative heat exchanger inside the containment.', 'It carries water while the charging pump runs.', RX, '2.5.1'),
+    pvChgCold: e('Charging pipe', 'Takes cold water from the charging pump to the regenerative heat exchanger inside the containment.', 'The charging pump pushes this water in against the pressure of the reactor loop. The same pump feeds the seals of the coolant pump.', RX, '2.5.1'),
     pms3l178g39: e('Charging pipe', 'Brings the charging water into the cold leg.', 'Letdown has warmed this water in the regenerative heat exchanger. With letdown shut, it is as cold here as at the pump.', RX, '2.5.1'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',

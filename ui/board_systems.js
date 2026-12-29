@@ -91,7 +91,9 @@
    * past its heaters is 435 °F at every load, as the plant has it; the classic board's stand-in follows the load. What enters the steam generator is mixed with the auxiliary feed */
   var HEAT = { pvLetHot: 'tcold_c', pms3l18h7og: 'letdown_cooled_temp_c', pms3l178g39: 'charging_temp_c', pmrr0ustj2z: 'feedwater_temp_c', pms31qm4iqh: 'feedwater_temp_c', pms31qjbqhy: 'sg_feed_temp_c' },
     TWIN = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z' }, COLD_OF = { pvChgCold: 'pms3x29yoq0', pvFwCold: 'pmrr0uryodr' }, step = {};
-  function water(id, s) { if (COLD_OF[id]) return base.temp(COLD_OF[id], s); var v = HEAT[id] ? T(s)[HEAT[id]] : null; if (!num(v)) return base.temp(TWIN[id] || id, s); if (step[id] == null || Math.abs(v - step[id]) > 3) step[id] = Math.round(v / 4) * 4; return step[id]; }
+  /* charging hunts by a gpm or two each second, and with it both temperatures behind the regenerative heat exchanger: the drawn water takes some 8 s to follow. A jump in time (a rewind, a fast clock) goes straight to the plant's value */
+  var warmth = {}; function calm(id, v, s) { var t = (s.metadata || {}).sim_time, h = warmth[id], dt = h ? t - h.t : -1; if (!(dt >= 0 && dt < 15)) { warmth[id] = { t: t, v: v }; return v; } h.v += (v - h.v) * (1 - Math.exp(-dt / 8)); h.t = t; return h.v; }
+  function water(id, s) { if (COLD_OF[id]) return base.temp(COLD_OF[id], s); var v = HEAT[id] ? T(s)[HEAT[id]] : null; if (!num(v)) return base.temp(TWIN[id] || id, s); v = calm(id, v, s); if (step[id] == null || Math.abs(v - step[id]) > 3) step[id] = Math.round(v / 4) * 4; return step[id]; }
   function fed(id, p, s) { if (!p) return p; return Object.assign({}, p, id === 'steamGenerator' ? { feedC: water('pms31qjbqhy', s) } : { temp: water(id === FEED ? 'pms31qm4iqh' : 'pms31qjbqhy', s) }); }
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
