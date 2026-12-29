@@ -693,7 +693,7 @@
   var beats = new Set();   // a machine's own marks that run with a pipe's (the steam generator's streams): called on every beat, after the pipes
   function writeDashes() {
     if (dressed.size) writeRows();
-    beats.forEach(function (f) { f(); });
+    beats.forEach(function (f) { f(flowClockMs); });   // the clock every flow runs on: it stands while the plant is paused
     var els = document.querySelectorAll('polyline[data-dash-cyc]');
     if (!els.length) return;
     var t = flowClockMs / 1000;

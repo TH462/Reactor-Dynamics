@@ -2341,7 +2341,8 @@
         boil: Math.min(100, ((cutaway() ? DR(s).sg_steam_flow : IN(s).steam_flow) || 0) * 85),
         temp: satTempC(DR(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
+        thot: DR(s).thot, feedC: fwTemp(s), feedFlow: DR(s).fw_flow,   /* main AND auxiliary: the plant adds them up at this nozzle */
+        tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
         hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
@@ -2366,7 +2367,8 @@
       var nb = bandsFor('ims2immon9z', s);
       return { level: DR(s).pzr_level, normLo: nb.normLo, normHi: nb.normHi, heaterPower: c.heater_power_pct, heaterElevPct: hev,
         heaterOn: (c.heater_power_pct || 0) > 0 || (c.heater_auto && (DR(s).power_range || 0) > 0),
-        spray: hyst('spray', c.spray_valve_pct, 2, 1), temp: satTempC(DR(s).primary_pressure),
+        spray: hyst('spray', c.spray_valve_pct, 2, 1), sprayFlow: c.spray_valve_pct,   /* in spite of its name the water that ARRIVES (pwr2_shell), as the spray line's marks read it */
+        temp: satTempC(DR(s).primary_pressure),
         // the spray runs carry COLD-LEG water — same live temp as the external spray pipe (#237)
         sprayTemp: DR(s).tcold, glow: true, showFlow: true };
     },
