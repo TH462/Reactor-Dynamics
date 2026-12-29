@@ -3505,6 +3505,33 @@
     return msivArmed(s);
   };
 
+  /* A KEY THAT STOPS COOLING ASKS ONCE MORE WHILE THAT COOLING RUNS, on the control panel with tabs (2026-12-28). A player who thinks another tab is open presses where its key would be, and one click on
+   * TRIP BLOCKS, or into the BORON box, stopped the auxiliary feed or the injection. No order of the boxes clears every key: BORON comes first in the tabs of normal running and ECCS first in an accident, and their keys lie over each other. So the
+   * four whose stop also takes away the automatic start, or that nothing starts again: the key reads CONFIRM? for 3 s, as the main steam valve does. START, AUTO, ALIGN and OPEN take one press always, and so does a stop with nothing running. The other boards have no tabs over each other like this and keep one press. */
+  var TWICE = {
+    imrmssoa137: { runs: function (s) { return !!IN(s).afw_pump_running; }, what: 'stop auxiliary feed' },
+    bdVlvAfw: { runs: function (s) { return !!IN(s).afw_pump_running && VALVE_OPEN.imrpp2g2m8k(s); }, what: 'close the auxiliary feedwater valve' },
+    imrldz0wqds: { runs: function (s) { return eccsOn(s); }, what: 'stop safety injection' },
+    ims3xfeye1q: { runs: function (s) { return CS(s).rhr_active === true; }, what: 'isolate the cooldown system' }
+  }, PANEL_WORD = { imrsgjuh7l0: 'MANUAL', imrppquqg16: 'MANUAL', bdAdvMan: 'MANUAL' }, twice = null;   // PANEL_WORD: one word for one thing there; SPRAY, HEATER and CHARGING say MANUAL
+  function panelTile(id) { var g = refs && refs.stage, t = g && g.querySelector ? g.querySelector('[data-item="' + id + '"]') : null; return t && t.closest && t.closest('.pp-col') ? t : null; }
+  function asks(id, s) { return !!twice && twice.id === id && epochOf(s) === twice.epoch && simOf(s) >= twice.at && TWICE[id].runs(s); }
+  function askOff() { if (!twice) return; var id = twice.id; clearTimeout(twice.clock); twice = null; paintAsk(id); }
+  function paintAsk(id) {
+    var t = panelTile(id), b = t && t.querySelector('button'), s = snapNow(), on = !!s && asks(id, s); if (!b || !s) return; var D = RD.PwrBoardDriver, it = { id: id };
+    t.classList.toggle('pp-twice', on); b.classList.toggle('bd-warn', on); if (b.firstChild) b.firstChild.nodeValue = D.buttonLabel(it, s) || (id === 'ims3xfeye1q' ? 'ISOLATE' : 'STOP'); b.title = D.buttonTitle(it, s) || ''; b.setAttribute('aria-label', b.title);
+  }
+  Object.keys(TWICE).forEach(function (id) {
+    var b = BUTTONS[id], press = b.press, label = b.label;
+    b.press = function (s, btn) {
+      s = snapNow() || s; if (TWICE[id].runs(s) && panelTile(id) && !asks(id, s)) { askOff(); twice = { id: id, epoch: epochOf(s), at: simOf(s), clock: setTimeout(askOff, 3000) }; paintAsk(id); return; }
+      askOff(); press(s, btn);
+    };
+    b.label = function (s) { return asks(id, s) ? 'CONFIRM?' : label ? label(s) : null; };
+    b.warn = function (s) { if (twice && twice.id === id && !asks(id, s)) setTimeout(askOff, 0); return asks(id, s); };
+  });
+  function askTitle(id, s) { var w = TWICE[id]; if (!w || !panelTile(id)) return null; return asks(id, s) ? 'Press again within 3 seconds to ' + w.what + '.' : w.what.charAt(0).toUpperCase() + w.what.slice(1) + (TWICE[id].runs(s) ? '. It takes two presses while it runs.' : '.'); }
+
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
     imrpp2g2m8k: function (open) { cmd({ action: 'set_afw_block', open: open }); },   // AFW block valve (independent of pump START/STOP)
@@ -6784,9 +6811,9 @@
     // and simply shows nothing new. The heater row is the idiom's in-house precedent
     // (the NUREG-0737 shed latch has always cleared on the operator's heater click).
     /* A button's caption when its state has words of its own (#35); null = the authored label. */
-    buttonLabel: function (item, s) { var b = BUTTONS[item.id]; return b && b.label ? b.label(s) : null; },
+    buttonLabel: function (item, s) { var b = BUTTONS[item.id]; return b && b.label ? b.label(s) : PANEL_WORD[item.id] && panelTile(item.id) ? PANEL_WORD[item.id] : null; },
     // what a press does, for the buttons whose word alone does not say of what (VALVE_KEYS); null = no hover text of its own
-    buttonTitle: function (item, s) { return valveKeyTitle(item.id, s); },
+    buttonTitle: function (item, s) { return item.id === 'bdVlvAfw' && !VALVE_OPEN.imrpp2g2m8k(s) ? valveKeyTitle(item.id, s) : askTitle(item.id, s) || valveKeyTitle(item.id, s); },
     // the tag hung on the AFW block valve covers its button too (setTag)
     tagHides: function () { return 'bdVlvAfw'; },
     buttonActuated: function (item, s) {

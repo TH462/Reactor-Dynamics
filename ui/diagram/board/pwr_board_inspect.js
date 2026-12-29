@@ -1177,12 +1177,12 @@
       'they can, so from full power pressure opens the relief valve, then trips the reactor.', ST, '3.4.1'),
     imro8len0oi: e('UNLOAD (generator)',
       'Walks the load target to zero — a planned offline, NOT a trip.',
-      'This is the difference from TRIP beside it, and it is worth knowing before you need it. ' +
+      'This is the difference from TRIP, and it is worth knowing before you need it. ' +
       'UNLOAD sets the MWe target to zero: load goes to zero, the steam dump takes over the heat, ' +
       'and the machine stays LATCHED and rolling — one entry in the load box and you are back. ' +
       'From full power, high pressure trips the reactor in about 8 s; reduce load first. ' +
-      'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. Same place on the ' +
-      'board, minutes apart in consequence. The lamp lights while the load target is at zero.',
+      'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. ' +
+      'The lamp lights while the load target is at zero.',
       ST, '3.4.1'),
     imro8rmka2y: e('Load',
       'Electrical load target in MWe, up to about 100 MWe rated. The plant will drive this number down itself if the core gets close to a ΔT limit.',

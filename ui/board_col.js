@@ -73,16 +73,19 @@
   use(by);
   var said = '';   // the arrangement the texts were written for last. The walkthroughs, the Instructor's rules and the accident starts name this column's tabs: ui/board_tab_words.js. The Procedures tab asks there each time
   /* BORON SAYS WHAT IT DOES (2026-12-28: the owner lowered the load and the boron with it, the wrong way round, and nothing on the panel showed it). The plant's own word (boronStatusText) in plain letters with its effect.
-   * A number typed and not entered yet says what it would do, half a second after the last key: "7" on the way to 700 says nothing. The present boron is the figure of the card. MIXING: stopped, and what is in the pipes still comes */
-  var MORE = 'slower reaction', FASTER = 'faster reaction', TYPED = 500, typed = '', clock = 0;
-  function boronWord(w, transit, typed) {
-    if (typed) return typed; if (w === 'BORATING') return 'ADDING: ' + MORE; if (w === 'DILUTING') return 'DILUTING: ' + FASTER; return w === 'MIXING' && transit ? 'MIXING: ' + (transit > 0 ? MORE : FASTER) : '';
+   * A number typed and not entered yet says what it would do, half a second after the last key: "7" on the way to 700 says nothing. The sign is the plant's own (`dose_from` of the boron_conc channel): boron on its way counts, so 607 typed at 612 while 593 is
+   * being worked toward says ADD, as Enter then does. MIXING: stopped, and what is in the pipes still comes. The boron goes in with the charging water: with the pump off or without power a number waits, and the card says so instead of HOLD */
+  var MORE = 'slower reaction', FASTER = 'faster reaction', STUCK = 'NO CHARGING: nothing changes', TYPED = 500, typed = null, clock = 0;
+  function boronWord(w, s, typed) {
+    var C = (s || {}).control_state || {}, transit = C.boron_in_transit_ppm, c = (((s || {}).automation || {}).channels || []).filter(function (x) { return x.id === 'boron_conc'; })[0] || {}, d = typed == null || c.dose_from == null ? 0 : typed - c.dose_from; if (Math.abs(d) < 0.5) d = 0;
+    if (s && (c.dose_paused || RD.BoardSystems && RD.BoardSystems.stateOf('charging', s) !== 'run') && (d || C.boron_adjust || Math.abs(c.dose_remaining || 0) > 0.05 || w === 'MIXING')) return STUCK;
+    if (d) return d > 0 ? 'WILL ADD: ' + MORE : 'WILL DILUTE: ' + FASTER; if (w === 'BORATING') return 'ADDING: ' + MORE; if (w === 'DILUTING') return 'DILUTING: ' + FASTER; return w === 'MIXING' && transit ? 'MIXING: ' + (transit > 0 ? MORE : FASTER) : '';
   }
   function boron(s) {
     var b = boxes.boron, t = b && !OLD && b.querySelector('[data-item="ims3wy5oym4"]'); if (!t) return; var i = b.querySelector('[data-item="imrpq29jo7t"] input'), e = t.querySelector('.pp-does'), w = '', now = s || boron.s; boron.s = now;
-    if (i && !i.ppOn) { i.ppOn = 1; ['input', 'blur', 'keydown'].forEach(function (v) { i.addEventListener(v, function (x) { clearTimeout(clock); if (v === 'blur' || v === 'keydown' && /^(Enter|Escape)$/.test(x.key)) { typed = ''; clock = setTimeout(boron, 0); return; } if (v === 'input') clock = setTimeout(function () { var n = parseFloat(i.value), f = parseFloat(b.querySelector('[data-item="ims2jva1ff5"]').textContent), d = n - f; typed = document.activeElement !== i || !isFinite(d) || Math.abs(d) < 1 ? '' : d > 0 ? 'WILL ADD: ' + MORE : 'WILL DILUTE: ' + FASTER; boron(); }, TYPED); }); }); }
-    [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3) w += x.nodeValue; }); w = boronWord((w || (t.firstElementChild && t.firstElementChild !== e ? t.firstElementChild.textContent : '')).trim(), ((now || {}).control_state || {}).boron_in_transit_ppm, typed);
-    if (!e) e = t.appendChild(mk('span', 'pp-does')); if (e.textContent !== w) e.textContent = w; t.classList.toggle('pp-says', !!w); t.classList.toggle('pp-plans', !!w && w === typed);
+    if (i && !i.ppOn) { i.ppOn = 1; ['input', 'blur', 'keydown'].forEach(function (v) { i.addEventListener(v, function (x) { clearTimeout(clock); if (v === 'blur' || v === 'keydown' && /^(Enter|Escape)$/.test(x.key)) { typed = null; clock = setTimeout(boron, 0); return; } if (v === 'input') clock = setTimeout(function () { var n = parseFloat(i.value); typed = document.activeElement !== i || !isFinite(n) ? null : n; boron(); }, TYPED); }); }); }
+    [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3) w += x.nodeValue; }); w = boronWord((w || (t.firstElementChild && t.firstElementChild !== e ? t.firstElementChild.textContent : '')).trim(), now, typed);
+    if (!e) e = t.appendChild(mk('span', 'pp-does')); if (e.textContent !== w) e.textContent = w; t.classList.toggle('pp-says', !!w); t.classList.toggle('pp-plans', /^WILL/.test(w)); t.classList.toggle('pp-stuck', w === STUCK);
   }
   RD.BoardCol = {
     boron: boron,

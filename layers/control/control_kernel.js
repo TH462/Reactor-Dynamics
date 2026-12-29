@@ -2101,6 +2101,13 @@
   // mirroring the engine's own injection gate). A side effect worth keeping:
   // a completed dose does NOT fight external boration (ECCS) back toward an old
   // target — the totalizer is spent, exactly like the real panel.
+  /* What a NEW target is compared with: the books, or analyzer + transit where the books have drifted from it. One
+   * rule for the dose itself and for what the snapshot publishes (`dose_from`), so a card that says beforehand which way
+   * a typed number will go cannot say the opposite of what the plant then does. */
+  function concFrom(def, basis, pv, transit) {
+    var est = pv != null ? pv + transit : null;
+    return basis == null || (est != null && Math.abs(est - basis) > (def.reAnchorPpm || 15)) ? est : basis;
+  }
   ControlLayer.prototype._stepConc = function (c, ctx, t, step) {
     var def = c.def;
     var pv = c.pvF != null ? c.pvF : (def.pv ? def.pv(ctx) : null);
@@ -2136,10 +2143,8 @@
     // re-dosed the ~19 ppm still in the pipe).
     var transit = def.inTransit ? (def.inTransit(ctx) || 0) : 0;
     if (sp !== c.concLastSp || c.concBasis == null) {
-      var est = pv != null ? pv + transit : null;
-      if (c.concBasis == null || (est != null && Math.abs(est - c.concBasis) > (def.reAnchorPpm || 15))) {
-        c.concBasis = est != null ? est : sp;
-      }
+      var from = concFrom(def, c.concBasis, pv, transit);
+      c.concBasis = from != null ? from : sp;
       c.concLastSp = sp;
     }
     var remaining = sp - c.concBasis;   // + → borate; the totalizer stop is |remaining| ≈ 0
@@ -2229,6 +2234,10 @@
       // conc: signed batch-dose remaining (+ borate / − dilute), for totalizer readouts.
       if (def.kind === 'conc') {
         entry.dose_remaining = (c.engaged && c.sp != null && c.concBasis != null) ? c.sp - c.concBasis : null;
+        // where a dose typed NOW would start from (concFrom; a channel that is off opens its books at the reading), and whether the plant's path stands still
+        var cpv = c.pvF != null ? c.pvF : (def.pv ? def.pv(ctx) : null); if (cpv != null && !isFinite(cpv)) cpv = null;
+        entry.dose_from = concFrom(def, c.engaged ? c.concBasis : cpv, cpv, def.inTransit ? (def.inTransit(ctx) || 0) : 0);
+        entry.dose_paused = def.pausedWhen ? !!def.pausedWhen(ctx) : false;
       }
       out.push(entry);
     }
