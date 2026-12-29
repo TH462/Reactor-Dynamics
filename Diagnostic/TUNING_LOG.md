@@ -29,6 +29,20 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-x (lane/power13: Raise, Lower and Hold power at any load, for 1.13)
+
+Full stack, 10x, the player follows the lines literally (taps of 5, a plant-minute between), seeds 42 / 7 unless named. D = ΔREF in °F (x 5/9 for °C). "Settled" = hot_full_power, "fresh" = full_power_fresh.
+
+- **1.5 ppm per MW and its edge.** From 50 MW, rods 606: 1.0 needs 2 more boron corrections, D to −7.6, 53 min to 100 MW; 1.5 none, −5.8, 40 min. From rods 581 to 601: both work (−6.6 against −5.8), 1.5 with half the taps. From rods 507 to 512: 1.5 overshoots, +9.5, 2135 psi (14.72 MPa), low pressure alarm; 1.0 stays in −6.1..+4.3. So 600 is a soft edge: nothing bad between 580 and 620.
+- **Leave the boron out at −5 or lower.** Untouched for 30 min after each stage, 100 to 15 MW: settled −10.2..+6.7, no alarm; fresh, seed 42, −11.4..+9.2, 2072 psi (14.29 MPa), low pressure alarm, no trip.
+- **Odd targets.** 10 to 45, 57, 85: −6.7..+4.3. 50 to 71: −5.6..+3.6. 100 to 62, 100 to 83 to 46: −0.5..+5.9. 80 (held 3 h) to 35: −3.6..+5.8, 27 min. 100 to 47 fresh: −5.9..+6.9.
+- **Hold.** TRAP: after Raise the boron is still falling, and a player who only looks every 15 min saw +12.1 in the first quarter of an hour. So step 2.1 keeps the range with the rods until BORON reads HOLD: +5.9. Then 15 MW settled 4 h: −14.1 in the first hour, back in range by about 3 h, no alarm, 11 changes; 8 h: 12. 15 MW fresh: −11.6..+6.9, low pressure alarm once. 50 MW 12 h: −7.7..+5.6 (7), fresh −10.2 (22, by 5). 30 MW 12 h: −7.8..+5.5 (13). 100 MW after Raise, 12 h: −7.3..+5.4 (30). 100 MW settled 12 h: 0 changes.
+  Full load left alone for 2 h (−22.9): in range again after 34 min, 3 corrections. "By 5" below 80 % xenon.
+- **Up again after a large drop.** 100 to 15 and at once to 40: 62 to 64 min instead of about 20, −14.6, no alarm. After 1 h held: −17.4, 2132 psi (14.70 MPa), alarm. After 2 h: −7.7. After 8 h, xenon at 164 %: −6.3. The growth of xenon counts, not its level, so there is no limit on Xenon among the prerequisites, only "wait 2 plant-hours". 100 to 50, held 1 h, to 100: −6.8.
+- **The boron the wrong way round** (the owner, 100 to 80 MW with 20 ppm less). Rods in to 531, 40 steps in after 11 min. Put right by twice the change: range again, rods 581 to 586, about 30 min in all, −7.8; from 100 to 75 fresh −14.2, rods 604. Raising: ΔREF reaches −5 after 3 min; 50 to 70 MW put right then, 60 min in all, −7.5.
+  TRAP: from 10 MW the power falls under 8 % on the way back, both trip blocks release and the reactor trips on the next rise (2 of 2 seeds); with the blocks set again it does not (−13.8, 2059 psi (14.20 MPa), low pressure alarm). Noticed only after 10 min, from 10 MW: −50, reactor trip, no way back by the text.
+- **No wait for +3:** 10 to 57 MW reaches −11.4 (−6.1 with it). RATE 5: −19.6..+9.1. Three times the boron: +10.5, 2104 psi (14.51 MPa).
+
 ## Session log — 2026-12-28-develop-w (lane/heaters13: pressurizer heaters stuck on, #576, for 1.13)
 
 - **The event is sourced, the contact is not.** Ginna TS Bases B 3.4.12 (ML20339A221), first heat input transient: "Inadvertent actuation of pressurizer heaters". No document in the corpus describes the heater contactor. TMI-2 procedure 2202-1.5 (B&W, ML12167A079) has the answer to "energized heaters and rising pressure": spray opens, heaters off by hand, then "Open heater breakers in question at the pressurizer heater control centers".
