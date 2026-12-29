@@ -846,7 +846,68 @@ function olderValves(ck) {
     ['Motor Gate', 'Motor Globe', 'Pressurizer Relief', 'Pressurizer Safety'].forEach(function (n) { got.push([n, all[n]]); all[n] = { build: function () { return n; } }; }); var r = IDS.map(function (q) { return C[q[0]].build({ id: q[1] }, {}); }).join(); got.forEach(function (g) { all[g[0]] = g[1]; }); return r; }); RD.BoardChoice = was;
   ck('older valves: the new board draws all six cut open, the classic board none', seen[0] === 'old,old,old,old,old,old' && seen[1] === 'Motor Gate,Motor Gate,Motor Gate,Motor Globe,Pressurizer Relief,Pressurizer Safety', seen.join(' | '));
 }
-var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); olderValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
+/* THE FEED WATER AT THE RING AND THE PRESSURIZER SPRAY (owner, 2026-12-28), new board only. Both are read as a player sees them: what is shown, how much, how far down, in what colour. */
+function waterIn(ck) {
+  var was = RD.BoardChoice, S = window.StdPipe, beat0 = S.beat, ms = 0, fs2 = []; document.querySelectorAll = function () { return []; };
+  function make(name, cl) { RD.BoardChoice = { classic: !!cl }; fs2 = []; S.beat = function (f) { fs2.push(f); return function () {}; }; var c = build(name, { real: true, scaled: true }); S.beat = beat0; RD.BoardChoice = was; c.beats = fs2; c.el.isConnected = true;
+    c.run = function (sec) { for (var n = Math.round(sec / 0.04); n > 0; n--) { ms += 40; S._advanceClock(40); c.beats.forEach(function (f) { f(ms); }); } return c; };
+    c.role = function (r) { return c.find(function (n) { return n.attrs['data-role'] === r; })[0]; }; return c; }
+  var kids = function (g, t) { return below(g, function (n) { return n.tag === t; }); }, ys = function (d) { return (d.match(/-?[\d.]+[ ,]-?[\d.]+/g) || []).map(function (q) { return q.split(/[ ,]/).map(Number); }); };
+  var most = function (P) { return P.reduce(function (a, q) { return Math.max(a, q[1]); }, 0); };
+  // ---- feed
+  var fullY = function (w) { return 435 - w / 100 * 387; }, W = function (y) { return (435 - y) / 387 * 100; };
+  function leg(on, sp, o) { var f = S.fluidAt('water', 224, 0); if (on) S.flowRate('sgfeed', sp || 1); else S.flowRate('sgfeed', 0); return Object.assign({ bore: f.bore, flow: f.flow, moving: !!on, speed: sp || 1, rev: false, sys: 'sgfeed', phase: 'water', temp: 224, v: 0, strat: 0 }, o); }
+  var G = make('Steam Generator');
+  function feed(y, frac, on, o) { G.update({ level: W(y), feedC: 224, temp: 270, feedFlow: frac }); G.paintLeg('fw-in', leg(on !== false, 1, o)); G.run(3); return G; }
+  function seen() { return ['sg-feed-plume', 'sg-feed-fall', 'sg-feed-marks'].map(function (r) { return shown(G.role(r)) ? 1 : 0; }).join(''); }
+  var marks = function () { return ys(kids(G.role('sg-feed-marks'), 'path')[0].attrs.d); }, strand = function () { return ys(kids(G.role('sg-feed-fall'), 'path')[0].attrs.d); };
+  var a = [feed(206, 1) && seen(), feed(340, 1) && seen()];
+  ck('feed: ring under water, the water spreads and nothing falls; ring dry, it falls', a.join() === '101,111', a.join());
+  var ends = [290, 330, 400].map(function (y) { feed(y, 0.4); var P = strand(), e = kids(G.role('sg-feed-fall'), 'ellipse')[0]; return Math.abs(P[P.length - 1][1] - y) < 0.7 && Math.abs(+e.attrs.cy - y) < 0.7; });
+  ck('feed: the fall ends, and stirs the water, where the surface stands, at three levels', ends.join() === 'true,true,true', ends.join());
+  var out = []; [206, 300, 360].forEach(function (y) { feed(y, 1); for (var i = 0; i < 8; i++) { G.run(0.2); marks().concat(strand()).forEach(function (q) { var x = q[0], yy = q[1], wr = yy < 288 ? 161 : yy < 316 ? 161 - 22 * (yy - 288) / 28 : 139, sh = yy < 316 ? 122 : yy < 349 ? 122 + 10 * (yy - 316) / 33 : 132; if (x < sh - 0.5 || x > wr + 0.5) out.push(q.join()); }); } });
+  ck('feed: all of it stays in the gap between the shell and the shroud', !out.length, out.slice(0, 4).join(' '));
+  var log = []; feed(250, 1); [264, 268, 264, 268, 270, 266, 264, 270, 262, 264].forEach(function (y) { feed(y, 1); log.push(seen()[1]); });
+  ck('feed: a level standing at the hooks does not flicker between the two', log.join('') === '0000111100', log.join(''));
+  feed(206, 1, false); var st0 = seen(); feed(340, 1, false); var st1 = seen();
+  ck('feed: no flow, nothing moves and nothing drips', st0 === '000' && st1 === '000', st0 + ' ' + st1);
+  var odd = [feed(340, 1, true, { rev: true }) && seen(), feed(340, 1, true, { phase: 'steam' }) && seen(), feed(436, 1) && [seen()[0], kids(G.role('sg-feed-fall'), 'ellipse').some(shown)].join()];
+  ck('feed: a line running backwards or full of steam feeds nothing; an empty vessel has no surface to stir', odd.join('|') === '000|000|0,false', odd.join('|'));
+  var amount = [0.03, 0.25, 0.6, 1].map(function (f) { feed(206, f); return most(ys(kids(G.role('sg-feed-plume'), 'path')[0].attrs.d)); }), wide = [0.03, 0.25, 0.6, 1].map(function (f) { feed(340, f); return +kids(G.role('sg-feed-fall'), 'path')[0].attrs['stroke-width']; });
+  ck('feed: more flow reaches further down and falls in a thicker stream', [amount, wide].every(function (q) { return q[0] < q[1] && q[1] < q[2] && q[2] < q[3]; }), amount.join() + ' | ' + wide.join());
+  feed(340, 1); var F0 = S.fluidAt('water', 224, 0).bore; G.paintLeg('fw-in', leg(true, 1, { bore: '#123456' })); var cols = [G.role('sg-feed-ring').attrs.fill, kids(G.role('sg-feed-fall'), 'path')[0].attrs.stroke];
+  ck('feed: ring and falling water have the colour of the pipe on them', cols.join() === '#123456,#123456' && F0 !== '#123456', cols.join());
+  // ---- spray
+  var P = make('Pressurizer');
+  function pipe(t, T) { var f = S.fluidAt('water', t, 0); P.paintLeg('spray-in', { bore: f.bore, flow: f.flow, moving: true, speed: 1, rev: false, sys: 'spray', phase: 'water', temp: t, v: 0, strat: 0 }); P.update(Object.assign({ level: 60, temp: 345, spray: true, sprayFlow: 60 }, T)); return P; }
+  pipe(288, {});
+  function spray(o) { P.update(Object.assign({ level: 60, temp: 345, spray: true, sprayFlow: 60 }, o)); P.run(4); var g = P.role('pzr-spray'), d = kids(g, 'path')[0].attrs.d, q = ys(d), n = d.split('Z').length - 1, x = q.map(function (e) { return e[0]; }); return { on: shown(g) && n > 0, n: n, wide: Math.max.apply(null, x) - Math.min.apply(null, x), low: most(q), d: d }; }
+  var dead = spray({ sprayFlow: 0, spray: true }), live = spray({ sprayFlow: 40, spray: false });
+  ck('spray: drawn from the water that arrives, not from the valve', !dead.on && live.on, dead.on + ' ' + live.on);
+  var by = spray({ sprayFlow: 0.12 }), dith = []; [0.7, 1.1, 0.7, 1.1, 0.4, 0.7].forEach(function (f) { dith.push(+spray({ sprayFlow: f }).on); });
+  ck('spray: the constant bypass is not drawn, and a flow on the threshold does not flicker', !by.on && dith.join('') === '011100', by.on + ' ' + dith.join(''));
+  var amt = [5, 25, 60, 100].map(function (f) { return spray({ sprayFlow: f }); }), up = function (k) { return amt.every(function (q, i) { return !i || q[k] > amt[i - 1][k] * 1.1; }); };
+  ck('spray: more flow, more drops and a wider cone, 5 to 100 %', up('n') && up('wide'), amt.map(function (q) { return q.n + '/' + q.wide.toFixed(0); }).join(' '));
+  var LV = [25, 60, 85].map(function (l) { var q = spray({ level: l, sprayFlow: 100 }), low = 0; for (var i = 0; i < 12; i++) { P.run(0.08); low = Math.max(low, most(ys(kids(P.role('pzr-spray'), 'path')[0].attrs.d))); } return [low, 479 - (l - 10.35) / 82.14 * 328]; });
+  ck('spray: the drops end at the water surface, at three levels', LV.every(function (q) { return Math.abs(q[0] - q[1]) < 1.5; }), LV.map(function (q) { return q.map(function (e) { return e.toFixed(1); }).join('/'); }).join(' '));
+  var em = 0; spray({ level: 0, sprayFlow: 100 }); for (var i = 0; i < 12; i++) { P.run(0.08); em = Math.max(em, most(ys(kids(P.role('pzr-spray'), 'path')[0].attrs.d))); }
+  ck('spray: in an empty vessel they end on its floor', em > 520 && em < 542.5, em);
+  var full = spray({ level: 98 }); ck('spray: with the nozzle under water nothing falls, the marks die away below it', full.on && full.low < 200, full.low);
+  function tint() { return kids(P.role('pzr-spray'), 'stop').map(function (e) { return e.attrs['stop-color']; }); }
+  pipe(288, {}); var hot = tint(); pipe(50, { temp: 224 }); var cold = tint(), B = function (t) { return S.fluidAt('water', t, 0).bore; };
+  ck('spray: it leaves in its pipe\'s colour and turns to that of water at the steam\'s temperature, hot plant and cooled down', hot[0] === B(288) && hot[2] === B(345) && cold[0] === B(50) && cold[2] === B(224), hot.join() + ' | ' + cold.join());
+  var s1 = spray({ sprayFlow: 60 }).d, c1 = P.beats.length; P.beats.forEach(function (f) { f(ms); }); var s2 = kids(P.role('pzr-spray'), 'path')[0].attrs.d; P.run(0.1); var s3 = kids(P.role('pzr-spray'), 'path')[0].attrs.d;
+  ck('spray: it stands while the clock stands and moves when it runs', c1 === 1 && s1 === s2 && s2 !== s3, [c1, s1 === s2, s2 !== s3].join());
+  P.update({ level: 60, temp: 345, sprayFlow: 0 }); P.run(0.3); var late = shown(P.role('pzr-spray')); P.run(3); ck('spray: shut off, the drops in the air still land, then it is gone', late && !shown(P.role('pzr-spray')), late);
+  // ---- the classic board, and the props
+  var old = ['Steam Generator', 'Pressurizer'].map(function (n) { var c = make(n, true); return c.find(function (e) { return /^(sg-feed-(plume|fall|marks|hooks)|pzr-spray)$/.test(e.attrs['data-role'] || ''); }).length + '/' + c.filled('#5aa0e6'); });
+  ck('the classic board keeps its own ring and spray', old.join() === '0/0,0/1', old.join());
+  var W2 = RD.pwr2; RD.pwr2 = { water: { LIMITS: { P_MIN: 0 }, T_sat: function () { return 345; } } }; RD.BoardChoice = { classic: false };
+  var snap = { metadata: { running: true }, instruments: { pzr_spray_flow: 3, fw_flow: 0.2 }, true_state: { fw_flow_normalized: 0.5, pressure_mpa: 15, tcold_c: 288 }, control_state: { spray_valve_pct: 42, spray_demand_pct: 90 }, rod_groups: [] };
+  var pr = [RD.PwrBoardDriver.compProps({ id: 'pressurizer' }, snap).sprayFlow, RD.PwrBoardDriver.compProps({ id: 'steamGenerator' }, snap).feedFlow]; RD.pwr2 = W2; RD.BoardChoice = was;
+  ck('the drawing is given the plant\'s delivered spray and its total feed, not what was asked for', pr.join() === '42,0.5', pr.join());
+}
+var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); olderValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); waterIn(ck); };
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
@@ -891,6 +952,33 @@ var pass = 0, fail = 0;
 suite(function (name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (ok || !note ? '' : '  -- ' + note)); });
 
 var MUTS = [
+  // the feed water and the spray
+  ['the feed falls through the water of a full generator', 'steam_generator', "F.dry = F.dry ? F.y > MOUTH[1] + 1 : F.y > MOUTH[1] + 7;", "F.dry = true;"],
+  ['the feed never falls', 'steam_generator', "F.dry = F.dry ? F.y > MOUTH[1] + 1 : F.y > MOUTH[1] + 7;", "F.dry = false;"],
+  ['the fall flickers at the hooks', 'steam_generator', "F.dry = F.dry ? F.y > MOUTH[1] + 1 : F.y > MOUTH[1] + 7;", "F.dry = F.y > MOUTH[1] + 5;"],
+  ['the fall ends at a fixed height', 'steam_generator', "y0 = F.dry ? Math.max(MOUTH[1], F.y) : MOUTH[1]", "y0 = F.dry ? 330 : MOUTH[1]"],
+  ['the feed runs through the shroud', 'steam_generator', "FALL = [[143.5, 262], [143.5, 290], [135.6, 314], [135.6, 440]]", "FALL = [[143.5, 262], [143.5, 440]]"],
+  ['the feed drips on with no flow', 'steam_generator', "on = len > 0.3 && F.y != null, s", "on = F.y != null, s"],
+  ['a feed line running backwards still feeds', 'steam_generator', "q.phase === 'water' && !q.rev && ", "q.phase === 'water' && "],
+  ['the feed is one amount at every flow', 'steam_generator', "D = 42 + 60 * F.a", "D = 90"],
+  ['the falling feed is one thickness', 'steam_generator', "(3.6 + 3.4 * Math.sqrt(F.a))", "(3.6)"],
+  ['the feed has a colour of its own', 'steam_generator', "F.state && F.state.bore || ", ""],
+  ['the spray follows the valve', 'pressurizer', "typeof props.sprayFlow === 'number' && isFinite(props.sprayFlow) ? props.sprayFlow : spray ? 100 : 0", "spray ? 100 : 0"],
+  ['the bypass is drawn as a spray', 'pressurizer', "var on = F.on ? pct >= 0.5 : pct >= 1,", "var on = pct > 0,"],
+  ['the spray flickers on its threshold', 'pressurizer', "var on = F.on ? pct >= 0.5 : pct >= 1,", "var on = pct >= 1,"],
+  ['the spray is one amount at every flow', 'pressurizer', "n = 2 + (N - 2) * Math.pow(F.f, 0.8);", "n = N;"],
+  ['the spray is one width at every flow', 'pressurizer', "(4 + 39 * Math.pow(F.f, 0.65))", "(30)"],
+  ['the spray ends in mid-air', 'pressurizer', "var end = Math.min(F.y, floorAt(b[0]));", "var end = Math.min(F.y, 215);"],
+  ['the spray falls through the floor', 'pressurizer', "var end = Math.min(F.y, floorAt(b[0]));", "var end = F.y > 535 ? 900 : F.y;"],
+  ['the spray falls through water', 'pressurizer', "if (wet !== F.wet || first) {", "wet = false; if (wet !== F.wet || first) {"],
+  ['the spray is always blue', 'pressurizer', ": [bore, w, w])", ": ['#5aa0e6', w, w])"],
+  ['the spray keeps its cold colour all the way down', 'pressurizer', ": [bore, w, w])", ": [bore, bore, bore])"],
+  ['the spray runs on a clock of its own', 'pressurizer', "Math.min((ms - F.ms) / 1000, T / 4)", "0.05"],
+  ['the drops in the air vanish with the flow', 'pressurizer', "if (!F.on && !left)", "if (!F.on)"],
+  ['the classic board gets the new spray', 'pressurizer', "var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic), mist", "var NEW = true, mist"],
+  ['the classic board gets the feed hooks', 'steam_generator', "var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic), RING", "var NEW = true, RING"],
+  ['the drawing is given the spray that was asked for', 'pwr_board_wiring', "sprayFlow: c.spray_valve_pct,", "sprayFlow: c.spray_demand_pct,"],
+  ['the drawing is given the feed gauge', 'pwr_board_wiring', "feedFlow: DR(s).fw_flow,", "feedFlow: IN(s).fw_flow,"],
   ['turbine steam ignores flow', 'turbine_generator', "(0.35 + frac * 0.65)", "(1)"],
   ['turbine steam never cleared', 'turbine_generator', "g.style.display = open ? '' : 'none'", "g.style.display = ''"],
   ['the classic board\'s turbine is touched', 'turbine_generator', "R(338, 99, 9, 32, STEEL", "R(338, 99, 9, 33, STEEL"],

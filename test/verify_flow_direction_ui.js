@@ -108,13 +108,15 @@ async function main() {
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
   async function run(c, fix) {
     var p = await b.newPage({ viewport: { width: 1863, height: 998 } }), hit = !fix; if (fix) await p.route('**/' + fix[0].split('/').pop() + '*', function (r) { var u = fs.readFileSync(path.join(__dirname, '..', 'ui', fix[0]), 'utf8'), w = u.replace(fix[1], function () { hit = true; return fix[2]; }); r.fulfill({ body: w, contentType: 'text/javascript' }); });
-    await p.goto(URL + c[1]); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); await p.evaluate(drive, c[2]); var o = await p.evaluate(look, TO); o.hit = hit; o.broken = /large_loca/.test(JSON.stringify(c[2]));   /* with the loop broken open the gauge swings from second to second */ o.drawn = await p.evaluate(drawn); await p.close(); return o;
+    await p.goto(URL + c[1]); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); await p.evaluate(drive, c[2]); var o = await p.evaluate(look, TO); o.hit = hit; o.broken = /large_loca/.test(JSON.stringify(c[2]));   /* with the loop broken open the gauge swings from second to second */ o.drawn = await p.evaluate(drawn); o.water = await p.evaluate(water); await p.close(); return o;
   }
-  var first = null, seen = {};
+  var first = null, seen = {}, wet = {};
   for (var c of STATES) {
-    var o = await run(c); if (!first) first = o; seen[c[0]] = o.ran; if (LIST) console.log(c[0], JSON.stringify(o.ran), JSON.stringify(o.bends), JSON.stringify(o.half)); var w = judge(o, c[3]); ck('WAY, ' + c[0] + ': every mark in ' + Object.keys(o.ran).length + ' pipes moves the way the water goes, its tail behind it', !w.length, w.length ? w : null);
+    var o = await run(c); if (!first) first = o; seen[c[0]] = o.ran; wet[c[0]] = o; if (LIST) console.log(c[0], JSON.stringify(o.ran), JSON.stringify(o.bends), JSON.stringify(o.half)); var w = judge(o, c[3]); ck('WAY, ' + c[0] + ': every mark in ' + Object.keys(o.ran).length + ' pipes moves the way the water goes, its tail behind it', !w.length, w.length ? w : null);
     var j = Object.keys(c[4]).filter(function (t) { return o.bends[t] !== c[4][t]; }); if (Object.keys(c[4]).length) ck('JOINTS, ' + c[0] + ': the marks of ' + Object.keys(c[4]).length + ' branches bend the way the main pipe runs', !j.length, j.length ? [j, o.bends] : null);
   }
+  var by = wet[STATES[1][0]], idle = wet[STATES[6][0]]; ck('FEED: below the ring its marks go down into the water at power, and there are none on a cooled-down plant that is not fed', feedDown(first) && !(idle.water.feed[0] + idle.water.feed[1]), [first.water, idle.water]);
+  ck('SPRAY: drawn only while water arrives, and it ends at the surface', !first.water.spray && sprayOk(by), [first.water, by.water]);
   ck('LOOP: up in the left half of the steam generator, down in the right half', loopOk(first), first.half);
   var q2 = seen[STATES[2][0]]; ck('GOVERNOR: steam runs to it at power, and stands there with the turbine tripped while the dump takes it all', !!first.ran.pmsgu156z57 && !q2.pmsgu156z57 && !!q2.pmsgu7mar1c, [first.ran.pmsgu156z57, q2.pmsgu156z57 || 0, q2.pmsgu7mar1c]);
   for (var h of SHUT) { var y = await run(h), n = stands(y, h); if (LIST) console.log(h[0], JSON.stringify(y.how), Object.keys(y.ran).filter(function (i) { return /msgu|pvToSafe/.test(i); }).join()); ck('STEAM BEFORE THE MAIN STEAM VALVE, ' + h[0] + ': no mark runs into it; up to the safety valve only while that blows', !n.length, n.length ? [n, y.how] : null); }
@@ -127,6 +129,15 @@ async function main() {
 }
 function loopOk(o) { return o.half.up >= 2 && o.half.down >= 2 && !o.half.wrong.length; }
 function still(o) { return ['ims3yt5oyp8', 'pvRhrTee', 'ims3x2n4o2p', 'bdSprayTee', 'imsgu024ehh', 'ims31q71cmu'].every(function (t) { return !(t in o.bends); }); }
+/* in the page: the feed water below the ring, and the pressurizer spray (owner, 2026-12-28). feed [marks going down, up], spray: shown, and how far its lowest drop comes to the surface */
+function water() {
+  var S = window.StdPipe, F = document.querySelector('[data-item="steamGenerator"] [data-role="sg-feed-marks"]'), P = document.querySelector('[data-item="pressurizer"] [data-role="pzr-spray"]'), d = 0, u = 0, low = 0;
+  function tips() { return F.style.display === 'none' ? [] : F.querySelector('path').getAttribute('d').split('M').slice(1).map(function (q) { return q.split(/[ L]/).slice(0, 2).map(Number); }).filter(function (q) { return q[1] > 272; }); }
+  for (var i = 0; i < 40; i++) { var A = tips(); S._advanceClock(12); S._writeDashes(); tips().forEach(function (b) { var n = A.filter(function (a) { return Math.hypot(a[0] - b[0], a[1] - b[1]) < 3; })[0]; if (n && n[1] !== b[1]) b[1] > n[1] ? d++ : u++; }); S._advanceClock(60); S._writeDashes(); if (P.style.display !== 'none') (P.querySelector('path').getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g) || []).forEach(function (q) { low = Math.max(low, +q.split(' ')[1]); }); }
+  return { feed: [d, u], spray: P.style.display !== 'none', off: +(low - +document.querySelector('[data-role="pzr-water"]').getAttribute('y')).toFixed(1) };
+}
+function feedDown(o) { return o.water.feed[0] > 10 && o.water.feed[0] > 9 * o.water.feed[1]; }
+function sprayOk(o) { return o.water.spray && Math.abs(o.water.off) < 2; }
 /* in the page: crossings, spacing, neck */
 function drawn() {
   var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), z = st.getBoundingClientRect().width / st.offsetWidth, G = [].slice.call(st.querySelectorAll('[data-pipe]')), S = [], cross = [];
@@ -143,6 +154,8 @@ var DRAWN = { cross: ['CROSSINGS: the spray line and the cooldown line are drawn
 var OLD = ['board_systems.js', "active: past || id === TO_SAFE && lifts(s)", 'active: m.active || id === TO_SAFE && lifts(s)'];
 var L = 'board_layout.js', T = 'diagram/board/components/comp_tee.js';
 var INJ = [
+  ['feed water that climbs out of the steam generator', 0, ['diagram/board/components/comp_steam_generator.js', 'StdPipe.comets(l, head + l.off,', 'StdPipe.comets(l, -head + l.off,'], function (o) { return !feedDown(o); }],
+  ['a spray that is told no flow', 1, ['diagram/board/pwr_board_wiring.js', 'sprayFlow: c.spray_valve_pct,', 'sprayFlow: 0,'], function (o) { return !sprayOk(o); }],
   ['the surge line drawn against its flow', 4, ['diagram/board/pwr_board_wiring.js', 'ts.pzr_surge_kgs * SURGE_KG', '-ts.pzr_surge_kgs * SURGE_KG'], function (o) { return judge(o, ['pms2kupl3b2']).some(function (t) { return /^the surge line runs down|^pms2kupl3b2 stands/.test(t); }); }],   // the pipe is short: running down it may hold no whole mark at the six moments
   ['the hot leg at the steam generator drawn from its other end (as it was)', 0, ['phone_layout.js', ' pvHotSg: 1,', ''], function (o) { return judge(o, []).indexOf('pvHotSg runs backwards') >= 0 && !loopOk(o); }],
   ['tails that point ahead', 0, ['diagram/board/std_pipe.js', 'var s = h - way * st[i][0]', 'var s = h + way * st[i][0]'], function (o) { return o.bad.length > 5; }],
