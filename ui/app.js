@@ -13581,7 +13581,10 @@
      * One rule: from Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 s pass without a digit.
      * After a locked press the 2 s start at the first digit (`t` null until then), because the reason takes longer than that to read. */
     var boxKeys = null;
-    document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
+    /* the press elsewhere can itself bring the refusal: a wrong entry left by a click is refused after that press, and the next speed key was dead (2026-12-29). `pressOut`: the player's last act was a press outside every box */
+    var pressOut = false;
+    document.addEventListener('pointerdown', function (e) { boxKeys = null; pressOut = !(e.target && e.target.closest && e.target.closest('.bd-num-frame, input.num-input')); }, true);
+    document.addEventListener('keydown', function () { pressOut = false; }, true);
     document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
     /* a good number answers the refusal: "Nothing was changed" stood for 6 s beside the number just taken (gauntlet, 2026-12-29) */
     var boxSaid = null;
@@ -13592,7 +13595,7 @@
     });
     document.addEventListener('rd-box-note', function (e) { boxSaid = unitText(e.detail); showToast(boxSaid); });   // the number went in, and something about it is worth saying
     document.addEventListener('rd-box-locked', function (e) {
-      boxKeys = { t: null }; var why = unitText(e.detail); boxSaid = '⛔ ' + why; inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
+      boxKeys = pressOut ? null : { t: null }; var why = unitText(e.detail); boxSaid = '⛔ ' + why; inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {

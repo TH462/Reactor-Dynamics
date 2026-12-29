@@ -73,6 +73,7 @@ async function clock(p) {
   await p.waitForTimeout(2300); await p.keyboard.type('3'); out.later = await sent();
   var z = await mid('imrsg8b7b9o'); await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await sent(); await p.waitForTimeout(500); await p.keyboard.type('135', { delay: 60 }); out.enter = await sent();
   await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
+  /* a wrong entry left by a press elsewhere: the refusal comes after that press, and the next speed key was dead (2026-12-29) */ await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('x'); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.left = await sent();
   return out;
 }
 /* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
@@ -203,8 +204,9 @@ k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its
     if (eng === 'webkit') { k = await taps(b, ['(touch && i.value === i.nbOld)', 'false']); ck('INJECTED webkit: the second tap places the cursor', k !== '2200', k); }
     p = await open(b, {}); k = await clock(p); await p.context().close();
     ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
-      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);
+      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1 && k.left === 1, k);
     p = await open(b, { cut: ["boxKeys && /^", "false && /^", 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': the digits are clock keys at once', k.locked > 0 && k.enter > 0, k);
+    p = await open(b, { cut: ['boxKeys = pressOut ? null : ', 'boxKeys = ', 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a wrong entry left by a press elsewhere takes the next speed key', k.left === 0 && k.elsewhere === 1, k);
     p = await open(b, { cut: ["d.pressLocked(it", "void (it"] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a press on a locked box says nothing', !/After a turbine trip/.test(k.why) && k.locked > 0, k);
     r = await layout(b, { cut: ['i.select()', 'void 0'] }); ck('INJECTED ' + eng + ': nothing selects the number', r.bad.length > 0, r.bad.slice(0, 3));
     r = await layout(b, { cut: ['putBack = true', 'void 0'] }); ck('INJECTED ' + eng + ': Escape leaves the typed number', r.bad.some(function (x) { return /Escape/.test(x); }), r.bad.slice(0, 2));
