@@ -8,7 +8,8 @@
 var path = require('path'), fs = require('fs'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=', A = process.argv, V = A.indexOf('-v') > 0, pass = 0, fail = 0;
 var arg = function (k) { return A.indexOf(k) > 0 ? A[A.indexOf(k) + 1] : null; }, SHOTS = (A.filter(function (a) { return /^--shots=/.test(a); })[0] || '').slice(8);
 var WINDOWS = [[1863, 998], [1366, 768], [1600, 1000], [2391, 1293], [2560, 1200]], HFP = 'hot_full_power';
-var STATES = { power: [HFP, [], 3], cold: ['cold_shutdown', [], 3], startup: ['hot_zero_power', [], 3], trip: [HFP, [{ action: 'scram' }], 60], early: [HFP, [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }], 25], late: [HFP, [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }], 700] };
+var STATES = { power: [HFP, [], 3], cold: ['cold_shutdown', [], 3], startup: ['hot_zero_power', [], 3], trip: [HFP, [{ action: 'scram' }], 60], early: [HFP, [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }], 25], late: [HFP, [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }], 700],
+  steamline: [HFP, [{ action: 'inject_failure', failure_id: 'steam_line_break_upstream', severity: 1 }], 6] };
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d ? '   (' + d + ')' : '')); }
 /* in the page: every text that is seen, its letters' box in screen pixels; g: the reading it belongs to (its own name and figure may stand close) ; own: it stands on its own ground (a gauge, a tank's name, a scale in a vessel) */
 function texts() {
@@ -71,12 +72,13 @@ async function all(p, on) { await p.evaluate(async function (on) { var e = docum
   }
   /* each kind of defect is seen, and by the words that say it */
   if (!arg('-w') && !arg('-s')) for (var q of [
-    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [951.4, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
+    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [954, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
+    ['the steam of a break before the steam valve level again, over Relief tank', ['board_cards.js', '{ angle: 140, L: 22 }', '{ angle: 180, L: 80 }'], /\(bdPrtPress\) on the drawing/, 'steamline'],
     ['Hydrogen on the line of Containment pressure', ['board_ctl.js', "[802, 237, '', 'containment', [['Hydrogen'", "[802, 222, '', 'containment', [['Hydrogen'"], /\(bdCtmtPress\) on "|on "Containment pressure"/],
     ['Injection pressure at the lower edge', ['board_layout.js', 'ims3w1lj7n6: [1087.5, 765.8,', 'ims3w1lj7n6: [1200, 788,'], /cut by the edge/],
     ['the accumulator\'s valve called only Valve', ['board_ctl.js', "[['Accumulator valve',", "[['Valve',"], /only called "Valve"|two readings are called "Valve"/],
     ['two readings with one name', ['board_ctl.js', "[['Hydrogen',", "[['Air',"], /two readings are called "Air"/]]) {
-    p = await open(b, [1863, 998], 'power', q[1]); await all(p, true); M = await measure(p); var hit = M.bad.filter(function (x) { return q[2].test(x); }); ck('INJECTED ' + q[0] + ': red', p.changed === 1 && hit.length > 0, p.changed ? hit[0] : 'nothing changed'); await p.close();
+    p = await open(b, [1863, 998], q[3] || 'power', q[1]); await all(p, true); M = await measure(p); var hit = M.bad.filter(function (x) { return q[2].test(x); }); ck('INJECTED ' + q[0] + ': red', p.changed === 1 && hit.length > 0, p.changed ? hit[0] : 'nothing changed'); await p.close();
   }
   await b.close(); console.log('\nverify_all_readings_ui: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + (e && e.stack || e)); process.exit(1); });

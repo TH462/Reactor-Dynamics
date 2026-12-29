@@ -262,6 +262,7 @@
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
     var cold = on && !PH() && RD.BoardLayout.SETS[RD.BoardLayout.NOW].cold; if (cold) of('cold-leg').at = [Object.assign({}, N['cold-leg'][0], { pipe: cold })];
+    if (on && !PH() && RD.BoardLayout.NOW === 'wide') of('steam-in').at = [Object.assign({}, N['steam-in'][0], { angle: 140, L: 22 })];   // down between the relief tank's reading and the steam generator's shoulder: level it lay on the words (2026-12-28)
     if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334, y: 190, angle: null })]; else if (on && small && RD.BoardLayout.NOW === 'wide') of('steam-out').at = [Object.assign({}, N['steam-out'][0], { L: 34 })];   // a small window: steam flow stands over the pipe there   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {

@@ -197,7 +197,7 @@
         word(SX + 5, yl + 17, String(Math.round(lo))), SLIM ? h('g', null) : word(SX + 5, y0 - 5, '0')].forEach(function (el, i, all) { if (!i) RD.BoardH.skins(all, INNER).forEach(function (q) { scaleG.appendChild(q); }); scaleG.appendChild(el); });
       /* a small window hides the lettering inside the machines (board_cards.css), and at that size these four would be 6 px: there the figures stand outside the shell, at a size that reads, each beside its mark */
       if (SLIM && neckX) scaleG.appendChild(h('g', { class: 'cd-far' }, [[(yl + yh) / 2, Math.round(lo) + '\u2013' + Math.round(hi)]].map(function (q) {
-        return h('text', { x: shellL - 9, y: q[0] + 11 + (cfg.dumpLow ? 38 : 0) /* under the dump's reading, not under its valve */, textAnchor: 'end', fill: '#cfe6f5', fontSize: 32, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace" }, q[1]); })));
+        return h('text', { x: shellL + (cfg.dumpLow ? 56 : -9), y: q[0] + 11 + (cfg.dumpLow ? 84 : 0) /* under the hotwell: beside it stands the dump's reading */, textAnchor: 'end', fill: '#cfe6f5', fontSize: 32, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace" }, q[1]); })));
       scaleG.style.display = '';
     }
 
