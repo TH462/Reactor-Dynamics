@@ -28,7 +28,7 @@
   function on() { return tab.classList.contains('on'); }
   function all() { return H.service().procMarks || (H.service().procMarks = {}); }
   /* a reading that stands at its limit does not flicker: a change shows once it has lasted a second (10 broadcasts); at once on a plant that stands still, after the clock went back (a Rewind), or where nobody has looked for more than a second: until 2026-12-28 the
-   * index opened with what it had last seen, and said "Applicable now" at 100 MW of a procedure for 10 MW. Index and page both ask here */
+   * index opened with what it had last seen, and said "Fits the plant now" at 100 MW of a procedure for 10 MW. Index and page both ask here */
   function grade(q) {
     var g = H.grade(last, q), k = JSON.stringify([q.p, q.op, q.v]), z = seen[k], w = Date.now(); if (!z || w - z.w > 1500 || z.epoch !== last.metadata.timeline_epoch || last.metadata.sim_time < z.t || last.metadata.running === false) z = seen[k] = { met: g.met, n: 0, at: last, t: last.metadata.sim_time, epoch: last.metadata.timeline_epoch };
     z.w = w; if (z.at !== last) { z.at = last; z.t = last.metadata.sim_time; z.n = g.met === z.met ? 0 : z.n + 1; if (z.n >= 10) { z.met = g.met; z.n = 0; } } return { met: z.met, value: g.value };
@@ -43,7 +43,7 @@
   function unfold(k) { var b = pane.querySelector('[data-fold="' + k + '"]'); if (b) b.unfold(); return b; }
 
   /* ---- the index */
-  function fitNow() { return JSON.stringify(P.INDEX.filter(function (e) { return e.walk; }).map(function (e) { return [e.id, P.fits(e.id, grade) ? 'Applicable now' : '']; }).filter(function (q) { return q[1]; })); }
+  function fitNow() { return JSON.stringify(P.INDEX.filter(function (e) { return e.walk; }).map(function (e) { return [e.id, P.fits(e.id, grade) ? 'Fits the plant now' : '']; }).filter(function (q) { return q[1]; })); }
   function rowsOf(e) {
     var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' + (g.old ? ', some on an earlier plant' : '') : e.ready ? '' : 'Not written yet';
   }
@@ -68,7 +68,7 @@
   }
   function paintFit() {
     var fit = {}; JSON.parse(order || '[]').forEach(function (q) { fit[q[0]] = q; }); pane.querySelectorAll('.pr-item').forEach(function (b) { var q = fit[b.getAttribute('data-proc')] || [], f = b.querySelector('.pr-fit'); b.classList.toggle('pr-quiet', !q[1]); put(f, q[1] || ''); });
-    pane.querySelectorAll('.pr-group > .pr-fold').forEach(function (b) { var G = b.parentNode.nextSibling, n = G.querySelectorAll('.pr-item').length; put(b.querySelector('.pr-n'), G.hidden ? n + ' procedures' : ''); put(b.querySelector('.pr-fit'), G.hidden && G.querySelector('.pr-item:not(.pr-quiet)') ? 'Applicable now' : ''); });
+    pane.querySelectorAll('.pr-group > .pr-fold').forEach(function (b) { var G = b.parentNode.nextSibling, n = G.querySelectorAll('.pr-item').length; put(b.querySelector('.pr-n'), G.hidden ? n + ' procedures' : ''); put(b.querySelector('.pr-fit'), G.hidden && G.querySelector('.pr-item:not(.pr-quiet)') ? 'Fits the plant now' : ''); });
   }
 
   /* ---- one procedure */

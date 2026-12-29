@@ -17,6 +17,6 @@ module.exports = function (h) {
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].tol += 1; } },
     { name: 'the Letdown rule left behind More', check: 'taps', step: 3, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/Letdown/.test(d.t); }); x.s.learn += ' If Letdown reads ISOLATED, press OPEN as soon as Pressurizer level is above 20 %.'; } },
     { name: 'the rule that says when to let go left behind More', check: 'hidden', step: 4, run: function (x) { ['hold WITHDRAW', 'hold INSERT'].forEach(function (w) { var d = act(x, w), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.learn += ' ' + t; }); } },
-    { name: 'the boron dose left behind More', check: 'taps', step: 5, run: function (x) { var d = act(x, 'The rods are at 619'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.learn += ' ' + t; } },
+    { name: 'the boron dose left behind More', check: 'taps', step: 5, run: function (x) { var d = act(x, 'The rods are at 619'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 2);   /* and the line after it, which says to do it again */ x.s.learn += ' ' + t; } },
     { name: 'the Load rate limit has no action', check: 'kept', step: 3, run: function (x) { x.s.do.splice(x.s.do.indexOf(act(x, 'Load rate on the Turbine tab does not read 2')), 1); } }]
 }; };

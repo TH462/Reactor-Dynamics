@@ -1,6 +1,6 @@
 ### Shut the reactor down
 
-Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you check the steam dump is carrying away the heat the fuel still makes. Under 10 plant-minutes.
+Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you check that the steam dump, a valve that sends steam straight to the condenser, is carrying away the heat the fuel still makes. Under 10 plant-minutes.
 
 **1 Prerequisites**
 
@@ -28,4 +28,4 @@ Shut the reactor down from low power. You scram the reactor, which drops all the
 
 - 3.1.1 Leave them, because you shut the reactor down on purpose.
 
-The reactor is shut down in Mode 3, Hot Standby, and the heat the fuel still makes (decay heat) is going to the steam dump. "Cool the plant down" takes the plant to Mode 5.
+The reactor is shut down in Mode 3, Hot Standby, and the heat the fuel still makes (decay heat) is going to the steam dump. "Cool the plant down" takes the plant to Mode 5, Cold Shutdown.

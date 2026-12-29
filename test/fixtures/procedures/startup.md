@@ -109,7 +109,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 2.13.2 When Reactor power reads 1.5 % or more, type 100 in the SG FEED box and press Enter. If the level stops rising before that, do it then.
 - 2.13.3 Wait for Steam gen. level to read 60 %.
 - 2.13.4 Press AUTO under SG FEED. It reads TO 65 % while it brings the level up, then HOLDING. You need not wait for HOLDING.
-- 2.13.5 Press STOP under AUX FEED.
+- 2.13.5 Press STOP under AUX FEED, then CONFIRM? if it asks.
 - 2.13.6 Press AUTO under AUX FEED. In AUTO it stays off for now, and starts by itself if Steam gen. level falls too low.
 
 **2.14 Raise power past 5 %, into Mode 1, At Power.** (Top of the control panel, diagram)
@@ -143,7 +143,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.** (Startup tab)
+**3.1 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once.
 

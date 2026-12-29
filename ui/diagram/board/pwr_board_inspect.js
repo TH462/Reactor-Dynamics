@@ -330,8 +330,8 @@
       'MANUAL sprays water from the charging pumps instead: the percentage is the share of the Charging ' +
       'flow, so it is weaker, and more charging makes it stronger. AUTO does not do this, as on a real ' +
       'plant. With no charging flow there is no spray. After the pump stops on a cooldown this box is ' +
-      'your pressure control: the heaters are off and the Pressure setting box stops ' +
-      'reaching at 1700 psi. A spray valve stuck open depressurizes continuously.', RX, '2.4.1'),
+      'your pressure control: the heaters are off, and Pressure setting cannot be typed lower than ' +
+      '1700 psi. A spray valve stuck open depressurizes continuously.', RX, '2.4.1'),
     imro8zestdm: e('AUTO (spray)',
       'Spray follows the pressure controller — opens above the setpoint band.',
       'The normal lineup at power, and the half of pressure control that fights a pressure rise. ' +
@@ -573,12 +573,12 @@
     pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', 'How cool the water is depends on Cooler flow: at 0 % it comes back as hot as it left the hot leg.', RX, '2.7.3'),
     /* the two heat exchangers and the pipes at them (owner, 2026-12-28). MEASURED at full power, normal lineup: letdown 551 to 210 °F, charging 140 to 515 °F */
     pvRegen: e('Regenerative Heat Exchanger', 'Here the hot water leaving the reactor loop warms the cold water going in. The two never mix.',
-      'Letdown arrives at about 550 °F (287.8 °C) and flows round a tube with the charging water in it. In normal operation the charging water reaches the cold leg at about 515 °F (268.3 °C). ' +
+      'The water leaving the loop (letdown) arrives at about 550 °F (287.8 °C) and flows round a tube. Inside the tube is the water going in (charging water). In normal operation it reaches the cold leg at about 515 °F (268.3 °C). ' +
       'That saves heat, and it spares the hot metal of the cold leg a stream of cold water. With letdown shut there is nothing to warm it: the charging water arrives cold.', RX, '2.5'),
     pvHeater: e('Feedwater Heater', 'Warms the water on its way to the steam generator. The steam round its tubes comes from the turbine.',
       'Water that arrives warm needs less heat in the steam generator, so the plant makes more electricity from the same fuel. A real plant has several heaters one after the other, some before the feed pump and some after it. ' +
       'This one stands for all of them, and the steam pipe from the turbine is not drawn. In this simulator the water leaves the heater at 435 °F (223.9 °C) at every load. In a real plant it gets cooler as the load falls.', ST, '3.1'),
-    pvLetHot: e('Letdown pipe', 'Takes hot water from the cold leg to the regenerative heat exchanger.', 'Hot water flows here while letdown is open. With letdown shut the pipe stands gray.', RX, '2.5.4'),
+    pvLetHot: e('Letdown pipe', 'Takes water out of the loop at the cold leg, the pipe that goes back into the reactor, and carries it to the regenerative heat exchanger.', 'That water is still about 550 °F (287.8 °C). It flows here while letdown is open. With letdown shut the pipe stands gray.', RX, '2.5.4'),
     pms3l18h7og: e('Letdown pipe', 'Takes the water that leaves the reactor loop to the volume control tank.',
       'The water has given most of its heat to the charging water in the regenerative heat exchanger. A cooler outside the containment, which is not drawn, takes the rest of the heat.', RX, '2.5.4'),
     pvChgCold: e('Charging pipe', 'Takes cold water from the charging pump to the regenerative heat exchanger inside the containment.', 'The charging pump pushes this water in against the pressure of the reactor loop. The same pump feeds the seals of the coolant pump.', RX, '2.5.1'),
@@ -713,7 +713,7 @@
     imrobnzlha1: e('Safety injection pump — Emergency Core Cooling System (ECCS)',
       'The emergency injection pump — drawn from the refuelling water storage tank, cold.',
       'A dedicated train, not the charging pump doing double duty, which is why ECCS and charging read ' +
-      'on different flow scales. Its controls are under Safety injection on the Primary inventory tab; the art follows delivery.', RX, '2.7.1'),
+      'on different flow scales. Its controls are under Safety injection on the Primary inventory tab. The drawing moves when water is really flowing.', RX, '2.7.1'),
 
     imrppx5n1ay: e('Accumulator',
       'Passive safety injection tanks — nitrogen-pressurized borated water. No pump, no command.',
@@ -964,9 +964,8 @@
       'steam generator level is below 38 %.', ST, '3.2'),
     ims2k81zwi8: e('Auxiliary feed pumps — Auxiliary Feedwater (AFW)',
       'Water for the steam generator when main feedwater is lost. The plant has two of these pumps; one needs no electricity.',
-      'The wheel turns when either pump runs. The panel below shows the flow and the discharge pressure. Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
-      'shut valve — the Three Mile Island Unit 2 (TMI-2) lineup, where the AFW block valves were closed and the crew had run ' +
-      'lights but no water.', TMI, '7.1.3'),
+      'The wheel turns when either pump runs. The panel below shows the flow and the discharge pressure. Read them together. High pressure with no flow means a pump is running against a shut valve. ' +
+      'At Three Mile Island Unit 2 the valves behind these pumps were shut: the lamps said the pumps ran, and no water reached the steam generators.', TMI, '7.1.3'),
     imrmstovyli: e('Auxiliary feed — flow, Auxiliary Feedwater (AFW)',
       'Measured auxiliary feed flow — what AFW is actually delivering.',
       'The honest number in the AFW system: it reads what is being delivered, not what was demanded. ' +
@@ -992,10 +991,9 @@
     // -------------------------------------------------------- steam and turbine
     imrpp99kx2y: e('Main steam valve (MSIV)',
       'Main steam isolation valve — the steam path from generator to turbine and dump.',
-      'Open is the normal lineup. Closing isolates main steam: the turbine trips, the generator ' +
-      'bottles up toward its safeties, and with feed lost the level can drain to a trip. As a casualty ' +
-      'response it terminates a steam line break DOWNSTREAM of the valve — a break between generator ' +
-      'and valve has no isolation on this single-generator plant. Two-press confirm.' + (CARDS ? ' In the drawing a flap hangs from a hinge at the top. The cylinder underneath turns it by a lever ' +
+      'Open is the normal lineup. Closing it cuts the steam off: the turbine trips, and pressure in the steam generator rises until valves let the steam out to the air. ' +
+      'If feedwater is lost too, the level can fall until the reactor trips. It stops a steam line break that lies after the valve. A break between the steam generator ' +
+      'and the valve cannot be shut off on this plant. It asks CONFIRM? before it closes.' + (CARDS ? ' In the drawing a flap hangs from a hinge at the top. The cylinder underneath turns it by a lever ' +
       'that is not drawn: air, in blue, holds the flap up, and without the air it drops shut.' : ''), ST, '3.1'),
     // --- ADV (#371) — the condenser-independent steam path -------------------
     // ---- indications authored in the 2026-08-05 diagram (#371) --------------
@@ -1187,18 +1185,15 @@
       'It does not trip the reactor itself: the core keeps making heat and the steam dumps take what ' +
       'they can, so from full power pressure opens the relief valve, then trips the reactor.', ST, '3.4.1'),
     imro8len0oi: e('UNLOAD (generator)',
-      'Walks the load target to zero — a planned offline, NOT a trip.',
-      'This is the difference from TRIP, and it is worth knowing before you need it. ' +
-      'UNLOAD sets the MWe target to zero: load goes to zero, the steam dump takes over the heat, ' +
-      'and the machine stays LATCHED and rolling — one entry in the load box and you are back. ' +
-      'From full power, high pressure trips the reactor in about 8 s; reduce load first. ' +
-      'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. ' +
-      'The lamp lights while the load target is at zero.',
+      'Takes the whole load off the turbine at once. The turbine keeps turning and stays ready, so this is not a trip.',
+      'UNLOAD sets the load to zero in one move. The steam dump then has to take the reactor\'s heat. From full power it cannot take it fast enough, and high pressure ' +
+      'trips the reactor in about 8 seconds, so lower the load with Load first. To come back, type a number in Load. TRIP is different: it shuts the turbine\'s steam valves, ' +
+      'and you need LATCH before the turbine takes steam again. The lamp is lit while the load is set to zero.',
       ST, '3.4.1'),
     imro8rmka2y: e('Load',
       'Electrical load target in MWe, up to about 100 MWe rated. The plant will drive this number down itself if the core gets close to a ΔT limit.',
       'Setting a target forces MANUAL mode. Raise load before, or together with, adding reactivity — ' +
-      'load and reactor power have to move together or Tavg walks off program. ' +
+      'load and reactor power have to move together, or the water temperature drifts away from the temperature that fits the load. ' +
       'AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, ' +
       'a turbine runback starts walking load down and keeps walking it down until the margin ' +
       'recovers — so if you see the target falling on its own, check Margin to trip under Trips on the Reactor tab ' +
@@ -1207,12 +1202,12 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
     bdLoadRate: e('Load rate',
-      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. It starts at 2, the number the procedures use.',
+      'How fast the load moves to the number you typed in Load, in MWe per minute, up and down. It starts at 2, the number the procedures use.',
       'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
-      'At 5 MWe/min or less a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
-      'and the reactor follows part of the way on its own, to about 75 MWe. Boron and the rods do the rest, and boron is slow: at 2 it can keep up. Above 5 the dump arms and opens. ' +
+      'When the load falls by 5 MWe a minute or less, the steam dump stays shut, and the reactor follows part of the way by itself, to about 75 MWe. Boron and the rods do the rest, and boron is slow: at 2 it can keep up. ' +
+      'When the load falls faster than 5, the plant makes the steam dump ready to open (it then reads ARMED), and the dump opens. ' +
       'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
-      'UNLOAD and TRIP do not walk: they take the load off at once.', ST, '3.4.1'),
+      'UNLOAD and TRIP do not use this rate: they take the load off at once.', ST, '3.4.1'),
     turbineGenerator: e('Turbine and Generator',
       'Steam turbine driving the generator — where thermal power becomes electrical power.',
       'Steam admitted through the turbine control valve turns the rotor; the generator converts that to ' +

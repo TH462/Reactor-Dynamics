@@ -10,8 +10,8 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 - 1.4 Water warm enough: ΔREF, under SCRAM, reads above −5.0.
 - 1.5 AUTO is lit under SG FEED on the At power tab.
 - 1.6 At pressure: Primary pressure above 2150 psi.
-- 1.7 IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list on the At power tab.
-- 1.8 PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list on the At power tab.
+- 1.7 IR HIGH FLUX, an automatic shutdown meant for startup only, reads BLOCKED in the TRIP BLOCKS list on the At power tab.
+- 1.8 PR HIGH (LOW SETPT), another one meant for startup only, reads BLOCKED in the TRIP BLOCKS list on the At power tab.
 
 **2 Steps**
 
@@ -52,14 +52,14 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 Look at the BORON number you typed in line 2.1.4. A higher one than before went the wrong way: more boron cools the water, and the rods must come out to make up for it.
 
 - 3.1.1 If you typed a lower number, the boron is right: leave it, and keep ΔREF in range with the rods as in step 2.2. The next lines are not for you.
-- 3.1.2 At power tab: if you typed a higher number, type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.
+- 3.1.2 At power tab: if you typed a higher number, correct the BORON box: take the change from the table, double it and take it off the number in the box now. Type the result and press Enter. Example, 20 MW: the table says 20, the box reads 720, so type 680.
 - 3.1.3 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2.
 - 3.1.4 If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.
 - 3.1.5 Wait for BORON to read HOLD, then go back to line 2.1.5.
 
 **3.2 If TRIP is lit beside LOAD.** (At power tab, top of the control panel)
 
-The turbine has stopped.
+The turbine has stopped and its steam valves are shut. LATCH makes it ready to take steam again.
 
 - 3.2.1 At power tab: press LATCH. Then type your load in LOAD again and press Enter.
 
@@ -91,7 +91,7 @@ Letdown is the pipe that takes water out of the reactor's water loop. It shuts b
 
 **3.7 If the alarm "Pressurizer Pressure Low" comes on.** (In step 2.2. Top of the control panel, diagram)
 
-The higher load cools the water. Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again.
+The higher load cools the water. Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again. While the load rises the pressure can dip to about 2040 psi and come back by itself, so the limit here is 2036 psi.
 
 - 3.7.1 Leave it only while Primary pressure reads above 2036 psi. It goes out by itself once Primary pressure recovers.
 - 3.7.2 If Primary pressure reads 2036 psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep ΔREF in range with the rods as in step 2.2.
@@ -100,4 +100,4 @@ The higher load cools the water. Cooler water shrinks, so the pressure falls. A 
 
 - 3.8.1 Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.
 
-The plant is at the load you chose. Xenon, a gas that absorbs neutrons, keeps changing for hours. Next: "Hold power".
+The plant is at the load you chose. The amount of xenon, a gas that absorbs neutrons, keeps changing for a day or more, and the water temperature moves with it. Next: "Hold power".

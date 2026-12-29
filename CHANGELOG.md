@@ -30,6 +30,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the steps say why, and a plant fresh at full power is lowered calmly (2026-12-29)
+
+- **Lower power, in the Procedures tab**: after each set of taps, wait 3 plant-minutes, not one. On a plant that reached full power today, one minute lit an alarm in 6 of 12 rides from 100 to 15 MW; three minutes lit none.
+- **A boron target entered again starts a dose**, also when the number is the same, if the plant's boron has drifted from it. Until now nothing happened. HOLD, and a save from before, do what they did.
+- **The BORON card says what the boron does to the reaction** ("weaker reaction", "stronger reaction"), and INJECTION ADDS BORON while safety injection carries boron in.
+- **Two cards have names of their own**: AUX VALVE (was AFW) and BLOCK VALVE (was BLOCK, beside TRIP BLOCKS). Texts, turning tables and the new board's manual follow.
+- **One cure when the rods are near the top and the water is too cool**, in Raise, Lower and Hold Power: lower the boron by 10 ppm, wait 10 plant-minutes, look again. It was 50 ppm in two of them and 20 in the third.
+- **Lower power has an entry for a steam dump that reads ARMED**, and the pressure limits for giving way (2036 psi rising, 2100 psi falling) say why they differ.
+- The Instructor speaks in Lower Power 3 and 4 when the load typed is below the step's own.
+- Many sentences in the walkthroughs, the procedures and the diagram's "What is this?" cards in plainer words, with the reason beside the order.
+
 ### For 1.13, not 1.12 — the steam line break and the spray show what the plant does (2026-12-29)
 
 - **Steam line break before the steam valve**: the steam in the steam generator and its outlet pipe moves as fast as the plant's steam flow says, up to the break. The pipe past the break stands still. Until now the steam generator stood still too, while it was emptying.

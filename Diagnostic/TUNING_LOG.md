@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zh (lane/textfix13: the critic's nine and Fable's forty-seven on the texts, for 1.13)
+
+- **The wait between taps, 100 to 15 MW, seeds 1-11 and 42 each** (full stack, 10x): 5 taps and 1 minute on a fresh plant: ΔREF -17.3 to +10.9, up to 120 taps, alarms in 6 of 12. 5 taps and 3 minutes: -7.6 to +10.2, 55 taps, none. 3 taps and 2 minutes: -8.6 to +8.4, 42 taps, one. Settled plant: none in any. **It does not carry over to Raise**: 10 to 60 MW, 3 minutes gave alarms in 3 of 12 against 1 of 12, so Raise keeps a plant-minute. The walkthrough's smaller stages show no alarm at one minute (seeds read), so it keeps it too.
+- **Rods at the top and water too cool: one cure.** Six states (settled and fresh, at 100, 50 and 15 MW, ΔREF about -5), 90 plant-minutes: 10 ppm and 10 minutes, repeated, came back in all six, highest +7.6. 20 ppm: +12.3 and a steam generator pressure alarm. 50 ppm once, the text until now: +23.1, with high temperature, heatup rate and steam generator pressure alarms.
+- **2036 and 2100 psi are both right.** Lowering, acting at 2036 failed on all five seeds (1900 to 1950 psi after 30 minutes); at 2100 all five came back. Raising, 2036 came back on four of five, and a good climb dips to about 2040 by itself, so 2100 would act for nothing.
+- **UNLOAD takes the load target to 0 at once**: trip after 7.4 s from 100 MW, none in 40 s from 50 and 10 MW.
+- **An ARMED steam dump does not break the Lower procedure**: ΔREF to +12.7, 60 taps against 20 to 35, valve up to 60 %, open 24 to 31 plant-minutes; no alarm, no trip.
+- **TRAP: a dose is started by a number that changes.** `setAutoSetpoint` took the same number as no order, while the water had drifted. It now asks what the boron is, not only what was typed.
+
+---
+
 ## Session log — 2026-12-28-develop-zf (lane/drawfix13: the critic's six findings on the diagram, for 1.13)
 
 - **The art test caught mutations by the clock alone.** 108 of its 271 were "caught" with nothing changed (critic). `suite()` ran its parts on a flow clock that the parts before had moved; two checks depended on where the marks stood. Every part now starts at the same clock, and each slice runs a mutation that changes only a comment, before and after its own: 16 of 16 blind. That showed one mutation nothing had ever seen, "the bubbles end at the mouths of the bowl": the check counted bubbles, not how far they get. It now measures the way: 9 and 10 px, 0 and 4 with the bubbles cut.

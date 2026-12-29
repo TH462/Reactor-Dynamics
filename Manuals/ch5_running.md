@@ -13,7 +13,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 | Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
 | Staying at full power | Hold Full Power | 3 hours | 5.4.2 |
 | Half load for a night, full load by day | A Day on the Grid | 9½ hours | 5.4.5 |
-| Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
+| Full power to low power | Shutdown Part 1 | 1 hour | 5.4 |
 | Low power to shut down | Shutdown Part 2 | a few minutes | 5.5 |
 | Hot to cold | Shutdown Part 3 | 7 hours | 5.5 |
 
@@ -250,7 +250,7 @@ Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301
 ### 5.4.3 Lowering power
 
 1. Set **RATE** to 2. The climb leaves it at 1.
-2. Go down in four stages. In each one type a higher boron target and the lower **LOAD**, one right after the other. The target goes up by 1 ppm for every megawatt you take off, a little less for the last 35. Boron is slow and the load is slow, so they arrive together.
+2. Go down in four stages. In each one type a higher boron target and the lower **LOAD**, one right after the other. The target goes up by 1 ppm for every megawatt you take off. Boron is slow and the load is slow, so they arrive together.
 3. Keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). At +5.0 or more, tap **INSERT** 5 times and wait a minute. At −5.0 or less, tap **WITHDRAW** 5 times and wait a minute.
 4. Start the next stage when **OUTPUT** has arrived and **ΔREF** has stayed in its range for 2 minutes.
 
@@ -264,7 +264,7 @@ Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301
 
 This took 56 minutes and 20 taps, and no alarm came on. With the boron left alone, the rods had to do all the work: 180 taps, and they ended at 426.
 
-A **RATE** above 5 arms the steam dump, which then holds reactor power up (section 3.4.3).
+A **RATE** above 5 makes the steam dump ready to open (it reads **ARMED**). It then opens and holds reactor power up (section 3.4.3).
 
 ### 5.4.4 What goes wrong
 
@@ -273,7 +273,7 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 | **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | **PRESSURIZER LEVEL** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 | The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
-| **LOAD** typed straight from 100 to 15, rods and boron left alone | The coolant reached 596 °F (313.3 °C). The reactor still made 60 % after half an hour, and the extra steam went outside. It tripped on low steam generator level at 42 minutes |
+| **LOAD** typed straight from 100 to 15, rods and boron left alone | The coolant reached 596 °F (313.3 °C). The reactor still made 60 % after half an hour, and the extra steam was let out to the air. It tripped on low steam generator level at 42 minutes |
 
 ### 5.4.5 A day on the grid
 
@@ -282,7 +282,7 @@ A grid needs less electricity at night. You can run the plant at half load for s
 Xenon makes the night harder. For about 6 hours after the load goes down it builds up, to 128 % of its full-power value, and cools the water. After the load goes up again, neutrons destroy it faster than it is made. It falls under its old value within about 3 hours and warms the water.
 
 1. With **RATE** at 2, type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
-2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. That is the reserve for the morning.
+2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon builds up, so the water warms and you push the rods in. The rods are then further in, and that is the travel you need to raise power in the morning.
 3. In the morning, about 5¾ hours after the load went down, type 100 in **LOAD** and withdraw the rods as the water cools.
 4. After 40 minutes at full load type 573 in **BORON**, 40 ppm more.
 
