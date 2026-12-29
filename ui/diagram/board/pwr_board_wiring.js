@@ -3461,7 +3461,7 @@
     var stage = refs && refs.stage, tile = panelTile('bdVlvMsiv') || (stage && stage.querySelector ? stage.querySelector('[data-item="bdVlvMsiv"]') : null), b = tile && tile.querySelector('button');
     if (!b) return;
     var s = snapNow(), it = { id: 'bdVlvMsiv' }, D = RD.PwrBoardDriver, on = msivArmed(s);
-    tile.classList.toggle('bd-msiv-confirm', on); tile.classList.toggle('pp-twice', on && !!panelTile('bdVlvMsiv'));
+    tile.classList.toggle('bd-msiv-confirm', on); tile.classList.toggle('pp-twice', on && !!askTile('bdVlvMsiv'));
     b.classList.toggle('bd-warn', on); b.classList.toggle('bd-fit-y', on); b._fit = on ? 'y' : '';
     if (s && b.firstChild) { b.firstChild.nodeValue = D.buttonLabel(it, s); b.title = D.buttonTitle(it, s); b.setAttribute('aria-label', b.title); }
   }
@@ -3508,7 +3508,8 @@
 
   /* A KEY THAT STOPS COOLING ASKS ONCE MORE WHILE THAT COOLING RUNS, on the control panel with tabs (2026-12-28). A player who thinks another tab is open presses where its key would be, and one click on
    * TRIP BLOCKS, or into the BORON box, stopped the auxiliary feed or the injection. No order of the boxes clears every key: BORON comes first in the tabs of normal running and ECCS first in an accident, and their keys lie over each other. So the
-   * four whose stop also takes away the automatic start, or that nothing starts again: the key reads CONFIRM? for 3 s, as the main steam valve does. START, AUTO, ALIGN and OPEN take one press always, and so does a stop with nothing running. The other boards have no tabs over each other like this and keep one press. */
+   * four whose stop also takes away the automatic start, or that nothing starts again: the key reads CONFIRM? for 3 s, as the main steam valve does. START, AUTO, ALIGN and OPEN take one press always, and so does a stop with nothing running. The phone asks too (2026-12-29): there a finger covers the key and its neighbor, 5 px from AUTO or START. The classic boards have no tabs over each other and keep one press. */
+  function askTile(id) { return panelTile(id) || (refs && refs.stage && refs.stage.querySelector ? refs.stage.querySelector('.bp-stage .cc-tile[data-item="' + id + '"]') : null); }
   var TWICE = {
     imrmssoa137: { runs: function (s) { return !!IN(s).afw_pump_running; }, what: 'stop auxiliary feed' },
     bdVlvAfw: { runs: function (s) { return !!IN(s).afw_pump_running && VALVE_OPEN.imrpp2g2m8k(s); }, what: 'close the auxiliary feedwater valve' },
@@ -3518,19 +3519,19 @@
   function asks(id, s) { return !!twice && twice.id === id && epochOf(s) === twice.epoch && simOf(s) >= twice.at && TWICE[id].runs(s); }
   function askOff() { if (!twice) return; var id = twice.id; clearTimeout(twice.clock); twice = null; paintAsk(id); }
   function paintAsk(id) {
-    var t = panelTile(id), b = t && t.querySelector('button'), s = snapNow(), on = !!s && asks(id, s); if (!b || !s) return; var D = RD.PwrBoardDriver, it = { id: id };
+    var t = askTile(id), b = t && t.querySelector('button'), s = snapNow(), on = !!s && asks(id, s); if (!b || !s) return; var D = RD.PwrBoardDriver, it = { id: id };
     t.classList.toggle('pp-twice', on); b.classList.toggle('bd-warn', on); if (b.firstChild) b.firstChild.nodeValue = D.buttonLabel(it, s) || (id === 'ims3xfeye1q' ? 'ISOLATE' : 'STOP'); b.title = D.buttonTitle(it, s) || ''; b.setAttribute('aria-label', b.title);
   }
   Object.keys(TWICE).forEach(function (id) {
     var b = BUTTONS[id], press = b.press, label = b.label;
     b.press = function (s, btn) {
-      s = snapNow() || s; if (TWICE[id].runs(s) && panelTile(id) && !asks(id, s)) { askOff(); twice = { id: id, epoch: epochOf(s), at: simOf(s), clock: setTimeout(askOff, 3000) }; paintAsk(id); return; }
+      s = snapNow() || s; if (TWICE[id].runs(s) && askTile(id) && !asks(id, s)) { askOff(); twice = { id: id, epoch: epochOf(s), at: simOf(s), clock: setTimeout(askOff, 3000) }; paintAsk(id); return; }
       askOff(); press(s, btn);
     };
     b.label = function (s) { return asks(id, s) ? 'CONFIRM?' : label ? label(s) : null; };
     b.warn = function (s) { if (twice && twice.id === id && !asks(id, s)) setTimeout(askOff, 0); return asks(id, s); };
   });
-  function askTitle(id, s) { var w = TWICE[id]; if (!w || !panelTile(id)) return null; return asks(id, s) ? 'Press again within 3 seconds to ' + w.what + '.' : w.what.charAt(0).toUpperCase() + w.what.slice(1) + (TWICE[id].runs(s) ? '. It takes two presses while it runs.' : '.'); }
+  function askTitle(id, s) { var w = TWICE[id]; if (!w || !askTile(id)) return null; return asks(id, s) ? 'Press again within 3 seconds to ' + w.what + '.' : w.what.charAt(0).toUpperCase() + w.what.slice(1) + (TWICE[id].runs(s) ? '. It takes two presses while it runs.' : '.'); }
 
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {

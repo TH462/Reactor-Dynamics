@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the phone asks before it stops cooling (2026-12-29)
+
+- **STOP under Safety injection, STOP under Aux. feed, CLOSE beside its Valve and ISOLATE under Cooldown (RHR) ask CONFIRM?** on a phone too, while that cooling runs. Until now one tap stopped it. Starting it takes one tap.
+- CLOSE at the auxiliary feed valve and at the steam valve is 76 px wide on a phone, was 62, so CONFIRM? fits, and the steam valve's button no longer moves when it asks. ISOLATE stands 8 px from the Cooler flow box, was 2; the tab is as long as before.
+- **Two closed step lines on the phone are shorter**: the boron line of Lower Power and the Main feed line of Startup lost their last word on a phone held sideways or with the chart open. The open step still gives the whole text.
+
 ### For 1.13, not 1.12 — the phone's texts name what the phone shows (2026-12-29)
 
 - **A window made as narrow as a phone gets the phone's texts.** It kept the desktop panel's names and tabs, such as "At power tab" and "SG FEED".

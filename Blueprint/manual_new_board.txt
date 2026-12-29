@@ -257,7 +257,7 @@ The lit button is the setting in force. **AUTO** means the plant works the contr
 <<<
 The rods have no **AUTO** on this plant. You move them.
 ===
-Four buttons can stop the last cooling the reactor has: **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AFW** and **ISOLATE** under **RHR**. While that cooling runs, a press makes the button read **CONFIRM?** for 3 seconds, and a second press does it. A click meant for another tab cannot stop it that way. Starting it always takes one press. On a phone these buttons take one press.
+Four buttons can stop the last cooling the reactor has: **STOP** under **ECCS**, **STOP** under **AUX FEED**, **CLOSE** beside **AFW** and **ISOLATE** under **RHR**. While that cooling runs, a press makes the button read **CONFIRM?** for 3 seconds, and a second press does it. A click meant for another tab cannot stop it that way. Starting it always takes one press. A phone asks the same way.
 >>>
 <<<
 On the **ECCS** and **AUX FEED WATER** cards, **AUTO** means ready. The pumps stand still until a safety signal starts them.
@@ -391,6 +391,7 @@ Hold the phone upright. The screen has these parts, from the top:
 | **ATMOS DUMP** | **Steam to air**, on the Secondary tab |
 | **LATCH**, **UNLOAD**, **RATE** and the turbine **TRIP** | On the Turbine tab. **RATE** is called **Load rate** |
 | **OUTSIDE WATER** | **Cooling water**, on the Turbine tab |
+| **STOP** under **ECCS** and **AUX FEED**, **CLOSE** beside **AFW**, **ISOLATE** under **RHR** | The same words on the buttons. They ask **CONFIRM?** here too while that cooling runs |
 
 The Containment tab has readings only. The Emergency tab repeats the controls most accidents need.
 

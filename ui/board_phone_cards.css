@@ -122,3 +122,8 @@ html.bp-on .pv-set-old { display: none !important; }   /* the older layout's flo
 .bp .bd-num-frame { position: relative; } .cc .bp .bd-num-frame .bd-num-unit { position: absolute; right: 85px; bottom: 1px; font-size: 11px !important; line-height: 12px !important; padding: 0 !important; margin: 0 !important; pointer-events: none; } .cc .bp .bd-num-frame input { padding-right: 4px !important; }
 /* "Control valve" stands on two lines on the phone: beside the valve there is no room for one */
 .cc.cc-small:not(.pp) .cc-tag[data-tag="imrppej8ulo"] .cc-lab { white-space: normal; width: min-content; height: auto; }
+/* CONFIRM? on a key that asks twice (pwr_board_wiring.js TWICE, and the steam valve's): the keys have room for the word before it comes, so none moves or grows under the finger */
+.cc.cc-small .cc-panel.bp .cc-slot .cc-tile.pp-twice .bd-btn { font-size: 12px !important; letter-spacing: -.02em !important; padding: 0 !important; white-space: nowrap; }
+.cc-small .bp .cc-slot .cc-tile:is([data-item="bdVlvAfw"], [data-item="bdVlvMsiv"]) .bd-btn { min-width: 76px; } .cc-small .bp .cc-slot .cc-tile[data-item="imrldz0wqds"] { min-width: 67px; } .cc-small .bp .cc-slot .cc-tile[data-item="bdVlvMsiv"].bd-msiv-confirm { width: auto !important; margin-left: 0; }
+/* ISOLATE stood 2 px over the Cooler flow box: 8 px now, taken from the foot of the same card */
+.cc-small .bp .cc-row:has(> .cc-cells > [data-item="ims3xu86zm5"]) { margin-top: 6px; } .cc.cc-small .bp .cc-sec:has([data-item="ims3xu86zm5"]) { padding-bottom: 2px; } .cc.cc-small .bp .cc-row:has(> .cc-cells > [data-item="bdRhrCooldownRate"]), .cc.cc-small .bp .cc-sec:has([data-item="ims3xu86zm5"]) > .cc-row:last-child { min-height: 18px; }
