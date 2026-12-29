@@ -40,7 +40,7 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 - 2.5.1 Press AUTO under SG FEED.
 - 2.5.2 Wait for Steam gen. level to read 63 % or higher.
 - 2.5.3 Wait for Feed flow to stay near 600 gpm for a plant-minute.
-- 2.5.4 Wait for Steam gen. level to read near 65 %. It may reach 69 % first.
+- 2.5.4 Wait for Steam gen. level to read near 65 %. It may pass 65 % by a point or two first.
 
 **2.6 Lower the load and let AUTO control the feed.** (At power tab, top of the control panel, diagram)
 
