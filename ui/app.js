@@ -2119,12 +2119,12 @@
       if (s.grp !== grp) {
         if (grp !== null) html += '</div>';
         grp = s.grp;
-        html += '<div class="ind-grp">' + (grp ? '<h4>' + grp + '</h4>' : '');
+        html += '<div class="ind-grp"' + (grp ? ' data-side-fold="ind:' + esc(grp) + '"' : '') + '>' + (grp ? '<h4>' + sideFoldHtml(grp) + '</h4>' : '');
       }
       html += indRowHtml(s, false);
     });
     if (grp !== null) html += '</div>';
-    box.innerHTML = html;
+    box.innerHTML = html; sideFoldSet(box);
     /* `:not(.ind-monitor)` is not decoration. The Monitoring block carries `.ind-grp` too —
      * it wants the same row metrics — so every `.ind-grp` selector reaches it as well, and a
      * bare `.ind-grp .num-line` here would splice the duplicates into `indRows` and pair each
@@ -2168,10 +2168,10 @@
     monRows = [];
     var list = monitorSeries();
     if (!list.length) { box.innerHTML = ''; return; }
-    var html = '<div class="ind-grp ind-monitor"><h4>Monitoring <span class="ind-mon-n">' +
-               list.length + '</span></h4>';
+    var html = '<div class="ind-grp ind-monitor" data-side-fold="ind:monitoring"><h4>' + sideFoldHtml('Monitoring <span class="ind-mon-n">' +
+               list.length + '</span>') + '</h4>';
     list.forEach(function (s) { html += indRowHtml(s, true); });
-    box.innerHTML = html + '</div>';
+    box.innerHTML = html + '</div>'; sideFoldSet(box);
     var lines = box.querySelectorAll('.num-line'), n = 0;
     list.forEach(function (s) {
       var el = lines[n++];
@@ -2345,6 +2345,45 @@
     var showTrue = indTruth(), memo = {};
     indRows.forEach(function (r) { paintIndRow(r, s, showTrue, memo); });
     monRows.forEach(function (r) { paintIndRow(r, s, showTrue, memo); });
+    sideFoldSay($('indicationsList'));
+  }
+  /* ---- THE CATEGORIES OF INDICATIONS AND INJECT FAILURE FOLD (owner, 2026-12-28: "add the category folding to the indications and inject
+   * failures tabs as well."), with the heading of the Procedures tab (procedures.css .pr-fold): the whole heading is the button. Open at first,
+   * kept per browser (rd_side_folds); nothing folds by itself. A folded heading says what is under it, and what the player would miss: a
+   * failure that is in, a reading that disagrees with the plant. */
+  var SIDE_FOLDS = 'rd_side_folds', sideFolds = {};
+  try { sideFolds = JSON.parse(localStorage.getItem(SIDE_FOLDS)) || {}; } catch (e) { sideFolds = {}; }
+  function sideFoldHtml(title) { return '<button type="button" class="pr-fold" data-side-tog><i class="pr-arrow" aria-hidden="true"></i><span class="pr-ft">' + title + '</span><em class="pr-n"></em></button>'; }
+  function sideFoldSet(box) {
+    box.querySelectorAll('[data-side-fold]').forEach(function (g) {
+      var shut = !!sideFolds[g.getAttribute('data-side-fold')]; g.classList.toggle('shut', shut);
+      g.querySelector('[data-side-tog]').setAttribute('aria-expanded', String(!shut));
+    });
+    sideFoldSay(box);
+  }
+  function sideFoldSay(box) {
+    var f = ui.indFilter || 'all', truth = indTruth(); if (!box) return;
+    box.querySelectorAll('[data-side-fold]').forEach(function (g) {
+      var say = '', odd = 0, n;
+      if (g.classList.contains('shut')) {
+        if (g.classList.contains('ind-grp')) {
+          n = g.querySelectorAll('.num-line' + (f === 'all' || g.classList.contains('ind-monitor') ? '' : '[data-rowtype="' + f + '"]')).length;
+          odd = truth ? g.querySelectorAll('.num-line.diverged').length : 0;
+          say = odd ? '\u26a0 ' + odd + (odd === 1 ? ' disagrees' : ' disagree') : n + (n === 1 ? ' reading' : ' readings');
+        } else {
+          n = g.querySelectorAll('.fail-row').length; odd = g.querySelectorAll('.fail-row.active').length;
+          say = odd ? odd + ' injected' : n + (n === 1 ? ' failure' : ' failures');
+        }
+      }
+      var e = g.querySelector('.pr-n'); if (e.textContent !== say) e.textContent = say; if (g.classList.contains('side-odd') !== !!odd) g.classList.toggle('side-odd', !!odd);
+    });
+  }
+  function sideFoldPress(e) {
+    var b = e.target.closest && e.target.closest('[data-side-tog]'); if (!b) return;
+    var g = b.closest('[data-side-fold]'), k = g.getAttribute('data-side-fold'), stuck = g.getBoundingClientRect().top < b.getBoundingClientRect().top - 30; if (sideFolds[k]) delete sideFolds[k]; else sideFolds[k] = 1;
+    try { localStorage.setItem(SIDE_FOLDS, JSON.stringify(sideFolds)); } catch (x) { /* sideFolds has it */ }
+    sideFoldSet(e.currentTarget);
+    if (stuck && sideFolds[k]) g.scrollIntoView({ block: 'start' });   // folded by the heading that stays at the top while its rows scroll: it stays under the pointer
   }
   // ---- filter chips + the HR1 truth switch ---------------------------------------
   function applyIndFilter() {
@@ -2353,6 +2392,7 @@
     document.querySelectorAll('#indFilters [data-indfilter]').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-indfilter') === (ui.indFilter || 'all'));
     });
+    sideFoldSay(box);
   }
   /* Truth OFF by default in mission and campaign modes (HR1, spec §3). Free play is where
    * the debug view belongs: exploring is when "what is it really doing?" is the question.
@@ -2492,13 +2532,15 @@
     syncFailuresTab(latest);
     if (engSimp()) return;
     groupFailures(service.layer.getFailureCatalog()).forEach(function (g) {
+      var sec = list;
       if (g.title) {
-        var h = document.createElement('div');
-        h.className = 'fail-grp'; h.textContent = g.title;
-        list.appendChild(h);
+        sec = list.appendChild(document.createElement('div')); sec.className = 'fail-sec'; sec.setAttribute('data-side-fold', 'fail:' + g.title);
+        var h = sec.appendChild(document.createElement('div'));
+        h.className = 'fail-grp'; h.setAttribute('role', 'heading'); h.setAttribute('aria-level', 2); h.innerHTML = sideFoldHtml(mesc(g.title));
       }
-      g.rows.forEach(function (f) { list.appendChild(buildFailRow(f)); });
+      g.rows.forEach(function (f) { sec.appendChild(buildFailRow(f)); });
     });
+    sideFoldSet(list);
   }
 
   function buildFailRow(f) {
@@ -10329,6 +10371,7 @@
       });
       if (paneVisible('failures')) drawFlow(id);
     });
+    sideFoldSay($('failList'));
   }
 
   // ============================================================ strip chart
@@ -13497,6 +13540,7 @@
      * that is the ruling, and it is also what makes hover teach the control/indication
      * distinction for free: nothing lights under the cursor means "this is a readout".  */
     var indList = $('indicationsList');
+    [indList, $('failList')].forEach(function (b) { if (b) b.addEventListener('click', sideFoldPress); });
     if (indList) {
       indList.addEventListener('mouseover', function (e) {
         var row = e.target.closest('.num-line'); if (!row) return;

@@ -1540,7 +1540,11 @@ html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
    off every row, and a second line under the heading reads as an empty row. */
 .fail-grp { font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
             color: var(--text); margin: 16px 0 0; font-weight: 700; padding-bottom: 5px; border-bottom: 1px solid var(--key-bd); }
-.fail-grp:first-child { margin-top: 2px; }
+.fail-sec:first-child .fail-grp { margin-top: 2px; }
+/* the headings of Indications and Inject Failure fold their rows; the button is the Procedures tab's (procedures.css .pr-fold) */
+.ind-grp.shut .num-line, .fail-sec.shut .fail-row { display: none; }
+.ind-grp[data-side-fold] > h4, .fail-sec > .fail-grp { font-size: 13px; letter-spacing: 0; text-transform: none; padding: 0; } .ind-grp[data-side-fold] { scroll-margin-top: 23px; }
+.side-odd .pr-n { color: #ffd166; }
 .fail-row { padding: 9px 0 10px; border-bottom: 1px solid var(--rule); }
 .fail-head { display: flex; align-items: center; gap: 8px; }
 .fail-name { flex: 1 1 auto; font-size: 13px; font-weight: 600; }
