@@ -15548,7 +15548,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { chartBuf = thinRows(chartBuf); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
+        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { chartBuf = chartThin(chartBuf); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
