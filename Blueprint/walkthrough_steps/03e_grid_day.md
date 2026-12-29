@@ -35,7 +35,7 @@ Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-ho
 - **With the rods at the top in the morning** (night against xenon with rods only, seeds 42, 7, 3): 100 MW after 105 to 109 plant-minutes, not 25, with xenon down from 128 to about 109 %. Step 6 says so.
 - **Iodine.** Stepped through this day with the plant's constants (half-lives 6.57 and 9.21 h), iodine is at 78 % of its full-power value at the xenon peak and in the morning. So the peak is not "iodine used up": removal has met production. By day less xenon arrives than after days at full power, and removal is larger.
 - **No check reads xenon.** The text says that a real control room has no such gauge.
-- **Not modelled: power moving between the top and the bottom of the core.** Step 5 says so in its More information.
+- **Not modelled: power moving between the top and the bottom of the core.** The manual says so, ch4 §4.4 (it stood in step 5's More information until 2026-12-28).
 
 ## After the newcomer's play-through (2026-12-28)
 
@@ -76,11 +76,12 @@ Typed at once, the boron rises while the xenon has hardly begun to fall, and the
 
 | Mistake | What the player is told, and when | How it ends |
 |---|---|---|
+| Load 50 typed in step 1, before its step | "Load reads less than 100 MW. That comes in the next step, so it is too early.", 21 plant-seconds later, and the marked line says "Type 100 in Load" | typed back after 6 / 25 / 45 plant-minutes, Continue lights after 21 / 50 / 112, no rods needed; left alone, trip after 57 to 63 |
 | Rods left alone in step 2 | "The water is more than 10 °F too warm for this load.", 7 plant-minutes after the load | trip after 76 plant-minutes (steam generator level low) |
 | The same, rods after 45 minutes | the same, then "Fixed" | goes on; ΔREF had been +32 °F |
 | 693 typed, not 533, put right after 20 minutes | "Boron target is higher than before, not lower.", 20 plant-seconds later, then "Fixed" | step 4 takes 130 minutes, the day ends as usual |
 | 693 left standing | the same, after 22 minutes also "more than 10 °F too cool" | no trip, 67 °F (37 °C) too cool after 6 hours; the step does not end |
-| Rods left alone in step 4 | "too warm", 27 minutes into the step | trip 99 minutes after the message |
+| Rods left alone in step 4 | "too warm", 27 minutes into the step | trip about 100 minutes after the message on 3 of 5 seeds (7, 3, 5); on 42 and 123 no trip in six hours, the water at about 579 °F (304 °C) and the message up |
 | Rods left alone in step 5 | "too cool", 69 minutes into the step | no trip; the step ends after 7 h 50 min. If step 4 ended with the water warm (+4.9 °F), it stays within 6 °F, needs no message and ends after 4½ hours |
 | Rods left alone in step 6 | "too cool" | 100 MW after 165 minutes, not 25 |
 | Rods left alone in step 7 | "too warm" | trip 69 minutes after the message |

@@ -560,6 +560,12 @@
       say: { learning: mw === 50 ? 'The reactor makes less heat than the turbine takes, so the water cools, and cool water makes steam at a lower pressure. If this goes on into the morning, the turbine can\'t reach 100 MW.' : 'Cool water makes steam at a lower pressure. If this goes on, the turbine can\'t reach 100 MW.',
              industry: 'Tavg more than 10 °F below Tref; turbine inlet pressure is falling.' } }]; }
 
+  /* step 1, where nobody has met the rods yet: the message goes by Load, not by the water, so it comes 20 plant-seconds after the slip and is gone 20 after Load is back; the clock may then run at 60× until Output is up. `not_done`: silent
+   * while Continue is lit, because step 2 is then the right way on */
+  var GD_EARLY = { id: 'grid_day.load_early', from: 'open', until: 1, not_done: true, p: 'load_cmd_mwe', op: '>=', v: 99.5, grace_s: 20, kind: 'fixable', fix: 'Turbine tab: type 100 in Load and press Enter', hl: LO,
+    lead: 'Load reads less than 100 MW. That comes in the next step, so it is too early.',
+    say: { learning: 'The turbine takes less heat than the reactor makes, and the water gets too warm. If Load stays down, the reactor shuts itself down (a trip).', industry: 'Load below 100 MWe ahead of the step: reactor power exceeds turbine load, Tavg goes above Tref.' } };
+
   /* SHUTDOWN PART 1: the order starts when Load is typed (`from`): the range belongs to the new load. Before that the water may be above it, and the lower load, not INSERT, is what the step is for */
   function LP_STAND(load, top, hi, low, lo) { return { t: 'After Load reads ' + load + (low ? ': keep Coolant temp between ' + low + ' and ' + top + ' °F.' : ': bring Coolant temp below ' + top + ' °F and keep it there.'), read: 'Coolant temp', from: { p: 'load_cmd_mwe', op: '~', v: load, tol: 0.5 }, out: { p: 'tavg_c', lo: low ? lo : null, hi: hi }, lim: { lo: low && low + ' °F', hi: top + ' °F' }, watch: ['Tavg'] }; }
   /* the water is cold with the rods near the top: no rod can warm it, so the temperature check stands down and the next dilution does it */
@@ -3895,12 +3901,14 @@
       ],
       steps: [
         { tab: 'Turbine', text: 'Set how fast the load will change.',
-          do: [COND({ t: 'Type 2 in Load rate and press Enter. That is 2 MW a minute.', hl: RA, rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05 } }, 'Check Output reads 100 MW.', [1], 'plain')],
+          /* LOAD TYPED TOO EARLY (gauntlet, 2026-12-29): the card went on asking for Load rate, the reactor tripped after 63 plant-minutes, and Rewind has no step to go back to (MEASURED). So the line of steps 3 to 8 stands here too, and the message */
+          do: [GD_LOAD([0, 1], 100), { t: 'Type 2 in Load rate and press Enter. That is 2 MW a minute.', hl: RA, rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05 } },
+               { t: 'Check Output reads 100 MW. If it reads less, type 100 in Load, press Enter and wait until it does.', line: 'Wait for Output to read 100 MW.', hl: [], rows: [1] }], watch: [GD_EARLY],
           control: 'Load Rate', target: 'Load rate 2; Output 100 MWe',
           cmd: { action: 'set_load_rate', mwe_per_min: 2 }, hold: 60, wait_hint: false, wait_speed: 1, speed_text: true,
           accs: [{ cmd: { action: 'set_load_rate', mwe_per_min: 2 }, p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05, latch: false, hl: ['Load Rate'], tick: 'Load rate 2 MW/min', label: 'Load rate 2 MW/min' },
-                 { p: 'mwe_output', op: '>=', v: 99.5, hl_watch: ['Generator Output'], tick: 'Output 100 MW', label: 'Output 100 MW' }],
-          hl: ['Load Rate'], hl_watch: ['Generator Output'] },
+                 { p: 'mwe_output', op: '>=', v: 99.5, hl_watch: ['Generator Output'], tick: 'Output 100 MW', wait_speed: 60, label: 'Output 100 MW' }],   /* 60×: only after a Load typed too early is there anything to wait for */
+          hl: ['Load Rate', 'Load Setpoint'], hl_watch: ['Generator Output'] },
         { tab: 'Turbine', text: 'Lower the load to 50 MW for the night.',
           do: [{ t: 'Type 50 in Load and press Enter.', hl: LO, rows: [0, 1, 2], proves: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
                BAND_WAIT([1, 2], 'Wait for Output to read 50 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 50 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.')].concat(GD_RODS([0, 1, 2])),
@@ -6166,7 +6174,7 @@
       /* 5 */ 'The xenon stops growing in the end. It breaks down by itself within hours, and it changes into something else when it absorbs a neutron. The more there is, the more goes, so in the end as much disappears as is made. About a day after full power is reached it grows only slowly, and from then on the boron has little left to make up for. At full load, Reactor power falls from near 101 % to 100 % over the same day, because the remains of split atoms give off more and more heat of their own, called decay heat. Output stays the same as long as the turbine gets enough steam: the temperature takes up every difference, and the boron corrects it.'
     ],
     pwr_grid_day: [
-      /* 1 */ 'A grid has to make exactly as much electricity as people use, minute by minute. Most nuclear plants run at full power day and night, because their fuel is cheap compared with the plant. Where nuclear plants make a large part of the electricity, as in France, some of them follow the use: half power through the night, full power by day. They usually change their load slowly, by up to 1.5 % a minute. Full load is 100 MW here, so Load rate 2 is 2 % a minute, a little faster than that.',
+      /* 1 */ 'A grid has to make exactly as much electricity as people use, minute by minute. Most nuclear plants run at full power day and night, because their fuel is cheap compared with the plant. Where nuclear plants make a large part of the electricity, as in France, some of them follow the demand: half power through the night, full power by day. They usually change their load slowly, by up to 1.5 % a minute. Full load is 100 MW here, so Load rate 2 is 2 % a minute, a little faster than that.',
       /* 2 */ 'The turbine takes less steam, so less heat leaves the water, and the water warms. Warmer water slows the chain reaction, and the reactor makes less heat, until it matches the turbine again. That happens by itself, but the water stays too warm, so you cool it with the control rods. The rods absorb neutrons, and the chain reaction needs neutrons to go on. INSERT pushes the rods in, which slows the reaction and cools the water. WITHDRAW pulls them out, which warms it. The temperature that belongs to a load is lower at 50 MW than at 100 MW, so the water has to end cooler than it started.',
       /* 3 */ 'Splitting atoms leaves iodine in the fuel, and over the next hours the iodine turns into xenon, a gas that absorbs neutrons. Neutrons also destroy xenon, and at half power there are only half as many to destroy it. But the iodine from the hours at full power is still there and goes on making xenon, so the xenon grows although the power went down. The Xenon line on the chart is a calculation, with 100 % for a plant that has run at full power for days. A real control room has no such gauge: operators see xenon as you do here, in a water temperature that drifts.',
       /* 4 */ 'By the end of the night the extra xenon absorbs as many neutrons as about 110 rod steps would. If you pulled the rods out that far, they would be near the top in the morning, just when you need them to raise the power. Boron absorbs neutrons too, so taking some out of the water does the same work. It works slowly, over an hour or more, but xenon is slow too. For a while the boron falls faster than the xenon grows, so the water warms and you push the rods in, and that rod travel is the reserve for the morning.',

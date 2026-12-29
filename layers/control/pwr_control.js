@@ -1350,7 +1350,7 @@
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
-    stuck_pzr_heaters: { blurb: 'The pressurizer heaters stay on after you switch them off and push the pressure up. The slider sets what share of them sticks.' },
+    stuck_pzr_heaters: { blurb: 'The pressurizer heaters stay on when you switch them off, and the pressure rises. The slider sets how many of them stick.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },

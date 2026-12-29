@@ -3409,7 +3409,7 @@
     var msivC = (RD.PwrBoardDriver && RD.PwrBoardDriver.msivCause) ? RD.PwrBoardDriver.msivCause(s, ui.register) : null;
     tripCause += msivC ? '\u0003' + msivC.tile : '';
     var predA = cklPredictedAlarms(s);   /* #818: the "Expected" tags, keyed so they come and go */
-    var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
+    var key = active.length ? (ui.units + '\u0002' + clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
         (a.base_priority || '') + '\u0001' + times[a.id].a;
     }).join('\u0002')) : '';
@@ -3424,7 +3424,7 @@
       var unack = a.state === 'active_unacknowledged' ? ' unack' : '';
       // Reactor Trip is the one alarm whose cause the operator can't read off the
       // tile — append the first-out trip reason (why it scrammed) from the RPS state.
-      var label = a.tile_label;
+      var label = ui.units === 'SI' ? RD.UnitText.si(a.tile_label) : a.tile_label;   // "(>100 °F/hr)" beside a board in °C/hr
       if (a.id === 'reactor_trip') {
         var cause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason);
         if (cause) label += ' — ' + cause;
@@ -3490,9 +3490,10 @@
   /* the step still asks for the slower clock: SLOW is not lit, a line waits for the player's hand, a rod button is down, or a trip block is off */
   function cklSlowStands(s) { var a = cklActiveStep(s), K = RD.CklShort; return !!a && (K.most10(a.st, a.ck) || K.blkAsked(a.st, a.ck) || cklRodsMoving(s)); }
   function speedSnapText(snap) {
+    var si = function (t) { return ui.units === 'SI' && RD.UnitText ? RD.UnitText.si(t) : t; };   // an alarm's own limit and a message's figures as the board shows them
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
     if (snap.reason === 'feed_again') base = bw(base);   // the one text here that names a control
-    return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
+    return si(/(?:—|:) $/.test(base) ? base + ((snap.reason === 'watchdog' ? bw(snap.detail) : snap.detail) || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base);
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
    * recommended" ratifying option B — REPLACES the #655 four-state paragraph this comment
@@ -3570,6 +3571,7 @@
   }
   function warpLineShort(t, reason) {
     if (reason === 'watchdog') return 'Dropped to real time — see the instructor\'s message.';   // the card prints the watch's sentence in full
+    if (reason === 'feed_again') return bw('Main feed shut off again. Press AUTO under Main feed, then RESTORE.');   // what to press, not the reason: the line was cut before it (gauntlet, 2026-12-29)
     t = t.replace(/ right now( \(.*\))?$/, '');
     return t.length > WARP_LINE_MAX ? t.replace(/^.* — new alarm: /, 'New alarm: ') : t;
   }
@@ -5614,7 +5616,7 @@
   /* an event of the plant took the clock down: not a half-second rate, not the walkthrough's own drop or its watch, which are put back */
   function cklStopped(sn) { return !!sn && (/^(failure|alarm|trip_limit)$/.test(sn.reason) || (sn.reason === 'transient' && !isRateSnap(sn))); }
   /* what the player chose, kept where a saved game picks it up (simulation_service.js `playerClock`) */
-  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep } : null; }
+  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep, look: cklAuto.look } : null; }
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
   var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
   function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
@@ -5751,6 +5753,7 @@
     if (cklAuto.epoch !== service.timelineEpoch) {   // another plant: what its saved game says the player had chosen, or nothing
       var pc = service.playerClock || {}; cklAuto.epoch = service.timelineEpoch; cklAuto.key = null; cklAuto.back = 0; cklAuto.look = 0; cklAuto.drop = null;
       cklCap = pc.cap || null; cklAuto.over = pc.over || null; cklHand = pc.hand || null; cklAuto.top = pc.top || 0; cklAuto.topStep = pc.topStep || null;
+      cklAuto.look = pc.look || 0; cklAuto.was = (s.metadata && s.metadata.time_acceleration) || 1;   // saved while a rule held the clock at 10×: the speed to go back to. Without it the clock stayed at 10× beside "Go to 600×"
     }
     cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
@@ -5825,6 +5828,7 @@
      * "Out of range": 10× through the whole wait, with no line marked */
     if (cklAuto.look > cur && (cklAuto.over === key || cklAuto.key === key) && want > cur && !cklRodsMoving(s)) {
       var up = Math.min(cklAuto.look, want); cklAuto.look = 0; cklAuto.was = up;
+      if (cklCap && cklCap.v === up) cklHand = { v: up, step: cklNoteStepKey(s) };   // the player's own speed again: the card does not offer another, as before the drop
       try { service.handleCommand({ action: 'set_speed', value: up }); } catch (e) { return; }
       if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       return;
@@ -6662,7 +6666,7 @@
     var H = C.alarmGroups(C.alarms(st)).map(function (g) {   // several alarms with one reason: the reason once, then the names
       var L = g.filter(function (e) { return on.indexOf('-' + e.id) < 0 && (!e.if_on || cklAlarmRows.ids[e.id]); }), many = L.length > 1; if (!L.length) return '';
       return '<div class="ckl-alarm-g">' + (many ? text(C.alarmText(g[0])) : '') + '<ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0, own = many ? e.own : [C.alarmText(g[0]), e.own].filter(Boolean).join(' ');
-        return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
+        return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(ui.units === 'SI' ? RD.UnitText.si(C.alarmName(e.id, ui.register)) : C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
           '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span>' + (own ? text(own) : '') + '</li>'; }).join('') + '</ul></div>'; }).join('');
     return H && '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b>' + H + '</div>';
   }
@@ -11264,7 +11268,7 @@
     }
     RD.WarpFrame.set(rate);
     if (warpEnd && warpWhy) {   // "Dropped to real time — reactor trip" -> "Reactor trip. "
-      var y = warpWhy.replace(/^.* real time — /, '').replace(/\.$/, '');
+      var y = warpWhy.replace(/^.*? real time(?: —|:) /, '').replace(/\.$/, '');
       warpEnd.why = y.charAt(0).toUpperCase() + y.slice(1) + '. '; warpWhy = null;
     }
     if (warpEnd && nowW >= warpEnd.until) warpEnd = null;
@@ -14816,6 +14820,7 @@
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the
      * same beat in the same page left the chart on the defaults under a line naming its traces. */
     if (instrTrend) instrTrend.rev = null;
+    cklChart.key = null;   // a walkthrough's lines and window too: a save loaded while it runs showed the defaults under a card that names Xenon (gauntlet, 2026-12-29)
     startChart = { id: null, saved: null, key: null };
     rebuildPlantUI();
   }

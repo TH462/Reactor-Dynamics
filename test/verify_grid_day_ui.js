@@ -2,7 +2,8 @@
  *   SPEED: step 7, the reading leaves its range and is brought back: the speed the step asks for comes back and "Slowed to 10x... Do the line marked Now." goes; with Auto warp off, and after a speed the player pressed, that speed is left alone.
  *   CHART: step 8 shows 12 hours, so the whole run; a span the player picks after that wins, and the span of before comes back when the walkthrough ends.
  *   WORDS: steps 3 and 7 name the chart's lines as the chart does (Xenon, Tavg); the tick on the load says LOAD, as the box does; the card's head says its name once; More information of step 7 stands in two paragraphs.
- * Each is run again on a broken copy of its source and must go red.   Run: node test/verify_grid_day_ui.js [speed | chart | words: one part only] */
+ *   LOAD: a save loaded while the walkthrough runs keeps its lines on the chart; a Load typed too early in step 1 takes the clock down with the reason in words, on the toast and on the tab; the speed the player pressed comes back after the rods, also when a save was loaded in between, and the card then offers no other.
+ * Each is run again on a broken copy of its source and must go red.   Run: node test/verify_grid_day_ui.js [speed | chart | words | load: one part only] */
 'use strict';
 var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'), pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 700) + ')' : '')); }
@@ -56,6 +57,25 @@ function saveAt(step) {
   if (!only || only === 'chart') {
     r = await chart(); ck('CHART: step 8 shows 12 hours, the whole run, and a span picked after that wins', whole(r) && !p.errs.length, [r, p.errs]); ck('CHART: the first two lines are Xenon and Tavg', /^Xenon/.test(r.names[0]) && /^Tavg/.test(r.names[1]), r.names);
     r = await chart([[A, "if (win === 'all') win = 43200;", '']]); ck("INJECTED the page does not know 'all' -> CHART goes red", !whole(r), r);
+  }
+  /* the player's own Settings, Load */
+  var file = async function (txt) { await p.setInputFiles('#loadFile', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(txt) }); await p.waitForTimeout(1200); if (!await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(800); };
+  var lines = function () { return p.evaluate(function () { return [].map.call(document.querySelectorAll('.lane-name'), function (e) { return e.textContent; }).join(); }); };
+  async function again(breaks) { await open(breaks); await start(); await file(S3); var o = [await lines()]; await file(S3); o.push(await lines()); return o; }
+  async function reason(breaks) { await open(breaks); await start(); var o = {}; await p.click('[data-speed="10"]'); await p.evaluate(function () { window.TABS = {}; setInterval(function () { var t = document.querySelector('#warpTab'); if (t && !t.hidden) TABS[document.querySelector('#warpTabText').textContent] = 1; }, 50); RD.__dev.cmd({ action: 'set_load_target', mwe: 50 }); });
+    await until(async function () { return await rate() === 1; }, 9000); await p.waitForTimeout(500); o.toast = await p.evaluate(function () { return document.querySelector('#appToast').textContent; }); o.tab = await p.evaluate(function () { return Object.keys(TABS).filter(function (x) { return /^Back to/.test(x); })[0]; }); return o; }
+  /* step 7 asks for 60x. The player's speed, the reading out (10x), a save and its load, the reading back */
+  async function hand(breaks, x) { await open(breaks); await start(); await load(S7); await p.waitForTimeout(600); var o = {}; await p.click('[data-speed="' + x + '"]'); await p.waitForTimeout(500); o.set = await rate();
+    await rods('rod_start', -1); await until(async function () { return await dref() < -5.6; }, 40000); await rods('rod_stop'); await until(async function () { return await rate() === 10; }, 8000); o.out = await rate(); await file(await p.evaluate(function () { return JSON.stringify(RD.__dev.service().saveState()); }));
+    await rods('rod_start', 1); await until(async function () { return await dref() > -2.6; }, 40000); await rods('rod_stop'); await until(async function () { return await rate() === x; }, 6000); await p.waitForTimeout(300); o.back = await rate(); o.offer = await p.evaluate(function () { var g = document.querySelector('[data-ckl-warp]'); return g && g.getClientRects().length ? g.textContent : ''; }); o.badge = await p.evaluate(function () { return document.querySelector('#ffRate').textContent; }); return o; }
+  if (!only || only === 'load') {
+    r = await again(); var keeps = function (o) { return /^Xenon,Tavg/.test(o[0]) && o[1] === o[0]; }; ck('LOAD: a save loaded while the walkthrough runs keeps its lines on the chart', keeps(r) && !p.errs.length, r);
+    r = await again([[A, 'cklChart.key = null;   // a walkthrough', '// a walkthrough']]); ck('INJECTED the lines are not put on again -> LOAD goes red', !keeps(r), r);
+    var told = function (o) { return /^Dropped to real time: LOAD reads less than 100 MW\.$/.test(o.toast) && /^Back to 1×\. LOAD reads less than 100 MW\. \d+ s of plant time passed\.$/.test(o.tab); };
+    r = await reason(); ck('LOAD: a Load typed too early: the toast and the tab say why the clock came down', told(r), r);
+    r = await reason([[A, '(?:—|:) $/.test(base)', '— $/.test(base)']]); ck('INJECTED the reason is left out -> goes red', !told(r), r);
+    r = await hand(null, 60); ck('LOAD: 60x pressed by the player is back after the rods and a load, and no other speed is offered', r.set === 60 && r.out === 10 && r.back === 60 && !r.offer && /60×/.test(r.badge), r);
+    r = await hand([[A, 'cklAuto.look = pc.look || 0;', '']], 60); ck('INJECTED the save does not say which speed to go back to -> goes red', r.back !== 60 || !!r.offer, r);
   }
   /* the card as drawn */
   async function words(breaks) {

@@ -42,7 +42,7 @@
     t = t.replace(new RegExp('( \u00b0F\\/hr[^.\\n]*?\\(for example )(' + N + ')(?=\\))', 'g'), function (m, a, n) { return a + keep(fig(n, '\u00b0F/hr')); });
     t = t.replace(/( gpm [^.\n]*?\bonly )(\d+)(?= comes in)/g, function (m, a, n) { return a + keep(fig(n, 'gpm')); });
     t = t.replace(FIG, function (m, x, w, y, u, at) {
-      if (!y && w) return m; var diff = u === '\u00b0F' && differs(t.slice(0, at), t.slice(at + m.length)), dr = diff && /\u0394REF[^.\n]*(?:\d\.\d[^.\n]*)*$/.test(t.slice(0, at)), k = dr ? 'dref' : u;
+      if (!y && w) return m; var diff = u === '\u00b0F' && differs(t.slice(0, at), t.slice(at + m.length)), dr = diff && (/\u0394REF[^.\n]*(?:\d\.\d[^.\n]*)*$/.test(t.slice(0, at)) || /^ (?:too (?:warm|cool) for this load|(?:above|below) Tref)\b/.test(t.slice(at + m.length))), k = dr ? 'dref' : u;
       var a = fig(x, k, diff), b = y ? fig(y, k, diff) : ''; if (y && u === '\u00b0F/hr') { var r = num(x) < num(y); a = inward(x, r); b = inward(y, !r); }
       return keep(a + (y ? w + b : '') + ' ' + (SAYS[u] || 'MPa'));
     });

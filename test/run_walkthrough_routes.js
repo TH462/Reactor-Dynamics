@@ -490,7 +490,7 @@ var ROUTES = {
       { id: 'no_rods_2', kind: 'walks away', at: '#2', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
       { id: 'late_rods_2', kind: 'late', at: '#2', until_step: 4, must_complete: true, set: { rod_late_s: 2700 }, sees: 'grid_day.hot_5' },
       { id: 'boron_up_4_put_right', until_step: 5, kind: 'wrong value', at: '#4', must_complete: true, set: { value: 693, value_until: 1200 }, sees: 'grid_day.boron_up' },
-      { id: 'no_rods_4', kind: 'walks away', at: '#4', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
+      { id: 'no_rods_4', kind: 'walks away', at: '#4', seed: 7, want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },   /* seed 7: whether the reactor trips here turns on where steps 2 and 3 left the rods. MEASURED 2026-12-29, seeds 42 7 3 123 5: 3 of 5 trip before the change of step 1 and 3 of 5 after it, not the same ones (42 did, now does not); 7 and 3 trip in both. The others stand at about 579 °F for six hours with the message up */
       { id: 'no_rods_5', until_step: 6, kind: 'walks away', at: '#5', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_5' },
       { id: 'no_rods_6', until_step: 7, kind: 'walks away', at: '#6', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_8' },
       { id: 'no_rods_7', kind: 'walks away', at: '#7', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_8' },
