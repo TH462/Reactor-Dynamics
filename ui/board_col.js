@@ -41,7 +41,7 @@
     activity: { TABS: { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, first: 'power',
       IN: { startup: ['boron', 'om', 'blocks', 'shut', 'feed', 'turbine', 'ltd', 'afw', 'dump'], power: ['boron', 'turbine', 'pzr', 'feed', 'rcp', 'ltd', 'blocks', 'cond'], cooldown: ['boron', 'pzr', 'dump', 'rhr', 'chg', 'ltd', 'afw', 'accum', 'rcp', 'blocks'], emergency: ['eccs', 'ltd', 'afw', 'msiv', 'afwv', 'porv', 'block', 'rcp', 'mg', 'dump', 'adv', 'chg', 'boron'] } },
     system: { TABS: { reactor: 'Reactor', coolant: 'Coolant', steam: 'Turbine side', emergency: 'Safety cooling' }, LETTER: { r: 'reactor', c: 'coolant', t: 'steam', s: 'emergency' }, first: 'reactor',
-      IN: { reactor: ['boron', 'shut', 'om', 'blocks', 'mg'], coolant: ['pzr', 'porv', 'block', 'chg', 'rcp', 'ltd'], steam: ['turbine', 'feed', 'dump', 'adv', 'afw', 'afwv', 'msiv', 'cond'], emergency: ['eccs', 'rhr', 'accum'] } }
+      IN: { reactor: ['boron', 'shut', 'om', 'blocks', 'mg'], coolant: ['pzr', 'porv', 'block', 'chg', 'rcp', 'ltd'], steam: ['turbine', 'feed', 'dump', 'adv', 'afwv', 'afw', 'msiv', 'cond'], emergency: ['eccs', 'rhr', 'accum'] } }
   }, TOP = OLD ? ['rod', 'load', 'boron'] : ['rod', 'load'], BY = 'RD_CTL_BY', by = 'activity', TABS, IN;
   try { if (!OLD && ARR.hasOwnProperty(localStorage.getItem(BY))) by = localStorage.getItem(BY); } catch (e) {}
   if (OLD) ARR.activity.IN = { startup: ['pzr', 'dump', 'afw'], power: ['pzr', 'feed', 'cond'], cooldown: ['rhr', 'ltd', 'pzr'], emergency: ['eccs', 'chg', 'afw', 'porv', 'block', 'msiv', 'afwv', 'adv', 'dump'] };
