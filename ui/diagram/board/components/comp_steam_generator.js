@@ -176,7 +176,7 @@
       return B;
     }
     var hotBowl = bowl(-1), coldBowl = bowl(1);
-    var bubEls = [], last = {};   // last: what is drawn, so only a change is written
+    var outPipe = null, bubEls = [], last = {};   // last: what is drawn, so only a change is written
     // the four tubes: what they share in one colour is one path (edges, shine, streaks, bubbles), so the moving marks are three strokes, not twelve
     var tubeD = tubeRadii.map(function (g) {
       return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
@@ -615,6 +615,7 @@
     // ---- update: cache last-applied values, only touch DOM on change ----
     function update(props) {
       props = props || {};
+      var o1 = props.steamOut, o0 = last.steamOut; if (o1 && (!o0 || o0.moving !== o1.moving || o0.speed !== o1.speed)) { last.steamOut = o1; steamOut(); }
       var power = clampN(num(props.power, 100), 0, 150);
       // level = WIDE range (whole-vessel water column). narrowLevel = the working range
       // shown on the LVL gauge; defaults to the wide value if not supplied separately.
@@ -759,6 +760,12 @@
       }
     }
 
+    /* The steam from the risers to the end of the outlet nozzle. The board of 1.13 says how fast it leaves (`steamOut`: { moving, speed }), because a break just past the nozzle takes it while the pipe behind the hole stands
+     * (critic, 2026-12-28: at 1.08 of the normal steam flow the dome stood still). Without `steamOut` it goes with the pipe. */
+    function steamOut() {
+      var o = last.steamOut, s = outPipe; if (!s) return;
+      NOZ['steam-out'].flow.paintLeg(o && o.moving && !s.moving ? Object.assign({}, s, { moving: true, speed: o.speed, sys: 'sgout' }) : s); steamRun.run(o ? o.moving : s.moving, o && o.speed);
+    }
     update({});
 
     return {
@@ -768,9 +775,9 @@
       joinPipe: function (id, j) { if (!NOZ[id]) return false; NOZ[id].flow.joinPipe(j); if (id === 'hot-in' || id === 'cold-out') { legs[id] = null; tie(); } },
       paintLeg: function (id, s) {
         if (!NOZ[id]) return;
+        if (id === 'steam-out') { outPipe = s; steamOut(); return; }
         NOZ[id].flow.paintLeg(s);
         if (id === 'fw-in' && feed) { feed.state = s; feed.paint(last.feedC, last.temp); feed.ride(); }
-        if (id === 'steam-out') steamRun.run(s.moving);
         if (id !== 'hot-in' && id !== 'cold-out') return;
         var B = id === 'hot-in' ? hotBowl : coldBowl; B.pipe = s; B.paint(id === 'hot-in' ? last.thot : last.tcold);
         legs[id] = s; tie(); bowlGo.forEach(function (G) { G.ride(); });

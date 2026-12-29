@@ -50,7 +50,7 @@
 
   /* One name per reading, wherever it stands: 'long|short', the short one in a small window. */
   var NAME = {
-    imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
+    imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Auxiliary pump|Aux. pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Control valve', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
     imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
@@ -262,7 +262,7 @@
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
     var cold = on && !PH() && RD.BoardLayout.SETS[RD.BoardLayout.NOW].cold; if (cold) of('cold-leg').at = [Object.assign({}, N['cold-leg'][0], { pipe: cold })];
-    if (on && !PH() && RD.BoardLayout.NOW === 'wide') of('steam-in').at = [Object.assign({}, N['steam-in'][0], { angle: 140, L: 22 })];   // down between the relief tank's reading and the steam generator's shoulder: level it lay on the words (2026-12-28)
+    if (on && PH()) of('steam-in').at = [Object.assign({}, N['steam-in'][0], { lean: 0, L: 80 })];   // there is room beside the pipe
     if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334, y: 190, angle: null })]; else if (on && small && RD.BoardLayout.NOW === 'wide') of('steam-out').at = [Object.assign({}, N['steam-out'][0], { L: 34 })];   // a small window: steam flow stands over the pipe there   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {

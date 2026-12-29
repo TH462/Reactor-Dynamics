@@ -66,7 +66,7 @@
   /* ids: the failures it draws (null: `stands` says when). at: one place or a list: { item, x, y } in that art's own
    * viewBox, { pipe, frac } (share of its length) or { pipe, dist } (units from its start). `without`: only where that pipe is
    * absent (the upright phone has no pms3yu50gqp); such a place may have its own angle and L, to keep clear of the readings there.
-   * angle: degrees clockwise from right; on a pipe, the side it leaves by. L: length at full flow, in the units of the place.
+   * angle: degrees clockwise from right; on a pipe, the side it leaves by. An upright pipe is left at right angles whatever `angle` says; `lean` turns the jet from there. L: length at full flow, in the units of the place.
    * ref: that flow. steam(s): 0 water .. 1 steam. wet(s): there is water in it. */
   var SPECS = [
     { key: 'cold-leg', ids: ['large_loca'], name: 'Coolant leaking from the cold leg into containment', at: [{ pipe: 'pms3yu50gqp', frac: 0.25 }, { pipe: 'pms2kp1148p', frac: 0.4 }, { pipe: 'pms3x37ze9p', frac: 0.5 }], angle: 90, L: 66,
@@ -250,7 +250,7 @@
         host = under.cloneNode(false); host.setAttribute('data-failart-layer', '1');
         under.parentNode.insertBefore(host, under.nextSibling);
       }
-      return { host: host, ref: bore, x: p.x + (r + 1) * Math.cos(q), y: p.y + (r + 1) * Math.sin(q), angle: Math.abs(Math.sin(run * Math.PI / 180)) >= 0.1 ? wall : p1.x < p0.x ? 180 - want : want, L: a.L || spec.L, bore: bore };
+      return { host: host, ref: bore, x: p.x + (r + 1) * Math.cos(q), y: p.y + (r + 1) * Math.sin(q), angle: Math.abs(Math.sin(run * Math.PI / 180)) >= 0.1 ? wall + (a.lean || 0) : p1.x < p0.x ? 180 - want : want, L: a.L || spec.L, bore: bore };
     }
     host = stage.querySelector('[data-item="' + a.item + '"] svg');
     if (!host) return null;
@@ -267,7 +267,8 @@
     return (s.active_failures || []).some(function (f) { return f && f.armed !== true && spec.ids.indexOf(f.id) >= 0 && !hidden(f.id); });
   }
   function put(el, k, v) { if (el && el['__fa' + k] !== v) { el['__fa' + k] = v; el.setAttribute(k, v); } }
-  function drop(spec) { var r = recs[spec.key]; if (r) { if (r.a.root.parentNode) r.a.root.parentNode.removeChild(r.a.root); delete recs[spec.key]; } }
+  /* the board knows which leaks are drawn, so that words can make room: .has-leak-<key> on the stage (not .fa-<key>: .fa-air is a moving wisp's own class) */
+  function drop(spec) { var r = recs[spec.key]; if (r) { if (r.stage) r.stage.classList.remove('has-leak-' + spec.key); if (r.a.root.parentNode) r.a.root.parentNode.removeChild(r.a.root); delete recs[spec.key]; } }
   function mix(hex, t) { var n = parseInt(String(hex).slice(1), 16); return isFinite(n) ? 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (c) { return Math.round(c + (255 - c) * t); }).join(',') + ')' : '#5aa0e6'; }
 
   function render(stage, s) {
@@ -283,7 +284,7 @@
         var at = place(spec, stage);
         if (!at) return;
         ensureStyles();
-        r = recs[spec.key] = { at: at, a: art(spec), k: -1, w: -1 };
+        r = recs[spec.key] = { at: at, a: art(spec), k: -1, w: -1, stage: stage }; stage.classList.add('has-leak-' + spec.key);
         r.a.root.setAttribute('transform', 'translate(' + at.x.toFixed(2) + ' ' + at.y.toFixed(2) + ')');
         r.a.turn.setAttribute('transform', 'rotate(' + at.angle.toFixed(1) + ')');
         r.a.mark.setAttribute('transform', 'rotate(' + at.angle.toFixed(1) + ')');
@@ -318,7 +319,9 @@
     });
   }
 
-  RD.FailArt = { on: ON, hide: false, render: render, stream: STREAM,   // stream.at: where injected water comes in
+  RD.FailArt = { on: ON, hide: false, render: render,
+    passes: function (key, s) { var q = SPECS.filter(function (o) { return o.key === key; })[0]; return !!q && (s.active_failures || []).some(function (f) { return f && f.armed !== true && q.ids.indexOf(f.id) >= 0; }) && +q.flow(s) > q.ref * 1e-4; },   // does this hole pass anything now, drawn or hidden
+    stream: STREAM,   // stream.at: where injected water comes in
     places: SPECS.reduce(function (o, q) { o[q.key] = q; return o; }, {}),   // by key, for the checks to move
     // for the checks: what is drawn now
     state: function () { var o = {}; Object.keys(recs).forEach(function (k) { o[k] = { size: recs[k].k, steam: recs[k].w }; }); return o; } };

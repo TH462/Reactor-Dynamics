@@ -3814,6 +3814,9 @@
   // discharge run and the RCP suction run all PAUSED during a blackout while `rcs_flow` read
   // 3.64 %. If natural circulation is ever re-tuned again, check this floor with it.
   var FRAC_STEPS = [0, 0.02, 0.03, 0.04, 0.06, 0.08, 0.11, 0.15, 0.20, 0.25, 0.32, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.12, 1.25, 1.60, 2.00];
+  /* THE LOOP HAS ONE MORE STEP AT THE BOTTOM (critic, 2026-12-28): with little decay heat natural circulation settles lower than any step above. MEASURED, hot standby with no fuel burnt, five minutes after the pump
+   * stopped: 1.84 %, and the reading said 700 gpm beside a loop that stood. 0.5 % is where the board's own figure turns to 1 %. The classic board keeps its ladder. */
+  var LOOP_STEPS = [0, 0.005].concat(FRAC_STEPS.slice(1));
   var BAND_HYST = 0.15;      // overshoot past a boundary, as a fraction of the step gap
   var _band = {};
   /* A two-threshold switch for something the board shows or hides on a reading: on at `on`, off again only at `off`.
@@ -3825,17 +3828,17 @@
   }
   function bandOf(key, frac) {
     if (!isFinite(frac) || frac < 0) frac = 0;
-    var i = FRAC_STEPS.length - 1;
-    while (i > 0 && frac < FRAC_STEPS[i]) i--;
+    var S = cutaway() && (key === 'primary' || key === 'core') ? LOOP_STEPS : FRAC_STEPS, i = S.length - 1;
+    while (i > 0 && frac < S[i]) i--;
     var prev = _band[key];
     // Hysteresis on ADJACENT bands only. A jump of two or more bands is a real transient
     // (a trip, a break, a pump start) and must not be held back by a deadband.
     if (prev != null && Math.abs(i - prev) === 1) {
-      var lo = Math.min(i, prev), edge = FRAC_STEPS[lo + 1], gap = edge - FRAC_STEPS[lo];
+      var lo = Math.min(i, prev), edge = S[lo + 1], gap = edge - S[lo];
       if (i > prev ? frac < edge + gap * BAND_HYST : frac > edge - gap * BAND_HYST) i = prev;
     }
     _band[key] = i;
-    return FRAC_STEPS[i];
+    return S[i];
   }
   // (2026-12-26) A tenth of the way up already at the smallest flow drawn, then straight to 1 at the circuit's normal flow, so that natural circulation is
   // seen to move; the tail of every mark follows the same number (std_pipe tailOf).
