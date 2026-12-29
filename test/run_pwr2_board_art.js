@@ -11,7 +11,7 @@
 'use strict';
 var fs = require('fs'), path = require('path');
 var DIR = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components');
-global.window = globalThis;
+global.window = globalThis; global.setInterval = function () { return 1; };   // the checks run in one go, so no timer ever fires here; a real one kept each injection's pipe kit and all its drawings (27 MB each) until the runner ran out of memory
 var RD = globalThis.RD = globalThis.RD || {};
 var CSS = '';   // the last built component's injected stylesheet
 global.document = { createElementNS: function (ns, t) { return node(t); }, getElementById: function () { return null; }, createElement: function () { return {}; }, head: { appendChild: function (s) { CSS = s.textContent; } } };
@@ -607,7 +607,71 @@ function machines(ck) {
   var sad = rt.find(function (q) { return /^M\d+,25 h6 l2,8 h-10 Z$/.test(D(q)); }), hol = rt.find(function (q) { return /^M7,4 H43 /.test(D(q)); }), shown = function () { return [hol[1]].concat(cl(/^rt-rim/), cl(/^rt-drip/)).map(function (q) { return q.style.display === 'none' ? 0 : 1; }).join(''); };
   var seen = [[false, 'steam'], [true, 'steam'], [true, 'water'], [false, 'water']].map(function (q) { rt.update({ receiving: q[0], contents: q[1] }); return shown() + (q[0] ? hol[1].attrs.fill : ''); }).join(' ');
   ck('the relief tank stands on two saddles, dry at rest; receiving, it shows a wash in the phase\'s color, two drips and a lit rim, and no level', sad.length === 2 && hol.length === 2 && seen === '0000 1111#8a949a 1111#2a6fb8 0000' && !rt.find(function (q) { return /water|surface|level/.test(q.attrs['data-role'] || ''); }).length, [sad.length, hol.length, seen].join(' '));
-  vesselWays(ck, true); if (suite.vessel !== false) { vesselWays(ck, false); vesselArt(ck); }   // an injection in a file the new vessel does not read skips it
+  vesselWays(ck, true); if (suite.vessel !== false) { vesselWays(ck, false); vesselArt(ck); } if (suite.vessel !== false || suite.mouths) steamOn(ck);   // an injection in a file the new vessel does not read skips it
+}
+/* THE COLD PIPE'S STEAM GOES ON INTO THE VESSEL (owner, 2026-12-28: "steam bubbles seem to end abruptly as they enter the reactor on the cold inlet."), and the same at the other mouths.
+ * On real pipe lines at the board's scale: what the page shows at a point is worked out from the strokes and outlines themselves, not from the code that placed them. */
+function steamOn(ck) {
+  var others = window.StdPipe; (0, eval)(steamOn.kit || fs.readFileSync(path.join(DIR, '..', 'std_pipe.js'), 'utf8'));   // a clock of its own: the checks after this one read the shared one
+  var S = window.StdPipe, K = S.createKit(h), s = 0.6, qs = document.querySelectorAll; document.querySelectorAll = function () { return []; };
+  function role(n, r) { return below(n, function (q) { return q.attrs['data-role'] === r; })[0]; }
+  function whole(c) { below(c.el, function (n) { n.isConnected = true; }); return c; }
+  // the outlines of a path of bubbles: round ones as [x, y, r], the rest as points
+  function shapes(g) { var o = []; if (g && g.style.display !== 'none') g.children[g.children.length - 1].children.forEach(function (p) { if (p.tag !== 'path' || +p.attrs['fill-opacity'] < 0.03) return; (p.attrs.d.match(/M[^M]+/g) || []).forEach(function (d) { var a = /^M(\S+) (\S+)a(\S+) /.exec(d); if (a) o.push({ c: [+a[1] + +a[3], +a[2]], r: +a[3] }); else if (/L/.test(d)) { var q = d.slice(1, -1).split('L').map(function (t) { return t.split(' ').map(Number); }); if (q.length > 3) o.push({ p: q, c: q.reduce(function (m, v) { return [m[0] + v[0] / q.length, m[1] + v[1] / q.length]; }, [0, 0]) }); } }); }); return o; }
+  function inOne(L, x, y) { return L.some(function (q) { return q.p ? inside(q.p, x, y) : Math.hypot(x - q.c[0], y - q.c[1]) < q.r; }); }
+  // is a bubble's face at (x, y) on a level pipe line: a dash of no length past the line's end is not there
+  function onPipe(fl, x, y) { return marks(fl).some(function (e) { if (e.tag !== 'polyline' || e.attrs.stroke !== S.BUBBLE) return false;
+    var q = e.attrs.points.split(' ').map(function (t) { return t.split(',').map(Number); }), a = q[0], b = q[q.length - 1], L = Math.abs(b[0] - a[0]), w = +e.attrs['stroke-width'] / 2, da = e.attrs['stroke-dasharray'].split(' ').map(Number), at = Math.abs(x - a[0]), dy = Math.abs(y - a[1]); if (dy >= w) return false;
+    var tot = da.reduce(function (m, v) { return m + v; }, 0), p = -(+e.attrs['stroke-dashoffset'] % tot) - 2 * tot, i = 0, run = Math.sqrt(w * w - dy * dy);
+    for (; p < L + tot; i++) { var l = da[i % da.length]; if (i % 2 === 0) { var f = Math.max(0, p), t = Math.min(L, p + l); if (f <= t && at > f - run && at < t + run) return true; } p += l; } return false; }); }
+  RD.BoardChoice = { classic: false };
+  var V = whole(build('Reactor Vessel v2', { real: true, scaled: true })), P = V.port('cold-in').attrs, a = [+P.cx * s, +P.cy * s], G = K.pipe({ points: [a, [a[0] + 150, a[1]]], d: 12, fluid: { phase: 'water', temp: 290 } }), f = G.childNodes[2].attrs; below(G, function (n) { n.isConnected = true; });
+  V.joinPipe('cold-in', { t: +f['data-dash-t'], w: +f['data-dash-w'], side: +f['data-dash-side'], drawn: +f['data-dash-dir'], len: 150, atEnd: false, offset: +f.strokeDashoffset });
+  function set(o, u) { var c = S.fluidAt('water', 290, o.v), st = Object.assign({ bore: c.bore, flow: c.flow, sys: 'primary', phase: 'water', temp: 290, v: 0, strat: 0, moving: true, rev: false, speed: 1 }, o);
+    V.update(Object.assign({ tcold: 290, thot: 290, coreInv: 100, lpVoid: 0, dcVoid: 0, coreVoid: 0, headVoid: 0, hotVoid: 0 }, u)); S.follow(G.childNodes[2], st); V.paintLeg('cold-in', st); S.flowRate('primary', st.moving ? st.speed : 0); S._advanceClock(4000); S._writeDashes(); }
+  var go = role(V.el, 'rv-cold-bubbles'), nz = V.legEls('cold-in').flow, MX = 422.5 * s;
+  if (!go || !role(V.el, 'rv-steam-nose')) { ck('steam into the vessel: the new board draws it', false, 'not there'); V.destroy(); window.StdPipe = others; document.querySelectorAll = qs; delete RD.BoardChoice; return; }
+  function tick(sp) { S._advanceClock(1000 * S.DASH_CYCLE_S / 12.5 / (sp || 1)); S._writeDashes(); }   // 2 px of the pipe's marks
+  var bad = [], hit = 0; [0.07, 0.37, 0.64].forEach(function (v) { set({ v: v }, { dcVoid: v, lpVoid: v }); var off = 0; for (var i = 0; i < 50; i++) { tick(); var L = shapes(go); for (var y = a[1] - 5; y <= a[1] + 5; y += 1) { var p = onPipe(nz, MX, y), q = inOne(L, MX, y); if (p) hit++; if (p !== q) off++; } } bad.push(off); });
+  ck('steam into the vessel: no gap at the cold inlet, at 7, 37 and 64 % steam: a bubble or slug in the mouth is there on both sides of the joint', hit > 200 && bad.every(function (n) { return n <= 0.04 * hit; }), bad.join(' ') + ' of ' + hit);
+  // how much of it there is by depth, on the inlet's side and on the other
+  function depth(o, u) { set(o, u); var A = [0, 0, 0, 0], B = [0, 0, 0, 0]; for (var i = 0; i < 50; i++) { tick(o.speed);   // the same way travelled per look at any flow, or the count depends on where the marks stand
+      shapes(go).forEach(function (q) { var x = q.c[0] / s, y = q.c[1] / s, k = Math.floor((y - 300) / 50); if (k >= 0 && k < 4 && (x > 385 || x < 175)) (x > 385 ? A : B)[k] += q.p ? 3 : 1; }); } return { near: A, far: B }; }
+  var cold = depth({ v: 0.35 }, {}), hot = depth({ v: 0.35 }, { dcVoid: 0.34, lpVoid: 0.34 }), slow = depth({ v: 0.35, speed: 0.3 }, {});
+  ck('steam into the vessel: in a subcooled annulus the bubbles grow fewer with depth and are gone before its foot, none on the far side, and sooner at a slower flow', cold.near[0] > cold.near[1] && cold.near[1] >= cold.near[2] && cold.near[3] === 0 && !cold.far.some(Number) && slow.near[1] < cold.near[1], JSON.stringify([cold, slow]));
+  ck('steam into the vessel: in an annulus that carries as much steam they go all the way down, on both sides', hot.near[3] > 0.7 * hot.near[0] && hot.far[3] > 0.7 * hot.near[3], JSON.stringify(hot));
+  set({ v: 0.35 }, {}); set({ v: 0 }, { dcVoid: 0.2 }); tick();
+  ck('steam into the vessel: no bubbles with no steam in the pipe', shapes(go).length === 0 && role(V.el, 'rv-steam-nose').attrs.display === 'none', shapes(go).length);
+  var still = (set({ v: 0.35, moving: false, speed: 0 }, { dcVoid: 0.34 }), tick(), JSON.stringify(shapes(go))); tick(); tick();
+  ck('steam into the vessel: standing water\'s bubbles stand', JSON.stringify(shapes(go)) === still && still.length > 9, still.length);
+  // a settled pipe: its layer ends in a nose, and what it lets go rises to the annulus's own surface
+  function heights() { var up = 0, down = 0; for (var i = 0; i < 200; i++) { tick(); shapes(go).forEach(function (q) { if (q.c[0] / s > 420) return; if (q.c[1] / s > 300) down++; else up++; }); } return [up, down]; }
+  var nose = role(V.el, 'rv-steam-nose'), spill = role(V.el, 'rv-spill'); set({ v: 0.4, strat: 1, speed: 0.2 }, { dcVoid: 0.1, lpVoid: 0.1 }); var hh = heights(), n1 = nose.attrs.display !== 'none' && +nose.attrs.opacity > 0.9;
+  ck('steam into the vessel: at low flow the pipe\'s layer of steam ends in a nose and its bubbles rise, none is carried down', n1 && hh[0] > 20 && hh[1] === 0, hh.join(' '));
+  var dry = { coreInv: 20, dcVoid: 0.95, lpVoid: 0.1, coreVoid: 0.95, headVoid: 1, hotVoid: 1 }, foot = function () { return spill.attrs.display === 'none' ? 0 : Math.max.apply(null, spill.attrs.d.match(/[\d.]+,[\d.]+/g).map(function (t) { return +t.split(',')[1]; })); };
+  set({ v: 0.5, strat: 1, speed: 0.2 }, dry); var run = foot(); set({ v: 0.5, strat: 1, moving: false, speed: 0 }, dry); var stood = foot();
+  ck('steam into the vessel: over a drained annulus the pipe\'s water falls from the lip to the water below, only while the loop flows', run > 400 && stood > 300 && stood < 310, run + ' ' + stood);
+  RD.BoardChoice = { classic: true }; var old = build('Reactor Vessel v2', { real: true, scaled: true }); RD.BoardChoice = { classic: false };
+  ck('steam into the vessel: the classic board has none of it', !!go && !role(old.el, 'rv-cold-bubbles') && !role(old.el, 'rv-hot-bubbles') && !role(old.el, 'rv-cold-mouth') && !role(old.el, 'rv-outlet-veil'), '');
+  // the same at the generator's bowl and the pressurizer
+  var st = function (v) { var c = S.fluidAt('water', 290, v); return { bore: c.bore, flow: c.flow, sys: 'primary', phase: 'water', temp: 290, v: v, strat: 0, moving: true, rev: false, speed: 1 }; }, J0 = { t: 0, w: 0, side: 1, drawn: 1, len: 100, atEnd: true };
+  var g = whole(build('Steam Generator', { real: true, scaled: true })), z = whole(build('Pressurizer', { real: true, scaled: true })); g.joinPipe('hot-in', J0); g.joinPipe('cold-out', J0); z.joinPipe('surge', J0); z.update({ level: 60 });
+  function seen(v) { g.paintLeg('hot-in', st(v)); g.paintLeg('cold-out', st(v)); z.paintLeg('surge', st(v)); var o = [0, 0, 0]; for (var i = 0; i < 25; i++) { tick(); below(g.el, function (n) { return n.attrs['data-role'] === 'sg-mouth-bubbles'; }).concat(role(z.el, 'surge-bubbles')).forEach(function (n, k) { if (shapes(n).length) o[k]++; }); } return o; }
+  var on = seen(0.37), none = seen(0);
+  ck('steam into the generator\'s bowl, out of it, and into the pressurizer: the pipe\'s bubbles go on past the mouth; none without steam', on.every(function (n) { return n > 12; }) && none.join() === '0,0,0', on.join(' ') + ' / ' + none.join(' '));
+  // a bubble on a joint of two pipes: both lines draw it, each on its own side
+  var A = [[0, 0], [60, 0]], B = [[60, 0], [130, 0]], two = [A, B].map(function (p) { var q = K.pipe({ points: p, d: 12, fluid: { phase: 'water', temp: 290 } }); below(q, function (n) { n.isConnected = true; }); return q.childNodes[2]; }), odd = 0, some = 0;
+  [0.2, 0.64].forEach(function (v) { two.forEach(function (e) { S.follow(e, st(v)); }); for (var i = 0; i < 50; i++) { tick(); for (var y = -4; y <= 4; y++) { var l = onPipe(two[0], 60, y), r = onPipe(two[1], 60, y); if (l) some++; if (l !== r) odd++; } } });
+  var cut = two.every(function (e) { return /pipecut/.test(e.__dress.g.attrs['clip-path'] || ''); });
+  ck('pipe look: a bubble on the joint of two pipes is whole, and each pipe is cut square at its end', some > 60 && odd <= 0.05 * some && cut, odd + ' of ' + some + ' ' + cut);
+  var none0 = K.pipe({ points: [[5, 5], [5, 5]], d: 12, fluid: { phase: 'water', temp: 290 } }), threw = ''; below(none0, function (n) { n.isConnected = true; }); try { S.follow(none0.childNodes[2], st(0.4)); } catch (e) { threw = String(e); } below(none0, function (n) { n.isConnected = false; });
+  ck('pipe look: a pipe of no length with steam in it draws without an error', !threw, threw);
+  var w0 = 0, fresh = whole(build('Reactor Vessel v2', { real: true, scaled: true })), calm = function (i) { fresh.update({ tcold: 290 + i * 1e-4, thot: 320 - i * 1e-4, coreInv: 100, lpVoid: 0, dcVoid: 0, coreVoid: 0, headVoid: 0, hotVoid: 0 }); fresh.paintLeg('cold-in', Object.assign(st(0), { temp: 290 + i * 1e-4 })); }; calm(0); calm(1);
+  below(fresh.el, function (n) { return n.attrs['data-role'] === 'rv-go-clip' || (n.attrs['data-role'] === 'rv-cold-mouth') || n.tag === 'stop'; }).forEach(function (n) { [n].concat(n.children).forEach(function (e) { var was = e.setAttribute; e.setAttribute = function (a, b) { w0++; was.call(e, a, b); }; }); }); for (var c0 = 2; c0 < 22; c0++) calm(c0);
+  ck('steam into the vessel: at steady power, with a temperature that wanders by a ten thousandth, the mouths write nothing to the page', w0 === 0, w0); fresh.destroy(); below(fresh.el, function (n) { n.isConnected = false; });
+  var bend = K.pipe({ points: [[60, 0], [60, 40], [20, 40]], d: 12, fluid: { phase: 'water', temp: 290 } }).childNodes[2].attrs.points.split(' ');
+  ck('pipe look: a riser that turns to the left is drawn from the run\'s end, the way of the pipe it joins', bend[0] === '20,40', bend[0]);
+  [V.el, G, g.el, z.el].forEach(function (n) { below(n, function (q) { q.isConnected = false; }); }); [V, g, z].forEach(function (c) { c.destroy(); }); window.StdPipe = others; document.querySelectorAll = qs; delete RD.BoardChoice;
 }
 /* the reactor vessel is drawn two ways: the classic board keeps 1.12's, the new board has its own (2026-12-28) */
 function vessel(classic, cfg) { RD.BoardChoice = { classic: classic }; var V = build('Reactor Vessel v2', cfg); delete RD.BoardChoice; V.role = function (r) { return below(V.el, function (q) { return q.attrs['data-role'] === r; }); }; return V; }
@@ -705,7 +769,7 @@ function streams(ck) {
   function end(g, atEnd) { var f = g.fl.attrs, L = 0, i; for (i = 1; i < g.pts.length; i++) L += Math.hypot(g.pts[i][0] - g.pts[i - 1][0], g.pts[i][1] - g.pts[i - 1][1]);
     return { t: +f['data-dash-t'], w: +f['data-dash-w'], side: +f['data-dash-side'], drawn: +f['data-dash-dir'], len: L, atEnd: atEnd, offset: +f.strokeDashoffset }; }
   var G = build('Steam Generator', { real: true, scaled: true }), A = function (n, a) { return n.attrs[a] == null ? null : n.attrs[a]; };
-  G.joinPipe('hot-in', end(hp, true)); G.joinPipe('cold-out', end(cp, false));
+  G.joinPipe('hot-in', end(hp, true)); G.joinPipe('cold-out', end(cp, cp.fl.attrs.points.split(' ')[0] !== cp.pts[0].join(',')));   // the pipe says itself which end it is drawn from: a riser that turns left is drawn from its far end
   [hp, cp, G.el].forEach(function (g) { below(g, function (n) { n.isConnected = true; }); });   // on the board: the clock lets go of what is not
   function set(o) {   // the loop: v steam, moving, rev, speed
     o = Object.assign({ v: 0, strat: 0, moving: true, rev: false, speed: 1 }, o);
@@ -1125,13 +1189,35 @@ var MUTS = [
   ['the guide tubes end under the support plate', 'reactor_vessel', "GT = 9, gtTop = 100", "GT = 9, gtTop = 168"],
   ['the lit tops of the shafts stand still', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", ""],
   ['the shaft leaves its rod', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", "moved(tops[i], -w * TOPS);"],
-  ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""]
+  ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""],
+  // the pipe's steam goes on into the vessel, the bowl and the pressurizer (2026-12-28)
+  ['the bubbles end at the cold inlet again', 'reactor_vessel', "coldGo.set({ on: !!C && v > 0", "coldGo.set({ on: false"],
+  ['the bubbles in the vessel run on their own beat', 'board_h', "run = M.off(rw)", "run = M.off(rw) + 9"],
+  ['the bubbles in the vessel are smaller than the pipe\'s', 'board_h', "r = rw.r,", "r = rw.r * 0.6,"],
+  ['a subcooled annulus does not condense them', 'reactor_vessel', "a + (1 - a) * (1 - S.smooth(0, reach, z))", "1"],
+  ['they go as far at any flow', 'reactor_vessel', "Math.min(1, C ? C.speed || 0 : 0) : 10", "1 : 10"],
+  ['the annulus\'s own steam is not asked', 'reactor_vessel', "var a = Math.min(1, dc / v)", "var a = 0"],
+  ['subcooled water has bubbles on the far side', 'reactor_vessel', "return w.far ? a : a +", "return w.far ? 1 : a +"],
+  ['the bubbles stay when the steam is gone', 'board_h', "if (!M) { hide(); return; }", "if (!M) return;"],
+  ['a settled pipe\'s steam is carried down', 'board_h', "lie = 1 - ss(0.6, 0.95, M.strat)", "lie = 1"],
+  ['a settled pipe lets no bubbles go', 'reactor_vessel', "rows: [0], mouth: mouth, rise: true", "rows: [], mouth: mouth, rise: true"],
+  ['the layer of steam ends square', 'reactor_vessel', "put(R.nose, C && v > 0", "put(R.nose, false && v > 0"],
+  ['water stops in the air at the lip', 'reactor_vessel', "var fall = C && C.moving && A.yDc > 312", "var fall = false"],
+  ['water falls from a pipe that stands still', 'reactor_vessel', "var fall = C && C.moving && A.yDc > 312", "var fall = C && A.yDc > 312"],
+  ['the classic board gets the bubbles too', 'board_h', "if (!(RD.BoardChoice && !RD.BoardChoice.classic) || !S.mixture)", "if (!S.mixture)"],
+  ['the bubbles end at the mouths of the bowl', 'steam_generator', "G.set({ on: true, share: function (z) { return 1 -", "G.set({ on: true, share: function (z) { return 0 *"],
+  ['the bubbles end at the mouth of the pressurizer', 'pressurizer', "surgeGo.set({ on: wet,", "surgeGo.set({ on: false,"],
+  ['half a bubble is missing at a joint', 'std_pipe', "rw.past = d; whole", "rw.past = 0.01; whole"],
+  ['the pipe is not cut at its end', 'std_pipe', "D.g.setAttribute('clip-path', 'url(#' + D.cutId + ')');", ""],
+  ['the riser is drawn from its top', 'std_pipe', "if (large && !horiz &&", "if (false &&"],
+  ['a pipe of no length throws', 'std_pipe', "if (pts.length < 2) return all;", ""],
+  ['the mouths write at every wander', 'reactor_vessel', "if (w[a] !== q) {", "{"]
 ];
 var blind = 0;
 if (!fail) MUTS.forEach(function (m) {
   var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0;
   if (s === src) { blind++; console.log('  ANCHOR MISS  ' + m[0]); return; }
-  (0, eval)(s); glow(); suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); glow();
+  (0, eval)(s); glow(); steamOn.kit = m[1] === 'std_pipe' ? s : null; suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite.mouths = /^(steam_generator|pressurizer)$/.test(m[1]); suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); (0, eval)(SRCS.std_pipe); glow();   // a fresh pipe kit: the used one holds every drawing made with it, 27 MB an injection, and the runner ran out of memory
   if (!red) blind++;
   console.log((red ? '  caught     ' : '  BLIND TO   ') + m[0] + (red ? '  (' + red + ' red)' : ''));
 });
