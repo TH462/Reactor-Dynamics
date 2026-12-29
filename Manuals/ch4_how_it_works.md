@@ -1,6 +1,6 @@
 # 4. How it works
 
-**Revision:** 38  
+**Revision:** 39  
 
 This chapter explains why the readings move the way they do. Each part of section 4.1 gives you one thing to do and tells you what then moves. Start each one from **Hot Full Power** unless it says otherwise, and leave everything else alone.
 

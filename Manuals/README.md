@@ -1,7 +1,7 @@
 # Reactor⚛️Dynamics — PWR Operator’s Manual
 
-**Revision:** 38  
-**Date:** 2026-12-28  
+**Revision:** 39  
+**Date:** 2026-12-29  
 
 This manual explains how to run the simulated pressurized water reactor (PWR). It is written for learning. It is not a document for a real plant.
 

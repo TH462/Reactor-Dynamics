@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.13.0-rc1] — 2026-12-29
+
+Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=new` until it becomes the default.
+
 ### For 1.13, not 1.12 — second review of the panel and the procedures (2026-12-29)
 
 - **Lower power: at ΔREF +10.0 or more, one plant-minute between the taps.** With three minutes throughout, a plant that started 5 °F too cool reached +24 °F and two temperature alarms.
@@ -310,6 +314,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Each slider on the Inject Failure tab is a number box**, with the numbers it takes under it: holes in in² (cm²), the pump seal leak in gpm, the rest in % or steps a minute. Enter takes the number, Escape puts the old one back, a number outside the range says so and injects nothing.
 - **Leaks, breaks and the stuck relief valve show the flow they have, or would have, now.** It comes from the plant's own break calculation. The plant and old saves still hold the same severity, 0 to 1.
 
+## [1.12.2-rc1] — 2026-12-29
+
 ### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
 
 - **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and make up with the boron for xenon, which builds up at night and disappears by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
@@ -345,7 +351,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **On the cooldown system alone, the steam generator's pipes stand still on the drawing, and the water moves in the reactor and its pipes to and from the cooldown system (#876).**
 - **A problem report carries the version of the simulator** (`release`), as the usage events do. The analytics page can print it.
 
-## [1.12.1-rc1] — 2026-12-28
+## [1.12.1] — 2026-12-29
 
 ### Changed — main feed AUTO (2026-12-28)
 

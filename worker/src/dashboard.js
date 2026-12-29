@@ -75,6 +75,7 @@ import { esc, html, PAGE_HEAD, nav, cards, et, etDay, etFull } from './render.js
 import { analyticsPage } from './analytics.js';
 import { healthPage } from './health.js';
 import { feedbackSection } from './feedback.js';
+import { SITES, SITE_NAME, readSite, siteOf, readVersions, versionOf, reportMs } from './report_site.js';
 import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readRange, rangeBar, attempt, failed, shortDate, back, KEPT_DAYS } from './range.js';
 import { dayRange } from './stats.js';
@@ -214,7 +215,10 @@ async function fetchBundle(env, key) {
   const text = key.endsWith('.gz')
     ? await new Response(obj.body.pipeThrough(new DecompressionStream('gzip'))).text()
     : await obj.text();
-  return { bundle: JSON.parse(text), origin: (obj.customMetadata && obj.customMetadata.origin) || '' };
+  /* The report's own words are text or nothing: anybody can post one, and an object in their place threw where it was printed. */
+  const parsed = JSON.parse(text), bundle = parsed && typeof parsed === 'object' ? { ...parsed } : {};
+  ['note', 'channel', 'build', 'release'].forEach((k) => { if (bundle[k] != null && typeof bundle[k] !== 'string') bundle[k] = ''; });
+  return { bundle, origin: (obj.customMetadata && obj.customMetadata.origin) || '' };
 }
 
 const FIRST = 6;       // reports shown before the fold; more would push the charts out of reach on a phone
@@ -226,7 +230,7 @@ const REPORTS_CSS = `<style>
   @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
 </style>`;
 async function reportList(env, url) {
-  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN;
+  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN, site = readSite(url);
   /* REPORTS EXPIRE AFTER 90 DAYS (the bucket's lifecycle rule, worker/README.md), the same span the simulator's rows are
    * kept: "All" is that, and an older day is a gap, never a zero. */
   const r = readRange(url, today), oldest = back(today, KEPT_DAYS - 1);
@@ -238,14 +242,16 @@ async function reportList(env, url) {
     const out = [];
     let cursor;
     do {     // every page: the store lists OLDEST first, so one page of 1000 would hide the newest
-      const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor });
-      l.objects.forEach((o) => out.push(o.key));
+      const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor, include: ['customMetadata'] });   // the stamped Origin, without opening a report
+      l.objects.forEach((o) => out.push({ key: o.key, site: siteOf(o.customMetadata && o.customMetadata.origin) }));
       cursor = l.truncated ? l.cursor : undefined;
     } while (cursor);
-    return out.sort().reverse();
+    return out.sort((a, b) => (a.key < b.key ? 1 : -1));
   });
-  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null); });
-  const list = await listP, keys = list.v || [];
+  const verP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return readVersions(t); });
+  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null, site); });
+  const list = await listP, every = list.v || [], keys = every.filter((o) => !site || o.site === site).map((o) => o.key);
+  const unsaid = every.filter((o) => !o.site).length, versions = (await verP).v;
   const dayOf = (key) => { const ms = parseInt((String(key).split('/')[2] || '').split('-')[0], 36); return Number.isFinite(ms) ? etDay(ms) : ''; };
   const daysOf = keys.map(dayOf).filter(Boolean);
   const perDay = new Map();
@@ -255,7 +261,7 @@ async function reportList(env, url) {
 
   const rows = await Promise.all(shown.map(async (key) => {
     const { when } = parseKey(key);
-    let note = '', plant = '', channel = '';
+    let note = '', plant = '', from = '', version = '';
     // Each report has its own time limit: one that never answers costs its own card.
     const got = await attempt(() => fetchBundle(env, key));
     if (got.err) note = '(This report could not be read: ' + got.err + ')';
@@ -265,10 +271,8 @@ async function reportList(env, url) {
       note = (bundle && bundle.note) || '';
       const manifest = bundle && bundle.bundle && bundle.bundle.manifest;
       plant = (manifest && manifest.plant_id) || '';
-      // The client-declared channel is the readable one ("public"/"preview"/"dev") — fall
-      // back to the server-stamped Origin (a URL, harder to spoof) for older bundles that
-      // predate it, or if a caller ever ships a doctored `channel` field.
-      channel = (bundle && bundle.channel) || (fetched && fetched.origin) || '';
+      from = siteOf(fetched && fetched.origin, bundle && bundle.channel);
+      version = versionOf(bundle, from, reportMs(key), versions);
     }
     // The card CLAMPS the note in CSS, so the preview no longer has to be truncated to a
     // single line's worth here — 400 chars is a card's worth of reading, and anything past
@@ -277,25 +281,32 @@ async function reportList(env, url) {
     return {
       title: shortDate(etDay(when), today) + ', ' + et(when).slice(11, 16),
       meta: [
+        { k: 'Site', v: SITE_NAME[from] || 'not recorded' },
+        { k: 'Version', v: version || 'not known' },
         { k: 'Plant', v: plant || '—', mono: true },
-        { k: 'Channel', v: channel || '—', mono: true },
       ],
       body: preview || '(no note)',
-      href: '?key=' + encodeURIComponent(key),
+      href: '?key=' + encodeURIComponent(key) + (site ? '&site=' + site : ''),
       hrefLabel: 'view report →',
     };
   }));
 
+  /* The site picker keeps the dates and the dates keep the site. */
+  const count = (k) => (k ? every.filter((o) => o.site === k).length : every.length);
+  const pick = '<div class="rng" role="group" aria-label="Site">' + SITES.map(([k, name]) => '<a class="pbtn' + (site === k ? ' on" aria-current="true' : '')
+    + '" href="/dashboard?view=reports' + r.qs + (k ? '&amp;site=' + k : '') + '">' + name + (list.err ? '' : ' (' + count(k) + ')') + '</a>').join('') + '</div>';
   const use = await useP;
   /* A day within the 90 kept and with no report is a real zero; a day older than that is a gap. */
   const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [day < oldest ? null : perDay.get(day) || 0] })), ['Reports'],
     { dayText: (day) => shortDate(day, today), label: 'Reports per day', gapText: () => 'no longer kept', empty: 'Nothing to show for these dates. Reports are kept for ' + KEPT_DAYS + ' days.' });
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + REPORTS_CSS
     + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
-    + '<h1>Feedback</h1>' + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>')
+    + '<h1>Feedback</h1>' + pick + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + (site ? ' from the ' + site + ' site' : '') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
+      + '<p class="sub muted">“about” before a version: the report did not carry one, so it is the version that site had on that day.'
+      + (site && unsaid ? ' ' + unsaid + ' older report' + (unsaid === 1 ? ' was' : 's were') + ' stored without the site, and ' + (unsaid === 1 ? 'is' : 'are') + ' listed only under Both.' : '') + '</p>')
     + (list.err ? '' : cards(rows.slice(0, FIRST)))
     + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
-    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
+    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today, { site })
     + '<div class="fbg"><section class="fbx slim"><h3>Reports per day' + (list.err ? '</h3>' + failed('Reports per day', list) : ': ' + inRange + ' in this range</h3>' + chart
       + (r.from < oldest && r.to >= oldest ? '<p class="sub muted">Reports are kept for ' + KEPT_DAYS + ' days, so days before ' + esc(shortDate(oldest, today)) + ' are blank, not zero.</p>' : '')) + '</section>'
     + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
@@ -314,6 +325,9 @@ async function reportDetail(env, key, url) {
   const commands = Array.isArray(b.commands) ? b.commands : [];
   const perf = b.performance || {};
   const { when, id } = parseKey(key);
+  const from = siteOf(fetched.origin, bundle.channel), t = env.CF_ANALYTICS_TOKEN;
+  const versions = bundle.release || !t ? null : (await attempt(() => readVersions(t))).v;
+  const version = versionOf(bundle, from, reportMs(key), versions);
 
   const eventRows = events.slice(0, 200).map((e) =>
     '<tr><td class="mono muted">' + esc(e.t) + '</td><td>' + esc(e.type || e.kind || '')
@@ -324,13 +338,14 @@ async function reportDetail(env, key, url) {
     + '</td><td>' + esc(c.blocked ? 'blocked' : (c.error || '')) + '</td></tr>'
   ).join('');
 
-  const backHref = '?view=reports';
+  const back = readSite(url), backHref = '?view=reports' + (back ? '&amp;site=' + back : '');
   const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports', url)
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
+    + '<p>Site: <b>' + esc(SITE_NAME[from] || 'not recorded') + '</b> · Version: <b>' + esc(version || 'not known') + '</b></p>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')
     + '</span> · Build: <span class="mono">' + esc(bundle.build || '—')
     + '</span> · Origin: <span class="mono">' + esc(fetched.origin || '—') + '</span></p>'
