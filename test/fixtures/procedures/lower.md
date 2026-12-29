@@ -82,7 +82,7 @@ The water is too hot for this load. The steam generator pressure alarm lights if
 
 If the water gets hot now, the dump opens and holds Reactor power up.
 
-- 3.3.1 Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.
+- 3.3.1 Wait until Steam dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.
 - 3.3.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
 - 3.3.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
 

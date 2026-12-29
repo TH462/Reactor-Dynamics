@@ -20,7 +20,7 @@ Shut the reactor down from low power. You scram the reactor, which drops all the
 - 2.2.1 Press AUTO under STEAM DUMP, even if it is already green. STEAM DUMP then reads STM PRESS.
 - 2.2.2 Wait for Reactor power to read below 1 %.
 - 2.2.3 Check Steam pressure stays at 1015 to 1025 psi for 10 plant-seconds.
-- 2.2.4 On the diagram: check Dump reads above 0 %. It is shown only while the steam dump is open.
+- 2.2.4 On the diagram: check Steam dump reads above 0 %. It is shown only while the steam dump is open.
 
 **3 If something goes wrong**
 

@@ -72,7 +72,7 @@ async function all(p, on) { await p.evaluate(async function (on) { var e = docum
   }
   /* each kind of defect is seen, and by the words that say it */
   if (!arg('-w') && !arg('-s')) for (var q of [
-    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [954, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
+    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [951.2, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
     ['the steam of a break before the steam valve level again, over Relief tank', ['board_cards.js', '{ angle: 140, L: 22 }', '{ angle: 180, L: 80 }'], /\(bdPrtPress\) on the drawing/, 'steamline'],
     ['Hydrogen on the line of Containment pressure', ['board_ctl.js', "[802, 237, '', 'containment', [['Hydrogen'", "[802, 222, '', 'containment', [['Hydrogen'"], /\(bdCtmtPress\) on "|on "Containment pressure"/],
     ['Injection pressure at the lower edge', ['board_layout.js', 'ims3w1lj7n6: [1087.5, 765.8,', 'ims3w1lj7n6: [1200, 788,'], /cut by the edge/],

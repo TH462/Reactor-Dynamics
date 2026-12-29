@@ -30,6 +30,19 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — every reading beside its own part (2026-12-28)
+
+- **Steam to air stands at the end of its own short pipe** under the main steam line, below "Steam valve", with its reading under it. Open, it blows upward into the free space there. The safety valve keeps the top of the line alone.
+- **The feed pump stands in the lower corner of the feed line**, right over Feed flow, and pushes the water up to the steam generator.
+- **"Dump" reads "Steam dump"** on the diagram, in the lists, in the procedures and in the manual's chapter on the new board.
+- **Steam flow is read at the pipe out of the steam generator**, before the first branch, because it counts all the steam that leaves. A thin line shows the place, on the phone too.
+- **Every reading stands nearest to the part it belongs to, or a thin line joins them**: Relief tank, Relief pipe, Spray, Accumulator valve, Cooldown rate, Cooler, Rods to limit, and in a small window also Safety, Auxiliary pump, Seals and Injection moved or got a line.
+- The volume tank stands a little further right, clear of the longest word of Letdown.
+- Fixed: with the steam line broken before its valve, the marks ran past the break into the shut branches.
+- Fixed: the steam of that break covered "Relief tank"; on the phone the steam-to-air cloud covered the "%" of its own reading.
+- Fixed: a window made smaller while the game was paused lost the intermediate range's name and number until the plant ran again.
+- Fixed: the plate under the steam generator's readings had become lighter on the classic board too. There it is as before.
+
 ### For 1.13, not 1.12 — the Procedures tab, first round (2026-12-28)
 
 - **A Procedures tab in the side panel** (new desktop board). An index in four groups. All nine procedures that have a walkthrough are written out: conditions with live readings and advice, steps numbered 1.1.1, and what to do if something goes wrong. The others are listed and follow.

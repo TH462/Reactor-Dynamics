@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-x (lane/steam13: every reading beside its own part, for 1.13)
+
+- **NEAREST** (`verify_card_drawing_ui`): the ink of a reading against sampled outlines of every machine and pipe. Boxes round the drawings are not good enough: a pump's casing and the steam generator's dome leave corners free. Before: 7 offenders of 40 at 1863x998, 8 of 33 at 1366x768 (measured with this check on 37b12140); now 0 and 0.
+- **A `return` behind a `//` comment on its own line.** `board_cluster.js` main() ended in "... names it return ch;", inside the comment, so it always answered undefined and the readings were not shown afresh after a rebuild. It looked like a fault of the resize; the next plant update hid it.
+- **The steam pipe before the first branch** runs only for what a branch takes (safety valve, relief to air) or for the turbine and dump. With the break in that piece it stands; it had run at 0.43.
+- The leader line of Steam flow on the phone passes over the two relief valves: they stand between the row of readings and the pipe, and there is no other way to it.
+- `verify_flow_direction_ui`, "relief valve open": the surge line runs up while the level goes by -0.42 in the last second. Red on 37b12140 too, the same number both times: not from this lane.
+
+---
+
 ## Session log — 2026-12-28-develop-u (lane/proc13: the Procedures tab, first round with Lower power, for 1.13)
 
 **Its review, same day.** Conditions, measured with the tab's own plants: tube leak 0.3 for 90 s (1289 psi (8.89 MPa), level 0 %, safety injection on), a large break 0.02 for 90 s (13.6 %), stuck spray 120 s (1895 psi (13.07 MPa)), seal leak 900 s (18.2 %, settles at 17.5 %)

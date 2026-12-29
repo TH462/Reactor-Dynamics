@@ -114,7 +114,7 @@ function inj14() {
   inj('the LETDOWN box moves to another tab -> 14', 'ui/board_col.js', "'turbine', 'ltd', 'shut', 'dump']", "'turbine', 'shut', 'dump']", PLACES.check);
   inj('Coolant flow on the Heatup, cooldown tab -> 14', 'ui/manual_procedures.js', "proc: 'On the diagram: check Coolant flow reads 90 % or more. In a small window the percentage stands beside RCP on the Heatup, cooldown tab.'", "proc: 'Heatup, cooldown tab: check Coolant flow reads 90 % or more.'", PLACES.check);
   inj('a condition without its tab -> 14', 'ui/procedures.js', 'SHUTDOWN on the Startup tab reads 627 of 627', 'SHUTDOWN reads 627 of 627', PLACES.check);
-  inj('a hidden reading as if it always stood there -> 14', 'ui/manual_procedures.js', "proc: 'On the diagram: check Dump reads above 0 %. It is shown only while the steam dump is open.', ", '', PLACES.check);
+  inj('a hidden reading as if it always stood there -> 14', 'ui/manual_procedures.js', "proc: 'On the diagram: check Steam dump reads above 0 %. It is shown only while the steam dump is open.', ", '', PLACES.check);
   inj('OPEN is lit beside MSIV -> 14', 'ui/procedures.js', 'the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does', 'OPEN is lit beside MSIV on the Emergency tab', PLACES.flips);
   inj('rod steps are steps -> 15', 'ui/procedures.js', "(?!\\.\\d| of \\d)/g, function (m, a, n) { return ref(n) ?", "/g, function (m, a, n) { return n > 0 ?", refs);
   inj('no time warp of the long wait -> 16', 'ui/procedures.js', 'warp: warp(e, st, n + 1)', "warp: ''", speeds);

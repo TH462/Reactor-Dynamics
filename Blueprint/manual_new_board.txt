@@ -242,7 +242,7 @@ This manual names readings that you see only with **All**. If you miss one, pres
 | **SG FEED** | Main feedwater | **Feed flow** |
 | **AUX FEED**, **AFW** | Auxiliary feedwater and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
 | **MSIV** | Main steam valve | **Steam valve** |
-| **STEAM DUMP** | Steam to the condenser | **Dump** |
+| **STEAM DUMP** | Steam to the condenser | **Steam dump** |
 | **ATMOS DUMP** | Steam to the air | **To air** |
 
 >>>
@@ -1121,7 +1121,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 <<<
 **Do this.** Press **SCRAM** twice. Watch the steam dump on the drawing after **REACTOR POWER** reaches 0.
 ===
-**Do this.** Press **SCRAM** twice. Watch **Dump** on the diagram after **Reactor power** reaches 0.
+**Do this.** Press **SCRAM** twice. Watch **Steam dump** on the diagram after **Reactor power** reaches 0.
 >>>
 <<<
 **REACTOR POWER** reads below 1 % after one minute. The dump valve is still about 11 % open ten minutes later, because the core is still making steam.
@@ -1436,7 +1436,7 @@ Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.
 ===
 1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **Output** and **LOAD** both go to 0.
 2. Press **AUTO** under **STEAM DUMP** on the Heatup, cooldown tab, even if it is green. The word beside **STEAM DUMP** changes from **HOLDS TEMP** to **HOLDS PRESSURE**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
-3. Check on the diagram that the steam pressure stays near 1020 psi and that **Dump** is a little open. That is the heat the fuel still makes.
+3. Check on the diagram that the steam pressure stays near 1020 psi and that **Steam dump** is a little open. That is the heat the fuel still makes.
 >>>
 <<<
 The coolant settles at 547 °F (286.1 °C). Auxiliary feedwater starts by itself and main feed shuts. **SG FEED** reads **ISOLATED**. Leave it. **STEAM GENERATOR LEVEL** drifts down to about 37 % over the next hour and stays there.

@@ -227,7 +227,7 @@
     { id: 'lower.dump_armed', leg: 'pwr_lower_power', steps: [2, 5], hold_s: 30, priority: 60, pause: false, quiet_s: 600, notes: ['lower-2g', 'lower-5g'],
       when: [{ r: 'DUMP_ARMED', op: '>', v: 0 }], unless: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'DUMP_ARMED', op: '<', v: 1 }],
       say: W('Steam dump reads ARMED.'), why: W('If the water gets hot now, the dump opens and holds Reactor power up.'),
-      next: [{ say: 'Wait for Steam dump to read 0 %.', written: 'Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.', done: [{ r: 'DUMP', op: '<', v: 0.5 }] },
+      next: [{ say: 'Wait for Steam dump to read 0 %.', written: 'Wait until Steam dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.', done: [{ r: 'DUMP', op: '<', v: 0.5 }] },
              { say: 'Secondary tab: when AUTO under Steam dump turns yellow, press AUTO.\nIf Steam dump still reads ARMED a plant-minute later, repeat.', done: [{ r: 'DUMP_ARMED', op: '<', v: 1 }], press: [{ action: 'set_steam_dump', mode: 'auto' }], every_s: 60, hl: ['Steam Dump — Auto'] }],
       doubt: { hold_s: 900, any: [[{ r: 'DUMP', op: '>', v: 0.5 }]], say: W('Steam dump still reads ARMED.'), why: W('AUTO resets it only while AUTO is yellow and the valve reads 0 %.'),
         next: 'The valve is still open because the water is too hot. Bring Coolant temp down first.' } },
