@@ -12,11 +12,11 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 
 **2 Steps**
 
-**2.1 BORON goes up, LOAD goes down.** (Top of the control panel)
+**2.1 BORON goes up, LOAD goes down.** (At power tab, top of the control panel)
 
 - 2.1.1 Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.
 - 2.1.2 At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.
-- 2.1.3 If ΔREF reads −5.0 or less, the water is cool already: skip line 2.1.4 and do not change BORON on the At power tab.
+- 2.1.3 If ΔREF reads −5.0 or less, the water is cool already, and more boron would cool it further: skip line 2.1.4.
 - 2.1.4 At power tab: raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:
 
   | Load change | BORON higher by |
@@ -27,8 +27,9 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
   | any other | 1 ppm for each MW |
 
 - 2.1.5 Type the new load in LOAD and press Enter. Do not wait for the boron.
+- 2.1.6 *Continuous action.* Do not press UNLOAD under RATE. It takes the whole load off at once: the reactor still makes its heat, and nothing takes it away fast enough. At 100 MW the reactor tripped within 8 seconds. With LOAD, the load falls slowly enough for the reactor to follow.
 
-**2.2 Keep the water at its temperature while the load falls.** (Top of the control panel, diagram)
+**2.2 Keep the water at its temperature while the load falls.** (At power tab, top of the control panel, diagram)
 
 - 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
 - 2.2.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
@@ -43,21 +44,22 @@ Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW
 
 **3 If something goes wrong**
 
-**3.1 If CONTROL falls by 40 or more in one stage (the rods go far in).** (In step 2.2. Top of the control panel)
+**3.1 If CONTROL falls by 40 or more in one stage (the rods go far in).** (In step 2.2. At power tab, top of the control panel)
 
-Look at the BORON number. If you typed a lower number in line 2.1.4, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.
+Look at the BORON number you typed in line 2.1.4. A lower one than before went the wrong way: less boron warms the water, and the rods must go in to make up for it.
 
-- 3.1.1 At power tab: type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.
-- 3.1.2 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2. ΔREF can fall to about −14.0 before it comes back.
-- 3.1.3 Wait for BORON to read HOLD, with ΔREF in range.
+- 3.1.1 If you typed a higher number, the boron is right: leave it, and keep ΔREF in range with the rods as in step 2.2. The next lines are not for you.
+- 3.1.2 At power tab: if you typed a lower number, type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.
+- 3.1.3 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2. ΔREF can fall to about −14.0 before it comes back.
+- 3.1.4 Wait for BORON to read HOLD, with ΔREF in range.
 
-**3.2 If the SHUTDOWN number is falling, or has stopped below 627.**
+**3.2 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
 - 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.3 If LETDOWN reads ISOLATED.**
+**3.3 If LETDOWN reads ISOLATED.** (At power tab)
 
 Letdown is the pipe that takes water out of the reactor's water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 

@@ -15,12 +15,12 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 
 **2 Steps**
 
-**2.1 BORON goes down first, and the water warms up.** (Top of the control panel)
+**2.1 BORON goes down first, and the water warms up.** (At power tab, top of the control panel)
 
 - 2.1.1 If the load has fallen by more than 50 MW in the last 2 plant-hours, hold it for 2 plant-hours first, with "Hold power".
 - 2.1.2 Choose the next load: at most 25 MW above the number in LOAD.
 - 2.1.3 At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.
-- 2.1.4 At power tab: lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:
+- 2.1.4 Lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:
 
   | Load change | BORON lower by | if CONTROL reads 600 or more |
   | --- | --- | --- |
@@ -31,7 +31,7 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 
 - 2.1.5 Wait for ΔREF to read +3.0 or more.
 
-**2.2 Raise the load and keep the water at its temperature.** (Top of the control panel, diagram)
+**2.2 Raise the load and keep the water at its temperature.** (At power tab, top of the control panel, diagram)
 
 - 2.2.1 Type the new load in LOAD and press Enter.
 - 2.2.2 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
@@ -47,16 +47,17 @@ Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW
 
 **3 If something goes wrong**
 
-**3.1 If ΔREF falls to −5.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out).** (In steps 2.1 and 2.2. Top of the control panel, diagram)
+**3.1 If ΔREF falls to −5.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out).** (In steps 2.1 and 2.2. At power tab, top of the control panel, diagram)
 
-Look at the BORON number. If you typed a higher number in line 2.1.4, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.
+Look at the BORON number you typed in line 2.1.4. A higher one than before went the wrong way: more boron cools the water, and the rods must come out to make up for it.
 
-- 3.1.1 At power tab: type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.
-- 3.1.2 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2.
-- 3.1.3 If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.
-- 3.1.4 Wait for BORON to read HOLD, then go back to line 2.1.5.
+- 3.1.1 If you typed a lower number, the boron is right: leave it, and keep ΔREF in range with the rods as in step 2.2. The next lines are not for you.
+- 3.1.2 At power tab: if you typed a higher number, type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.
+- 3.1.3 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2.
+- 3.1.4 If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.
+- 3.1.5 Wait for BORON to read HOLD, then go back to line 2.1.5.
 
-**3.2 If TRIP is lit beside LOAD.** (Top of the control panel)
+**3.2 If TRIP is lit beside LOAD.** (At power tab, top of the control panel)
 
 The turbine has stopped.
 
@@ -69,20 +70,20 @@ The plant lowered it because the water was too hot.
 - 3.3.1 Tap INSERT 5 times, wait a plant-minute, and repeat until ΔREF reads below +5.0.
 - 3.3.2 Type your number in LOAD again and press Enter.
 
-**3.4 If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list.**
+**3.4 If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list.** (At power tab)
 
 These two are automatic shutdowns of the reactor that are meant for startup only. A block switches one off. Both blocks release by themselves when Reactor power falls below 8 %. Without the blocks the reactor shuts down at 25 % on the way up.
 
 - 3.4.1 At power tab: press TRIP BLOCKS, then press BLOCK on the IR HIGH FLUX row and on the PR HIGH (LOW SETPT) row.
 - 3.4.2 If a row does not read BLOCKED, wait a plant-minute and repeat.
 
-**3.5 If the SHUTDOWN number is falling, or has stopped below 627.**
+**3.5 If the SHUTDOWN number is falling, or has stopped below 627.** (Startup tab)
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
 - 3.5.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.6 If LETDOWN reads ISOLATED.**
+**3.6 If LETDOWN reads ISOLATED.** (At power tab)
 
 Letdown is the pipe that takes water out of the reactor's water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 

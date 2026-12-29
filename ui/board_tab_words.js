@@ -6,7 +6,7 @@
  * step(st, home)  a workstep: the one tab that holds every control of its actions stands over the list (`tab`), or none when all of them are over the tabs or no tab holds them all; then each action names its own.
  * all(o, home)    every text of an authored table, in place; KEEP are ids, commands and numbers. Twice changes nothing.
  * undo()          the authored texts again, before all() goes over them for the other arrangement of the tabs (Settings, Control tabs; RD.BoardCol.arrange).
- * place(s, how)   a text that already has the panel's own names (`proc` lines, ui/procedures.js, the manual of the new board): its tabs are those of the arrangement in use; with how.add a control in no named tab gets its own. So nobody writes a second list.
+ * place(s, how)   a text that already has the panel's own names (`proc` lines, ui/procedures.js, the manual of the new board): its tabs are those of the arrangement in use; with how.add a control in no named tab gets its own; "the same tab" becomes a name where it is another one. So nobody writes a second list.
  * list(o)         for a check (test/run_tab_names13.js): every phrase that names a tab the board does not have, a tab that does not hold the control, or a name the panel does not print. */
 (function () {
   'use strict';
@@ -28,7 +28,7 @@
   function alt(o) { return Object.keys(o).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[()]/g, '\\$&'); }).join('|'); }
   function cap(b, w) { return /(^|[.!?:]\s+)$/.test(b) ? up(w) : w; }
   var SAID = [
-    [/\bTAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED\b/g, 'HOLDS TEMP, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, TOO COLD or CLOSED'], [/\bLO TAVG\b/g, 'TOO COLD'], [/\bSTM PRESS\b/g, 'HOLDS PRESSURE'], [/\b((?:in|to) )TAVG\b/g, '$1HOLDS TEMP'], [/\bTAVG means\b/g, 'HOLDS TEMP means'], [/\bTAVG (?=with it on line)/g, 'HOLDS TEMP '], [/\bAUX FEED WATER\b/g, 'AUX FEED'],   // the dump's words and the short name on this panel
+    [/\bTAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED\b/g, 'HOLDS TEMP, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, TOO COLD or CLOSED'], [/\bLO TAVG\b/g, 'TOO COLD'], [/\bSTM PRESS\b/g, 'HOLDS PRESSURE'], [/\b((?:in|to) )TAVG\b/g, '$1HOLDS TEMP'], [/\bTAVG means\b/g, 'HOLDS TEMP means'], [/\bTAVG (?=with it on line)/g, 'HOLDS TEMP '], [/\bAUX FEED WATER\b/g, 'AUX FEED'], [/\bMAN\b/g, 'MANUAL'],   // the dump's words and the short name on this panel
     [/\bbeside Safety injection\b/g, 'beside ECCS'], [/\bThe line beside SCRAM names the first cause\b/g, 'The alarm list names the first cause'], [/\bGREEN ON THIS CARD MEANS\b/g, 'GREEN MEANS'], [/\bThe panel below shows the flow\b/g, 'The diagram shows the flow'], [/ ROD STOP on Panel A\b/g, ' ROD STOP in the alarm list'],
     [/ under (?:Neutrons|Trips|Core)\b/g, ''], [/"In the coolant"/g, 'Boron on the diagram'],
     [/\bHolds (?:under Steam dump )?((?:then )?reads?) Steam pressure\b/g, 'STEAM DUMP $1 HOLDS PRESSURE'], [/\bHolds (?:under Steam dump )?((?:then )?reads?) Coolant temp\b/g, 'STEAM DUMP $1 HOLDS TEMP'],
@@ -62,7 +62,7 @@
     });
   }
   /* ---- place(): the names the panel prints, each with its box. What stands in brackets or quotes names nothing to press */
-  var AT = [[/\b(?:beside|under) AFW\b/g, 'afwv'], [/\b(?:beside|under) BLOCK\b/g, 'block'], [/\b(?:beside|under) MSIV\b/g, 'msiv'], [/\b(?:beside|under) PORV\b/g, 'porv'], [/\bAUX FEED(?: WATER)?\b/g, 'afw'], [/\bSG FEED(?: box)?\b|\bRESTORE\b/g, 'feed'], [/\b(?:HEATER|SPRAY)\b(?: box)?|\bSET PZR PRESSURE\b/g, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/g, 'dump'],
+  var AT = [[/\b(?:beside|under) AFW\b/g, 'afwv'], [/\b(?:beside|under) BLOCK\b/g, 'block'], [/\b(?:beside|under) MSIV\b/g, 'msiv'], [/\b(?:beside|under) PORV\b/g, 'porv'], [/\bAUX FEED(?: WATER)?\b/g, 'afw'], [/\bSG FEED(?: box)?\b|(?<!\breads )\bRESTORE\b/g, 'feed'], [/\b(?:HEATER|SPRAY)\b(?: box)?|\bSET PZR PRESSURE\b/g, 'pzr'], [/\bSTEAM DUMP\b|\bDUMP SETPOINT\b/g, 'dump'],
     [/\bATMOS DUMP\b(?: box)?/g, 'adv'], [/\bHX SPLIT\b|\bCOOLDOWN\b|\b(?:under|beside) RHR\b|\bALIGN\b/g, 'rhr'], [/\bACCUMULATORS\b/g, 'accum'], [/\bECCS\b/g, 'eccs'], [/\bLETDOWN\b/g, 'ltd'], [/\bunder CHARGING\b/g, 'chg'], [/\bOUTSIDE WATER\b/g, 'cond'], [/(?:\b(?:under|beside) )?\bSHUTDOWN\b/g, 'shut'], [/\bRATE\b|\bLATCH\b|\bUNLOAD\b/g, 'turbine'], [/\b1\/M PLOT\b(?! window)/g, 'om'],
     [/\bTRIP BLOCKS\b(?: list)?/g, 'blocks'], [/\bROD MG\b/g, 'mg'], [/\b(?:beside|under) RCP\b/g, 'rcp'], [/\bBORON\b(?: box)?/g, 'boron']];
   function every() { var A = RD.BoardCol.ARR, L = []; Object.keys(A).forEach(function (a) { Object.keys(A[a].TABS).forEach(function (k) { L.push(A[a].TABS[k]); }); }); return L.sort(function (a, b) { return b.length - a.length; }); }
@@ -74,25 +74,31 @@
   }
   function groups(q) { var L = [], m; GROUP.lastIndex = 0; while ((m = GROUP.exec(q))) { var names = [], n; NAME.lastIndex = 0; while ((n = NAME.exec(m[0]))) names.push(n[0]); L.push({ a: m.index, b: m.index + m[0].length, names: names, t: m[0] }); } return L; }
   function place(s, how) {
-    how = how || {}; var C = RD.BoardCol; if (typeof s !== 'string' || !/[A-Z]/.test(s)) return s; if (!NAME) { var alts = every().join('|'); NAME = new RegExp(alts, 'g'); GROUP = new RegExp('(?:\\b[Oo]n the |\\bthe )?(?:' + alts + ')(?: tab)?(?:(?:, (?:and |or )?| and | or )(?:on )?(?:the )?(?:' + alts + ')(?: tab)?)* tabs?\\b|\\bon every tab\\b', 'g'); }
-    var T = C.TABS, IN = C.IN, over = function (b) { return C.TOP.indexOf(b) >= 0; }, holds = function (name, b) { return Object.keys(T).some(function (k) { return T[k] === name && IN[k].indexOf(b) >= 0; }); }, here = how.tab ? [how.tab] : [], known = (how.known || []).slice(), first = true, last0 = how.last && how.last.b;
+    how = how || {}; var C = RD.BoardCol; if (typeof s !== 'string' || !/[A-Z]/.test(s)) return s; if (!NAME) { var alts = every().join('|'); NAME = new RegExp(alts, 'g'); GROUP = new RegExp('(?:\\b[Oo]n )?\\bthe same tab\\b|(?:\\b[Oo]n the |\\bthe )?(?:' + alts + ')(?: tab)?(?:(?:, (?:and |or )?| and | or )(?:on )?(?:the )?(?:' + alts + ')(?: tab)?)* tabs?\\b|\\bon every tab\\b', 'g'); }
+    var T = C.TABS, IN = C.IN, over = function (b) { return C.TOP.indexOf(b) >= 0; }, holds = function (name, b) { return Object.keys(T).some(function (k) { return T[k] === name && IN[k].indexOf(b) >= 0; }); }, here = how.tab ? [how.tab] : how.last && how.last.here || [], src = how.last && how.last.src || [], A0 = C.ARR.activity, held = function (L, b) { return Object.keys(A0.TABS).some(function (k) { return L.indexOf(A0.TABS[k]) >= 0 && A0.IN[k].indexOf(b) >= 0; }); }, known = (how.known || []).slice(), first = true, last0 = how.last && how.last.b;
     var best = function (b, near) { var L = Object.keys(T).filter(function (k) { return IN[k].indexOf(b) >= 0; }), n = near.concat(here).filter(function (x) { return holds(x, b); })[0]; return n || (L.length ? T[L.indexOf(how.home) >= 0 ? how.home : L[0]] : null); };
     return s.split(/((?<=[a-z)%\d"A-Z][.])\s+(?=[A-Z\u0394"(])|\n)/).map(function (q) {
       if (!/[A-Za-z]/.test(q)) return q; var G = groups(q), B = found(q, !how.add).filter(function (b) { return !over(b[0]); }), own = [];
-      G.forEach(function (g, i) {
-        var lead = /^(?:: |, )/.test(q.slice(g.b, g.b + 2)) && /(?:^|[,;:.] |\b(?:and|then) )$/.test(q.slice(0, g.a)), next = i + 1 < G.length ? G[i + 1].a : q.length, last = i ? G[i - 1].b : 0;
+      var cur = here; G.forEach(function (g, i) {
+        g.src = g.names.length ? g.names : null; var lead = /^(?:: |, )/.test(q.slice(g.b, g.b + 2)) && /(?:^|[,;:.] |\b(?:and|then) )$/.test(q.slice(0, g.a)), next = i + 1 < G.length ? G[i + 1].a : q.length, last = i ? G[i - 1].b : 0;
         var after = B.filter(function (b) { return b[1] >= g.b && b[1] < next; }), before = B.filter(function (b) { return b[2] <= g.a && b[1] >= last; }), mine = lead && after.length ? after : before.length ? before.slice(-1) : after.length ? after : last0 ? [last0] : [], one = C.by === 'system' || !g.names.some(function (n) { return mine.some(function (b) { return holds(n, b[0]); }); });
+        if (/same tab$/.test(g.t)) {   // "the same tab" is the one named last; where the control beside it stands on another, that one's name
+          var m = mine[0] && best(mine[0][0], cur); g.mine = mine; if (!m) return; g.names = [m]; if (cur.indexOf(m) < 0) g.to = (/^[Oo]n /.exec(g.t) || [''])[0] + 'the ' + m + ' tab'; else g.names = cur; own = own.concat(m); cur = g.names; return; }
         g.names = g.names.filter(function (n) { return Object.keys(T).some(function (k) { return T[k] === n; }); });
         if (mine.length && (one || !g.names.length)) { var n = best(mine[0][0], g.names); if (n) { g.names = [n]; g.to = (/^[Oo]n the |^the /.exec(g.t) || [/^on /.test(g.t) ? 'on the ' : ''])[0] + n + ' tab'; } }
         else if (!g.names.length) { g.to = ''; if (q.slice(g.b, g.b + 2) === ': ') g.b += 2; }
-        own = own.concat(g.names);
+        own = own.concat(g.names); if (g.names.length) cur = g.names;
       });
       var put = []; G.forEach(function (g) { if (g.to != null && g.to !== g.t) put.push([g.a, g.b, g.to]); });
       if (how.add && !/^(?:Do not|Leave|Never)\b/.test(q)) { var at = own.length ? own : here; B.forEach(function (b) {
-        if (known.indexOf(b[0]) >= 0 || at.some(function (n) { return holds(n, b[0]); })) return; var n = best(b[0], []); if (!n) return; known.push(b[0]);
+        if (known.indexOf(b[0]) >= 0 || /\b(?:do not|never) [^,;:]*$/i.test(q.slice(0, b[1])) || at.some(function (n) { return holds(n, b[0]); })) return; var n = best(b[0], []); if (!n) return; known.push(b[0]);
         if (!own.length && b === B[0] && !/\b(?:CONTROL|LOAD|SCRAM|FAST|MED|SLOW)\b/.test(q.slice(0, b[1])) && /^(?:Press|Type|Check|Wait|Read|Watch|Set|Lower|Raise|Hold|Open|Close)\b/.test(q)) { put.push(first ? [0, 1, n + ' tab: ' + q.charAt(0).toLowerCase()] : [0, 1, 'On the ' + n + ' tab, ' + q.charAt(0).toLowerCase()]); own.push(n); at = own; }
         else { put.push([b[2], b[2], ' on the ' + n + ' tab']); if (at === here) at = here.concat(n); }
       }); }
+      /* the manual, by system: a control to press that the text leaves to the tab named before it ("On the Emergency tab, press OPEN beside PORV. ... press STOP under ECCS") gets the name of its own tab, where that is another one now */
+      if (how.gaps) { var now = here, was = src; B.forEach(function (b, i) { G.forEach(function (g) { if (g.b <= b[1] && (!i || g.b > B[i - 1][1])) { if (g.names.length) now = g.names; if (g.src) was = g.src; } }); var next = G.filter(function (g) { return g.a >= b[2]; })[0], has = function (L) { return L.some(function (n) { return holds(n, b[0]); }); };
+        if (next && has(next.names) || has(now) || !held(was, b[0]) || !/\b(?:press|type|set|open|click|check|hold|use)\b/i.test(q.slice(0, b[1]))) return; var n = best(b[0], []); put.push([b[2], b[2], ' on the ' + n + ' tab']); now = [n]; own.push(n); cur = now; });
+        G.forEach(function (g) { if (g.src) src = g.src; }); if (cur !== here) { here = cur; own = []; } how.last.here = here; how.last.src = src; }
       if (own.length) here = own; if (B.length) last0 = how.last && (how.last.b = B[B.length - 1]) || B[B.length - 1]; B.forEach(function (b) { known.push(b[0]); }); first = false;
       put.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (p) { q = q.slice(0, p[0]) + p[2] + q.slice(p[1]); }); return q;
     }).join('');
@@ -102,8 +108,8 @@
   function row(a, k) { var A = RD.BoardCol.ARR[a]; return '| **' + A.TABS[k] + '** | ' + Object.keys(A.LETTER).filter(function (l) { return A.LETTER[l] === k; })[0].toUpperCase() + ' | ' + A.IN[k].map(function (b) { return SHOWN[b]; }).join(', ') + ' |'; }
   function manual(md) {
     if (RD.BoardCol.by !== 'system' || !/\| \*\*At power\*\* \| P \||\bAt power tab\b|\bHeatup, cooldown\b|\bStartup tab\b|\bEmergency tab\b/.test(md)) return md; var phone = false, last = {}, S = Object.keys(RD.BoardCol.ARR.system.TABS), n = 0;
-    return md.split('\n').map(function (l) { if (/^#/.test(l)) phone = /^### 2\.1\.7\b/.test(l); if (phone) return l; if (/^\| \*\*[^*]+\*\* \| [A-Z] \| /.test(l) && n < S.length) return row('system', S[n++]); if (/one for each kind of work/.test(l)) return l.replace('one for each kind of work', 'one for each part of the plant');
-      var bold = [], bare = '', w = l.split('**'), to; w.forEach(function (x, i) { if (i % 2) bold.push([x, bare.split(x).length - 1]); bare += x; }); if (!/[A-Z]/.test(bare)) return l; to = place(bare, { last: last }); if (to === bare) return l;
+    return md.split('\n').map(function (l) { if (/^#/.test(l)) phone = /^### 2\.1\.7\b/.test(l); if (phone) return l; if (/^#/.test(l)) last = {}; if (/^\| \*\*[^*]+\*\* \| [A-Z] \| /.test(l) && n < S.length) return row('system', S[n++]); if (/one for each kind of work/.test(l)) return l.replace('one for each kind of work', 'one for each part of the plant');
+      var bold = [], bare = '', w = l.split('**'), to; w.forEach(function (x, i) { if (i % 2) bold.push([x, bare.split(x).length - 1]); bare += x; }); if (!/[A-Z]/.test(bare)) return l; to = place(bare, { last: last, gaps: 1 }); if (to === bare) return l;
       /* the bold marks back: each at the same occurrence of its word */ bold.reverse().forEach(function (b) { var i = -1, k = b[1]; do i = to.indexOf(b[0], i + 1); while (i >= 0 && k--); if (i >= 0) to = to.slice(0, i) + '**' + b[0] + '**' + to.slice(i + b[0].length); }); return to; }).join('\n');
   }
   function text(s, home) { if (typeof s !== 'string' || !/[A-Z"]/.test(s)) return s; var t = tab(s.replace(/\bTRIP is lit on the Turbine tab\. Press LATCH\b/g, 'TRIP is lit. On the Turbine tab, press LATCH'), home), low = /^[a-z]/.test(s); SAID.forEach(function (r) { t = t.replace(r[0], r[1]); }); t = low ? t : t.replace(/(^|[.!?] )(the|press)\b/g, function (m, a, b) { return a + up(b); }); return RD.BoardCol.by === 'system' ? place(t, { home: home }) : t; }

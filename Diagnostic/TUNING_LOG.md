@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-ze (lane/panfix13: what the review of the control panel found, for 1.13)
+
+- **"The same tab" was right in no arrangement.** By system it named the wrong tab in 8 places of the manual; by activity in one (ECCS is under Emergency only, chapter 5 twice). `place()` in `ui/board_tab_words.js` resolves it against the control beside it. The check before read two lines written for it; `run_tab_names13` now reads the whole manual, both ways, with a list of names of its own.
+- **No order of the boxes keeps every key clear of the keys that stop cooling.** Searched 2026-12-28 with every key and box of the other tabs, at 1863x998: 25 overlaps now, 9 at best. The 9 are ECCS STOP under the BORON box: ECCS is first in an accident, BORON first in normal running. For auxiliary feed STOP alone an order exists, but it puts the turbine before the 1/M plot in Startup, auxiliary feed last there, and splits it from LETDOWN. So the order of use stays and the key asks: `TWICE` in `pwr_board_wiring.js`, ECCS STOP, AUX FEED STOP, the AFW valve, RHR ISOLATE, only while that cooling runs, only on the panel with tabs.
+- Left at one press: coolant pump OFF and main feed OFF. The reactor trip and the auxiliary feed stand behind them. `everyKey().record` lists them.
+- **The panel stands beside the stage, not in it**: a `refs.stage.querySelector` finds none of its keys. The main steam valve's CONFIRM? came only with the next broadcast there, so not at all with the plant paused.
+- **The BORON card did its own subtraction** and said DILUTE where Enter then added. The channel publishes `dose_from` (the rule `_stepConc` itself uses, `concFrom`) and `dose_paused`. After STOP a new dose starts from the reading and ignores up to 15 ppm still on its way; the card says what the plant does, so it does too.
+- MEASURED: UNLOAD at 100 MW, seed of the page, reactor trip after 7.7 s.
+
 ## Session log — 2026-12-28-develop-zd (lane/rate13: the default load rate 2 MW/min, for 1.13)
 
 - **`LOAD_RATE.def` 2, `before` 5** (`pwr2_shell.js`): a save without the field was made while an untouched box read 5, so it loads 5; every new save carries its rate. The envelope's 5 %/min stays sourced data and the C-7 limit.
@@ -51,7 +60,6 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - NO FEET counts `data-role="foot"`: it sees a foot switched back on, not one drawn new without the role.
 
 ---
-
 ## Session log — 2026-12-28-develop-zb (lane/panel13: the control panel in cards, by activity or by system, for 1.13)
 
 - Owner's points 152 to 155. What changed is in `CHANGELOG.md`; the orders and why are in the comment above `ARR` in `ui/board_col.js`.
