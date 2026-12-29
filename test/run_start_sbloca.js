@@ -174,16 +174,18 @@ SEEDS.forEach(function (seed) {
   var r = typ[seed] = ride(seed, { end: 10800, rcp: TYP.rcp, cd: TYP.cd, cdAt: TYP.cdAt });
   /* THE LATE SIDE IS THE BOARD'S OWN AMBER LINE (lane/sbfix, 2026-12-21): RD.startRowDue where the row has one, else the 45 s (or 5 %)
    * the early side has. The dump row checks at 5:52-5:58 for a press at 5:00 (the valve has to pass 2 %), and falls due at 7:00. */
-  var off = ROWS.map(function (row, i) { var p = printed(row), rg = RD.startRowTime(row[0]), c = r.chk[i], tol = Math.max(45, 0.05 * p), due = RD.startRowDue(row);
+  /* A LINE THAT TELLS WHAT THE PLANT DOES has 10 s and not 45 (2026-12-29): with 45, "45 s, The water boils" passed while it boiled at 1:21, after #976. INJECT=boil_45 */
+  if (INJ === 'boil_45') ROWS[R_BOIL][0] = '45 s';
+  var off = ROWS.map(function (row, i) { var p = printed(row), rg = RD.startRowTime(row[0]), c = r.chk[i], tol = Math.max(row[3].act ? 45 : 10, 0.05 * p), due = RD.startRowDue(row);
     return c == null ? 'row ' + i + ' never' : ((rg.kind === 'range' ? rg.lo : p) - c > tol || c > (due != null ? due : p + tol)) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] + (due != null ? ', amber at ' + mmss(due) : '') : null; }).filter(Boolean);
-  ck('seed ' + seed + ': every row checks off no more than 45 s (or 5 %) early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late');
+  ck('seed ' + seed + ': every line of the plant checks off within 10 s (or 5 %) of its time, a step no more than 45 s early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late; boil_45');
   ck('seed ' + seed + ': the reactor trips and SI starts by itself inside the first 45 s (any cause)', r.eccs !== null && r.eccs < 45 && r.trip !== null && r.trip < 45,
      'trip ' + mmss(r.trip) + ', ECCS ' + mmss(r.eccs), 'sev5');
   /* The row names both causes, so a change in either reddens it (HR9). Ginna UFSAR ch15 §15.6.4.1.3.4 trips on low pressurizer
    * pressure; the overtemperature delta-T lead is a declared departure (DESIGN_COMPANION 8.55). */
   ck('seed ' + seed + ': as the row says, the trip is OVERTEMPERATURE DELTA-T and SI comes on LOW PRESSURIZER PRESSURE', r.siCause === 'si_lo_pzr_press' && r.tripCause === 'ot_delta_t',
      'trip ' + r.tripCause + ' at ' + (r.tripP || 0).toFixed(0) + ' psig, SI ' + String(r.siCause), 'no_otdt');
-  /* MEASURED 0:40-0:43. */
+  /* MEASURED 0:57-0:58 (0:40-0:43 until #976, 2026-12-28). */
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 0:34 and 1:00', r.crit !== null && r.crit >= 34 && r.crit <= 60, mmss(r.crit), 'sev5');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
@@ -303,11 +305,11 @@ ck('ECCS STOP at 10 min: the core uncovers before 25 min and cladding passes 1,0
 if (sec('8')) {
 var ov = boot(42); to(ov, 2); ov.handleCommand({ action: 'begin_start_script' }); to(ov, 120);
 var blob = JSON.parse(JSON.stringify(ov.saveState())), where = blob.metadata && blob.metadata.start_script ? blob.metadata.start_script : (function find(o, d) { if (!o || typeof o !== 'object' || d > 5) return null; if (o.start_script) return o.start_script; for (var k in o) { var c = find(o[k], d + 1); if (c) return c; } return null; })(blob, 0);
-where.list_rev = INJ === 'rev_now' ? 2 : 1; where.done = [0, 1, 2, 3, 4, 5, 8, 9, 10];
+where.list_rev = INJ === 'rev_now' ? DEF.list.rev : 1; where.done = [0, 1, 2, 3, 4, 8, 9, 10];   // 4 was the boil in rev 1 and 2; the pumps run, so the pump row has no tick
 var nv = boot(42), threw = '';
 try { nv.loadState(blob); nv.attentionStops = false; to(nv, nv.simTime + 30); } catch (e) { threw = e.message; }
 var kept = threw ? [] : nv.assembleSnapshot().metadata.start_script.done.slice().sort(function (a, b) { return a - b; });
-ck('an old save of the 5 % list loads and runs; its ticks stand except the 600 psi row', !threw && [0, 1, 2, 3, 4, 5, 8, 10].every(function (i) { return kept.indexOf(i) >= 0; }) && kept.indexOf(9) < 0, threw || kept.join(), 'rev_now');
+ck('an old save of the 5 % list loads and runs; its ticks stand except the 600 psi row', !threw && [0, 1, 2, 3, 5, 8, 10].every(function (i) { return kept.indexOf(i) >= 0; }) && kept.indexOf(9) < 0 && kept.indexOf(R_OFF) < 0, threw || kept.join(), 'rev_now');
 }
 
 console.log('\nSMALL-BREAK LOCA: ' + (pass + fail) + ' checks, ' + fail + ' failed');

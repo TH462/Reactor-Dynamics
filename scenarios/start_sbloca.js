@@ -34,7 +34,7 @@
  * The mistakes, MEASURED on the same seeds: pumps left on, no cooldown, hands off, injection stopped at 10 min or at the
  * cue. Only the last two and "no cooldown" uncover the core (1,270 and 950 degF peak, and 677 degF).
  *
- * SAVES: rev 2 (2026-12-23). A save taken before the press breaks at 20 %. One taken during the 5 % ride loads and runs on with
+ * SAVES: rev 3 (2026-12-29): the pump row and the boil changed places. Rev 2 (2026-12-23). A save taken before the press breaks at 20 %. One taken during the 5 % ride loads and runs on with
  * its own 5 % hole; its ticks stand, except row 9 (the 600 psi hold, gone), and the later rows may not tick on that plant. */
 ;(function (RD) {
   'use strict';
@@ -50,8 +50,8 @@
       title: 'Small-break LOCA',
       button: 'Start the break',
       show: 'Show the small-break LOCA list',
-      open: 'The first minute is fast. Read the first six lines now, and pause when you need to.',
-      rev: 2, renumber: { 1: [0, 1, 2, 3, 4, 5, 6, 7, 8, null, 10] },
+      open: 'The first minute is fast. Read the first five lines now, and pause when you need to.',
+      rev: 3, renumber: { 1: [0, 1, 2, 3, 5, 4, 6, 7, 8, null, 10], 2: [0, 1, 2, 3, 5, 4, 6, 7, 8, 9, 10] },   // rev 3: the pump row stands before the boil
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:01. 0.62 in² = 4.0 cm².
@@ -69,18 +69,19 @@
           // One lumped steam generator stands for Ginna's two: the row says it in the singular.
           ['35 s', 'The auxiliary feed pumps start.', 'They add no water yet: Steam gen. level dips to about 40 %, and they feed only below 38 %.',
             { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
-          // MEASURED 0:43: subcooling 0, the pressurizer empty (0:37).
-          ['45 s', 'The water boils.', 'Subcooling reads 0.',
-            { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }],
-          // The rule (Ginna E-0 step 14): met at 0:40-0:43; the route presses 30 s later. What the trip does here, MEASURED: level is back
+          // The rule (Ginna E-0 step 14): met at 0:57-0:58 (0:40-0:43 until #976); the route presses 30 s later. What the trip does here, MEASURED: level is back
           // over 10 % at 1 h 32 to 1 h 41 min (1 h 31 before #976; seeds 42 / 7 / 123 / 11 / 5) with the pumps off and never in 3 h with them on (the tile, 2026-12-27, seeds 42 / 7 / 123: under 2 % from 1 min to 1 h 30 min,
           // then 0-24 % to 3 h, over 5 % for 7-15 min in all; pumps on, 6 % for half a minute at 53 min and no more); the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
           // WHY A CREW STOPS IT: Rogovin report, NUREG/CR-1250 Vol. 2 Pt. 2 (inbox/sources): "an immediate trip of the reactor coolant pumps during some small-break LOCAs are required to
-          // limit the loss of inventory through the break". Primary is the higher of the two at the press, MEASURED 2026-12-27, seeds 42 / 7 / 123: 337-404 psi above at 0:40, 76-85 at 0:50, 18-20 at 1:10.
+          // limit the loss of inventory through the break". Primary is the higher of the two at the press, MEASURED 2026-12-27, seeds 42 / 7 / 123: 337-404 psi above at 0:40, 76-85 at 0:50, 18-20 at 1:10; since #976 (seed 42) 440 at 0:40, 309 at 0:50, 179 at 1:00, 90 at 1:10.
           // The JPM's "[240 psi adverse CNMT]" variant has no threshold in the corpus, so the row keeps 210, UNVERIFIED.
           ['1 min', 'Emergency tab: when safety injection is running and Primary pressure is less than 210 psi above Steam pressure, press OFF beside Coolant pump.', 'Real crews stop it because a running pump can push more water out of the break. Here the core stays covered either way.',
-            { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
+            { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }],
+          // MEASURED 1:19-1:25, pumps stopped or not (0:43 until #976, 2026-12-28: the hot water under the vessel head now boils first and holds the pressure up, 1,130 psi at 1:05 where it was 1,025).
+          // It stood before the pump row and printed 45 s until 2026-12-29. The rule comes first now, at 0:57.
+          ['80 s', 'The water boils.', 'Subcooling reads 0.',
+            { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }]] },   // the pump row: due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
