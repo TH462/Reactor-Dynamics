@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-y (lane/round13: one round valve wherever the player opens and shuts, ruling 159, for 1.13)
+
+- **The line:** a part the player operates looks like a control; a part that works by itself may show its insides. `round()` in `comp_steam_valves.js`, by item id and only off the classic board; `gate`, `globe` and `motor` are deleted.
+- **One size in board px** (body 28, on tiles of 32, 34, 40 and 52), so only the pipe's ends grow with the tile. Ports unmoved; the reading places (`board_layout_made.js`) come out the same.
+- **Three discs tried at real size:** a pointed lens reads as an eye when shut and does not touch its seat; a lens with a boss looks thinner at 1366x768; the flat bar reads both ways and won.
+- **The main steam valve's cutaway stays** behind `ROUND_STEAM` in `ui/board_layout.js`; its size entry follows the same constant.
+- **Trap:** the round valve lies along the pipe by the KIND of the part it stands in for (`Valve Vertical` or not). The document gives no `orientation` for either; the first version stood upright in the steam line.
+
 ## Session log — 2026-12-28-develop-x (lane/porv13: the older valves cut open, for 1.13)
 
 - **In `comp_steam_valves.js`** (`OLD`, `older()`), by item id and only off the classic board, as the steam valves. The ports stand where `comp_porv.js` and `comp_valve_vertical.js` have them, so no pipe moved.
