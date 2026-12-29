@@ -9,11 +9,11 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 - 1.3 Coolant pumps running: Coolant flow above 90 %.
 - 1.4 Water in the steam generator: Steam gen. level above 30 %.
 - 1.5 Steam dump holding Steam pressure: STEAM DUMP on the Heatup, cooldown tab reads STM PRESS.
-- 1.6 Main steam valve open: the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does.
-- 1.7 Condenser ready to take steam: STEAM DUMP on the Startup tab does not read NO VACUUM or NO CIRC WTR.
+- 1.6 Main steam valve open: on the Emergency tab the button beside MSIV reads CLOSE. The button names what a press would do, so CLOSE means the valve is open.
+- 1.7 Condenser ready to take steam: STEAM DUMP on the Startup tab reads neither NO VACUUM nor NO CIRC WTR (no cooling water for the condenser).
 - 1.8 At pressure: Primary pressure 2165 to 2305 psi.
 - 1.9 No water being lost: Pressurizer level above 20 %.
-- 1.10 Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR.
+- 1.10 No safety injection: ECCS on the Heatup, cooldown tab reads STANDBY, RHR, NO AUTO or NOT AUTO.
 
 **2 Steps**
 
@@ -55,7 +55,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **2.7 Close the valve of the accumulators, the emergency water tanks. Below 665 psi they would empty into the plant.** (Heatup, cooldown tab)
 
-- 2.7.1 Press CLOSE beside ACCUMULATORS before Primary pressure reads 665 psi. The button then reads OPEN, because its word is what the next press does: the valve is shut.
+- 2.7.1 Press CLOSE beside ACCUMULATORS before Primary pressure reads 665 psi. The valve is then shut and the button reads OPEN: it always names what the next press would do.
 
 **2.8 Keep the spray on until pressure is under the RHR limit.** (Heatup, cooldown tab)
 

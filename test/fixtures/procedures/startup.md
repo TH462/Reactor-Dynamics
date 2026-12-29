@@ -13,8 +13,8 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 1.7 Main feed not shut off: RESTORE under SG FEED on the Startup tab is dark.
 - 1.8 Little xenon left from the last run: Xenon below 20 % on the Indications tab. Xenon is a gas that absorbs neutrons.
 - 1.9 No water being lost: Pressurizer level above 20 %.
-- 1.10 Main steam valve open: the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does.
-- 1.11 Condenser ready to take steam: STEAM DUMP on the Startup tab does not read NO VACUUM or NO CIRC WTR.
+- 1.10 Main steam valve open: on the Emergency tab the button beside MSIV reads CLOSE. The button names what a press would do, so CLOSE means the valve is open.
+- 1.11 Condenser ready to take steam: STEAM DUMP on the Startup tab reads neither NO VACUUM nor NO CIRC WTR (no cooling water for the condenser).
 
 **2 Steps**
 
@@ -73,7 +73,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 **2.9 Block the source range trip, which would shut the reactor down as the count rises. The plant allows the block once Intermediate range reads 1.0e-10 A.** (Startup tab)
 
-- 2.9.1 Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count. Until the block is on, Intermediate range is the large number in A under Reactor power.
+- 2.9.1 Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count. Intermediate range is the number in A (amperes) under Reactor power. In 1.0e-10, read the part after the e: −10 is ten times more than −11.
 - 2.9.2 Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).
 - 2.9.3 Check Source range reads a dash, then press TRIP BLOCKS to close the list.
 
@@ -91,9 +91,9 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 2.11.1 Wait for Intermediate range to read 9.0e-9 A or more. That is just under 1.0e-8. If it stops lower, tap WITHDRAW.
 - 2.11.2 Press MED, then hold INSERT until CONTROL reads the 1/M prediction. Without a prediction, insert about 16 steps.
 - 2.11.3 Wait for Startup rate to stay at −0.02 to +0.02 with the rods still for two plant-minutes.
-- 2.11.4 If Startup rate reads above +0.02, tap INSERT once.
-- 2.11.5 If Startup rate reads below −0.02, tap WITHDRAW once.
-- 2.11.6 Then read CONTROL: this is the rod position where the reactor is critical. It is normally within 3 steps of the 1/M prediction.
+- 2.11.4 If Startup rate reads above +0.02, tap INSERT once and wait two plant-minutes again.
+- 2.11.5 If Startup rate reads below −0.02, tap WITHDRAW once and wait two plant-minutes again.
+- 2.11.6 When Startup rate has stayed at −0.02 to +0.02 for two plant-minutes, read CONTROL. This is the rod position where the reactor is critical. It is normally within 3 steps of the 1/M prediction.
 
 **2.12 Raise power to about 1 %, where the water starts to warm.** (Startup tab)
 
@@ -123,8 +123,8 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 - 2.15.1 Startup tab: press LATCH.
 - 2.15.2 Type 10 in LOAD and press Enter.
 - 2.15.3 Wait for Output to read 8 to 12 MW.
-- 2.15.4 Startup tab: press AUTO under STEAM DUMP. It turned yellow when the turbine began to take steam. The press belongs here, after Output reads 8 MW. STEAM DUMP then reads TAVG.
-- 2.15.5 If Coolant temp falls to about 540 °F, ΔREF to about −11.0 and Pressurizer level to about 21 %, that is normal: the turbine takes more heat than the reactor makes yet. Letdown shuts only at 17 %. Leave the rods alone.
+- 2.15.4 Startup tab: when Output reads 8 MW or more, press AUTO under STEAM DUMP, which is now yellow. STEAM DUMP then reads TAVG.
+- 2.15.5 If Coolant temp falls to about 540 °F and Pressurizer level to about 21 %, leave the rods alone. This is normal: the turbine now takes more heat than the reactor makes, and cooler water takes up less room. ΔREF, the reading under SCRAM, falls to about −11.0. It shows how far Coolant temp is from the temperature that fits the load. The level may fall this far: letdown shuts by itself only below 17 %.
 
 **2.16 Block the two startup trips, which would shut the reactor down at 25 % and 35 %.** (Startup tab)
 

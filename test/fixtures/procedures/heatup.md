@@ -9,9 +9,9 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 1.3 Reactor shut down: Reactor power below 1 %.
 - 1.4 Reactor coolant pumps off: Coolant flow below 50 %.
 - 1.5 Enough boron to keep the reactor shut down: Boron 880 ppm or more.
-- 1.6 Still at pressure: Primary pressure above 200 psi.
+- 1.6 The plant holds its pressure: Primary pressure above 200 psi.
 - 1.7 No water being lost: Pressurizer level above 20 %.
-- 1.8 Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR.
+- 1.8 No safety injection: ECCS on the Heatup, cooldown tab reads STANDBY, RHR, NO AUTO or NOT AUTO.
 
 **2 Steps**
 
@@ -62,7 +62,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 **2.9 Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.** (Heatup, cooldown tab)
 
-- 2.9.1 Press OPEN beside ACCUMULATORS. The button then reads CLOSE, because its word is what the next press does: the valve is open.
+- 2.9.1 Press OPEN beside ACCUMULATORS. The valve is then open and the button reads CLOSE: it always names what the next press would do.
 
 **2.10 Let the pumps heat the plant to 542 °F.**
 
@@ -95,7 +95,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.14.1 Check Coolant temp reads 544 to 549 °F.
 - 2.14.2 Check Primary pressure reads 2200 to 2270 psi.
 - 2.14.3 If SET PZR PRESSURE on the Heatup, cooldown tab does not read 2235 psi, type 2235 in it and press Enter.
-- 2.14.4 Check Steam pressure reads near 1020 psi and no steam goes to the air: the reading To air is shown only while that valve is open.
+- 2.14.4 Check Steam pressure reads near 1020 psi. Check the diagram shows no reading To air: it is shown only while the valve that lets steam out to the air is open.
 - 2.14.5 Check Source range is steady and Startup rate reads −0.02 to +0.02.
 - 2.14.6 Check CONTROL reads 0 and BORON reads HOLD.
 - 2.14.7 Check Reactor power reads below 1 %.

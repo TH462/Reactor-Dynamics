@@ -24,7 +24,7 @@
   function on() { return tab.classList.contains('on'); }
   function all() { return H.service().procMarks || (H.service().procMarks = {}); }
   /* a reading that stands at its limit does not flicker: a change shows once it has lasted a second (10 broadcasts); at once on a plant that stands still, after the clock went back (a Rewind), or where nobody has looked for more than a second: until 2026-12-28 the
-   * index opened with what it had last seen, and said "Fits now" at 100 MW of a procedure for 10 MW. Index and page both ask here */
+   * index opened with what it had last seen, and said "Applicable now" at 100 MW of a procedure for 10 MW. Index and page both ask here */
   function grade(q) {
     var g = H.grade(last, q), k = JSON.stringify([q.p, q.op, q.v]), z = seen[k], w = Date.now(); if (!z || w - z.w > 1500 || z.epoch !== last.metadata.timeline_epoch || last.metadata.sim_time < z.t || last.metadata.running === false) z = seen[k] = { met: g.met, n: 0, at: last, t: last.metadata.sim_time, epoch: last.metadata.timeline_epoch };
     z.w = w; if (z.at !== last) { z.at = last; z.t = last.metadata.sim_time; z.n = g.met === z.met ? 0 : z.n + 1; if (z.n >= 10) { z.met = g.met; z.n = 0; } } return { met: z.met, value: g.value };
@@ -33,7 +33,7 @@
   /* ---- the index */
   function fitNow() { return P.INDEX.filter(function (e) { return e.walk && P.fits(e.id, grade); }).map(function (e) { return e.id; }).join(' '); }
   function rowsOf(e) {
-    var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' + (g.old ? ', on the plant before' : '') : e.ready ? '' : 'Not written yet';
+    var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' + (g.old ? ', some on an earlier plant' : '') : e.ready ? '' : 'Not written yet';
   }
   /* THE ORDER IS FIXED: the plant's cycle, heat up to cool down (owner, 2026-12-26: a control that moves is a control lost). What fits the plant now is marked in its own column, so nothing moves when it changes */
   function drawIndex() {
@@ -52,7 +52,7 @@
     });
     if (!any) L.appendChild(mk('div', 'pr-note', 'No procedure matches these words.')); paintFit();
   }
-  function paintFit() { var fit = order.split(' '); pane.querySelectorAll('.pr-item').forEach(function (b) { var y = fit.indexOf(b.getAttribute('data-proc')) >= 0; b.classList.toggle('pr-quiet', !y); put(b.querySelector('.pr-fit'), y ? 'Fits now' : ''); }); }
+  function paintFit() { var fit = order.split(' '); pane.querySelectorAll('.pr-item').forEach(function (b) { var y = fit.indexOf(b.getAttribute('data-proc')) >= 0; b.classList.toggle('pr-quiet', !y); put(b.querySelector('.pr-fit'), y ? 'Applicable now' : ''); }); }
 
   /* ---- one procedure */
   function markBtn(l) {
@@ -78,7 +78,7 @@
   }
   function section(s) {
     var d = mk('section', 'pr-step'), h = d.appendChild(mk('div', 'pr-goal')); h.setAttribute('data-goal', s.no); h.setAttribute('role', 'heading'); h.appendChild(mk('span', 'pr-no', s.no)); var t = h.appendChild(mk('div', 'pr-t')); t.appendChild(mk('span', '', words(s.goal))); t.appendChild(mk('i', 'pr-alld'));
-    var under = [s.tab && s.tab + ' tab', s.span, s.minutes && 'About ' + [].concat(s.minutes).join(' to ') + ' plant-minutes', s.warp && 'Suggested time warp: ' + s.warp].filter(Boolean).join('. '); if (under) t.appendChild(mk('small', '', under));
+    var under = [s.tab && s.tab + ' tab', s.span, s.minutes && 'About ' + [].concat(s.minutes).join(' to ') + ' plant-minutes', s.warp && 'Wait: up to ' + s.warp].filter(Boolean).join('. '); if (under) t.appendChild(mk('small', '', under));
     if (s.why && /^3/.test(s.no)) d.appendChild(mk('div', 'pr-why', words(s.why)));
     s.lines.forEach(function (l) { d.appendChild(line(l)); });
     if (s.why && !/^3/.test(s.no)) { var w = d.appendChild(mk('details', 'pr-more')); w.appendChild(mk('summary', '', 'Why')); w.appendChild(mk('p', '', words(s.why))); }
@@ -92,7 +92,7 @@
     else pane.appendChild(mk('div', 'pr-purpose', words(proc.purpose)));
     pane.appendChild(mk('div', 'pr-walk'));
     var c = pane.appendChild(mk('div', 'pr-bar')); c.appendChild(mk('span', 'pr-count')); var clear = function () { delete all()[open]; had = JSON.stringify(all()); paintMarks(); h.focus({ preventScroll: true }); }; c.appendChild(btn('btn ghost pr-clear', 'Clear all marks', clear));
-    var w = pane.appendChild(mk('div', 'pr-note pr-old')); w.hidden = true; w.appendChild(mk('span', '', 'These marks are from the plant you had before. ')); w.appendChild(btn('pr-link', 'Clear the marks', clear));
+    var w = pane.appendChild(mk('div', 'pr-note pr-old')); w.hidden = true; w.appendChild(mk('span', '', 'You made some of these marks on an earlier plant. They may not fit this one. ')); w.appendChild(btn('pr-link', 'Clear the marks', clear));
     pane.appendChild(mk('div', 'pr-how', 'Press a line to circle it: started. Press again to cross it off: done. A third press clears it. A line marked Continuous action holds for the whole step. An "If" line that did not apply needs no mark. A line that names no tab means the top of the control panel, the gauges or the diagram. Times are plant time. Time warp makes the waits shorter, but this tab does not slow the plant down for you: go back to 1\u00d7 before the next action.'));
     var head = function (n, t) { pane.appendChild(mk('div', 'pr-h', n + ' ' + t)).setAttribute('role', 'heading'); };
     head('1', proc.start.title); proc.start.rows.forEach(function (r) { var x = pane.appendChild(line(r)); x.querySelector('.pr-t').appendChild(mk('em', 'pr-live')); x.querySelector('.pr-t').appendChild(mk('div', 'pr-help')); });

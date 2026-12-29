@@ -35,7 +35,7 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 - 2.3.1 If RATE on the At power tab does not read 2, type 2 in it and press Enter.
 - 2.3.2 Type 90 in LOAD and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.
 - 2.3.3 Type 860 in the BORON box and press Enter.
-- 2.3.4 *Continuous action.* Keep ΔREF between −7.0 and +7.0. In range, leave the rods alone.
+- 2.3.4 *Continuous action.* Keep ΔREF between −7.0 and +7.0. It falls fastest in the first 10 plant-minutes, so look at it often then. In range, leave the rods alone.
 - 2.3.5 Wait for Output to read 90 MW and for ΔREF to stay in range for 15 plant-seconds. Leave RATE at 2 MW/min.
 - 2.3.6 If ΔREF is below −7.0, hold WITHDRAW until it reads above −5.0, then let go.
 - 2.3.7 After LOAD reads 90: if ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
@@ -117,7 +117,7 @@ Both blocks release by themselves when Reactor power falls below 8 %. Without th
 
 **3.10 If the alarm "Pressurizer Pressure Low" comes on.** (In step 2.3)
 
-- 3.10.1 Leave it, because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it. This holds only while Primary pressure reads above 2040 psi.
+- 3.10.1 Leave it, because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it. This holds only while Primary pressure reads above 2000 psi.
 
 **3.11 If the reactor trips.**
 
