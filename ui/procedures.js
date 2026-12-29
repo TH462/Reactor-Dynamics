@@ -7,7 +7,10 @@
  *   start.kind 'conditions' (1.1 ...: what has to be so before you begin) or 'signs' (an emergency begins with what the player sees; INDEX entry `signs`, none written yet)
  *   a line: { no, kind, t, hl }.  kind 'do' = to be done, in order;  'keep' = holds until the step is over (the walkthrough's Continuous action);  'if' = only when its words are true
  *
- * THE RULE: what a walkthrough step's entries become. The same for every walkthrough:
+ * THREE HAVE A TEXT OF THEIR OWN: Raise power, Hold power and Lower power (owner, 2026-12-28: "It's currently written to go from full power down to 15. what If i wanted to go to 50mw??"). They fit any load, their walkthroughs are fixed
+ * examples, so nothing below about the walkthrough's entries holds for them: OWN is the source, test/run_procedures_ride.js rides it. The link to the walkthrough stays.
+ *
+ * THE RULE for the other six: what a walkthrough step's entries become. The same for every walkthrough:
  *   text                          the goal, 2.n
  *   do, numbered                  a line, 2.n.m, in the same order
  *   stand                         a 'keep' line before the wait it belongs to (`band`)
@@ -43,15 +46,16 @@
   var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam: STEAM DUMP on the Startup tab reads neither NO VACUUM nor NO CIRC WTR (no cooling water for the condenser)' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
   var DIPS = { when: TRIP, unless: [{ p: 'pzr_level_pct', op: '<=', v: 20 }, { p: 'hpi_active', op: '>', v: 0.5 }, { p: 'pressure_mpa', op: '>', v: 15.41 }, { p: 'pressure_mpa', op: '<', v: 14.13 }], say: 'After a trip the pressure falls, and the heaters bring it back in about 12 plant-minutes. Wait. If it keeps falling, the plant is losing water: find the leak and deal with it first.' };
   var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'No safety injection: ECCS on the Emergency tab reads STANDBY, RHR, NO AUTO or NOT AUTO' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
-  /* Full power left alone after Raise power (BORON 860, rods 612): xenon cools the water, 97.7 MW after 60 min, 91 after 120, and Hold, Lower and Raise sent the player round in a circle. MEASURED, seeds 42 and 7, 45 to 300 min: 20 ppm less and 20 min of waiting, again until Output is back */
-  var COLD = function (end) { return { when: { p: 'tavg_tref_dev_c', op: '<', v: -4 }, unless: [{ p: 'boron_ppm', op: '>=', v: 900 }, { p: 'load_cmd_mwe', op: '<=', v: 60 }].concat(OFF), say: 'Xenon, a gas that absorbs neutrons, has cooled the water, so the plant makes less than LOAD asks for. Lower BORON by 20 ppm, press Enter, and wait 20 plant-minutes for Coolant temp to rise. Repeat until ' + end + '.', hl: ['Boron'] }; };
+  var FEED = { p: 'feed_coupled', op: '>', v: 0, get text() { return 'AUTO is lit under SG FEED' + onTab('feed'); } }, SET_FEED = { get say() { return atTab('feed', 'press AUTO under SG FEED.'); }, hl: ['SG Feed AUTO'] };
+  /* the three procedures of a running plant send nobody round in a circle: Hold power fits every load and warms cool water itself, so Raise power may send there and Hold power sends to none of them. A row that another row already explains stays without a word */
+  var TURBINE = { p: 'mwe_output', op: '>', v: 5, text: 'Turbine running: Output above 5 MW' }, LOAD_IT = [{ when: OFF, say: '' }, { get say() { return 'The turbine makes no power yet. ' + atTab('turbine', 'press LATCH, then type 10 in LOAD.'); }, hl: ['Turbine — Latch'] }];
   var PARTLY = { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' };
   /* THE LIMITS, by riding each walkthrough from good and bad starts (full stack, 2026-12-28; the numbers: Diagnostic/TUNING_LOG.md, 2026-12-28-develop-u). MEASURED = a start on each side was ridden; CHOSEN = it lies between them */
   var INDEX = [
     { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', warp: { 8: '60×', 10: '60×' }, troubles: ['heatup.tanks_locked_out'], ready: true, own: true,
       also: [{ p: 'pump_flow_pct', op: '<', v: 50, text: 'Reactor coolant pumps off: Coolant flow below 50 %', says: 1 }, { p: 'boron_ppm', op: '>=', v: 880, text: 'Enough boron to keep the reactor shut down: Boron 880 ppm or more' }, { p: 'pressure_mpa', op: '>', v: 1.379, text: 'The plant holds its pressure: Primary pressure above 200 psi' }, LEVEL, NO_ECCS],
       unmet: {
-        tavg_c: [{ when: RUNS, unless: TRIP, say: 'The reactor is running, so the plant is hot already.', go: ['raise', 'hold', 'lower', 'shutdown'] }, { when: { p: 'tavg_c', op: '>', v: 278 }, say: 'The plant is already hot.', go: ['startup', 'cooldown'] }, { say: 'The plant is partly warm. Read the steps and begin at the first one that is not done yet.' }],
+        tavg_c: [{ when: RUNS, unless: TRIP, say: 'The reactor is running, so the plant is hot already.', go: ['raise', 'lower', 'hold', 'shutdown'] }, { when: { p: 'tavg_c', op: '>', v: 278 }, say: 'The plant is already hot.', go: ['startup', 'cooldown'] }, { say: 'The plant is partly warm. Read the steps and begin at the first one that is not done yet.' }],
         hpi_active: [INJECTS], pressure_mpa: [{ when: { p: 'pressure_mpa', op: '<', v: 1.379 }, say: 'If you did not lower the pressure yourself, water is leaking out of the plant: find the leak and deal with it first.' }, { when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'Heatup, cooldown tab: press OFF under HEATER and type 50 in the SPRAY box, press Enter, press MANUAL under SPRAY, and wait for Primary pressure to read below 725 psi.', hl: ['Pressurizer Heater — Off'] }],
         boron_ppm: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'With less boron, pulling the shutdown rods out in step 2.2 can start the reactor. Type 938 in the BORON box, press Enter, and wait.', hl: ['Boron'] }],
         pzr_level_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: LEAK }],
@@ -69,29 +73,29 @@
         shutdown_bank_steps: [{ when: TRIP, say: 'Press SCRAM once to reset it. Then press FAST and, on the Startup tab, WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['SCRAM'] }, { say: 'Startup tab: press FAST, then WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['Shutdown Bank — Withdraw'] }],
         mfw_isolated: [{ when: RUNS, say: '' }, { when: TRIP, say: 'The plant shut main feed off after the trip. Press SCRAM once to reset it. Then, on the At power tab, press RESTORE under SG FEED.', hl: ['MFW Restore'] }, { say: 'Main feed is still shut off from the last trip. At power tab: press RESTORE under SG FEED.', hl: ['MFW Restore'] }],
         xenon_pct_eq: [{ when: RUNS, say: '' }, { say: 'The reactor ran not long ago, and xenon still absorbs neutrons. With 920 ppm of boron the reactor does not start, or the rods end too far out to raise power afterwards. Wait until most of the xenon is gone, a little over two plant-days after full power.' }] } },
-    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: '10 % to full power', warp: { 2: '10×', 3: '10×', 4: '10×', 5: '10×' }, troubles: ['no ir_high_blocked', 'no pr_low_setpoint_blocked'], ready: true, own: true,
-      also: [{ p: 'boron_ppm', op: '>', v: 900, text: 'Boron above 900 ppm. Step 2 lowers it to 900' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED on the At power tab' }, STEADY, { p: 'ir_high_blocked', op: '>', v: 0.5, text: 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list on the Startup tab', says: 2 }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, text: 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list on the Startup tab', says: 2 }],
+    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: 'To any higher load, up to 100 MW', ready: true, own: true, example: 'from 10 MW to full power',
+      start: [{ p: 'power_pct', op: '>', v: 9, text: 'Reactor at power: Reactor power above 9 %' }, TURBINE, { p: 'load_cmd_mwe', op: '<', v: 99.5, text: 'Not at full load yet: LOAD reads below 100 MW' }, { p: 'tavg_tref_dev_c', op: '>', v: -5 / 1.8, text: 'Water warm enough: ΔREF, under SCRAM, reads above −5.0' },
+        FEED, STEADY,
+        { p: 'ir_high_blocked', op: '>', v: 0.5, get text() { return 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list' + onTab('blocks'); } }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, get text() { return 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list' + onTab('blocks'); } }],
+      walk_also: [{ p: 'boron_ppm', op: '>', v: 900 }],
       unmet: {
-        power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }],
-        mwe_output: [{ when: OFF, say: '' }, { say: 'The turbine makes no power yet. Startup tab: press LATCH, then type 10 in LOAD.', hl: ['Turbine — Latch'] }],
-        control_bank_steps: [{ when: { p: 'mwe_output', op: '>=', v: 98.5 }, say: 'The plant is already at full power.', go: ['hold', 'lower'] }, COLD('Output reads what LOAD asks for'), { say: 'The rods are almost out, so they cannot warm the water any more. This procedure needs the rods further in and more boron.' }],
-        feed_coupled: [{ when: OFF, say: '' }, { say: 'At power tab: press AUTO under SG FEED.', hl: ['SG Feed AUTO'] }], pressure_mpa: UNSTEADY,
-        boron_ppm: [{ when: OFF, say: '' }, { when: { p: 'mwe_output', op: '>=', v: 98.5 }, say: '' }, { say: 'The numbers in the steps do not fit this plant. Typing 900 would add boron and shut the reactor down.' }],
+        power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }], mwe_output: LOAD_IT,
+        load_cmd_mwe: [{ say: 'The plant is already at full load.', go: ['hold', 'lower'] }],
+        tavg_tref_dev_c: [{ when: OFF, say: '' }, { say: 'The water is too cool, and a higher load cools it more. Warm it first: step 2.1 of Hold power does that.', go: ['hold'] }],
+        feed_coupled: [{ when: OFF, say: '' }, SET_FEED], pressure_mpa: UNSTEADY,
         ir_high_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }],
         pr_low_setpoint_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }] } },
-    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold full power', desc: 'While xenon builds up', needless: { row: 'boron_ppm', when: { p: 'xenon_pct_eq', op: '>', v: 90 }, say: 'Not needed: xenon has settled' }, ready: true, own: true, also: [STEADY],
-      unmet: {
-        mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, COLD('Output reads what LOAD asks for'), { say: 'The plant is not at full power yet.', go: ['raise'] }],
-        boron_ppm: [{ when: { p: 'mwe_output', op: '<', v: 98.5 }, say: '' }, { say: 'Xenon has settled on this plant, so there is nothing to make up for. Leave the plant as it is.', go: ['lower'] }], pressure_mpa: UNSTEADY } },
-    { id: 'lower', group: 'run', walk: 'pwr_lower_power', part: 'Shutdown Part 1', title: 'Lower power', desc: 'Full power to 15 MW', ready: true, own: true,   // MEASURED 2026-12-28, the walkthrough on plants not its own: xenon not settled at 915 ppm, after Raise power, rods 60 steps in, from 80 MW: finished. From 50 MW and 10 MW: tripped, its first stage raises the load to 75. Six hours after Raise power, left alone, the water at 500 °F: tripped. 75 MW and 560 °F are CHOSEN between the starts that finished (80 MW, 566 °F) and those that did not; the edge itself was not looked for
-      also: [{ p: 'load_cmd_mwe', op: '>', v: 75.5, text: 'LOAD reads above 75 MW. Step 2 lowers it to 75' }, { p: 'tavg_c', op: '>', v: 293.33, text: 'Coolant temp above 560 °F' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED on the At power tab' }, STEADY],
+    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold power', desc: 'At any load, while xenon changes', ready: true, own: true, example: 'three plant-hours at full power',
+      start: [{ p: 'power_pct', op: '>', v: 8, text: 'Reactor at power: Reactor power above 8 %' }, TURBINE, FEED, STEADY],
+      unmet: { power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }], mwe_output: LOAD_IT, feed_coupled: [{ when: OFF, say: '' }, SET_FEED], pressure_mpa: UNSTEADY } },
+    /* walk_also: MEASURED 2026-12-28, the walkthrough on plants not its own: xenon not settled at 915 ppm, after Raise power, rods 60 steps in, from 80 MW: finished. From 50 MW and 10 MW: tripped, its first stage raises the load to 75. Six hours after Raise power, left alone, the water at 500 °F: tripped. 75 MW and 560 °F are CHOSEN between the starts that finished (80 MW, 566 °F) and those that did not; the edge itself was not looked for */
+    { id: 'lower', group: 'run', walk: 'pwr_lower_power', part: 'Shutdown Part 1', title: 'Lower power', desc: 'To any lower load, down to 15 MW', ready: true, own: true, example: 'from full power to 15 MW',
+      start: [{ p: 'power_pct', op: '>', v: 10, text: 'Reactor at power: Reactor power above 10 %' }, TURBINE, { p: 'load_cmd_mwe', op: '>', v: 15.5, text: 'Above the lowest load: LOAD reads above 15 MW' }, FEED, STEADY], walk_also: [{ p: 'load_cmd_mwe', op: '>', v: 75.5 }, { p: 'tavg_c', op: '>', v: 293.33 }],
       unmet: {
         power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'heatup', 'startup'] }, { say: 'Reactor power is already low.', go: ['shutdown', 'startup'] }],
         mwe_output: [{ when: OFF, say: 'The turbine stopped with the reactor.' }, { say: 'The turbine makes no power yet. Load it first.', go: ['startup'] }],
-        load_cmd_mwe: [{ when: OFF, say: '' }, { when: { p: 'load_cmd_mwe', op: '<', v: 17 }, say: 'The load is already down to 15 MW or less.', go: ['shutdown'] },
-          { say: 'Leave out the steps with a Load higher than yours. Never type a Load higher than the one you have.' }],
-        tavg_c: [{ when: OFF, say: '' }, { when: { p: 'load_cmd_mwe', op: '<', v: 75.5 }, say: 'Normal at this load.' }, COLD('Coolant temp reads above 560 °F'), { say: 'The water is too cool. Warm it first.', go: ['hold'] }], pressure_mpa: UNSTEADY,
-        feed_coupled: [{ when: OFF, say: 'Main feed is not used while the reactor is shut down.' }, { say: 'At power tab: press AUTO under SG FEED.', hl: ['SG Feed AUTO'] }] } },
+        load_cmd_mwe: [{ when: OFF, say: '' }, { say: 'The load is already down to 15 MW or less.', go: ['shutdown'] }], pressure_mpa: UNSTEADY,
+        feed_coupled: [{ when: OFF, say: 'Main feed is not used while the reactor is shut down.' }, SET_FEED] } },
     { id: 'shutdown', group: 'run', walk: 'pwr_shutdown', part: 'Shutdown Part 2', title: 'Shut the reactor down', desc: '15 MW to Hot Standby', ready: true, own: true,
       unmet: { power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'startup', 'heatup'] }, { when: { p: 'power_pct', op: '>', v: 30 }, say: 'Lower the power first.', go: ['lower'] }, { say: 'Reactor power is below 9 % already. You can shut the reactor down from here too.' }] } },
     { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', warp: { 4: '60×', 8: '10×', 11: '10× until the spray is off, then 60×' }, troubles: ['cooldown.blocks_released'], ready: true, own: true,
@@ -132,6 +136,106 @@
   function entry(id) { return INDEX.filter(function (e) { return e.id === id; })[0] || null; }
   function walk(e) { return e && e.walk && RD.MANUAL_PROCEDURES ? (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.id === e.walk; })[0] || null : null; }
 
+  /* ---- the three procedures with a text of their own: Raise power, Hold power, Lower power, at any load. THIS IS THE SOURCE: their walkthroughs are fixed examples and no line here is made from one.
+   * The numbers were ridden, full stack, seeds 42 and 7 (Diagnostic/TUNING_LOG.md, 2026-12-28-develop-x); test/run_procedures_ride.js reads them out of these words and rides them again.
+   * CHANGES: how much the boron changes with the load, for both directions. A CHANGE and never a setting: the right number of ppm depends on the xenon and the rods of the day.
+   * A box of the panel is named by its name; where it stands comes from RD.BoardCol: tabOf() is '' for the top of the panel and else the tab, so a box that moves takes its texts with it */
+  var CHANGES = { rate: 2, stage: 25, rows: [25, 20, 15], per: 1, high: 1.5, high_at: 600, band: 5, wait_up: 3, low: 15 };
+  function tabOf(box) { var C = RD.BoardCol, L = !C || C.TOP.indexOf(box) >= 0 ? [] : Object.keys(C.TABS).filter(function (k) { return C.IN[k].indexOf(box) >= 0; }); return L.length ? C.TABS[L.indexOf('power') >= 0 ? 'power' : L[0]] : ''; }
+  function atTab(box, t) { var k = tabOf(box); return k ? k + ' tab: ' + t : up(t); }
+  function onTab(box) { var k = tabOf(box); return k ? ' on the ' + k + ' tab' : ''; }
+  function inBoron(t) { return atTab('boron', tabOf('boron') ? low(t) : t); }
+  function table(up) {
+    var C = CHANGES, ppm = function (n) { return Math.round(n) + ' ppm'; }; return !up ? { head: ['Load change', 'BORON higher by'], rows: C.rows.map(function (m) { return [m + ' MW', ppm(m * C.per)]; }).concat([['any other', C.per + ' ppm for each MW']]) } :
+      { head: ['Load change', 'BORON lower by', 'if CONTROL reads ' + C.high_at + ' or more'], rows: C.rows.map(function (m) { return [m + ' MW', ppm(m * C.per), ppm(m * C.high)]; }).concat([['any other', C.per + ' ppm for each MW', C.high + ' ppm for each MW']]) };
+  }
+  var DREF = '\u0394REF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (\u2212) the temperature that fits the load.', XE = 'xenon, a gas that absorbs neutrons,';
+  /* the plant starts with RATE at 2 (owner, 2026-12-28); a saved plant may still read 5 */
+  function setRate() { return ['if', atTab('turbine', 'if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.'), ['Load Rate']]; }
+  /* the rods, and the boron where the rods have no room left: the same lines in all three */
+  function RANGE(end) { return [
+    ['keep', 'Keep \u0394REF between \u22125.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read \u0394REF again.', []],
+    ['if', 'If \u0394REF reads +5.0 or more, tap INSERT 5 times.', ['Insert']],
+    ['if', 'If \u0394REF reads \u22125.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.', ['Withdraw']],
+    ['if', inBoron('If \u0394REF reads \u22125.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes.' + (end || '')), ['Boron Target']]
+  ]; }
+  function wShut() { return ['If the SHUTDOWN number is falling, or has stopped below 627', '', 'The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.', [['do', atTab('shut', 'press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.'), ['Shutdown Bank \u2014 Withdraw']]]]; }
+  function wLetdown() { return ['If LETDOWN reads ISOLATED', '', 'Letdown is the pipe that takes water out of the reactor\'s water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.', [['do', atTab('ltd', 'press OPEN under LETDOWN.'), ['Letdown \u2014 Open']]]]; }
+  function wBlocks() { return ['If IR HIGH FLUX or PR HIGH (LOW SETPT) does not read BLOCKED in the TRIP BLOCKS list', '', 'These two are automatic shutdowns of the reactor that are meant for startup only. A block switches one off. Both blocks release by themselves when Reactor power falls below 8 %. Without the blocks the reactor shuts down at 25 % on the way up.', [['do', atTab('blocks', 'press TRIP BLOCKS, then press BLOCK on the IR HIGH FLUX row and on the PR HIGH (LOW SETPT) row.'), ['Trip Blocks']], ['if', 'If a row does not read BLOCKED, wait a plant-minute and repeat.', []]]]; }
+  /* what to do under the limit. RIDDEN from the same low pressure, 30 plant-minutes: LOAD 10 under Output, with the rods in range, was the one way that never tripped and always brought the pressure up; WITHDRAW alone and LOAD typed at Output tripped from 10 MW and changed nothing with the rods out (TUNING_LOG.md, 2026-12-28-develop-x) */
+  function lowPressure(psi, up) { return ['If the alarm "Pressurizer Pressure Low" comes on', 'In step 2.2', (up ? 'The higher load cools the water. ' : 'The boron cools the water. ') + 'Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again.', [
+    ['do', 'Leave it only while Primary pressure reads above ' + psi + ' psi. It goes out by itself once Primary pressure recovers.', []],
+    ['if', 'If Primary pressure reads ' + psi + ' psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep \u0394REF in range with the rods as in step 2.2.', ['Load Setpoint']]]]; }
+  var W_TRIP = ['If the reactor trips', '', '', [['do', 'Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.', []]]];
+  /* THE BORON THE WRONG WAY ROUND (the owner did it, 2026-12-28: 100 to 80 MW with 20 ppm less, rods in to 532). Ridden both ways: the box is off by twice the change, and typing that brings the plant back */
+  function wrongWay(up) { return up ?
+    ['If \u0394REF falls to \u22125.0 while you wait for +3.0, or CONTROL climbs toward 627 (the rods are almost all the way out)', 'In steps 2.1 and 2.2', 'Look at the BORON number. If you typed a higher number in line 2.1.4, the boron went the wrong way: more boron cools the water, and the rods must come out to make up for it.', [
+      ['do', inBoron('Type a number in the BORON box that is lower than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 720, so type 680.'), ['Boron Target']],
+      ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2.', []],
+      ['if', 'If Reactor power fell below 8 %, set the two trip blocks again, as in 3.4.', ['Trip Blocks']],
+      ['do', 'Wait for BORON to read HOLD, then go back to line 2.1.5.', []]]] :
+    ['If CONTROL falls by 40 or more in one stage (the rods go far in)', 'In step 2.2', 'Look at the BORON number. If you typed a lower number in line 2.1.4, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.', [
+      ['do', inBoron('Type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.'), ['Boron Target']],
+      ['do', 'Leave LOAD where it is, and keep \u0394REF in range with the rods as in step 2.2. \u0394REF can fall to about \u221214.0 before it comes back.', []],
+      ['do', 'Wait for BORON to read HOLD, with \u0394REF in range.', []]]]; }
+  var OWN = {
+    raise: function () { return {
+      purpose: 'Take the plant from its load to any higher one, up to 100 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes DOWN, LOAD goes UP. You lower BORON first: less boron lets the reactor make more heat, so the water warms. Then you raise LOAD, and the turbine takes that heat away. The rods correct what is left. ' + DREF + ' A stage takes about 20 plant-minutes.',
+      steps: [
+        { goal: 'BORON goes down first, and the water warms up.', minutes: [5, 12], why: 'Neutrons are the particles that keep the reaction going. Boron in the water absorbs them, so less boron lets the reactor make more power. A reactor that makes more power has hotter fuel, and hotter fuel takes up more neutrons without making power from them. That slows the reactor again. Less boron makes up for it: on this plant about 1 ppm for each MW. The boron falls slowly, about 2 ppm a plant-minute, so you start it before the load. When the rods are almost all the way out (CONTROL 600 or more), they have little room left to help, so you lower the boron by 1.5 times as much: the right column of the table. After a large fall of the load, xenon, a gas that absorbs neutrons, is still growing fast, and it cools the water while you go up.', lines: [
+          ['if', 'If the load has fallen by more than 50 MW in the last 2 plant-hours, hold it for 2 plant-hours first, with "Hold power".', []],
+          ['do', 'Choose the next load: at most 25 MW above the number in LOAD.', ['Load Setpoint']], setRate(),
+          ['do', inBoron('Lower the BORON number: read it, type a lower one in the BORON box and press Enter. The new number must be LOWER than the old one. Example, 50 to 70 MW with CONTROL at 580: 20 lower, so 700 becomes 680. This table gives the change:'), ['Boron Target'], table(1)],
+          ['do', 'Wait for \u0394REF to read +3.0 or more.', []] ] },
+        { goal: 'Raise the load and keep the water at its temperature.', minutes: [10, 20], why: 'The higher load takes more heat out of the water right away, and the reactor\'s power rises a little later, so the water cools first. The boron is still falling meanwhile and warms it again, so \u0394REF swings to both sides. Five taps move it a few degrees, and the water takes about a minute to show it.', lines: [
+          ['do', 'Type the new load in LOAD and press Enter.', ['Load Setpoint']]].concat(RANGE(), [
+          ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
+        { goal: 'Go on to the next stage, or stay at this load.', why: 'After every change of load ' + XE + ' changes too, for hours. It moves Coolant temp by itself, so no load stays steady unless you keep correcting the boron.', lines: [
+          ['if', 'If you want a higher load, repeat steps 2.1 and 2.2.', []],
+          ['do', 'At the load you want, go to "Hold power" within 15 plant-minutes.', []] ] } ],
+      wrong: [ wrongWay(1), ['If TRIP is lit beside LOAD', '', 'The turbine has stopped.', [['do', atTab('turbine', 'press LATCH. Then type your load in LOAD again and press Enter.'), ['Turbine \u2014 Latch', 'Load Setpoint']]]],
+        ['If LOAD reads less than the number you typed', 'In step 2.2', 'The plant lowered it because the water was too hot.', [['do', 'Tap INSERT 5 times, wait a plant-minute, and repeat until \u0394REF reads below +5.0.', ['Insert']], ['do', 'Type your number in LOAD again and press Enter.', ['Load Setpoint']]]],
+        wBlocks(), wShut(), wLetdown(),
+        lowPressure(2036, 1), W_TRIP ],
+      outcome: 'The plant is at the load you chose. ' + up(XE) + ' keeps changing for hours. Next: "Hold power".' }; },
+    hold: function () { return {
+      purpose: 'Keep the plant steady at any load. After every change of load ' + XE + ' grows or shrinks for a day or more, and it cools or warms the water. You make up for it with small changes of the boron. ' + DREF,
+      steps: [
+        { goal: 'Bring the water to the temperature that fits the load.', why: 'After a change of load the boron is still changing toward the number you typed for some minutes, and it moves the water temperature. The rods act within a minute, so they do the first correction.', lines: RANGE().concat([['do', 'Wait for BORON to read HOLD (the boron has reached the number you typed), with \u0394REF in range.', []]]) },
+        { goal: 'Look every 15 plant-minutes and correct the boron.', minutes: 15, why: 'The rods stay where they are, so there is room to move them at the next change of load. A number typed now shows in \u0394REF only 10 to 20 plant-minutes later, so one small change at each look is enough. A larger one would push \u0394REF out on the other side. When Xenon reads below 80 %, it moves the temperature more slowly, so a change of 5 is enough. At a low load xenon grows fastest in the first hour, faster than one change of 10 can follow.', lines: [
+          ['do', 'In this step leave the rods alone. Correct with the boron only.', []],
+          ['do', 'Wait 15 plant-minutes, then read \u0394REF.', []],
+          ['if', 'If Xenon on the Indications tab reads below 80 %, use 5 instead of 10 in the next two lines.', []],
+          ['if', inBoron('If \u0394REF reads \u22124.0 or less, type a number 10 lower than the one in the BORON box and press Enter.'), ['Boron Target']],
+          ['if', inBoron('If \u0394REF reads +4.0 or more, type a number 10 higher than the one in the BORON box and press Enter.'), ['Boron Target']],
+          ['if', 'If \u0394REF falls below \u22125.0 in the first hour at a low load, keep to this step. It can fall to about \u221214.0 and then comes back.', []],
+          ['do', 'Repeat step 2.2 for as long as you hold the load.', []] ] } ],
+      wrong: [ wShut(), wLetdown(), wBlocks(), W_TRIP ],
+      outcome: 'You can leave this load at any time: with "Raise power", "Lower power" or, at 15 MW, "Shut the reactor down".' }; },
+    lower: function () { return {
+      purpose: 'Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes UP, LOAD goes DOWN. More boron slows the reactor down, so it makes less heat. The rods correct what is left. ' + DREF + ' A stage takes about 15 plant-minutes.',
+      steps: [
+        { goal: 'BORON goes up, LOAD goes down.', why: 'Neutrons are the particles that keep the reaction going. Boron in the water absorbs them, so more boron slows the reactor down. At a lower load the reactor makes less power, so its fuel is cooler. Cooler fuel takes up fewer neutrons without making power from them, so more are left and the power would rise again. More boron makes up for that: on this plant about 1 ppm for each MW. ' + up(XE) + ' grows for hours after the load falls and adds to the boron. Below 15 MW the reactor comes too close to 8 % power, where two trip blocks release.', lines: [
+          ['do', 'Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.', ['Load Setpoint']], setRate(),
+          ['if', 'If \u0394REF reads \u22125.0 or less, the water is cool already: skip line 2.1.4 and do not change BORON.', []],
+          ['do', inBoron('Raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:'), ['Boron Target'], table(0)],
+          ['do', 'Type the new load in LOAD and press Enter. Do not wait for the boron.', ['Load Setpoint']] ] },
+        { goal: 'Keep the water at its temperature while the load falls.', minutes: [10, 17], why: 'The turbine takes less heat right away, and the reactor\'s power falls a little later, so the water warms first. The boron rises slowly and cools it again. Five taps move \u0394REF a few degrees, and the water takes about a minute to show it.', lines: RANGE(' This is the only case in this procedure where BORON goes down.').concat([
+          ['do', 'Wait for Output to reach the new load and for \u0394REF to stay in range for 2 plant-minutes.', []] ]) },
+        { goal: 'Go on to the next stage, or stay at this load.', why: up(XE) + ' keeps growing for some hours after the load has fallen, and it cools the water. No load stays steady unless you keep correcting the boron.', lines: [
+          ['if', 'If you want a lower load, repeat steps 2.1 and 2.2.', []],
+          ['do', 'At the load you want, go to "Hold power" within 15 plant-minutes. At 15 MW you can go to "Shut the reactor down" instead.', []] ] } ],
+      wrong: [ wrongWay(0), wShut(), wLetdown(),
+        lowPressure(2100, 0), W_TRIP ],
+      outcome: 'The plant is at the load you chose. ' + up(XE) + ' keeps changing for hours. Next: "Hold power", or at 15 MW "Shut the reactor down".' }; }
+  };
+  function written(e, p) {
+    var w = OWN[e.id](), L = function (rows, no) { return number(rows.map(function (l) { return { kind: l[0], t: l[1], hl: l[2], table: l[3] }; }), no); };
+    return show({ id: e.id, walk: e.walk, title: e.title, group: e.group, own: 1, from: p.from, purpose: w.purpose, outcome: w.outcome, start: { kind: 'conditions', title: 'Prerequisites', rows: e.start.map(function (q, i) { return { no: '1.' + (i + 1), text: q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }) },
+      steps: w.steps.map(function (s, i) { var no = '2.' + (i + 1), m = s.minutes || null; return { no: no, goal: s.goal, tab: '', minutes: m, warp: m ? '10\u00d7' : '', why: s.why, lines: L(s.lines, no) }; }),
+      wrong: w.wrong.map(function (q, i) { return { no: '3.' + (i + 1), goal: q[0], span: q[1], why: q[2], lines: L(q[3], '3.' + (i + 1)) }; }) });
+  }
+
   /* ---- words */
   var DOES = /^(?:Then |Now )?(?:Press|Type|Tap|Hold|Lower|Raise|Take|Open|Close|Set|Wait|Leave|Check|Read|Insert|Withdraw|Stop|Turn|Do not|On the|In the)\b/, LIVE = /\b(?:the clock|time warp|Rewind|at the speeds the steps give)\b/i;
   function low(s) { return /^(?:The|They|A|An|This|These|There|Then|On|In|If|When|Press|Type|Tap|Hold|Lower|Raise|Take|Open|Close|Set|Wait|Leave|Check|Read|Stop|Do)\b/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
@@ -165,6 +269,15 @@
   function rules(e) { var W = {}; return (RD.INSTRUCTOR_RULES || []).filter(function (r) { return r.leg === e.walk && r.steps && ((e.troubles || []).indexOf(r.id) >= 0 || r.quiet_s != null && r.steps[1] > r.steps[0]) && !/gauge_wrong$/.test(r.id) && !W[r.id] && (W[r.id] = 1); }).sort(function (a, b) { return b.priority - a.priority; }); }
   function hlOf(st, d) { if (d.hl) return d.hl; var a = st.accs && d.rows && st.accs[d.rows[0]]; return (a && a.hl) || st.hl || []; }
 
+  function bareIf(t) { return t.replace(/ on the [A-Z][a-z, ]+ tab\b/g, '').replace(/^[A-Z][a-z, ]+ tab: /, '').toLowerCase(); }
+  function lift(o, W3) {
+    var by = {}, at = 0, n = o.steps.length; o.steps.forEach(function (s, k) { s.lines.forEach(function (l) { if (l.kind === 'if' && /^(?:[A-Z][a-z, ]+ tab: )?if /i.test(l.t)) { var q = by[bareIf(l.t)] = by[bareIf(l.t)] || { t: '', hl: [], in: [] }; q.t = l.t; q.hl = l.hl; if (q.in.indexOf(k + 1) < 0) q.in.push(k + 1); } }); });
+    while (W3[at] && (W3[at].once || W3[at].block)) at++;
+    Object.keys(by).forEach(function (k) { var q = by[k]; if (q.in.length < 2) return; var m = /^((?:[A-Z][a-z, ]+ tab: )?)if (.*?), (.*)$/i.exec(q.t); if (!m) return; var S = sentences(up(m[3])), why = []; while (S.length > 1 && !DOES.test(S[0])) why.push(S.shift());
+      W3.splice(at++, 0, { goal: 'If ' + m[2], why: why.join(' '), many: q.in.length === n ? null : q.in, lines: [{ kind: 'do', t: m[1] ? m[1] + low(S.join(' ')) : S.join(' '), hl: q.hl }] });
+      o.steps.forEach(function (s) { s.lines = number(s.lines.filter(function (l) { return l.kind !== 'if' || bareIf(l.t) !== k; }), s.no); }); });
+  }
+  function inMany(L) { return L[L.length - 1] - L[0] === L.length - 1 ? inSteps([L[0], L[L.length - 1]]) : 'in steps ' + L.slice(0, -1).map(function (k) { return '2.' + k; }).join(', ') + ' and 2.' + L[L.length - 1]; }
   function trouble(e, p) {
     var out = [], seen = {}, add = function (key, goal, lines, why, span) { var o = seen[key], a = span && span[0], b = span && span[1]; if (o) { if (o.span && span) o.span = [Math.min(o.span[0], a), Math.max(o.span[1], b)]; return; } out.push(seen[key] = { span: span || null, goal: goal.trim(), why: why || '', lines: lines.map(function (l) { return typeof l === 'string' ? { kind: 'do', t: l, hl: [] } : l; }) }); };
     p.steps.forEach(function (st, k) { (st.do || []).forEach(function (d) {
@@ -188,7 +301,7 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   }
 
   function build(id) {
-    var e = entry(id), p = walk(e); if (!p) return null; STEPS = p.steps.length; var W3 = trouble(e, p);
+    var e = entry(id), p = walk(e); if (!p) return null; if (OWN[id]) return written(e, p); STEPS = p.steps.length; var W3 = trouble(e, p);
     var row = function (q) { return { text: q.proc || q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }, rows = e.signs || (p.precond || []).concat(e.also || []).map(row);
     var o = { id: id, walk: e.walk, title: e.title, group: e.group, purpose: said(p.purpose) + (e.minutes ? ' About ' + e.minutes + ' plant-minutes.' : ''), from: p.from, outcome: said(p.outcome_proc || p.outcome || ''),
       start: { kind: e.signs ? 'signs' : 'conditions', title: e.signs ? 'Signs' : 'Prerequisites', rows: rows.map(function (r, i) { return { no: '1.' + (i + 1), text: said(r.text).replace(/\.$/, ''), check: r.check || null }; }) } };
@@ -213,11 +326,11 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   }
   /* EVERY LINE HAS ITS NUMBER (owner, 2026-12-28, after a day without some of them: "it probably makes sense to be able to refer to any line in a procedure with a paragraph number"): 1.3, 2.12, 2.12.4, 3.2.1; the marks in a save are filed by it.
    * `place`: where the step's lines are done or read, beside the tabs they name themselves. `warp` of a line: the time warp, on the lines that wait */
-  var TOPS = /\b(?:LOAD|Load|BORON|CONTROL|FAST|MED|SLOW|SCRAM|\u0394REF|(?:INSERT|WITHDRAW)(?! under SHUTDOWN))\b/, READS = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
+  var TOPS = /\b(?:LOAD|Load|CONTROL|FAST|MED|SLOW|SCRAM|\u0394REF|(?:INSERT|WITHDRAW)(?! under SHUTDOWN))\b/, READS = /\b(?:Coolant flow|Boron on the diagram|Source range|Intermediate range|Startup rate|Output|Feed flow|Steam flow|Steam pressure|Coolant temp|Primary pressure|Pressurizer level|Steam gen\. level|Subcooling|Reactor power)\b/;
   function show(o) {
     o.steps.concat(o.wrong).forEach(function (s) {
       var n = /^2\./.test(s.no), T = s.lines.map(function (l) { return l.t; }).concat(n ? [] : s.goal).join(' | ').replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, ''), W = !s.warp ? [] : s.lines.filter(function (l) { return l.kind === 'do' && /(?:^|: |, )wait\b|\bleave [^.]* until\b/i.test(l.t); }), two = /^(\S+) until .*, then (\S+)$/.exec(s.warp || '');
-      s.place = [s.tab && s.tab + ' tab', TOPS.test(T) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
+      s.place = [s.tab && s.tab + ' tab', (TOPS.test(T) || !tabOf('boron') && /\bBORON\b/.test(T)) && 'top of the control panel', READS.test(T) && 'diagram'].filter(Boolean).join(', '); s.place = up(s.place); if (s.warp && !W.length) W = s.lines.filter(function (l) { return l.kind === 'do'; }).slice(-1); W.forEach(function (l, i) { l.warp = two ? two[i ? 2 : 1] : s.warp; });   // two speeds: the first wait has the slower one
     });
     return o;
   }
@@ -227,30 +340,21 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
     if (e.warp && e.warp[n]) return e.warp[n]; if (!(+[].concat(st.takes || 0).pop() >= 5)) return '';
     var S = RD.CklShort, top = Math.max.apply(null, [0].concat((st.accs || []).map(function (a, i) { return +(/(\d+)\u00d7(?!.*\d\u00d7)/.exec(S.warp(st, i)) || [0, 0])[1]; }))); return top > 1 ? top + '\u00d7' : '';
   }
-  /* A conditional line that stands in two steps or more in the same words (the tab aside) stands once under 3, with its steps named (review, 2026-12-28: up to five times in Hold full power) */
-  function bareIf(t) { return t.replace(/ on the [A-Z][a-z, ]+ tab\b/g, '').replace(/^[A-Z][a-z, ]+ tab: /, '').toLowerCase(); }
-  function lift(o, W3) {
-    var by = {}, at = 0, n = o.steps.length; o.steps.forEach(function (s, k) { s.lines.forEach(function (l) { if (l.kind === 'if' && /^(?:[A-Z][a-z, ]+ tab: )?if /i.test(l.t)) { var q = by[bareIf(l.t)] = by[bareIf(l.t)] || { t: '', hl: [], in: [] }; q.t = l.t; q.hl = l.hl; if (q.in.indexOf(k + 1) < 0) q.in.push(k + 1); } }); });
-    while (W3[at] && (W3[at].once || W3[at].block)) at++;
-    Object.keys(by).forEach(function (k) { var q = by[k]; if (q.in.length < 2) return; var m = /^((?:[A-Z][a-z, ]+ tab: )?)if (.*?), (.*)$/i.exec(q.t); if (!m) return; var S = sentences(up(m[3])), why = []; while (S.length > 1 && !DOES.test(S[0])) why.push(S.shift());
-      W3.splice(at++, 0, { goal: 'If ' + m[2], why: why.join(' '), many: q.in.length === n ? null : q.in, lines: [{ kind: 'do', t: m[1] ? m[1] + low(S.join(' ')) : S.join(' '), hl: q.hl }] });
-      o.steps.forEach(function (s) { s.lines = number(s.lines.filter(function (l) { return l.kind !== 'if' || bareIf(l.t) !== k; }), s.no); }); });
-  }
-  function inMany(L) { return L[L.length - 1] - L[0] === L.length - 1 ? inSteps([L[0], L[L.length - 1]]) : 'in steps ' + L.slice(0, -1).map(function (k) { return '2.' + k; }).join(', ') + ' and 2.' + L[L.length - 1]; }
-  function number(L, no) { return L.map(function (l, i) { return { no: no + '.' + (i + 1), kind: l.kind, t: l.t, hl: l.hl || [] }; }); }
+  function number(L, no) { return L.map(function (l, i) { var o = { no: no + '.' + (i + 1), kind: l.kind, t: l.t, hl: l.hl || [] }; if (l.table) o.table = l.table; return o; }); }
 
   /* ---- readings, in US units; the page turns them where SI is chosen */
-  var NAME = { power_pct: 'Reactor power', mwe_output: 'Output', load_cmd_mwe: 'Load', feed_coupled: 'Main feed', pzr_level_pct: 'Pressurizer level', tavg_c: 'Coolant temp', pressure_mpa: 'Primary pressure', control_bank_steps: 'Control rods', boron_ppm: 'Boron', pump_flow_pct: 'Coolant flow', sg_level_pct: 'Steam gen. level' };
+  var NAME = { power_pct: 'Reactor power', mwe_output: 'Output', load_cmd_mwe: 'Load', tavg_tref_dev_c: '\u0394REF', xenon_pct_eq: 'Xenon', feed_coupled: 'Main feed', pzr_level_pct: 'Pressurizer level', tavg_c: 'Coolant temp', pressure_mpa: 'Primary pressure', control_bank_steps: 'Control rods', boron_ppm: 'Boron', pump_flow_pct: 'Coolant flow', sg_level_pct: 'Steam gen. level' };
   function fmt(p, v) {
     if (v == null || !isFinite(v)) return '\u2014'; if (/_coupled$|_auto$/.test(p)) return v ? 'AUTO' : 'not in AUTO'; if (/_blocked$/.test(p)) return v ? 'BLOCKED' : 'not blocked'; if (p === 'steam_dump_press_mode') return v ? 'HOLDS PRESSURE' : 'not HOLDS PRESSURE'; if (p === 'msiv_open') return v ? 'open' : 'shut'; if (p === 'steam_dump_c9') return v ? 'ready' : 'not ready'; if (p === 'hpi_active') return v ? 'running' : 'off'; if (p === 'mfw_isolated') return v ? 'amber' : 'dark';
+    if (p === 'tavg_tref_dev_c') { var d = (v * 9 / 5).toFixed(1); return '\u0394REF ' + (+d < 0 ? '\u2212' + d.slice(1) : +d > 0 ? '+' + d : '0.0'); }
     return /_mpa$/.test(p) ? Math.round(v * 145.038) + ' psi' : /_c$/.test(p) ? Math.round(v * 9 / 5 + 32) + ' \u00b0F' : /mwe/.test(p) ? Math.round(v) + ' MW' : /_pct(?:_eq)?$/.test(p) ? (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)) + ' %' : /_ppm$/.test(p) ? Math.round(v) + ' ppm' : String(Math.round(v));
   }
 
   /* ---- does it fit the plant now?  grade(pred) -> { met, value }: the Instructor layer's own (instrument first), given by the caller */
-  function checks(id) { var e = entry(id), p = walk(e); return p ? (p.precond || []).concat(e.also || []) : []; }
+  function checks(id) { var e = entry(id), p = walk(e); return !p ? [] : e.start || (p.precond || []).concat(e.also || []); }
+  /* may the walkthrough run on the plant as it stands? Where the text is made from it, whenever the prerequisites hold; a text of its own fits more plants than its walkthrough does, so that one is asked for its own conditions (`precond` and `walk_also`) */
+  function walkFits(id, grade) { var e = entry(id), p = walk(e); return fits(id, grade) && (!e.start || (p.precond || []).concat(e.walk_also || []).every(function (q) { return grade(q).met; })); }
   function fits(id, grade) { var C = checks(id); return !!C.length && C.every(function (q) { return grade(q).met; }); }
-  /* why a procedure that is not applicable is not needed either, in a few words for the index: only where that is the one thing it lacks (`needless` of INDEX). Hold full power on a plant whose xenon has settled: nothing left to make up for */
-  function needless(id, grade) { var n = entry(id).needless, no = n ? checks(id).filter(function (q) { return !grade(q).met; }) : []; return no.length === 1 && no[0].p === n.row && grade(n.when).met ? n.say : ''; }
   function offer(go, grade) { if (!go || !go.length) return null; return go.filter(function (g) { return fits(g, grade); })[0] || go[0]; }
   /* the conditions as they stand: [{ met, value, say, go, hl }] */
   function state(id, grade) {
@@ -272,8 +376,8 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
 
   /* ---- the same procedure for the manual */
   function markdown(o) {
-    var T = ['### ' + o.title, '', o.purpose, '', '**1 ' + o.start.title + '**', ''], sec = function (s, m) { T.push('**' + s.no + ' ' + s.goal.replace(/[.]?$/, '.') + '**' + (s.place || s.span ? ' (' + [s.span, s.place].filter(Boolean).join('. ') + ')' : '')); T.push(''); if (m) T.push(m, ''); s.lines.forEach(function (l) { T.push('- ' + l.no + ' ' + (l.kind === 'keep' ? '*Continuous action.* ' : '') + l.t); }); T.push(''); };
+    var T = ['### ' + o.title, '', o.purpose, '', '**1 ' + o.start.title + '**', ''], sec = function (s, m) { T.push('**' + s.no + ' ' + s.goal.replace(/[.]?$/, '.') + '**' + (s.place || s.span ? ' (' + [s.span, s.place].filter(Boolean).join('. ') + ')' : '')); T.push(''); if (m) T.push(m, ''); s.lines.forEach(function (l) { T.push('- ' + l.no + ' ' + (l.kind === 'keep' ? '*Continuous action.* ' : '') + l.t); if (l.table) T.push('', '  ' + rowMd(l.table.head), '  ' + rowMd(l.table.head.map(function () { return '---'; })), l.table.rows.map(function (r) { return '  ' + rowMd(r); }).join('\n'), ''); }); T.push(''); }, rowMd = function (r) { return '| ' + r.join(' | ') + ' |'; };
     o.start.rows.forEach(function (r) { T.push('- ' + r.no + ' ' + r.text + '.'); }); T.push('', '**2 Steps**', ''); o.steps.forEach(function (s) { sec(s); }); T.push('**3 If something goes wrong**', ''); o.wrong.forEach(function (s) { sec(s, s.why); }); T.push(o.outcome); return T.join('\n') + '\n';
   }
-  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, needless: needless, state: state, fmt: fmt, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
+  RD.Procedures = { GROUPS: GROUPS, INDEX: INDEX, entry: entry, walk: walk, build: build, fits: fits, walkFits: walkFits, CHANGES: CHANGES, state: state, fmt: fmt, MARK: MARK, lines: lines, marks: marks, step: step, progress: progress, stepDone: stepDone, counted: counted, markdown: markdown, ifLine: ifLine };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

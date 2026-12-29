@@ -14,7 +14,7 @@
 .pr-item { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
 .pr-item b { font-size: 14px; font-weight: 600; line-height: 20px; } .pr-item span { grid-column: 1 / 3; font-size: 12.5px; color: var(--text-2); } .pr-item i { font-style: normal; } .pr-item i { float: right; }
 .pr-fit { font-size: 12px; font-style: normal; font-weight: 600; line-height: 20px; white-space: nowrap; text-align: right; color: #7fd6a0; }
-.pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-item .pr-lone { grid-column: 2; grid-row: 1; line-height: 20px; } .pr-fit.pr-need { font-weight: 400; color: var(--text-2); } .pr-quiet b { font-weight: 400; color: var(--text-2); }
+.pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-item .pr-lone { grid-column: 2; grid-row: 1; line-height: 20px; } .pr-quiet b { font-weight: 400; color: var(--text-2); }
 .pr-top { display: flex; justify-content: space-between; } .pr-back { font-size: 12.5px; padding: 4px 8px; } .pr-q { width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 700; } .pr-how { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; } .pr-how p { margin: 0 0 4px; } .pr-title { margin: 8px 0 2px; font-size: 18px; font-weight: 700; outline: none; }
 .pr-purpose { margin: 4px 0 8px; font-size: 13.5px; } .pr-note, .pr-why { font-size: 13px; color: var(--text-2); } .pr-why { margin: 0 0 2px 28px; }
 .pr-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .pr-walk p { flex: 1 0 100%; margin: 0; font-size: 13.5px; } .pr-walk .btn { padding: 6px 12px; }
@@ -36,3 +36,4 @@
 @media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-fold, .pr-q { min-height: 44px; } .pr-q { width: 44px; } }
 .pr-live { font-style: normal; font-variant-numeric: tabular-nums; } .pr-ok { color: #7fd6a0; } .pr-un { color: #ffd166; font-weight: 700; } .pr-help { font-size: 13px; } .pr-help span { margin-right: 8px; }
 .pr-more { margin: 2px 0 0 80px; font-size: 13px; color: var(--text-2); } .pr-more summary { cursor: pointer; } .pr-more p { margin: 2px 0 6px; }
+.pr-table { margin: 4px 0 2px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .pr-table th, .pr-table td { padding: 2px 10px 2px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: bottom; } .pr-table th { font-weight: 600; font-size: 12px; line-height: 1.25; color: var(--text-2); }

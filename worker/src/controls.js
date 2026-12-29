@@ -39,7 +39,7 @@ Object.keys(AGES).forEach((k) => { SAVES['continue_walkthrough_' + k] = 'Continu
 const PANELS = { indications: 'Indications', instructor: 'Instructor', procedures: 'Procedures', failures: 'Inject Failure' };
 /* the procedures of the Procedures tab, by the names a player sees (ui/procedures.js INDEX; test/run_usage_page.js compares them) */
 export const PROCEDURES = {
-  heatup: 'Heat the plant up', startup: 'Start the reactor', raise: 'Raise power', hold: 'Hold full power', lower: 'Lower power', shutdown: 'Shut the reactor down', cooldown: 'Cool the plant down',
+  heatup: 'Heat the plant up', startup: 'Start the reactor', raise: 'Raise power', hold: 'Hold power', lower: 'Lower power', shutdown: 'Shut the reactor down', cooldown: 'Cool the plant down',
   pressure: 'Control the pressure by hand', sg_level: 'Control the steam generator level by hand',
 };
 const STARTS = {

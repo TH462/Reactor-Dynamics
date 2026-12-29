@@ -1,103 +1,77 @@
 ### Lower power
 
-Bring the plant down from full power to low power in stages. In each stage you lower the turbine's Load first and let the reactor follow it down. Then you insert rods so Coolant temp does not stay above its band, the range where its number reads green. About 40 plant-minutes.
+Take the plant from its load to any lower one, down to 15 MW, in stages of 25 MW or less. In each stage you change two numbers in opposite directions: BORON goes UP, LOAD goes DOWN. More boron slows the reactor down, so it makes less heat. The rods correct what is left. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load. A stage takes about 15 plant-minutes.
 
 **1 Prerequisites**
 
 - 1.1 Reactor at power: Reactor power above 10 %.
 - 1.2 Turbine running: Output above 5 MW.
-- 1.3 LOAD reads above 75 MW. Step 2.2 lowers it to 75.
-- 1.4 Coolant temp above 560 °F.
-- 1.5 AUTO is lit under SG FEED on the At power tab.
-- 1.6 At pressure: Primary pressure above 2150 psi.
+- 1.3 Above the lowest load: LOAD reads above 15 MW.
+- 1.4 AUTO is lit under SG FEED on the At power tab.
+- 1.5 At pressure: Primary pressure above 2150 psi.
 
 **2 Steps**
 
-**2.1 Start adding boron before you lower the load.** (Top of the control panel, diagram)
+**2.1 BORON goes up, LOAD goes down.** (Top of the control panel)
 
-- 2.1.1 Type 680 in the BORON box, or Boron on the diagram plus 30 if that is more. Press Enter.
+- 2.1.1 Choose the next load: at most 25 MW below the number in LOAD, and not below 15 MW.
+- 2.1.2 At power tab: if RATE (how fast LOAD changes, in MW a minute) does not read 2, type 2 in it and press Enter.
+- 2.1.3 If ΔREF reads −5.0 or less, the water is cool already: skip line 2.1.4 and do not change BORON.
+- 2.1.4 Raise the BORON number: read it, type a higher one in the BORON box and press Enter. The new number must be HIGHER than the old one. Example, 100 to 80 MW: 20 higher, so 613 becomes 633. This table gives the change:
 
-**2.2 Lower the load to 75 MW. The reactor follows the turbine.** (Top of the control panel, diagram)
+  | Load change | BORON higher by |
+  | --- | --- |
+  | 25 MW | 25 ppm |
+  | 20 MW | 20 ppm |
+  | 15 MW | 15 ppm |
+  | any other | 1 ppm for each MW |
 
-- 2.2.1 If RATE (how fast LOAD changes, in MW a minute) on the At power tab does not read 5, type 5 in it and press Enter.
-- 2.2.2 Type 75 in LOAD and press Enter.
-- 2.2.3 Watch Reactor power fall while Coolant temp rises.
-- 2.2.4 *Continuous action.* After LOAD reads 75: bring Coolant temp below 577 °F and keep it there.
-- 2.2.5 Wait for Output to be steady near 75 MW, with Coolant temp in range. Leave Load alone for 2 plant-minutes. Leave RATE at 5 MW/min or less.
-- 2.2.6 If Coolant temp reads 577 °F or more, tap INSERT 3 times under CONTROL.
-- 2.2.7 After each set of taps, wait a plant-minute, then read Coolant temp again.
-- 2.2.8 Wait for Reactor power to read below 80 %.
+- 2.1.5 Type the new load in LOAD and press Enter. Do not wait for the boron.
 
-**2.3 Lower the load to 50 MW. Insert rods to cool the water.** (Top of the control panel, diagram)
+**2.2 Keep the water at its temperature while the load falls.** (Top of the control panel, diagram)
 
-- 2.3.1 Type 50 in LOAD and press Enter.
-- 2.3.2 *Continuous action.* After LOAD reads 50: bring Coolant temp below 569 °F and keep it there.
-- 2.3.3 Wait for Output to be steady near 50 MW, with Coolant temp in range. Leave Load alone for 2 plant-minutes.
-- 2.3.4 If Coolant temp reads 569 °F or more, tap INSERT 5 times under CONTROL.
-- 2.3.5 After each set of taps, wait a plant-minute, then read Coolant temp again.
-- 2.3.6 Wait for Reactor power to read below 70 %.
-- 2.3.7 If Coolant temp reads below 559 °F, leave the rods. The next load drop warms the water.
+- 2.2.1 *Continuous action.* Keep ΔREF between −5.0 and +5.0. In range, leave the rods alone. After each set of taps, wait a plant-minute, then read ΔREF again.
+- 2.2.2 If ΔREF reads +5.0 or more, tap INSERT 5 times.
+- 2.2.3 If ΔREF reads −5.0 or less and CONTROL reads below 619, tap WITHDRAW 5 times.
+- 2.2.4 If ΔREF reads −5.0 or less and CONTROL reads 619 or more, the rods are almost all the way out: type a number 10 lower than the one in the BORON box instead, press Enter, and wait 10 plant-minutes. This is the only case in this procedure where BORON goes down.
+- 2.2.5 Wait for Output to reach the new load and for ΔREF to stay in range for 2 plant-minutes.
 
-**2.4 Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.** (Top of the control panel, diagram)
+**2.3 Go on to the next stage, or stay at this load.**
 
-- 2.4.1 At power tab: type 2 in RATE and press Enter.
-- 2.4.2 Type 30 in LOAD and press Enter.
-- 2.4.3 *Continuous action.* After LOAD reads 30: bring Coolant temp below 562 °F and keep it there.
-- 2.4.4 Wait for Output to stay near 30 MW for 10 plant-seconds, with Coolant temp in range. Leave Load alone for 2 plant-minutes.
-- 2.4.5 If Coolant temp reads 562 °F or more, tap INSERT 5 times under CONTROL.
-- 2.4.6 After each set of taps, wait a plant-minute, then read Coolant temp again.
-- 2.4.7 Wait for Reactor power to read below 45 %.
-- 2.4.8 If Coolant temp reads below 552 °F, leave the rods. The next load drop warms the water.
-
-**2.5 Lower the load to 15 MW. Steady the temperature.** (Top of the control panel, diagram)
-
-- 2.5.1 Type 15 in LOAD and press Enter.
-- 2.5.2 *Continuous action.* After LOAD reads 15: keep Coolant temp between 547 and 557 °F.
-- 2.5.3 Wait for Output to stay near 15 MW for 30 plant-seconds, with Coolant temp in range. Leave Load alone for 2 plant-minutes. Leave RATE on the At power tab at 2 MW/min or less.
-- 2.5.4 If Coolant temp reads 557 °F or more, tap INSERT 4 times under CONTROL.
-- 2.5.5 Heatup, cooldown tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.
-- 2.5.6 If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.
-- 2.5.7 After each set of taps, wait a plant-minute, then read Coolant temp and, on the Heatup, cooldown tab, COOLDOWN.
-- 2.5.8 If CONTROL reads 619 or higher and Coolant temp is still below 547 °F, lower BORON by 50 ppm, once. Then wait up to 40 plant-minutes for the water to warm.
-- 2.5.9 If RATE on the At power tab reads above 2, type 2 in it and press Enter.
-- 2.5.10 Heatup, cooldown tab: wait for COOLDOWN to read between −30 and +30 °F/hr.
-- 2.5.11 Then check Coolant temp reads 547 to 561 °F and COOLDOWN reads −30 to +30 °F/hr. Above 557 °F is fine here, up to 561 °F, once the temperature holds steady.
+- 2.3.1 If you want a lower load, repeat steps 2.1 and 2.2.
+- 2.3.2 At the load you want, go to "Hold power" within 15 plant-minutes. At 15 MW you can go to "Shut the reactor down" instead.
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If CONTROL falls by 40 or more in one stage (the rods go far in).** (In step 2.2. Top of the control panel)
+
+Look at the BORON number. If you typed a lower number in line 2.1.4, the boron went the wrong way: less boron warms the water, and the rods must go in to make up for it.
+
+- 3.1.1 Type a number in the BORON box that is higher than the one in the box now by twice the change in the table, and press Enter. Example, 20 MW: the box reads 593, so type 633.
+- 3.1.2 Leave LOAD where it is, and keep ΔREF in range with the rods as in step 2.2. ΔREF can fall to about −14.0 before it comes back.
+- 3.1.3 Wait for BORON to read HOLD, with ΔREF in range.
+
+**3.2 If the SHUTDOWN number is falling, or has stopped below 627.**
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
+- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Steam pressure is above 1035 psi.** (In steps 2.4 and 2.5. Top of the control panel, diagram)
+**3.3 If LETDOWN reads ISOLATED.**
 
-The water is too hot for this load. The steam generator pressure alarm lights if it gets hotter.
+Letdown is the pipe that takes water out of the reactor's water loop. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 
-- 3.2.1 Tap INSERT 5 times, then wait a plant-minute.
-- 3.2.2 Repeat until Steam pressure reads below 1015 psi.
+- 3.3.1 At power tab: press OPEN under LETDOWN.
 
-**3.3 If STEAM DUMP reads ARMED.** (In steps 2.2 to 2.5)
+**3.4 If the alarm "Pressurizer Pressure Low" comes on.** (In step 2.2. Top of the control panel, diagram)
 
-If the water gets hot now, the dump opens and holds Reactor power up.
+The boron cools the water. Cooler water shrinks, so the pressure falls. A lower load takes less heat out of the water, so it warms and the pressure rises again.
 
-- 3.3.1 Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.
-- 3.3.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
-- 3.3.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
+- 3.4.1 Leave it only while Primary pressure reads above 2100 psi. It goes out by itself once Primary pressure recovers.
+- 3.4.2 If Primary pressure reads 2100 psi or less, type a number in LOAD that is 10 lower than Output, press Enter, and keep ΔREF in range with the rods as in step 2.2.
 
-**3.4 If LETDOWN reads ISOLATED.**
+**3.5 If the reactor trips.**
 
-Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
+- 3.5.1 Stop here. These steps work only while the reactor runs. Go back to All procedures: the ones that fit the plant now are marked.
 
-- 3.4.1 At power tab: press OPEN under LETDOWN.
-
-**3.5 If the alarm "Pressurizer Pressure Low" comes on.** (In steps 2.2 to 2.4. Diagram)
-
-- 3.5.1 Leave it, because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers. This holds only while Primary pressure reads above 2100 psi.
-
-**3.6 If the reactor trips.**
-
-- 3.6.1 Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.
-
-The plant is at 15 MW, Reactor power is about 11 to 16 %, and Coolant temp is in its band. Go straight on to "Shut the reactor down". If you wait here, the plant slowly cools below its band.
+The plant is at the load you chose. Xenon, a gas that absorbs neutrons, keeps changing for hours. Next: "Hold power", or at 15 MW "Shut the reactor down".
