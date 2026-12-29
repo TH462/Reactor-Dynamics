@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Known issues — Reactor Dynamics</title>
+    <title>Known issues: Reactor Dynamics</title>
     <meta name="description" content="Problems a player can meet in the current version of the simulator, and what to do meanwhile.">
     <link rel="canonical" href="https://reactordynamics.com/known-issues.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/known-issues.html">
-    <meta property="og:title" content="Known issues — Reactor Dynamics">
+    <meta property="og:title" content="Known issues: Reactor Dynamics">
     <meta property="og:description" content="Problems a player can meet in the current version of the simulator, and what to do meanwhile.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
@@ -16,7 +16,7 @@
     <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Known issues — Reactor Dynamics">
+    <meta name="twitter:title" content="Known issues: Reactor Dynamics">
     <meta name="twitter:description" content="Problems a player can meet in the current version of the simulator, and what to do meanwhile.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
@@ -56,15 +56,15 @@
 <main class="doc">
   <div class="doc-head">
     <h1>Known issues</h1>
-    <p>Problems you may meet in the current version, and what to do until they are fixed. The number opens the full report on GitHub.</p>
+    <p>These are the problems I know about in the current version, with what you can do until they are fixed. The number opens the full report on GitHub.</p>
   </div>
   <div class="body">
   <!-- The list is written by tools/check_known_issues.js from tools/known_issues.json: edit that file, not the lines below. -->
   <!-- LIST -->
   <ul>
     <li>On a small laptop screen, about 1366 by 768, some labels on the plant diagram are too small to read. Use full screen (F11, or the button at the top right), then drag the bars beside and below the diagram to make it larger. <a class="iss" href="https://github.com/TH462/Reactor-Dynamics/issues/922" rel="noopener">#922</a></li>
-    <li>The atmospheric dump valve, which lets steam out to the open air, is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C). Stop the coolant pump there and the plant keeps cooling, slowly. Fixed in the next version. <a class="iss" href="https://github.com/TH462/Reactor-Dynamics/issues/876" rel="noopener">#876</a></li>
-    <li>The water at the top of the reactor vessel is cooler than in a real plant, so in some accidents steam forms there too late or not at all. There is no way around this yet. Fixed in the next version. <a class="iss" href="https://github.com/TH462/Reactor-Dynamics/issues/976" rel="noopener">#976</a></li>
+    <li>The atmospheric dump valve, which lets steam out to the open air, is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C). Stop the coolant pump there and the plant keeps cooling, slowly. This is fixed in the next version. <a class="iss" href="https://github.com/TH462/Reactor-Dynamics/issues/876" rel="noopener">#876</a></li>
+    <li>The water at the top of the reactor vessel is cooler than in a real plant, so in some accidents steam forms there too late or not at all. There is no way around this yet. This is fixed in the next version. <a class="iss" href="https://github.com/TH462/Reactor-Dynamics/issues/976" rel="noopener">#976</a></li>
   </ul>
   <!-- /LIST -->
 
@@ -84,7 +84,7 @@
     <a href="legal.html">Legal</a>
     <span id="ver" class="mono"></span>
   </div>
-  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
+  <p class="note">This is an educational simulation. It isn&rsquo;t engineering software, and it doesn&rsquo;t replace operator training.</p>
 </footer>
 
 <script src="site/version.js"></script>

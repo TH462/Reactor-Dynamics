@@ -162,11 +162,11 @@
       <li><span class="log-tag added">Added</span><strong>A new failure: Pressurizer Heaters Stuck On.</strong> The heaters stay on after you switch them off.</li>
       <li><span class="log-tag changed">Changed</span><strong>The water in the top of the reactor vessel is as hot as at a real plant:</strong> 601 °F (316 °C) at full power. When the pressure falls fast, steam forms there sooner.</li>
       <li><span class="log-tag changed">Changed</span><strong>The atmospheric dump valve is bigger:</strong> 9 % of full steam flow, not 5 %. Without the condenser it can cool the plant to 350 °F (177 °C) in about 3 hours.</li>
-      <li><span class="log-tag changed">Changed</span><strong>A number box says why it does not take a number.</strong> A number outside its range changes nothing. Before, the nearest allowed number was used.</li>
+      <li><span class="log-tag changed">Changed</span><strong>A number box now tells you why it refused a number.</strong> A number outside the range changes nothing. Before, the box used the nearest allowed number.</li>
       <li><span class="log-tag changed">Changed</span><strong>With SI units, the walkthrough cards are in SI too.</strong></li>
       <li><span class="log-tag changed">Changed</span><strong>The strip chart keeps a whole day.</strong> The CSV file keeps short peaks.</li>
       <li><span class="log-tag changed">Changed</span><strong>Small-break LOCA: the water boils after 80 seconds, not 45.</strong> The step that stops the coolant pump now comes before it.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Main feed shut off a second time after RESTORE brings a message.</strong> It says why, and what to press.</li>
+      <li><span class="log-tag changed">Changed</span><strong>If main feed shuts off again after RESTORE, a message says why and what to press.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>A large break no longer swings the coolant back and forth.</strong> Fuel damage comes up to 6½ minutes later in some breaks. With the coolant pump stopped, some breaks now damage the fuel that did not before.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant.</strong> It read 3.4 %.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A saved game keeps a wait of hours, its speed and the lines on the chart.</strong></li>
@@ -461,7 +461,7 @@
     <a href="legal.html">Legal</a>
     <span id="ver" class="mono"></span>
   </div>
-  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
+  <p class="note">This is an educational simulation. It isn&rsquo;t engineering software, and it doesn&rsquo;t replace operator training.</p>
 </footer>
 
 <script src="site/version.js"></script>
