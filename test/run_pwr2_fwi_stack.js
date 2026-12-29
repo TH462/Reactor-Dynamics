@@ -50,6 +50,12 @@ var FILES = ['engines/load_mode.js', 'engines/pwr/pwr_config.js',
   'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js'];
 
 var MUTATIONS = [
+  ['a second shut-off after RESTORE is not marked',
+   'engines/pwr2/pwr2_engine.js', 'eng.pt.fwi_after_reset = true;', ''],
+  ['every shut-off after a RESTORE is called a second one, however far the level came down',
+   'engines/pwr2/pwr2_protection.js', '< SGLL.hi_hi_frac - FWI_AGAIN_BAND) pr.fwi_after_reset = false;', '< 0) pr.fwi_after_reset = false;'],
+  ['the clock is not slowed for a second shut-off',
+   'layers/simulation_service.js', "if (faRose) return 'feed_again';", ''],
   ['the engine never closes the valves on the signal (the isolation line dropped)',
    'engines/pwr2/pwr2_engine.js', '    if (ptr.fwi_lo_tavg) eng.fw.isolated = true;', '    if (false) eng.fw.isolated = true;'],
   ['the shell lets a main feed restore through while the signal stands',
@@ -279,6 +285,24 @@ function overfill(seed, wait, auto, pct) {
   ck('seed ' + c[0] + ': RESTORE with the feed left by hand' + (c[2] ? ' at ' + c[2] + ' %' : '') + ': a level that climbs again shuts main feed off again', !o.err && o.again !== null && (c[2] ? o.lvl > 97 && o.again < 140 : o.peak < 96),
      'RESTORE at ' + o.lvl.toFixed(1) + ' %, ' + (o.again === null ? 'NEVER ISOLATED' : 'isolated at +' + o.again.toFixed(0) + ' s, ' + o.at.toFixed(1) + ' %') + ', highest ' + o.peak.toFixed(1) + ' %');
 });
+
+/* THE SECOND SHUT-OFF IS TOLD (2026-12-28). The high level's alarm stays lit from the first one, so the clock was not slowed and nothing was said (seed 10, by hand at 26 %).
+ * The clock's stops are on here and the player picks 10x again after every drop. `cut`: the level is brought down to 65 % on AUTO first, and only then driven up again. */
+function told(auto, cut) {
+  var s = new RD.SimulationService({ seed: 10 }), e, t, o = { snaps: [], again: [], alarm: null }; s.selectPlant('pwr2', 'low_power', null); s.timeAcceleration = 10; s.running = true; s.tick(); e = s.engine.eng;
+  var go = function (sec, till) { var end = s.simTime + sec; while (s.simTime < end && !(till && till())) { s.timeAcceleration = 10; var n = s.tick(), r = n.metadata.speed_snap; if (r) o.snaps.push(r.reason); var a = n.control_state.mfw_shut_again; if (a !== o.last) { o.again.push(a); o.last = a; }
+    if (a && o.alarm === null) o.alarm = n.alarms.some(function (x) { return x.id === 'sg_level_hihi' && x.state !== 'clear'; }); } };
+  tryCmd(s, { action: 'set_feedwater_flow', pct: 26 }); go(400, function () { return e.pt.fwi; }); go(62); o.first = o.snaps.join(); o.snaps = [];
+  o.err = tryCmd(s, { action: 'isolate_feedwater', active: false }).err; if (auto || cut) tryCmd(s, { action: 'set_feed_coupled', active: true }); go(cut ? 700 : 400, function () { return e.pt.fwi; });
+  if (cut) { o.low = s.assembleSnapshot().instruments.sg_level; tryCmd(s, { action: 'set_feedwater_flow', pct: 40 }); go(900, function () { return e.pt.fwi; }); go(1); }
+  else if (!auto) { go(62); tryCmd(s, { action: 'set_feed_coupled', active: true }); o.err = o.err || tryCmd(s, { action: 'isolate_feedwater', active: false }).err; go(400); o.end = s.assembleSnapshot().true_state.sg_level_pct; o.shut = e.pt.fwi; }
+  o.n = o.snaps.filter(function (r) { return r === 'feed_again'; }).length; return o;
+}
+var tl = told(false);
+ck('a second shut-off after RESTORE slows the clock once and gives the board its message, while its alarm is still lit', !tl.err && tl.n === 1 && !/feed_again/.test(tl.first) && tl.alarm === true && tl.again.join() === 'false,true,false', JSON.stringify(tl));
+ck('AUTO, then RESTORE, as the message says: main feed stays open and the level comes back', tl.shut === false && Math.abs(tl.end - 65) < 3, 'shut ' + tl.shut + ', end ' + (tl.end || 0).toFixed(1) + ' %');
+tl = told(true); ck('RESTORE and AUTO: no second shut-off and no message', tl.n === 0 && tl.again.join() === 'false', JSON.stringify(tl));
+tl = told(false, true); ck('a shut-off after the level has come down is a new one: its alarm tells it, not this message', tl.low < 80 && tl.n === 0 && tl.again.join() === 'false' && tl.snaps.indexOf('alarm') >= 0, JSON.stringify(tl));
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);
 

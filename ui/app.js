@@ -3467,6 +3467,7 @@
     // can stamp that reason and a string for it would be a dangling mechanism.
     // #619 item 13 — the plant is holding the clock down (the accumulator arming window).
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
+    feed_again: 'Main feed shut off again because the level kept rising. Press AUTO first, then RESTORE.',   // the alarm is still lit from the first shut-off; said at 1× too (syncSpeedUI)
     hold: 'Held at real time for the accumulator valve. This is planned.',
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
     watchdog: 'Dropped to real time: ',
@@ -3786,6 +3787,7 @@
   // command like everything else); the UI just mirrors what the snapshot reports.
   var attnStops = true;
   var lastSpeedSync = null;
+  var feedAgainWas = null;   // control_state.mfw_shut_again on the last broadcast, null before the first
   var speedFlashT = null;   // #619 item 7 — the dropout flash timer
   function syncSpeedUI(s) {
     var v = s && s.metadata ? s.metadata.time_acceleration : null;
@@ -3797,6 +3799,8 @@
       /* not this plant's drop if a Rewind (the clock went back) or a Reset, plant change or load (a new epoch) came between */
       if (pend.epoch === s.metadata.timeline_epoch && pend.t <= (+s.metadata.sim_time || 0) + 1e-9) snap = pend.snap;
     }
+    /* the second shut-off of main feed is said at 1x and with the stops switched off too, where the service reports no drop */
+    if (s && s.control_state) { var fa = !!s.control_state.mfw_shut_again; if (fa && feedAgainWas === false && !(snap && snap.reason === 'feed_again')) showToast(SPEED_SNAP_MSG.feed_again, 'error'); feedAgainWas = fa; }
     if (snap) {
       /* Severity by kind: a WARP refusal is a caution (#625); everything else is the plant
        * interrupting you. The 'info' case was the checklist-step drop and went with it

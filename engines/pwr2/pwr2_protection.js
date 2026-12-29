@@ -289,6 +289,7 @@
   };
   /* [declared] when a reset feed isolation arms again: 30 s without a break under the set point, or over it
    * and 3 points above the lowest reading since (the level gauge's noise is 0.3 points), or 120 s over it without a break. No source gives a reset band. */
+  var FWI_AGAIN_BAND = 0.10;   // under the set point by this much, a later shut-off is a new event with an alarm of its own
   var FWI_REARM = { quiet_s: 30, rise: 0.03, over_s: 120 };
   /* ---- SOURCED: the OT-delta-T / OP-delta-T setpoint coefficients, Table 15.0-7 -------------
    * Ginna UFSAR ch15 (ML20339A101), "Overtemperature and Overpower [delta]T Setpoints" —
@@ -855,7 +856,7 @@
        * the board's START starts pumps directly). */
       si_t: 0, afas_t: 0, fwi_t: 0,
       si_rearm_block: false, afas_rearm_block: false, fwi_rearm_block: false,
-      fwi_quiet_s: 0, fwi_over_s: 0, fwi_low: 9,   /* a save without them starts from here */
+      fwi_after_reset: false, fwi_again: false, fwi_quiet_s: 0, fwi_over_s: 0, fwi_low: 9,   /* a save without them starts from here */
       afas_tavg_block: false,               /* #906; a save without it reads falsy, the old law */
       afas_sig: 0,                          /* #906: last step's start signals, as bits */
       ll_y: null, ll_u: null                /* lead/lag state for low steam pressure */
@@ -1224,7 +1225,12 @@
     }
     /* FEEDWATER ISOLATION on high-high level [sourced -- the SGLL block]. Same latch law.
      * (The SI-driven isolation lives in pwr2_feedwater with its own sourced 32 s delay.) */
+    var hadFwi = pr.fwi;
     if (anyFwi && !pr.fwi && !pr.fwi_rearm_block) { pr.fwi = true; pr.fwi_cause = anyFwi; }
+    /* A SECOND SHUT-OFF (2026-12-28): after a RESTORE, before the level has come down FWI_AGAIN_BAND under the set point. Its alarm is still lit from
+     * the first one, so nothing on the board changed but the feed; the board says it from this. Absent in an old save reads as no. */
+    if (pr.fwi && !hadFwi) pr.fwi_again = !!pr.fwi_after_reset;
+    if (typeof drivers.sg_level_frac === 'number' && drivers.sg_level_frac < SGLL.hi_hi_frac - FWI_AGAIN_BAND) pr.fwi_after_reset = false;
     /* P-4 + LOW TAVG FEEDWATER ISOLATION (#818) — see the P4FWI block: a LIVE coincidence, not
      * a latch. Reads the reactor-trip LATCH (the trip breakers are open while it stands) and
      * the INSTRUMENTED Tavg the caller passes (HR1); an unavailable Tavg asserts nothing. */

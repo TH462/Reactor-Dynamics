@@ -539,8 +539,9 @@ function ck(name, ok, detail) {
   await cpg.waitForTimeout(1500);
   await cpg.evaluate(function () { RD.__dev.service().advanceCycles(600); });
   await cpg.waitForTimeout(400);
-  var cold = await spin(cpg);
-  ck('QW8 a stopped RCP in cold shutdown does not spin on natural-circulation flow', cold.dur === 'none' && parseInt(cold.flow, 10) >= 1, JSON.stringify(cold));
+  /* What must not turn the rotor is the water in the loop (it was driven by that once). The meter reads about 0 here since #876: the cooldown system's water does not pass it. So the plant's own flow says that water moves. */
+  var cold = await spin(cpg); cold.moves = await cpg.evaluate(function () { return RD.__dev.service().assembleSnapshot().true_state.pump_flow_pct; });
+  ck('QW8 a stopped RCP in cold shutdown does not spin on the water the cooldown system moves', cold.dur === 'none' && cold.moves >= 1, JSON.stringify(cold));
   await cp.close();
 
 
@@ -898,6 +899,16 @@ function ck(name, ok, detail) {
   await cm.ctx.close();
 
 
+  /* ---- MAIN FEED SHUT OFF A SECOND TIME (2026-12-28), at 1x with the clock's stops off: no drop, no alarm edge, so the page says it itself. Once per shut-off, not on the first one, not again while it
+   * stands. The plant's half is in run_pwr2_fwi_stack. INJECTION, run and seen red: the `showToast(SPEED_SNAP_MSG.feed_again` line out of syncSpeedUI -> empty. */
+  var fq = await session({ width: 1366, height: 768 }, '?engine=pwr2&dev=1'), fa = await fq.page.evaluate(async function () {
+    document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });
+    var v = RD.__dev.service(), P = v.engine.eng.pt, wait = function (ms) { return new Promise(function (d) { setTimeout(d, ms); }); }, out = [], t = function () { return (document.getElementById('appToast') || {}).textContent || ''; };
+    v.attentionStops = false; v.start(); await wait(1200); P.fwi = true; P.fwi_again = false; await wait(1200); out.push(t()); P.fwi_again = true; await wait(1200); out.push(t());
+    document.getElementById('appToast').textContent = ''; await wait(1000); out.push(t()); return out;
+  });
+  ck('a second shut-off of main feed after a RESTORE is said at 1x too, once, and the first one is not', !/shut off again/.test(fa[0]) && fa[1] === 'Main feed shut off again because the level kept rising. Press AUTO first, then RESTORE.' && fa[2] === '', JSON.stringify(fa));
+  await fq.ctx.close();
   // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
   // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
   // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
