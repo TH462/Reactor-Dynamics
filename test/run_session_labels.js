@@ -82,7 +82,7 @@ var LANES = ['develop', 'workbench', 'backshop'];
 // both forms. Do not move this date forward to make a red go away — that retires the gate.
 var ADOPTED = '2026-08-05';
 
-var LANE_FORM = new RegExp('^(\\d{4}-\\d{2}-\\d{2})-(' + LANES.join('|') + ')-([a-z])$');
+var LANE_FORM = new RegExp('^(\\d{4}-\\d{2}-\\d{2})-(' + LANES.join('|') + ')-(z?[a-z])$');   // after z comes za (a day with 27 sessions, 2026-12-28)
 var LEGACY_FORM = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/;
 
 // The two logs, and how a session heading is spelled in each.
