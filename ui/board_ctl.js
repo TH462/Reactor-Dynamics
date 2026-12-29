@@ -133,9 +133,9 @@
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'],
     /* THE CONTAINMENT'S OWN GROUP in the top of the dome, round its fans and its spray header (owner, 2026-12-28: "the containment indications should be at the top"); the pressure stands with them (LOOP in ui/board_layout.js) */
     [694.5, 221, '', 'containment', [['Fans', '=fans']], 'pp-rt pp-two'], [802, 201.2, '', 'containment', [['Air', '=temp']]], [802, 237, '', 'containment', [['Hydrogen', '=h2']]], [804, 256, '', 'containment', [['Containment spray', '=cspray']], 'pp-rt pp-two'],
-    [804, 288, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [804, 304, '', 'reactor', [['Rods to limit', '=rodroom']], 'pp-two pp-rt'], [1203, 450, '', 'secondary', [['Auxiliary\nfeed valve', '=imrpp2g2m8k']], 'pp-two pp-nl'],
-    [739, 683.6, '', 'inventory', [['Accumulator valve', '=imrppxt2aqd']], 'pp-two'],
-    [889, 782, '', 'inventory', [['Cooldown', '=rhr']]], [905, 718, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]], [979, 749, '', 'inventory', [['Cooler', '=cool']], 'pp-two']
+    [804, 288, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [702, 426, '', 'reactor', [['Rods to limit', '=rodroom']], 'pp-two'], [1203, 450, '', 'secondary', [['Auxiliary\nfeed valve', '=imrpp2g2m8k']], 'pp-two pp-nl'],
+    [732.5, 677.6, '', 'inventory', [['Accumulator valve', '=imrppxt2aqd']], 'pp-two'],
+    [889, 782, '', 'inventory', [['Cooldown', '=rhr']]], [902, 717.4, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]], [977.5, 749, '', 'inventory', [['Cooler', '=cool']], 'pp-two']
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1; RUNS['=h2'] = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before

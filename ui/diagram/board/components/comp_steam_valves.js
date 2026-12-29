@@ -147,6 +147,31 @@
     } };
   }
 
+  /* THE RELIEF TO AIR AT THE END OF ITS OWN BRANCH (the desktop, owner, 2026-12-28; the phone keeps the one that stands on the pipe): a globe valve under the same flat drum. Steam comes in level at the left, goes up through
+   * the seat, and leaves by a vent that turns up and widens to an open mouth: it ends there, in the open air. Origin: its inlet, cfg.vent below the tile's top. The same parts, by the same names, as the standing one */
+  var RISE = 6;
+  function vented(cfg, env) {
+    styles();
+    var h = env.h, K = env.StdPipe.createKit(h), W = cfg.width, H = cfg.height, st = { openFrac: 0, flowing: true, contents: cfg.contents || 'steam', temp: cfg.temp != null ? cfg.temp : 270 }, was = {};
+    var lines = ['M0,-2.4 H5 C7.5,-2.4 7,-11.5 12,-11.5 H21 C26,-11.5 25.5,-2.4 28,-2.4 H34 Q36,-2.4 36,-4.4 V-16 L34,-21', 'M0,2.4 H5 C8,10 25,10 28,2.4 H37 Q41.4,2.4 41.4,-2 V-16 L43.4,-21'];
+    /* under the seat the line's own steam, always; over it only while the valve is open */
+    var inlet = h('path', { 'data-role': 'adv-inlet', d: 'M0,-2.4 H5 L6.4,-5 L11.5,-1.6 H21.5 L25.6,4.6 C21,9.4 9,9.6 5,2.4 H0 Z', fill: EMPTY });
+    var out = space(h, 'M6.4,-5 C7.4,-8.6 8.4,-11.5 12,-11.5 H21 C26,-11.5 25.5,-2.4 28,-2.4 H34 Q36,-2.4 36,-4.4 V-16 L34,-21 H43.4 L41.4,-16 V-2 Q41.4,2.4 37,2.4 H28 L25.6,4.6 L21.5,-1.6 H11.5 Z', 'adv-outlet');
+    var web = h('path', { d: 'M6.2,-5.2 L11.6,-1 M21.4,-1 L25.8,4.8', fill: 'none', stroke: EDGE, strokeWidth: 4.2, strokeLinecap: 'round' }), web1 = h('path', { d: 'M6.2,-5.2 L11.6,-1 M21.4,-1 L25.8,4.8', fill: 'none', stroke: CUTHI, strokeWidth: 2.4, strokeLinecap: 'round' });
+    var disc = h('g', { 'data-role': 'adv-plug' }, h('rect', { x: 15.2, y: -24, width: 2.6, height: 20, fill: ROD, stroke: EDGE, strokeWidth: 0.7 }), h('rect', { 'data-role': 'adv-disc', x: 11, y: -4.6, width: 11, height: 3.6, rx: 0.8, fill: ROD, stroke: EDGE, strokeWidth: 0.9 }));
+    var dr = drum(h, 0, 9), pl = plume(h, 38.7, -23, 90, 15), p = port(h, { fluid: cfg.fluid, psize: cfg.psize || 'small' }, 'in', 0, 0, 'left', false);
+    var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-valve': 'air', style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' } }, h('g', { transform: 'translate(0 ' + cfg.vent + ')' }, pl.el, wall(h, lines, 2), out, inlet, web, web1, disc, box(h, 12, -17.6, 9, 4, STEEL, 0.8), h('g', { transform: 'translate(16.5 -26)' }, dr.el), p));
+    function apply() {
+      var f = step(was.f, st.openFrac), open = f > 0.02 && st.flowing, fl = K.phaseTempColor(st.contents, st.temp);
+      if (was.bore !== fl.bore) inlet.setAttribute('fill', fl.bore);
+      if (was.bore !== fl.bore || was.open !== open) out.setAttribute('fill', open ? fl.bore : EMPTY);
+      if (was.f !== f || was.open !== open) { disc.setAttribute('transform', 'translate(0 ' + (-RISE * f).toFixed(2) + ')'); svg.setAttribute('data-open', f.toFixed(2)); p.setAttribute('data-active', open ? '1' : '0'); pl.at(f, open); dr.on(f > 0.02); }
+      was = { f: f, open: open, bore: fl.bore };
+    }
+    apply();
+    return { el: svg, destroy: function () {}, update: function (q) { if (!q) return; if (q.openFrac != null) st.openFrac = q.openFrac; if (q.flowing != null) st.flowing = !!q.flowing; if (q.contents != null) st.contents = q.contents; if (q.temp != null && !(Math.abs(q.temp - st.temp) < 0.5)) st.temp = q.temp; apply(); } };
+  }
+
   /* ---- the two valves that stand on the pipe and let steam out to the air. Origin: their foot ---- */
   var LIFT = 8, SPRING = 6;   // how far a disc rises: the drum's, the spring's
   function standing(kind) {
@@ -180,7 +205,7 @@
       return { el: svg, destroy: function () {}, update: function (q) { if (!q) return; if (q.openFrac != null) st.openFrac = q.openFrac; if (q.flowing != null) st.flowing = !!q.flowing; if (q.contents != null) st.contents = q.contents; if (q.temp != null && !(Math.abs(q.temp - st.temp) < 0.5)) st.temp = q.temp; apply(); } };
     } };
   }
-  BC['Steam Governor'] = inline('governor'); BC['Steam Dump'] = inline('dump'); BC['Steam Isolation'] = inline('isolation'); BC['Steam To Air'] = standing('air'); BC['Steam Safety'] = standing('safety');
+  BC['Steam Governor'] = inline('governor'); BC['Steam Dump'] = inline('dump'); BC['Steam Isolation'] = inline('isolation'); BC['Steam To Air'] = (function (S) { return { build: function (cfg, env) { return cfg.vent ? vented(cfg, env) : S.build(cfg, env); } }; })(standing('air')); BC['Steam Safety'] = standing('safety');
 
   /* On the new board the four valves the plant has always had are drawn by these; the document, and with it every rule that goes by the kind of a part, stays as it is */
   var NOW = { imrr45syy4v: 'Steam Governor', imrprmm4u5q: 'Steam Dump', imrpp99kx2y: 'Steam Isolation', imsgu6qi776: 'Steam To Air' };
