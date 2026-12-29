@@ -1589,7 +1589,7 @@
       });
     });
   }
-  if (!CARDS) toOld();
+  if (!CARDS) { ['pvRegen', 'pvHeater', 'pvLetHot', 'pms3l18h7og', 'pvChgCold', 'pms3l178g39'].forEach(function (id) { delete ITEMS[id]; }); toOld(); }   // the classic board draws neither heat exchanger
   function said(t) { return t && RD.BoardWords ? RD.BoardWords.say(t) : t; }
 
   // ======================================================================= API

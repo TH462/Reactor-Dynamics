@@ -173,7 +173,7 @@
       NEW ? h('defs', null, h('linearGradient', { id: gid + 'HpS', gradientUnits: 'userSpaceOnUse', x1: HL, y1: 0, x2: HR, y2: 0 }, [[0, .88], [.3, .88], [.5, 1], [.7, .88], [1, .88]].map(function (q) { return h('stop', { offset: q[0], stopColor: STEAM_IN, stopOpacity: q[1] }); })),
         h('linearGradient', { id: gid + 'Drum', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: D.y0, y2: D.y1 }, [['0', '#5d7180'], ['.3', '#6c8290'], ['1', '#33434f']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); }))) : null,
       // foundation and legs: the classic board only (owner, 2026-12-28: "some diagram pieces have feet or mounting blocks. i think we should remove these.")
-      NEW ? null : [R(338, 226, 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2)],
+      NEW ? null : h('g', { 'data-role': 'foot' }, [R(338, 226, 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2)]),
       // crossover pipe
       NEW ? null : [pipe(EDGE, 25), pipe('#566975', 21.5), pipe(INNER, 13), steamXo],
       // high-pressure cylinder, with the steam inlet
