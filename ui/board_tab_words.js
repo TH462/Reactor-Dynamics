@@ -33,7 +33,7 @@
     [/\bbeside Safety injection\b/g, 'beside ECCS'], [/\bThe line beside SCRAM names the first cause\b/g, 'The alarm list names the first cause'], [/\bGREEN ON THIS CARD MEANS\b/g, 'GREEN MEANS'], [/\bThe panel below shows the flow\b/g, 'The diagram shows the flow'], [/ ROD STOP on Panel A\b/g, ' ROD STOP in the alarm list'],
     [/ under (?:Neutrons|Trips|Core)\b/g, ''], [/"In the coolant"/g, 'Boron on the diagram'],
     [/\bHolds (?:under Steam dump )?((?:then )?reads?) Steam pressure\b/g, 'STEAM DUMP $1 HOLDS PRESSURE'], [/\bHolds (?:under Steam dump )?((?:then )?reads?) Coolant temp\b/g, 'STEAM DUMP $1 HOLDS TEMP'],
-    [/\bPressure under Steam dump\b/g, 'Steam pressure'], [/\b[Cc]lick the yellow tag, then press OPEN(?: beside Auxiliary feed valve)?\b/g, 'press OPEN beside AUX VALVE'], [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Press OPEN beside AUX VALVE'],
+    [/\bPressure under Steam dump\b/g, 'Steam pressure'], [/\b[Cc]lick the yellow tag, then press OPEN(?: beside Valve)?\b/g, 'press OPEN beside AUX VALVE'], [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Press OPEN beside AUX VALVE'],
     [/\bbeside Block valve\b/g, 'beside BLOCK VALVE'], [/\bunder Rod speed\b/g, 'under CONTROL'] /* the three keys have a row of their own on the phone */, [/\bCLOSE, Block valve\b/g, 'CLOSE beside BLOCK VALVE'], [/\bbeside Main steam valve(?: \(MSIV\))?/g, 'beside MSIV'], [/\bbeside Coolant pump\b/g, 'under RCP'], [/\bunder Accumulator\b/g, 'beside ACCUMULATORS'],
     [new RegExp('\\b([Uu]nder) (' + alt(UNDER) + ')(?![a-z])', 'g'), function (m, u, n) { return u + ' ' + UNDER[n]; }],
     [/\bControl rods and Shutdown rods both\b/g, 'CONTROL and SHUTDOWN both'],

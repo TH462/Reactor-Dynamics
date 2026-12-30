@@ -12,7 +12,7 @@
   var SAID = [
     /* the accident lists, the report after a trip and the lesson: valves and pump stand on the diagram, not under a tab */
     [/\b[Pp]ress (CLOSE|OPEN) beside Main steam valve \(MSIV\), then CONFIRM\? within 3 s/g, 'press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s'],
-    [/\b[Cc]lick the yellow tag, then press OPEN(?: beside Auxiliary feed valve)?\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
+    [/\b[Cc]lick the yellow tag, then press OPEN(?: beside Valve)?\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
     [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Click the AFW block valve on the diagram to open it'],
     [/\b([Pp])ress (CLOSE|OPEN) beside Block valve\b/g, function (m, p, b) { return (b === 'OPEN' ? 'open' : 'close') + ' the PORV block valve (left of the PORV)'; }],
     [/\bPress CLOSE, Block valve\b/g, 'Close the PORV block valve'],
