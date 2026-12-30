@@ -60,7 +60,7 @@ Left to right, as the operator stands facing aft (§23.3).
 | **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; nuclear meters, Scram, Start-Run | data display, rate meters, rod controls, Fast Insertion | **reactor operator** |
 | **4 Right center** | mimic: turbines, condenser, feed train | telegraph, throttles, astern guard; **secondary system controls** (Figure 13): steam stops, feed regulators, steam dump [the group is sourced, these three in it derived] | **watch officer** |
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
-| **6 Right wing** | reactor power recorder; waste gas | emergency cooling button; other switches not read | - |
+| **6 Right wing** | startup recorder; emergency cooling lamps; ventilation; waste gas | emergency cooling button; other switches not read | - |
 
 **Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). **154 windows in eleven blocks.** 151 to 154 are at the far left, ahead of 1.
 
@@ -164,13 +164,14 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 |---|---|
 | Large round dial, dark face | 18, 29: there in 1960, a blank disc by 2010. **Clock** (3.3a) |
 | Bus mimic: emergency bus at the top, two main bus sections in the middle | 40 to 60, 24; 30 to 88, 60 |
-| Four round dials under the main bus; two more between them | 33, 48, 71, 85 at 73; 40 and 77, 67. **Two generators and two diesels; the two between are bus volts** [estimate] |
-| Three breaker switches | 40, 60, 77 at 84 |
-| Ten tall gauges, one to three pointers each | 29 to 97, 94 |
-| Lamps, three columns | 3 to 25, 70 to 98 |
+| Four round dials under the main bus; two more between them | 33, 48, 71, 85 at 73; 40 and 77, 67. **Generator 1, diesel 1, diesel 2, generator 2** [sourced] §44.2; the two between are bus volts and shore amperes [derived] from their selector switches |
+| Take-home motor: two feed lamps and a clutch lamp | between the diesels [sourced] §44.2 |
+| Three switches: bus voltmeter 1 or 2; **diesel emergency start and synchronize**; shore ammeter | 40, 60, 77 at 84 |
+| Ten tall gauges, one to three pointers each; names and scales in §44.2 | 29 to 97, 94 |
+| Three columns: **eleven containment isolation valves, two lamps each** (CW-201V, 202V, 203V, 205V to 210V, PP-57V, SA-45V); six pairs of buttons below, sea water and condensate pumps (§44.2) | 3 to 25, 70 to 98 |
 
-**Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
-**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
+**Desk, panel 5:** two hand and automatic stations, three single-strip stations, two drum level selectors (which level instrument each boiler uses), five pistol switches, and about 24 pairs of buttons or lamps.
+**Panel 6** [sourced] §44.3**:** **startup recorder** (channels 1 to 5), 8 to 70 across, 30 to 55 down; at its right five ventilation valves and the NORMAL / RECIRCULATE mode, lamps and buttons; below them **seven emergency cooling lamps**, DK-4V, 32V, 20V, 19V, 21V, P1, P2; exhaust fan selector; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
 **Desk, panel 3** [sourced] record §36, read from photos up to 11,000 pixels wide. Left to right:
 - **Back row:** PRESSURIZER TEMP. switch; PRESSURE selector No. 1 / No. 2; three rate meters, -0.4 to 4 decades per minute: channels 1 and 2, 3 and 4, 5 to 7, with their lamps and buttons.
@@ -197,7 +198,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Panel 3, window in the reactor | **not a blank:** chart recorder, reactor power, 0 to 150 megawatts, two pens | **read** | scale plate (§34). Which two signals is not known: nuclear power and heat balance power [estimate] |
 | Panel 3 desk, large and small plate | **data display,** four figures, and its point selector | strong; the selector fair | the 1964 drawing (§27.2) |
 | Panel 5, large disc | **ship's clock,** showing plant time and the speed-up | fair | a big dark dial with two white hands, away from every bus line. Generators synchronize by themselves, so a synchroscope is less likely |
-| Panel 6, plate under the recorder | **second chart recorder:** total steam flow and average temperature | fair | same width as the power recorder. These two and reactor power are what rod control works on |
+| Panel 6, plate under the recorder | **second chart recorder:** total steam flow and average temperature | fair | same width as the startup recorder. These two and reactor power are what rod control works on |
 
 - **Lamp at an average temperature meter:** lit when the T average selector has chosen it, so exactly one is lit [derived].
 - **Hot minus cold** has its own dials (above).
@@ -312,7 +313,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Startup rate, one below each counting meter | below 0 to 4 decades per minute | E | 3 | 2 |
 | Channels 5 to 7, higher of | 1e-10 to 1e-4 A, logarithmic | E | 3 | 2 |
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
-| Recorder, panel 6 | 0 to 10, two pens (red, green). A plate gives the pen meanings, not readable. Reactor power, per §27.2 | E | 6 | 2 |
+| Startup recorder, panel 6 | 0 to 10, two pens: red, channel 2 or 4; green, channel 1, 3 or 5 (§44.3). Decades of the channel chosen [estimate]. 5 min to the inch | E | 6 | 2 |
 | Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
 | Reactor outlet; primary loop (cold leg); each side | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
 | Coolant temperature difference, each loop | two round dials (3.3a). 0 to 50 °F [estimate]; about 25 at full power | E | 3 | 2 |
@@ -354,10 +355,10 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Intermediate cooling: inlet; outlet temperature | 0 to 400; 0 to 200 °F | E | 2 | 2 |
 | Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read). Alarms electric | P; P; P | 2 | 2 |
 | Deaerator level | not read | P* | 4 [estimate] | 2 |
-| Control air pressure | not read. Must pass 70 psig | P [sourced]; its low alarm is electric | 5 | 2 |
+| Control air pressure | **0 to 150 psig** [sourced] §44.2 | P [sourced]; its low alarm is electric | 5 | 2 |
 | Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
-| Tank levels, a row | not read | P, except diesel tanks and rod oil: E | 5 | 2 |
+| Tank levels, a row | scales in §44.2 | P, except diesel tanks and rod oil: E | 5 | 2 |
 
 **Checked against the engine spec:**
 - **Steam flow fits:** 307,400 lb/hr at 80 MW is 154 thousand per boiler, on a scale to 160. Just.
@@ -568,7 +569,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
 | Left ROD CONTROL handle and rod speed positions; temperature reset button | left handle taken as speed; 5 to 15; reset not built | CRD-86; Operating Manual |
 | eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
-| Meaning of the two pens in the reactor recorder and on panel 6 | [estimate] | sharper photo of the plate on panel 6; Operating Manual |
+| Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
 | What the plates of 3.3a really held | inferred | a photo of the control room at sea, 1962 to 1970; a sharper copy of the factory photo |

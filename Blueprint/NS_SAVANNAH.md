@@ -2245,7 +2245,7 @@ Closed loop: circulating pumps **CW-P3, P4**, coolers **CW-C1, C2** (C2 in servi
 | Shield tank coils | CW-43V, CW-44V | |
 | Effluent condensing tank spray or fill | CW-4V, closed | |
 
-The CW-201V to 210V valves match the containment isolation list in section 17. In several cases the pump-by-pump match of the return valves could not be settled.
+The CW-201V to 210V valves match the containment isolation list in section 17. The pump return valves run in order, P1 on CW-207V to P4 on CW-210V (§44.2).
 
 ### 21.8 Boilers, containment and waste
 
@@ -3777,3 +3777,44 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 | Battery charger | 100 A; trickle when full, back to high rate if the trickle passes 2 A |
 
 **So the board looks for power in this order:** the preferred main switchboard, the other one, then the diesel [derived from the selector and relays; the schematic BS-5-J-244 is not on the site].
+
+## 44. Panels 2, 5 and 6 read at full size (added 2026-12-30)
+
+**Source:** procedures site photos `2022 SL_PP_CW_controls` and `2017 control_room_08`, enlarged. A question mark means hard to read.
+
+### 44.1 Panel 2
+
+- **On the upright, pairs marked CLOSED and OPEN:** filters PP-E4 (valves PP-30V, 37V) and PP-E5 (31V, 38V); resin beds PP-E1 (11V, 26V), E2 (12V, 27V), E3 (13V, 28V); letdown coolers C1, C2 (PP-1V, 3V) and C3, C4 (PP-2V, 4V). Desurger heaters for charge pumps P1 and P2. Containment pressure low range, CLOSE, AUTO, OPEN. Two lamps, containment cooling fans CC-P1 and P2. One set marked INSTALLED SPARE.
+- **On the desk:** filter backflush PP-32V and 33V; desurger heater P3; primary makeup pump PD-P2; **pressurizer three way transfer valve,** which picks one of two safety valves, the right one PR-24V; spray stop PE-2V; seal surge tank drain PD-32V; the two containment cooling fans, three buttons each.
+- The heater switches read 5, 4, 3, 2, 1 from the left (confirms §41.2). The two round handles are transfer valves.
+- Crew signs: SL-121V "EXERCISE HOURLY".
+
+### 44.2 Panel 5
+
+- **Eleven pairs of lamps are the containment isolation valves:** sampling SA-45V, letdown PP-57V, letdown coolers CW-201V and 202V, shield cooler return CW-203V, containment coolers CW-205V and 206V, primary pumps **P1 to P4 in order CW-207V to 210V**. This settles the match left open in §21.
+- Under them, buttons: main scoop injection valve; main circulating water overboard valve; main circulating pump; main condensate pumps 1 and 2; one more, not read.
+- **Power meters:** turbine generators 1 and 2, 0 to 3,000 kW; diesel generators 1 and 2, 0 to 1,500 kW. White lamp at each.
+- **Take-home motor:** lamps for fed from diesel 1, fed from diesel 2, and **clutch engaged**.
+- **Diesel emergency start and synchronize** switch, NORMAL and START. Sign: to reset, turn the diesels' auto-manual switch on the main switchboard to manual-reset. Also a voltmeter switch, bus 1 or 2, and a shore feeder ammeter switch.
+
+| Gauge, left to right | Scale read |
+|---|---|
+| Containment drain tank PD-T4, lab waste tank PD-T1, level | 0 to about 30; 0 to about 60 (T1 is 5.8 gal per inch) |
+| Lab waste; waste storage T2, T3, pressure | 0 to 50 each |
+| Waste storage T2, T3; inner bottom T5, T6, level | 0 to about 80, 17.2 gal per inch; 0 to 50, 52.5 gal per inch |
+| Main lubricating oil: two for main propulsion, one service pump | 0 to 100; 0 to about 160; 0 to 100 |
+| A water pressure (name hidden); auxiliary steam | 0 to 100; 0 to 200 |
+| Salt water service, pressure and temperature | 0 to 100; 0 to 160 |
+| Air compressors: starting air; **instrument air** | 0 to 400; **0 to 150** |
+| Three, name not read | - |
+| Auxiliary condensers 1 and 2 | 0 to 30 |
+| 150 lb reducing station | 0 to 200 |
+
+- **Desk:** two DRUM LEVEL TRANSFER selectors, one for each boiler, SEA, PORT and STBD, for choosing the level instrument. Most small labels are not readable.
+
+### 44.3 Panel 6
+
+- **The recorder is for startup, not power.** Plate: red pen, only channels 2 or 4; green pen, A channels 1 or 5 (?), B spare, C channel 3 and a covered word; Keithley (a sensitive current meter), covered. Scale 0 to 10. Chart 5 minutes to the inch. Signs: mark time, date and range every 2 hours; zero the Keithley every 4 hours. The megawatt recorder is the one in the reactor block (§34).
+- **Seven lamps, EMERGENCY COOLING SYSTEM:** DK-4V, DK-32V, DK-20V, DK-19V (?), DK-21V, pumps DK-P1 and DK-P2. The same five valves and two pumps that start by themselves (§17.6).
+- **Reactor space ventilation:** RS-79V, 40V (?), 82V, 81V, 80V, closed and open; mode NORMAL or RECIRCULATE, lamps and buttons. This is the 1966 change (§42.4). Exhaust fan selector: P1 run and P2 standby, the reverse, or both run.
+- Desk: the waste gas pairs of §41.4; ACKNOWLEDGE and TEST.
