@@ -172,12 +172,19 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 **Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
 **Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
-**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates: the **data display** and its point selector (3.3a). The rod handles, group and cut-out switches of 4.1 are probably among these eight switches [estimate]; which is which is not known.
-**Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
+**Desk, panel 3** [sourced] record §36, read from photos up to 11,000 pixels wide. Left to right:
+- **Back row:** a temperature switch (first words hidden); PRESSURE selector No. 1 / No. 2; three rate meters, -0.4 to 4 decades per minute: channels 1 and 2, 3 and 4, 5 to 7, with their lamps and buttons.
+- **Middle:** PRESSURIZER LEVEL SELECTOR 1 / 2; one more No. 1 / No. 2 selector, label ends "CT."; the single rod dial with a lamp; **FAST INSERT** (red collar); the five group dials, A to E, a lamp each.
+- **Front:** pump switches P4 and P3; the 22-place rod dial selector; ROD CONTROL; ROD CONTROL; GROUP SELECTION; pump switches P2 and P1.
+- **Right end:** ANNUNCIATOR ACKNOWLEDGE and TEST, and LAMP TEST below them.
+- Two blank plates at the back: the **data display** and its point selector (3.3a).
+
+**Desk, panel 4, left half, one framed plate** [sourced] §36: STEERING GEAR VALVE POSITIONER MASTER SWITCH; lamps and buttons of the two steering gear motors; the two throttle levers, **ASTERN behind, AHEAD in front**, each with a CLOSE and an OPEN lamp; a CLOSE button and a **FAST CLOSE / NORMAL** knob on each side; two THROTTLE OPERATION meters, AHEAD VALVE at the left and ASTERN VALVE at the right; **FAST INSERTION OR SCRAM THROTTLE VALVE RESET** button; lamps for ahead valve position and astern valve position; ASTERN GUARDIAN VALVE, open and close, with lamps.
+**Desk, panel 4, right half:** four hand and automatic stations and one more gauge with two strips.
 
 ### 3.3a What the blank plates held
 
-**Ruled 2026-12-30: no blanks, infer them.** Hover text on each says "Our best inference: this gauge was gone when the photos were taken." If a paper or photo shows the real one, it wins.
+**Ruled 2026-12-30: no blanks, infer them.** Hover text on each says "Our best inference: this gauge was gone when the photos were taken." If a paper or photo shows the real one, it wins. **A 1964 photo (record §36) shows all five dials around the reactor in place,** too small to read, and the two desk plates as empty wells.
 
 | Plate | Build | How sure | Why |
 |---|---|---|---|
@@ -214,11 +221,12 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Bridge order to scram | red lamp | from the scenario | the bridge asks, the operator acts. Nothing moves by itself | 2 |
 | **Fast Insertion** | push, red collar | `fast_insert` | window 70; all rods drive in together, full travel about 4 min. The operator can stop it (§13.6), **new** `fast_insert_stop`; which control did it is not known | 2 |
 | **Start-Run** | pistol switch, red and blue lamps | `mode_switch` | with no pump at full speed, going to RUN scrams (E 6). The card beside it says, in short: to Start: switch to Start, then pumps to half; to Run: pumps to full, then switch to Run | 2 |
-| Rod handle | **left lowers power, right raises it**; springs to center [estimate] | `set_rod_group` | dials move at the chosen speed | 2 |
-| Second rod handle | - | not known | two handles exist, one green, one red (§23.4). **Build one** until the second is read | - |
+| **Rod control**, two handles, both labeled ROD CONTROL, a pair of lamps above each | right handle: **IN at the left, OUT at the right** [sourced §36]; springs to center [estimate]. Left handle: its plate has worn lettering that is not IN or OUT, probably the speed or mode choice [estimate] | `set_rod_group`; `rod_speed` for the left one [estimate] | dials move at the chosen speed | 2 |
+| **Group selection** | third pistol switch, right of the two; positions not read | `set_rod_group` | which group the handle moves | 2 |
 | Single / group; group sequence; group cut-out | single, group; order of groups; in, out | `set_rod_group`, `set_rod`, **new** `rod_sequence`, `rod_lockout` | five group dials with lamps, A to E, on the desk | 2 |
-| Rod speed | 5 to 15 in/min; positions not known | `rod_speed` | | 2 |
+| Rod speed | 5 to 15 in/min; positions not known. Best candidate: the left ROD CONTROL handle | `rod_speed` | | 2 |
 | Rod switches, 21 | in / off / out [estimate]; can lock a rod out | `set_rod`, `rod_lockout` | a rod more than 1/2 in off its group shows on the dial | 2 |
+| **Rod dial selector** | round knob, 22 places: OFF, A1 to A4, B1 to B4, C1 to C4, D1 to D4, E1 to E4, X | **new** `rod_dial_select` | the single dial above it, 0 to 70 in with one lamp, shows the chosen rod [derived] | 2 |
 | Manual / Auto | amber, green (inferred, §28.3) | **new** `rod_mode` | Auto is the "design intent" option, off at start (E 1) | 3 |
 | Average temperature selector | starboard, plant, port | `tavg_select` | the meter changes to that loop | 2 |
 | Average temperature reset | push | none yet | what it reset is not known. **Not built** until it is | - |
@@ -230,12 +238,12 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
-| Pumps P1 to P4 | off, half, full | `pump` | current, loop flow; refused if the interlock is not met, **and the panel says which condition** (Learning) or shows no start (Industry) | 2 |
+| Pumps P1 to P4 | desk, P4 and P3 at the left end of panel 3, P2 and P1 at its right. Off, low speed, high speed: **each speed has its own motor windings** [sourced §36] | `pump` | current, loop flow; refused if the interlock is not met, **and the panel says which condition** (Learning) or shows no start (Industry) | 2 |
 | Gate valves, 4 | open, stop [estimate], close | `gate_valve` | hot leg takes 1 min, cold leg 4; both lamps lit while it moves | 2 |
 | Heater banks 1 to 5 | off, on, auto; bank 1 varies smoothly | `heater_bank` | a pair of lamps for each bank. **On / off, psig, printed at the lamps** [sourced]; which row is which [derived]: bank 1, 1745 / 1760; 2, 1705 / 1735; 3, 1695 / 1733; 4, 1685 / 1729; 5, 1675 / 1729 | 2 |
 | Spray | hand, auto | `spray` | pressure falls; nothing with pumps off, unless emergency cooling feeds it through DK-25 (E 5.5) | 2 |
 | Relief isolation PR-2V | open, shut | `relief_block` | | 2 |
-| Pressurizer level selector | two positions | **new** `pzr_level_select` | which level gauge is read | 2 |
+| Pressurizer level selector; primary pressure selector | No. 1, No. 2, each | **new** `pzr_level_select`, `pressure_select` | which gauge channel is read | 2 |
 | Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
 | Letdown | flow setting | `letdown` | 20 gpm normal | 2 |
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
@@ -251,6 +259,8 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Telegraph | Finished With Engine, Stand By, Stop, Slow, Half, Full, ahead and astern. **No Dead Slow** | **new** `telegraph_answer` | bell until answered [estimate]. Two dark red lamps, **THROTTLE WRONG DIRECTION**, when lever and order disagree (§25.3) | 2 |
 | Station selectors, 2 | which station has control; which bridge gives orders | **new** `station_select` | | 3 |
 | Throttles, 2 levers | **ahead in front, astern behind** | `throttle` | full travel 27 s ahead, 19 s astern; the other must be shut first | 2 |
+| **Throttle reset after a scram or fast insertion** | push | **new** `throttle_reset` | the throttle will not open until pressed [derived from the label: a scram or fast insertion shuts it] | 2 |
+| Throttle fast close, 2 | normal, fast close; a CLOSE button beside each | **new** `throttle_fast_close` | valve shuts at the emergency rate, 9 s [estimate] | 2 |
 | Emergency throttle | - | `throttle_emergency` | 9 s | 2 |
 | Astern guard valve | open, shut | `astern_guard` | opens before astern steam | 2 |
 | Steam stops, port and starboard | open, close | `steam_stop` | shut in 0.5 s | 2 |
@@ -553,8 +563,8 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 |---|---|---|
 | Numbers of windows 10, 73, 108, 153; words of 148 | the rest are read (6.2a) | Operating Manual Volume 2; a photo from the 1960s |
 | Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
-| The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
-| Which of the eight switches on the panel 3 desk does what; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
+| Left ROD CONTROL handle and rod speed positions; temperature reset button | left handle taken as speed; 5 to 15; reset not built | CRD-86; Operating Manual |
+| eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
 | Meaning of the two pens in the reactor recorder and on panel 6 | [estimate] | sharper photo of the plate on panel 6; Operating Manual |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |

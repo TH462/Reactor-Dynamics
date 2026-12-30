@@ -3411,3 +3411,25 @@ Twelve of the console, most of them HAER DC-64-118 to 122 at about 1,200 to 1,60
 - **A rod that stops following its position demand** lights an alarm, and rod control goes back to manual (SA1 PDF p 336).
 - **Primary instruments include "temperature of the water in the surge line"** (SA1 PDF p 337), with a thermocouple midway along it (SA2 PDF p 73). That is the PRESS OUT TEMP gauge (34.5).
 - Relief PR-3V in 1962: set 1915, opened 1910, reseated 1880 psig (Tests PDF p 28). The panel sign says 1930, which is later.
+
+## 36. The console desk and the 1964 photo (added 2026-12-30)
+
+**Sources:** photos of 2017 to 2023 on the procedures site (section 23.2 names them), mainly `2023/controls_counting`, `2023/controls`, `2019/control_center_0`, `2018/controls`. Archived; not in the repo, because no license is stated.
+
+| Place | Reads |
+|---|---|
+| Panel 3, above the desk | T av SELECTOR, with T AV. RESET button under it; CHANNELS 1 & 2 COUNTING RATE switch, IN at the top; meters: channels 1, 2 and auctioneered 3, 4, 1 to 100,000 counts per second; auctioneered 5, 6, 7, powers of ten -10 to -4 A; SCRAM; BRIDGE ORDER TO SCRAM; START-RUN; MAN - AUTO; channels 8 to 10, 0 to 150 % |
+| **Start-Run switch** | START at the left, RUN at the top |
+| Sign | to go to Start: 1 put to Start, 2 pumps to half. To go to Run: 1 pumps to full, 2 put to Run |
+| Rate meters | -0.4 to 4 decades per minute, labeled PERIOD |
+| Rod controls | ROD CONTROL twice; the right one IN / OUT. GROUP SELECTION. FAST INSERT |
+| Knob at the front left | OFF, A1 to A4, B1 to B4, C1 to C4, D1 to D4, E1 to E4, X: the 21 rods. A strip "PS-SL DP CONTROLLER" sits on its top edge, which does not fit the knob; reason not known |
+| Pump switches | "PSP4, LOAD / ... SPEED / WINDINGS": off, low, high |
+| Selectors | PRESSURIZER LEVEL SELECTOR; one ending "...SURE"; one ending "CT."; each No. 1 / No. 2 |
+| Panel 4, propulsion plate | PROPULSION THROTTLE CONTROLS; FAST CLOSE / NORMAL; **FAST INSERTION OR SCRAM THROTTLE VALVE RESET**; ASTERN GUARDIAN VALVE; steering gear valve positioner and motors |
+| Bridge telegraph | FINISHED WITH ENGINE, STOP, STAND BY, SLOW, HALF, FULL. Card: 10 rpm 2.1 kt, 20 4.2, 40 8.6, 60 13 |
+| Shaft speed dial, place not known | 140 astern to 140 ahead |
+
+**The reactor control room in 1964** (National Park Service landmark photo 8, American Export Isbrandtsen Lines; archived `Landmark_photos_NPS_82001518.pdf`):
+- **The blank plates beside the reactor held round gauges:** two on the left and two on the right of the recorder, and one below it. The dials are too small to read. This is direct evidence for panel spec 3.3a.
+- The two blank plates on the desk were **two open wells**, empty in the photo. So the data display was not fitted that day.
