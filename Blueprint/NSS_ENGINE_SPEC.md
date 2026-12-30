@@ -894,4 +894,4 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
 
-**After this:** the panel spec, from §23, §26.1, §27.2, §28 and §30.
+**After this:** the panel spec, `NSS_PANEL_SPEC.md` (draft 1, 2026-12-30). Its section 9 lists what this spec must add.
