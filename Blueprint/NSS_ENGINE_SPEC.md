@@ -689,12 +689,13 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - Shut down, new core: about 30 counts per second.
 - Lags [sourced] 1260: temperature for indication and control **20 s**. **Compare every ship temperature trace with the lagged reading, never with truth. One exception: T1's true average**, which the ship worked out from pressurizer level, not thermometers; for the safety channel **2 s**; steam flow 3 s. Primary flow gauge **1.6 s, on the pressure difference, before the square root** [estimate], 4.4.
 - **Tag every channel, not every quantity, `pneumatic` or `electric`.** One quantity can have two channels. One flag then makes loss of air come out right, false alarms and all.
-- **Losing air must not scram the reactor by itself.** In EOP 4 the crew confirms it is air and then scrams by hand (§20.4); with no action the plant runs about 7 minutes to a blackout (§14.4). So the **scram and cutout channels are separate from the gauge and alarm channels, and electric** [estimate; the ship's transmitters are not known]: low flow, low and high pressure, outlet temperature, rod oil pressure, heater cutout at 6 in.
+- **Losing air must not scram the reactor by itself.** In EOP 4 the crew confirms it is air and then scrams by hand (§20.4); with no action the plant runs about 7 minutes to a blackout (§14.4). So the **scram and cutout channels are separate from the gauge and alarm channels, and electric** [estimate; the ship's transmitters are not known]: low flow, low and high pressure, outlet temperature, rod oil pressure, heater cutout at 6 in. **Reactor outlet pressure is electric too:** its alarm, window 62, is not among the ship's thirteen false ones (§20.4).
+- **The pressure controller stays pneumatic** [estimate]: it works from the pressurizer gauge. Without air it reads zero: heaters come on if in automatic, spray stays shut, and PR-3V stays shut because it is an air diaphragm valve (§19.2). With letdown shut as well, **true pressure can really climb** to the spring safety and the high pressure scram, both 2,000 psig. By hand, with no condensing, 10 in of level rise is enough. That is the plant, not a false signal.
 
 | Kind | Gauge and alarm channels |
 |---|---|
-| `pneumatic`, their alarms go false without air [sourced] §20.4 | primary pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
-| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank, containment pressure and temperature, tank levels |
+| `pneumatic`, their alarms go false without air [sourced] §20.4 | pressurizer pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
+| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels |
 | `electric` [sourced] | boiler level **recorder** behind the console |
 | `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, all electrical meters, control air pressure, radiation |
 
@@ -841,7 +842,7 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 - Open the throttle, touch no rods: power follows by itself, average temperature sags.
 - Trim rods: average temperature moves by several degrees, **power hardly at all**. CHECK: 17 cents out gives +4.2 °F and +2.1 MW, because steam pressure rises and the throttle passes a little more.
 - Lose one loop and leave its pumps on: the idle side heats and the working side cools (EOP 8).
-- Lose control air: gauges drop, alarms lie, real pressurizer level **rises** (EOP 4). **No scram by itself in the first 5 minutes** (§14.4 gives about 7 to blackout).
+- Lose control air: gauges drop, alarms lie, real pressurizer level **rises** (EOP 4). **No scram from a false reading.** A real one on high pressure may follow: record when, against about 7 minutes to blackout (§14.4).
 - Isolation at 5 psig, true or false: steam stops shut, pump cooling stops, and the clock runs.
 - Go to RUN with no pump at full speed: scram.
 - Lose hydraulic supply: act while the accumulators still hold a scram.

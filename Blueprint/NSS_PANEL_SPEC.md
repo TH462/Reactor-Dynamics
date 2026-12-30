@@ -57,7 +57,7 @@ Left to right, as the operator stands facing aft (§23.3).
 |---|---|---|---|
 | **1 Left wing** | 21 rod position dials in the pattern of the core (rows of 3, 5, 5, 5, 3) | 21 rod switches, in rows of 6, 5, 5, 5. Which rod is where is not known; by group is an [estimate] | reactor operator |
 | **2 Left corner** | mimic: purification and buffer seals (ion exchangers, filters, charge pumps, seal flow); containment cooling and pressure | hand and automatic stations: purification flow PP-6V and PP-8V, cooling CW-29V, primary makeup, spray, surge tank; pressurizer and relief | reactor operator |
-| **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; data display | nuclear meters, rate meters, rod controls, Start-Run, Fast Insertion, Scram | **reactor operator** |
+| **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; nuclear meters, Scram, Start-Run | data display, rate meters, rod controls, Fast Insertion | **reactor operator** |
 | **4 Right center** | mimic: turbines, condenser, feed train | telegraph, throttles, astern guard; **secondary system controls** (Figure 13): steam stops, feed regulators, steam dump [the group is sourced, these three in it derived] | **watch officer** |
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
 | **6 Right wing** | reactor power recorder; waste gas | emergency cooling button; other switches not read | - |
@@ -170,7 +170,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 **Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
 **Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above. Two are known (In, Disengage); the third is not. Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
-**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates where the **data display** was. The rod handles, rod speed, group and cut-out switches of 4.1 are among these eight switches; which is which is not known.
+**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates where the **data display** was. The rod handles, group and cut-out switches of 4.1 are probably among these eight switches [estimate]; which is which is not known.
 **Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
 
 ### 3.4 Phone screens and small windows
@@ -280,7 +280,8 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Reactor power recorder | 0 to 150 % [estimate] | E | 6 | 2 |
 | Average temperature | not read. Use 450 to 550 °F [estimate] | E | 3 | 2 |
 | Hot and cold leg, each loop | existence on the console not confirmed. Use 0 to 600 °F [estimate] | E | 3 | 2 |
-| Primary pressure | not read. Use 0 to 2,500 psig [estimate] | P* | 3 | 2 |
+| Pressurizer pressure | not read. Use 0 to 2,500 psig [estimate] | P* | 3 | 2 |
+| Reactor outlet pressure | whether the console shows it is not known; it drives windows 61 and 62 | E [estimate] | 3 | 2 |
 | Pressurizer level | not read. Must pass 12 and 43 in. Use 0 to 60 in [estimate] | P* | 3 | 2 |
 | Loop flow, 2 | 0 to 125 % (unit inferred) | P* | 3 | 2 |
 | Pump current, 4 | 0 to 600 A, crowded at the top. Reads about 320 at full speed, 70 at half (6.3) | E | 3 | 2 |
@@ -364,7 +365,7 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 
 **No set point read:** 73, 79, 80, 84, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
-**Not decided yet,** drawn and dark until their system is built: 40, 67, 71, 73, 76, 99 to 102, 108.
+**Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
 **Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. 
 **Window 75 stays blank.** Today's label is a museum joke (§23.2).
 
@@ -409,7 +410,7 @@ Test the drawn panel against these before any lesson is written.
 1. **Feed by hand:** level, steam flow and feed flow of one boiler in one glance with the regulator. On the ship the gauges are on panel 3 and the regulator on 4, side by side. **On a phone, panel 4 repeats those gauges above the feed station.**
 2. **Startup:** counting meter, rate meter, rod handle and Start-Run fit on one screen.
 3. **Lose one loop:** both loops' temperatures and flows show side by side, starboard left.
-4. **Lose control air:** all pneumatic gauges fall together; the electric ones do not, **and the reactor does not scram by itself** (E 9). The pattern tells the player what happened.
+4. **Lose control air:** all pneumatic gauges fall together; the electric ones do not, **and no false reading scrams the reactor** (E 9). The pattern tells the player what happened.
 5. **Scram recovery:** 21 pairs of lamps change over 4 minutes, and the player can see which rod is late.
 6. **Answer a bell:** telegraph, throttle, shaft speed and reactor power without leaving panel 4. **Reactor power must repeat there** in the top strip.
 
@@ -443,11 +444,10 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
-| `pneumatic` or `electric` for each reading of section 5 | rule 4 |
+| `pneumatic` or `electric` for each channel of section 5 | rule 4 |
 | Alarm data as one table: window, reading, direction, set, clear, step | section 6 |
-
 | Engine interface at the end of step 2, not in step 3 | section 8 |
 | Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85, 86, 93 to 96, 144 |
 
@@ -463,7 +463,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Windows 1 to 39 and 41 | blank | control room panorama and photos (`NSS_DOWNLOADS.md`: `photos_control_room`, `tour/`) |
 | Scales of average, hot and cold temperature, primary pressure, pressurizer level | [estimate] | same photos, close up |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
-| Which of the eight switches on the panel 3 desk does what; the framed window in the reactor; six gauges on panel 4; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
+| Which of the eight switches on the panel 3 desk does what; the framed window in the reactor; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
 | Pump card beside Start-Run | use the table in E 6 | sharper photo |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
