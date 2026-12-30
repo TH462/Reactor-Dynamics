@@ -3826,7 +3826,11 @@
     n.key = n.text.learning.text;
     return n;
   };
+  /* THE RULES ARE ASKED ON THIS BROADCAST'S OWN READING, BEFORE THE DROP IS TAKEN (2026-12-30). They were asked only while the block for the page was built, which is after it: a reading that left its range in the last plant-second of a
+   * broadcast went out as `look` with the clock still at 60x, the page's Auto warp lowered it, and the service then had nothing left to lower, so no reason was told and the player's own speed did not come back. MEASURED, A Day on the
+   * Grid 6 with the processor 14 times slower. A broadcast is one plant-second on a slow computer, six on a fast one at 60x: there only the last of the six was missed. A drop already asked for keeps its reason. */
   InstructorLayer.prototype.consumeWatchDrop = function () {
+    if (!this._watchDrop) this._shortWhen();
     var r = this._watchDrop; this._watchDrop = null; return r;
   };
   /* The words, both registers, as parts the panel can bold and button (spec §4). The step number is COMPUTED from the step
