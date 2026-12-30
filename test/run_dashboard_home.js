@@ -104,6 +104,16 @@ var INJECTIONS = {
   'tenth-is-middle': ['walkthroughs.js', '(a, b) => a - b), 0.9)', '(a, b) => a - b), 0.5)'],
   'xx-raw': ['names.js', "if (code === 'XX') return 'Unknown';", ''],
   't1-raw': ['names.js', "if (code === 'T1') return 'Tor';", ''],
+  'site-filter-off': ['dashboard.js', "filter((o) => !site || o.site === site)", 'filter(() => true)'],
+  'site-lost-on-range': ['dashboard.js', "rangeBar('reports', r, today, { site })", "rangeBar('reports', r, today)"],
+  'form-both-sites': ['feedback.js', "const only = site ?", "const only = false ?"],
+  'version-from-old-tab': ['report_site.js', 'if (!last || newer(r.p, last.p)) l.push(r);', 'l.push(r);'],
+  'version-later': ['report_site.js', '.filter((v) => v.t <= ms)', '.filter(() => true)'],
+  'version-own-unread': ['report_site.js', 'if (own) return own;', ''],
+  'site-by-any-name': ['report_site.js', "Object.prototype.hasOwnProperty.call(SITE_NAME, s) ? s", 'SITE_NAME[s] ? s'],
+  'forged-words': ['dashboard.js', "typeof bundle[k] !== 'string'", 'false'],
+  'version-holds-front': ['home.js', "    const keys = [];\n    let cursor;", "    await readVersions(env.CF_ANALYTICS_TOKEN); const keys = [];\n    let cursor;"],
+  'version-off-front': ['home.js', "fromOf(n, vers.v)", "''"],
   'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today)', 'bundlesInWindow(env, w.from, w.to)'],
 };
 if (process.argv.indexOf('--list-injections') !== -1) { console.log(Object.keys(INJECTIONS).join('\n')); process.exit(0); }
@@ -132,6 +142,7 @@ var at = function (day, hhmm) { return Date.parse(day + 'T' + (hhmm || '12:00') 
 var iso = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
 
 var RELEASES = [], WT = { start: [], end: [], step: [], part: [] };
+var SHOWN = [];      // the versions each site showed, and since when
 var EVENTS = [], ASKED = [], SQL_FAIL = null, HANG = null;
 function answer(q) {
   ASKED.push(q);
@@ -150,6 +161,7 @@ function answer(q) {
       && !(/blob2 <> 'dev'/.test(q) && e.dev) && !(/blob4 <> ''/.test(q) && !e.s) && !(/double11 = 1/.test(q) && !e.bot);
   });
   var distinct = function (r) { return new Set(r.map(function (e) { return e.s; })).size; };
+  if (/AS since/.test(q)) return SHOWN;
   if (/AS first_seen/.test(q)) return RELEASES;
   if (/GROUP BY s, h/.test(q)) {
     var hr = {}; rows.forEach(function (e) {
@@ -354,6 +366,53 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('days past the 90 kept are gaps, not zeros', /Reports no longer kept/.test(gone) && /Reports 0/.test(gone) && /class="gap"/.test(gone) && /days before Sep 25 are blank, not zero/.test(gone));
   ck('a range wholly before them has nothing to show', /Nothing to show for these dates\. Reports are kept for 90 days/.test(past) && !/no longer kept/.test(past));
   ck('a 400-letter word cannot widen the page', /\.card-note \{[^}]*overflow-wrap:anywhere/.test(list.text) && /minmax\(min\(100%,320px\),1fr\)/.test(list.text));
+
+  console.log('\nWhich site, which version (owner, 2026-12-28)');
+  var two = {}, meta = {}, put = function (day, hhmm, n, site, b) { var k = bundleKey(at(day, hhmm), n); two[k] = JSON.stringify(Object.assign({ note: n }, b)); meta[k] = { origin: site }; };
+  var LIVE = 'https://reactordynamics.com', DEVS = 'https://develop.reactor-dynamics.pages.dev';
+  put('2026-12-22', '09:00', 'LIVENEW', LIVE, { channel: 'public', build: 'alpha · 20b305a' });
+  put('2026-12-22', '08:00', 'LIVEOWN', 'https://www.reactordynamics.com', { channel: 'public', release: 'v1.12.2' });
+  put('2026-12-10', '09:00', 'LIVEOLD', LIVE, { channel: 'public' });
+  put('2026-12-22', '10:00', 'PREV', DEVS, { channel: 'preview' });
+  put('2026-12-21', '10:00', 'NOSITE', '', {});
+  SHOWN = [{ ch: 'public', rel: 'Alpha 1.11.1', since: '2026-12-01 00:00:00' }, { ch: 'public', rel: 'Alpha 1.11.2', since: '2026-12-15 00:00:00' },
+    { ch: 'public', rel: 'Alpha 1.9.0', since: '2026-12-20 00:00:00' }, { ch: 'public', rel: 'v1.12.0', since: '2026-12-23 00:00:00' },
+    { ch: 'preview', rel: 'v1.12.0-rc9', since: '2026-12-20 00:00:00' }, { ch: 'preview', rel: 'v1.12.0-rc10', since: '2026-12-22 00:00:00' }];
+  var bk = withText(bucket(two), two), li = bk.list, asked = null;
+  bk.list = async function (o) { var l = await li(o); asked = asked || o.include; if (o.include) l.objects.forEach(function (x) { x.customMetadata = meta[x.key]; }); return l; };
+  var gg = bk.get; bk.get = async function (k) { var o = await gg(k); if (o) o.customMetadata = meta[k]; return o; };
+  var E2 = mk({ BUNDLES: bk }), both = await get('?view=reports', E2), rel = await get('?view=reports&days=7&site=release', E2), pre = await get('?view=reports&site=preview', E2);
+  save('feedback_both', both.text); save('feedback_preview', pre.text);
+  var B = tag(both.text), R = tag(rel.text), V = tag(pre.text);
+  ck('the picker counts each site', /Both \(5\) Release \(3\) Preview \(1\)/.test(B), (/Both.{60}/.exec(B) || [])[0]);
+  ck('Release lists only its own', /LIVENEW/.test(R) && /LIVEOWN/.test(R) && !/PREV|NOSITE/.test(R) && /3 reports from the release site/.test(R));
+  ck('Preview lists only its own', /PREV/.test(V) && !/LIVE|NOSITE/.test(V) && /1 report from the preview site/.test(V) && /1 older report was stored without the site/.test(V));
+  ck('reports per day follow the site, and the dates keep it', /Reports per day: 2 in this range/.test(R) && /view=reports&amp;days=30&amp;site=release/.test(rel.text) && /days=7&amp;site=preview/.test(rel.text), (/Reports per day: .{20}/.exec(R) || [])[0]);
+  ASKED.length = 0; await get('?view=reports&site=preview', E2);
+  var fq = ASKED.filter(function (q) { return /feedback_send/.test(q); });
+  ck('the form\u2019s use is that site\u2019s own', fq.length >= 4 && fq.every(function (q) { return /blob2 = 'preview'/.test(q); }), fq.length);
+  ck('a report\u2019s own version is printed as it is', /Site Release Version 1\.12\.2 Plant/.test(R), (/LIVEOWN|Version.{40}/.exec(R) || [])[0]);
+  ck('an older one by its day: not a later version, not an old tab', /Site Release Version about 1\.11\.2/.test(R) && !/1\.9\.0|1\.12\.0/.test(R));
+  ck('...and the earlier report the earlier version', /about 1\.11\.1/.test(B));
+  ck('rc10 is newer than rc9', /Site Preview Version about 1\.12\.0-rc10/.test(V), (/Version.{40}/.exec(V) || [])[0]);
+  ck('nothing recorded is said', /Site not recorded Version not known/.test(B));
+  var d1x = tag((await get((/href="(\?key=[^"]+)"/.exec(pre.text) || [])[1].replace(/&amp;/g, '&'), E2)).text);
+  ck('the report itself shows both', /Site: Preview · Version: about 1\.12\.0-rc10/.test(d1x), d1x.slice(0, 200));
+  ck('...and the front page', /Dec 22 · Preview about 1\.12\.0-rc10/.test(tag((await get('', E2)).text)));
+  ck('a made-up site shows both', /<b>5<\/b> reports in the last/.test((await get('?view=reports&site=%3Cb%3E', E2)).text));
+  ck('...a built-in name too', /<b>5<\/b> reports in the last/.test((await get('?view=reports&site=constructor', E2)).text));
+  var fg = {}, fk = bundleKey(at('2026-12-22'), 'f1'); fg[fk] = JSON.stringify({ note: { toString: 1 }, channel: { toString: 1 }, build: [1], release: { toString: 1 } });
+  fg[bundleKey(at('2026-12-21'), 'f2')] = JSON.stringify({ note: 'LONG', release: '1.2.3' + 'x'.repeat(5000) });
+  var fe = mk({ BUNDLES: withText(bucket(fg), fg) }), fr = [];
+  for (var fq2 of ['?view=reports', '?key=' + encodeURIComponent(fk), '']) fr.push(await get(fq2, fe).then(function (z) { return z.text; }, function (e) { return 'THREW ' + e.message; }));
+  ck('a forged report breaks no page and prints no long version', fr.every(function (z) { return !/THREW|x{100}/.test(z); }) && /LONG/.test(fr[0]) && /LONG/.test(fr[2]), fr.map(function (z) { return tag(z).slice(0, 60); }).join(' | '));
+  HANG = /AS since/; globalThis.setTimeout = laterFast;
+  var hv = tag((await get('', E2)).text); HANG = null; globalThis.setTimeout = laterReal;
+  ck('a version read that never answers leaves the front page its reports', /Dec 22 · Preview PREV/.test(hv) && !/The newest reports could not be read/.test(hv));
+  SQL_FAIL = /AS since/;
+  var nov = tag((await get('?view=reports', E2)).text); SQL_FAIL = null;
+  ck('versions unread: the reports still show', /LIVENEW/.test(nov) && /Version not known/.test(nov));
+  SHOWN = [];
 
   console.log('\nFailures are said, never shown as zero');
   SQL_FAIL = /'walkthrough_start', 'guided_start', 'mission_start'/;

@@ -52,7 +52,7 @@ ckT('…and the first call builds it', VT.GRID.P[0] > 0,
 ['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
  'engines/pwr2/pwr2_shell.js', 'layers/control/control_kernel.js',
  'layers/simulation_service.js', 'layers/instructor_layer.js',
- 'scenarios/start_tmi2.js', 'scenarios/opener_pwr2_hfp.js', 'ui/manual_procedures.js'
+ 'scenarios/start_tmi2.js', 'ui/manual_procedures.js'
 ].forEach(function (f) { require(path.join(ROOT, f)); });
 
 var RD = globalThis.RD;

@@ -1,6 +1,6 @@
 # 7. Three Mile Island and the other scenarios
 
-**Revision:** 36  
+**Revision:** 37  
 
 On 28 March 1979 the second reactor at Three Mile Island, in Pennsylvania, lost its cooling water through a valve that had stuck open. The crew did not know. They cut back the pumps that were replacing the water, and the core was badly damaged. You can play that night here, make the same choices, and then make better ones.
 

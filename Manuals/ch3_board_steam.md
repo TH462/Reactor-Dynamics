@@ -1,6 +1,6 @@
 # 3. The board: steam, turbine and simulator controls
 
-**Revision:** 36  
+**Revision:** 37  
 
 This chapter covers the right side of the plant diagram and the simulator's own controls. Water boils in the steam generator. The steam turns the turbine, the turbine turns the generator, and the condenser turns the steam back into water.
 
@@ -22,6 +22,8 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 
 In **AUTO** the box shows the flow that is really reaching the steam generator. In **MAN** it shows the flow you asked for. If it turns amber, no feedwater is arriving.
 
+When you press **AUTO**, the feed flow does not jump. **AUTO** starts from the flow and the level at that moment. Then it moves the level to 65 % slowly: about 2 points a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds quickly until it is back at 33 %. Above 65 % there is too much water already, so **AUTO** cuts the feed at once. The level then falls as fast as steam leaves.
+
 ### 3.1.2 What to watch
 
 | Reading | Normal at full power | What it tells you |
@@ -36,7 +38,7 @@ Compare the two flows first. If feed is less than steam, the level is going to f
 
 After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not correct for the level.
 
-The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
+The word at the top of the card can also read **TO 65 %**, **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **TO 65 %** means **AUTO** is still bringing the level to 65 %. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 
 ### 3.1.3 What happens at each level
 
@@ -335,7 +337,7 @@ The speed buttons are under **Time Warp**. On a phone, tap the speed at the top 
 - At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
 - The number beside **Time Warp** is the speed you are really getting. Amber means your computer cannot reach the speed you asked for.
 - The 600× and 3600× buttons go dark while the plant is changing fast. If you are using one, the speed drops to 60×.
-- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm. A message gives the reason.
+- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm, unless the same alarm came on less than 5 plant-minutes before. If an alarm that came back like this then stays on for 60 plant-seconds, the speed drops to 1× after all. A message gives the reason.
 - Sometimes the plant holds the clock at 1× until you act. This happens on a heatup, when it is time to open the accumulator valve. The message says what to do.
 
 A walkthrough sets the speed for you. Two seconds before it speeds up, the tab says so. Press **Stay at 1×** to refuse for that step. To set the speed yourself all the time, untick **Auto warp** under the speed buttons.

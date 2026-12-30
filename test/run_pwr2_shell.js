@@ -2973,6 +2973,17 @@ function runSuite(SH, rec, quiet, only) {
   var m864 = new SH.PWR2Engine({}), ua864 = new SH.PWR2Engine({}).eng.rh.UA; m864.loadState(old864);
   ck('...and an old save does not bring its own RHR exchanger back (#864)', m864.eng.rh.UA === ua864 && ua864 < 160,
      'UA ' + m864.eng.rh.UA + ' kW/K, fresh plant ' + ua864);
+  /* #810 MIGRATION: a 1.12.0 save has no `fw.lvlSp`. Saved with main feed off at Hot Standby and AUTO pressed before one step has run,
+   * it takes over like a fresh plant (it asked for 55 % flow at once); saved in AUTO it is on the program */
+  var a810 = new SH.PWR2Engine({ initial_state: 'hot_zero_power' }); a810.step(DT);
+  var o810 = JSON.parse(JSON.stringify(a810.saveState())); delete o810.state.fw.lvlSp;
+  var m810 = new SH.PWR2Engine({}), pk810 = 0; m810.loadState(o810); m810.applyCommand({ action: 'set_feed_coupled', active: true });
+  for (i = 0; i < Math.round(30 / DT); i++) { m810.step(DT); pk810 = Math.max(pk810, m810.eng.fw.feed_frac); }
+  var p810 = new SH.PWR2Engine({}); p810.step(DT); var q810 = JSON.parse(JSON.stringify(p810.saveState())); delete q810.state.fw.lvlSp;
+  var r810 = new SH.PWR2Engine({}); r810.loadState(q810);
+  ck('...and a 1.12.0 save with main feed off takes AUTO without a shock, pressed before any step; one saved in AUTO is on the program (#810)',
+     o810.state.fw.auto === false && m810.eng.fw.auto === true && pk810 < 0.06 && q810.state.fw.auto === true && r810.eng.fw.lvlSp === 65,
+     'most feed in 30 s ' + (100 * pk810).toFixed(1) + ' %, set point ' + m810.eng.fw.lvlSp + '; saved in AUTO ' + r810.eng.fw.lvlSp);
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve
    * position is IN the sample because it is what the two defects above actually moved. */
@@ -3907,6 +3918,8 @@ var MUTATIONS = [
    '        _icScalesNotSaved: 0\n', { grp: 'S' }],
   ['an old save brings its own inventory denominator back (#862 re-armed through the load path)',
    '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
+  ['a 1.12.0 save with main feed off goes straight to the program when AUTO is pressed (#810)',
+   "? RD.feedwater.FW.program_pct : null;\n", "? RD.feedwater.FW.program_pct : undefined;\n", { grp: 'S' }],
   ['an old save brings its own RHR exchanger back (#864 through the load path)',
    '    if (e.rh) e.rh.UA = root.RD.pwr2.rhr.designUA();', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped

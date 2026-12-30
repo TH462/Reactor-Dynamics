@@ -103,6 +103,9 @@ var licenseBody = sectionsFrom(legalMain, /^\s*5\.\s/, /^\s*7\.\s/);
 // Changelog: keep the lede + every log-entry article; drop the page <h1>.
 var changelogBody = changeMain
   .replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, '')
+  // The archive (#411) is not packed: the offline file need not carry every version since launch. Its link goes to the
+  // site, in a new tab (a page opened over the simulator ends the running plant).
+  .replace(/href="([\w-]+)\.html"/g, 'href="https://reactordynamics.com/$1" target="_blank" rel="noopener"')
   .trim();
 
 var docs = {
@@ -124,7 +127,7 @@ var docs = {
 var MUST = {
   disclaimer: /educational simulation/i,
   license: /AGPL/i,
-  changelog: /log-entry/i,
+  changelog: /log-entry[\s\S]*href="https:\/\/reactordynamics\.com\/changelog-archive" target="_blank"/i,
 };
 Object.keys(MUST).forEach(function (k) {
   if (!docs[k].html || !MUST[k].test(docs[k].html)) {

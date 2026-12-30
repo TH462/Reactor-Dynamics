@@ -2719,6 +2719,10 @@
       feed_asked_pct: Math.min(120, (e.fw.auto ? e.fw.valve * 2 * RD.feedwater.FW.pump_frac_each
                                               : e.fw.manual_frac) * 100),
       feed_coupled: e.fw.auto === true,
+      /* the level AUTO is working to now, % (#810): it walks to 65 after a take-over. The controller's own setting, not a plant
+       * truth. Null while AUTO is not in control; an old save has none and is on the program. */
+      feed_level_sp_pct: e.fw.lvlSp === undefined ? RD.feedwater.FW.program_pct : e.fw.lvlSp,
+      feed_level_program_pct: RD.feedwater.FW.program_pct,
       /* THE PER-SYSTEM LATCH LAMPS (#512, owner design): the panel's button carries an
        * ACTUATED color while its function is latched; the panel's own securing click is
        * the unlatch (refused while the live signal stands). fwi_actuated covers BOTH
@@ -3158,6 +3162,9 @@
     if (e.ec && e.ec.auto === undefined) e.ec.auto = true;
     /* 2026-12-23 MIGRATION: a save from before the aux feed selector was armed whatever was pressed, in every mode */
     if (e.aw && e.aw.auto === undefined) e.aw.auto = true;
+    /* #810 MIGRATION: a save from before AUTO's take-over has no `fw.lvlSp`. Main feed in control was on the program; anything else
+     * takes over when AUTO is pressed (left absent, AUTO pressed before the first step went straight to the program: the old cold shock) */
+    if (e.fw && e.fw.lvlSp === undefined) e.fw.lvlSp = e.fw.auto && !e.fw.isolated && !e.fw.overfeed ? RD.feedwater.FW.program_pct : null;
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);

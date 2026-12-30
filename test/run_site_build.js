@@ -432,6 +432,46 @@ var JOINED = (fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8').match
   check('STRIP', p[0] + ': lab/', lab.length + ' files, ' + labBad.length + ' differ from the repo',
     lab.length && !labBad.length ? 'the separately built bundle is byte-identical' : null);
 });
+/* THE STYLESHEETS (2026-12-28, tools/strip_css.js): same proof, on both channels. `sheetFault` is asked about every published sheet, then about three
+ * damaged ones (INJECTED), so the check itself is known to see an unstripped sheet, a lost rule and a missing banner. */
+var CSS = require(path.join(ROOT, 'tools', 'strip_css.js'));
+function sheetFault(src, out) {
+  if (out.indexOf(CSS.BANNER) !== 0) return 'no banner';
+  var body = out.slice(CSS.BANNER.length), left = (body.replace(/"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|url\([^)]*\)/g, '').match(/\/\*[\s\S]*?\*\//g) || []).filter(function (c) { return c.replace(/\s/g, '') !== '/**/' && !CSS.NOTICE.test(c); });
+  if (left.length) return left.length + ' comments left';
+  if (body.split('\n').length !== src.split('\n').length) return 'line count changed';
+  return onlyComments(src, body) ? null : 'lost more than comments';
+}
+[['public', pub], ['preview', prev]].forEach(function (p) {
+  var bad = [], n = 0, want = 0;   // want: the sheets of the source, less those the build leaves at home
+  ['ui', 'site'].forEach(function (d) {
+    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f); }).length;
+    relFiles(path.join(p[1].dir, d)).filter(function (f) { return /\.css$/.test(f); }).forEach(function (f) {
+      var name = d + '/' + f, e = sheetFault(fs.readFileSync(path.join(ROOT, name), 'utf8'), fs.readFileSync(path.join(p[1].dir, name), 'utf8')); n++; if (e) bad.push(name + ' ' + e);
+    });
+  });
+  check('STRIP', p[0] + ': deployed .css', n + ' sheets of ' + want + ', ' + bad.length + ' bad ' + bad.slice(0, 3).join('; '),
+    n === want && !bad.length ? 'each has the licence banner and source link, no comment but a licence notice, its line count and all its rules' : null);
+});
+(function () {
+  var src = fs.readFileSync(path.join(ROOT, 'ui', 'shell.css'), 'utf8'), out = CSS.stripCss(src, 'shell.css'), k = out.indexOf('}', out.length >> 1), k2 = out.lastIndexOf('}', k - 1);
+  var got = [sheetFault(src, CSS.BANNER + src), sheetFault(src, out.slice(0, k2 + 1) + out.slice(k + 1).replace(/^/, out.slice(k2 + 1, k + 1).replace(/[^\n]/g, ''))), sheetFault(src, out.slice(CSS.BANNER.length))];
+  check('STRIP', 'INJECTED: a sheet with its comments, one without a rule, one without the banner', got.join(' | '),
+    /^\d+ comments left$/.test(got[0]) && got[1] === 'lost more than comments' && got[2] === 'no banner' ? 'all three are seen' : null);
+})();
+// each is a way a comment scanner corrupts a sheet. Expected text is exact
+[
+  ['a::before { content: "/* no */"; } /* c */', 'a::before { content: "/* no */"; } '],
+  ["a{content:'it\\'s /* no */'}/*c*/", "a{content:'it\\'s /* no */'}"],
+  ['a{background:url(img/*.png)}/*c*/', 'a{background:url(img/*.png)}'],
+  ['a{background:url( "x/*y.png" ) /* c */ 0 0}', 'a{background:url( "x/*y.png" ) 0 0}'],
+  ['.a/* x */.b{} .a /* x */.b{} .a/* x */ .b{}', '.a/**/.b{} .a .b{} .a .b{}'],
+  ['/*! keep */\n  a{}/* Copyright 2020 X */ /* gone */', '/*! keep */\na{}/* Copyright 2020 X */ '],
+  ['a,/* x\n y */b{\n    c: d; /* e */\n  }', 'a,\nb{\nc: d;\n}']
+].forEach(function (c) {
+  var got; try { got = CSS.stripCss(c[0], 'fixture').slice(CSS.BANNER.length); } catch (e) { got = 'THROW ' + e.message; }
+  check('STRIP', 'css fixture ' + JSON.stringify(c[0]).slice(0, 44), JSON.stringify(got), got === c[1] ? 'strings, url(), selectors and licence notices survive; comments go' : null);
+});
 // Code that reads its own text at run time would see the stripped copy. None exists today; a new one must be looked at.
 var readers = [];
 ['ui', 'engines', 'layers', 'scenarios', 'site'].forEach(function (d) {
@@ -463,7 +503,8 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 // #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes re-measured 2026-12-22 at 3520 KB: the two #878 walkthroughs crossed
 // the old 3500. Cap 3600, tighter than 10 % on purpose: the next crossing should be looked at. The manual is 30 % of it (#935).
 // Requests 2026-12-24: 96, looked at: the phone view (a script and a stylesheet) and the Instructor's two scripts. Cap 100.
-var G2_BYTES = 3600 * 1024, G2_REQUESTS = 100;
+// Bytes 2026-12-28: 3,427 KB with the comments out of the stylesheets, 3,607 KB with them in; cap 3600 -> 3500.
+var G2_BYTES = 3500 * 1024, G2_REQUESTS = 100;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
 // The late files (#935) are named by the page and not loaded by it, so they are counted apart. That is only honest while
 // a browser really ignores the tag: verify_late_load compares these numbers with the requests the page makes.

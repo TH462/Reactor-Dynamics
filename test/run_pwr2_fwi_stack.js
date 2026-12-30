@@ -19,6 +19,7 @@
  *   7. ...and the pumps still come back on low-low level, hands off (#906 review, HIGH-1), with the selector in AUTO;
  *   8. THE SELECTOR (owner, 2026-12-23), by hand first, then the automatic starts: STOP keeps every start signal from
  *      starting a pump, AUTO lets each do it, AUTO starts the motor-driven pump only with main feed out of service;
+ *   9. HIGH LEVEL: main feed isolated at 90 %, then RESTORE and AUTO just under it does not fill the generator to a second isolation (#810);
  *   5. the control: an untripped full-power plant never isolates.
  *
  * MEASURED 2026-10-02 (hot full power, manual trip at 10 s, 10x): indicated Tavg 577.9 degF at
@@ -70,6 +71,11 @@ var MUTATIONS = [
   ['AUTO never starts the pump', 'engines/pwr2/pwr2_shell.js', 'var standby = EN.mainFeedInService(e);', 'var standby = true;'],
   ['AUTO does not honour a signal that still stands', 'engines/pwr2/pwr2_engine.js', 'if (value) eng.pt.afas_rearm_block = false; break;', 'break;'],
   ['the cold plant boots armed', 'engines/pwr2/pwr2_engine.js', '      eng.aw.auto = false;\n', ''],
+  ['AUTO taken over above 65 % works to the level it finds and keeps feeding (#810)', 'engines/pwr2/pwr2_feedwater.js',
+   'Math.min(fw.lvlSp, FW.program_pct)) - fw.lvlLag', 'fw.lvlSp) - fw.lvlLag'],
+  ['a reset feed isolation arms again on one sample under 90 % (as it was until 1.12.1)', 'engines/pwr2/pwr2_protection.js', 'if (pr.fwi_quiet_s >= FWI_REARM.quiet_s ||', 'if (!pr.fwi_live ||'],
+  ['a level that stands over 90 % never arms it', 'engines/pwr2/pwr2_protection.js', 'pr.fwi_over_s >= FWI_REARM.over_s', 'false'],
+  ['a level that climbs again never arms it', 'engines/pwr2/pwr2_protection.js', '(pr.fwi_live && lvOk &&', '(false && lvOk &&'],
   ['an old save loads disarmed', 'engines/pwr2/pwr2_shell.js', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = true;', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = false;'],
 ];
 
@@ -235,6 +241,44 @@ function tryCmd(svc, c) { try { var r = svc.handleCommand(c); return r && r.type
   eng.loadState(st); var kept = eng.eng.aw.auto; delete st.state.aw.auto; eng.loadState(st);
   ck('a save keeps STOP; a save from before the selector loads armed', kept === false && eng.eng.aw.auto === true, kept + ', ' + eng.eng.aw.auto);
 })();
+
+// ---------------------------------------------------------------- 9. AUTO just under the high-level isolation (#810)
+/* Startup at 10 MWe, main feed by hand at 20 % until the level isolates it and trips the turbine; RESTORE and AUTO as soon as the gauge is under 89.9 %, LATCH, Load 10.
+ * MEASURED, 24 seeds: with a set point that walked down from the level AUTO found, 4 isolated a second time (seed 20 one of them) and 67 % took 6 to 10 min; now none, and 4 min. */
+[20, 42].forEach(function (seed) {
+  var s = new RD.SimulationService({ seed: seed }); s.selectPlant('pwr2', 'low_power', null); s.attentionStops = false; s.timeAcceleration = 10; s.running = true;
+  var x = s.tick(), e = s.engine.eng, iso = 0, was = false, tA = null, lA = null, spA = null, pk = 0, t67 = null, next = 0; tryCmd(s, { action: 'set_feedwater_flow', pct: 20 });
+  while (s.simTime < 1000) { x = s.tick(); var I = x.instruments.mfw_isolated === true, L = x.instruments.sg_level; if (I && !was) iso++; was = I;
+    if (tA === null && I && L < 89.9 && !tryCmd(s, { action: 'isolate_feedwater', active: false }).err) { tryCmd(s, { action: 'set_feed_coupled', active: true }); tA = s.simTime; lA = L; }
+    else if (tA !== null) { if (spA === null) spA = e.fw.lvlSp; pk = Math.max(pk, x.true_state.sg_level_pct); if (t67 === null && L < 67) t67 = s.simTime - tA;
+      if (s.simTime >= next) { next = s.simTime + 5; tryCmd(s, x.alarms.some(function (a) { return a.id === 'turbine_trip' && a.state !== 'clear'; }) ? { action: 'latch_turbine' } : { action: 'set_load_target', mwe: 10 }); } } }
+  ck('seed ' + seed + ': AUTO taken over just under 90 % brings the level down without a second isolation, under 67 % within 5 plant-minutes, and ends at 65 %',
+     iso === 1 && lA > 88 && t67 !== null && t67 < 300 && Math.abs(x.true_state.sg_level_pct - 65) < 2 && spA > 80 && e.fw.lvlSp === 65,
+     'isolations ' + iso + ', AUTO at ' + (lA === null ? '-' : lA.toFixed(1)) + ' %, highest after it ' + pk.toFixed(1) + ' %, 67 % after ' + (t67 === null ? '-' : (t67 / 60).toFixed(1)) + ' min, end ' + x.true_state.sg_level_pct.toFixed(1) + ' %');
+});
+
+// ------------------------------------- 10. RESTORE with the level still over 90 % (1.12.1)
+/* MEASURED, 10 MWe start, main feed by hand to the isolation, RESTORE and AUTO 62 to 72 s later: 12 of 96 rides shut main feed a second time on one noisy
+ * reading while the level fell with no feed, and ended at 35 %. Seeds 10 and 20 were two of them. Left on manual at 26 %, the level climbs back and must isolate (from RESTORE at 92 % it used to fill to 100 %). */
+function overfill(seed, wait, auto, pct) {
+  var s = new RD.SimulationService({ seed: seed }), e, t; s.selectPlant('pwr2', 'low_power', null); s.attentionStops = false; s.timeAcceleration = 10; s.running = true; s.tick(); e = s.engine.eng;
+  tryCmd(s, { action: 'set_feedwater_flow', pct: pct || 26 }); while (s.simTime < 400 && !e.pt.fwi) s.tick();
+  t = s.simTime + wait; while (s.simTime < t) s.tick();
+  var o = { lvl: s.assembleSnapshot().instruments.sg_level, err: tryCmd(s, { action: 'isolate_feedwater', active: false }).err, again: null, peak: 0 }; t = s.simTime;
+  if (auto) tryCmd(s, { action: 'set_feed_coupled', active: true });
+  while (s.simTime < t + 400) { var L = s.tick().true_state.sg_level_pct; o.peak = Math.max(o.peak, L); if (o.again === null && e.pt.fwi) { o.again = s.simTime - t; o.at = L; } o.end = L; }
+  return o;
+}
+[[10, 62], [20, 68]].forEach(function (c) {
+  var o = overfill(c[0], c[1], true);
+  ck('seed ' + c[0] + ': RESTORE and AUTO with the gauge still over 90 %: main feed is not shut off again while the level falls', !o.err && o.lvl > 90 && o.again === null && Math.abs(o.end - 65) < 2,
+     'RESTORE at ' + o.lvl.toFixed(1) + ' %, ' + (o.again === null ? 'no second isolation' : 'ISOLATED AGAIN at +' + o.again.toFixed(0) + ' s') + ', end ' + o.end.toFixed(1) + ' %');
+});
+[[10, 62], [20, 90], [10, 62, 70]].forEach(function (c) {   /* 70 %: RESTORE near 99 %, where the gauge has no room for a rise */
+  var o = overfill(c[0], c[1], false, c[2]);
+  ck('seed ' + c[0] + ': RESTORE with the feed left by hand' + (c[2] ? ' at ' + c[2] + ' %' : '') + ': a level that climbs again shuts main feed off again', !o.err && o.again !== null && (c[2] ? o.lvl > 97 && o.again < 140 : o.peak < 96),
+     'RESTORE at ' + o.lvl.toFixed(1) + ' %, ' + (o.again === null ? 'NEVER ISOLATED' : 'isolated at +' + o.again.toFixed(0) + ' s, ' + o.at.toFixed(1) + ' %') + ', highest ' + o.peak.toFixed(1) + ' %');
+});
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);
 

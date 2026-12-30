@@ -323,3 +323,7 @@ summary.log-head:focus-visible { outline: 2px solid var(--normal); outline-offse
 .site-footer .note { margin: 8px 0 0; color: var(--muted); }
 .site-footer .links #ver { color: var(--muted); font-size: 12px; line-height: 44px; }
 @media (min-width: 821px) { .site-footer .links #ver { margin-left: auto; } }
+
+/* known-issues.html: the issue number after each line */
+.iss { font: 400 12px/1 var(--mono); white-space: nowrap; }
+.log-older { border-top: 1px solid var(--border); padding-top: 20px; }

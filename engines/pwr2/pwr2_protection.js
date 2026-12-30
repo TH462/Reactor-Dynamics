@@ -287,6 +287,9 @@
          'two-consumers Ginna TS Bases B 3.3.1 Function 13 (ML20339A221); hi-hi consequences ' +
          'Table 15.0-6 + WTSM 3.2 (ML11223A213), installed value [adopted] from the current engine'
   };
+  /* [declared] when a reset feed isolation arms again: 30 s without a break under the set point, or over it
+   * and 3 points above the lowest reading since (the level gauge's noise is 0.3 points), or 120 s over it without a break. No source gives a reset band. */
+  var FWI_REARM = { quiet_s: 30, rise: 0.03, over_s: 120 };
   /* ---- SOURCED: the OT-delta-T / OP-delta-T setpoint coefficients, Table 15.0-7 -------------
    * Ginna UFSAR ch15 (ML20339A101), "Overtemperature and Overpower [delta]T Setpoints" —
    * found IN THE CORPUS on 2026-08-19 after this function had carried "blocked on a source"
@@ -852,6 +855,7 @@
        * the board's START starts pumps directly). */
       si_t: 0, afas_t: 0, fwi_t: 0,
       si_rearm_block: false, afas_rearm_block: false, fwi_rearm_block: false,
+      fwi_quiet_s: 0, fwi_over_s: 0, fwi_low: 9,   /* a save without them starts from here */
       afas_tavg_block: false,               /* #906; a save without it reads falsy, the old law */
       afas_sig: 0,                          /* #906: last step's start signals, as bits */
       ll_y: null, ll_u: null                /* lead/lag state for low steam pressure */
@@ -1306,7 +1310,21 @@
                (drivers.loss_of_offsite ? 8 : 0);
     if (!aSig || (aSig & ~(pr.afas_sig === undefined ? aSig : pr.afas_sig))) pr.afas_rearm_block = false;
     pr.afas_sig = aSig;
-    if (!pr.fwi_live) pr.fwi_rearm_block = false;
+    /* THE FEED ISOLATION RE-ARMS ON A SETTLED READING, NOT ON ONE SAMPLE (1.12.1). RESTORE is accepted with
+     * the level still over 90 %; one noisy sample under it cleared the block and the next ones over it isolated
+     * main feed again while the level fell with no feed at all (MEASURED, 10 MWe start, RESTORE and AUTO at
+     * 90.4 to 92.5 %: 12 of 96 rides). So: under the set point without a break for FWI_REARM.quiet_s, or over it
+     * and FWI_REARM.rise above the lowest reading since the reset -- a level that climbs again still isolates.
+     * The gauge ends at 100 %, so from 97 % up it cannot read 3 points more: FWI_REARM.over_s without a break over
+     * the set point arms it too (review: 6 of 24 rides by hand never isolated; on AUTO the level is over it for 93 s at most).
+     * (Before, RESTORE at 92 % with the feed left by hand filled the generator to 100 % and never isolated.) */
+    if (pr.fwi_rearm_block) {
+      pr.fwi_quiet_s = pr.fwi_live ? 0 : (pr.fwi_quiet_s || 0) + dtT; pr.fwi_over_s = pr.fwi_live ? (pr.fwi_over_s || 0) + dtT : 0;
+      var lvN = drivers.sg_level_frac, lvOk = typeof lvN === 'number' && isFinite(lvN);
+      if (lvOk && !(pr.fwi_low <= lvN)) pr.fwi_low = lvN;
+      if (pr.fwi_quiet_s >= FWI_REARM.quiet_s || pr.fwi_over_s >= FWI_REARM.over_s || (pr.fwi_live && lvOk && lvN >= pr.fwi_low + FWI_REARM.rise)) pr.fwi_rearm_block = false;
+    }
+    if (!pr.fwi_rearm_block) { pr.fwi_quiet_s = pr.fwi_over_s = 0; pr.fwi_low = 9; }
     if (!pr.cse_live) pr.cse_rearm_block = false;
 
     /* THE DELTA-T APPROACH SIGNAL — rod stop + turbine runback [sourced], Ginna UFSAR ch7

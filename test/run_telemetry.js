@@ -1242,7 +1242,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
    * nothing for ever — invariant (b) makes that the correct behaviour for an unset
    * endpoint, which is exactly why the mistake would never announce itself. */
   var SITE_PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
-    'changelog.html', 'download.html', 'privacy.html', 'legal.html', '404.html'];
+    'changelog.html', 'changelog-archive.html', 'known-issues.html', 'download.html', 'privacy.html', 'legal.html', '404.html'];
   SITE_PAGES.forEach(function (f) {
     var src = '';
     try { src = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { /* reported below */ }
@@ -1293,10 +1293,8 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   }
 }());
 
-// =========================================== ui/app.js: an opener abandoned by closing the tab
-/* TEL.end() (pagehide) filed mission_abandon with beat 0 for every mission, so the most common
- * opener exit read as "left on the greeting" whatever beat it came to rest on (12 of 21 opener
- * abandons, 30 days to 2026-10-09). It now files the beat openerBeat() last recorded, as End does. */
+// =========================================== ui/app.js: a lesson abandoned by closing the tab
+/* TEL.end() (pagehide) files the step a lesson rests on, as Leave does, and 0 for any other mission (12 of the first 21 lesson exits read as "left at the start", 2026-10). */
 (function () {
   var hadUi = Object.prototype.hasOwnProperty.call(global, 'ui'), oldUi = global.ui;
   var hadLatest = Object.prototype.hasOwnProperty.call(global, 'latest'), oldLatest = global.latest;
@@ -1304,29 +1302,23 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   global.latest = null;                        // end() reads the app's last snapshot for sim_seconds
   try {
     var a = loadTEL();
-    global.RD.OPENERS = { op_x: { beats: [{ id: 'b0' }, { id: 'b1' }, { id: 'b2' }] } };
+    global.RD.ExperimentView = { id: function () { return 'op_x'; }, stepIndex: function () { return 2; } };
     a.TEL.sessionStart('scenario', { scenario_id: 'op_x', initial_state: 'hot_full_power' });
-    a.TEL.openerBeat({ scenario_id: 'op_x', current_beat_id: 'b2' });
     a.TEL.end();
     var ab = a.events.filter(function (e) { return e.name === 'mission_abandon'; });
-    ck('tab close mid-opener files the beat it rested on (2), not 0',
+    ck('tab close in a lesson files the step it rested on (2), not 0',
       ab.length === 1 && ab[0].props.beat === 2, JSON.stringify(ab));
     var b = loadTEL();
     b.TEL.sessionStart('scenario', { scenario_id: 'mission_y', initial_state: 'hot_full_power' });
     b.TEL.end();
     var ab2 = b.events.filter(function (e) { return e.name === 'mission_abandon'; });
-    ck('tab close on a non-opener mission still files beat 0',
+    ck('tab close on another mission files beat 0',
       ab2.length === 1 && ab2[0].props.beat === 0, JSON.stringify(ab2));
-    /* A LESSON LEFT, GONE ON WITH AND FINISHED filed only its abandon (2026-12-23): leaving cleared the run, so the end had none to complete. */
     var c = loadTEL(), run = function (t) { return t.events.map(function (e) { return e.name; }).filter(function (n) { return /^mission_/.test(n); }).join(' '); };
     c.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
-    c.TEL.missionAbandon('lesson_x', 3); c.TEL.lessonResume('lesson_x'); c.TEL.lessonComplete('lesson_x'); c.TEL.lessonComplete('lesson_x');
-    ck('a lesson left, gone on with and finished files its completion, once, with one start', run(c) === 'mission_start mission_abandon mission_complete', run(c));
-    var d = loadTEL();
-    d.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
-    d.TEL.missionAbandon('lesson_x', 3); d.TEL.sessionStart('plant_change', { initial_state: 'hot_full_power' });
-    d.TEL.lessonResume('lesson_x'); d.TEL.lessonComplete('lesson_x');
-    ck('...and not after another plant was started', run(d) === 'mission_start mission_abandon', run(d));
+    c.TEL.lessonComplete('lesson_x'); c.TEL.lessonComplete('lesson_x');
+    ck('a finished lesson files its completion once', run(c) === 'mission_start mission_complete', run(c));
+    delete global.RD.ExperimentView;
   } finally {
     if (hadUi) global.ui = oldUi; else delete global.ui;
     if (hadLatest) global.latest = oldLatest; else delete global.latest;

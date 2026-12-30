@@ -29,6 +29,112 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-m (lane/rel1121: main feed AUTO taken over above 65 %, #810)
+
+- **REGRESSION of #810, found by `run_instructor_rules_m` (startup.blocks_released, seed 42).** Startup step 17, feed by hand 20 %, isolated at 90 %, then RESTORE, AUTO, LATCH, Load: AUTO walked its set point DOWN from the 88 % it found, so it kept feeding; the level swelled back to 91 % and feed isolated and the turbine tripped a second time. 24 seeds of that ride with AUTO just under 90 %: 4 isolated again; with the fix none.
+- **Rule: the walk is for the way up only.** Above the program AUTO works to 65 % at once, still from the flow it finds. `lvlSp` follows the level down (never up), only so that the card reads TO 65 % until it is there. From below nothing changed: bit-identical at 10 and 50 % power from 20, 40 and 55 % (seed 42).
+- Tried and left out: a start at most 3 or 8 points over the program, and a walk down 0.2 %/s faster. The same as no walk within the scatter, or slower.
+- MEASURED, full stack, feed by hand 12 points over steam until the level stands, matched by AUTO; seeds 42, 7, 123 as ranges. No reactor or turbine trip in any. The coolant never cools more than 0.5 °F (0.3 °C); it warms, because less cold water comes in.
+
+| Power, level at AUTO | Down to 67 %: 1.12.0 / rc1 / now | Lowest level: 1.12.0 / rc1 / now | Most warming: 1.12.0 / rc1 / now |
+|---|---|---|---|
+| 3 %, 68 % | 81-84 / 107-115 / 81-84 s | 64.8 / 64.8 / 64.8 % | 5.1 / 5.3 / 5.1 °F |
+| 3 %, 72 % | 179-181 / 185-191 / 179-181 s | 64.8 / 64.8 / 64.8 % | 6.4 / 6.4 / 6.4 °F |
+| 3 %, 78 % | 324-327 / 361-370 / 324-327 s | 64.8 / 64.8 / 64.8 % | 7.8 / 7.8 / 7.8 °F |
+| 3 %, 85 % | 487-490 / 595-610 / 487-490 s | 64.8 / 64.7 / 64.8 % | 9.2 / 9.1 / 9.2 °F |
+| 3 %, 89 % | 584-587 / 708-738 / 584-587 s | 64.7 / 64.6 / 64.7 % | 9.8 / 9.8 / 9.8 °F |
+| 10 %, 68 % | 23-24 / 52-59 / 17 s | 64.3 / 64.3 / 64.5 % | 1.7 / 1.9 / 1.6 °F |
+| 10 %, 72 % | 58 / 107-108 / 58 s | 64.3 / 63.8 / 64.3 % | 3.3 / 3.6 / 3.3 °F |
+| 10 %, 78 % | 101-102 / 203-220 / 101-102 s | 64.3 / 63.5 / 64.3 % | 6.2 / 5.7 / 6.2 °F |
+| 10 %, 85 % | 153 / 342-358 / 153 s | 64.3 / 63.5 / 64.3 % | 8.9 / 6.9 / 8.9 °F |
+| 10 %, 89 % | 182 / 428-435 / 182 s | 64.2 / 63.5 / 64.2 % | 10.0 / 7.4 / 10.0 °F |
+| 50 %, 89 % | 58-59 / 70-71 / 58-59 s | 61.7 / 60.4 / 61.9 % | 4.8 / 5.0 / 4.8 °F |
+| 100 %, 89 % | 51-52 / 52 / 48-49 s | 60.3 / 60.3 / 60.9 % | 2.9 / 3.0 / 2.8 °F |
+
+- 50 and 100 % power from 68 to 85 %: within 11 s of each other, lowest 61.0 to 64.3 %. Hot Standby: all three the same to 0.1 point, because no steam leaves: from 78 % it is at 76 % after 25 min. From 89 % there it isolates 22 to 38 s after AUTO in all three, with no feed flowing: the water already in still warms and swells.
+- TRAP: a rule made for one direction was written with a clip that worked both ways, and every ride of its table started below the program.
+
+## Session log — 2026-12-28-develop-l (lane/site1121: the known issues page and the changelog archive, #353, #411)
+
+- **Each line of the page was measured on the 1.12.0 engines, full stack.** #810, feed secured 3 min at 8 % power, then AUTO at 43 % level: average coolant temperature 555.9 to 550.6 °F (291.1 to 288.1 °C) in 30 s, power 7.6 to 8.6 %. #876, no condenser: with the pump running it stalls at 378 °F (192 °C) after 7 h; pump stopped at 385 °F (196 °C) it reaches 350 °F (177 °C) 91 min later. #922 at 1366x768: 80 of 294 texts under 8 px; dragging both bars leaves 14.
+- **#976 rests on lane/head13's rides:** steam in the head from 292 s in the small break against 46 s with a hot head, none in the tube rupture against 41 s. Own shortcut, only starting the head hot, showed nothing: the cold bypass washes it out.
+- **Not listed: #970.** The page runs one fixed seed. Four severities (0.25 to 0.7), blackout and no auxiliary feed, started at two or three moments each: the time of fuel damage moves by 3 s at most, so a player sees no scatter. That the time itself may be wrong is not settled in the issue. **#775** (no red above 1 decade per minute) is a wish, not a fault: amber at the alarm is as built.
+- **Archive cut at 1.10,** not at "everything before 2.0": 7 entries stay, 31 move. No link to a version anchor existed (entries have no `id`, no `changelog.html#` in the history).
+- **Injections on a copy:** a wrong date in the archive reddens `run_release` and `run_released_frozen`; a changed text and a lost entry redden the second; an entry out of order the first.
+- TRAP: an entry that says "fixed in 1.12.1" is false the day 1.12.1 is out. `run_known_issues` turns red when `RD_RELEASE` loses its `-rc`, so the release commit has to take it out.
+
+## Session log — 2026-12-28-develop-j (lane/rel1121: the review of 1.12.1-rc1)
+
+- **A critical alarm that comes back and STAYS stops the clock** (`CRITICAL_STAYS_S` 60, `_critLook`, `_critStayed`, `simulation_service.js`; coordinator's decision). The 5-minute rule let it ride for ever. MEASURED, full power, main and auxiliary feed lost, auxiliary feed back at Critical Low and stopped again when it goes out, the player presses the speed after every stop:
+
+| Seed, speed | Critical Low back at | Stop, plant-seconds after it, before -> now | Level at the stop |
+|---|---|---|---|
+| 42, 60x | 14.4 min | none -> 63 | 13.4 % |
+| 7, 60x | 14.4 min | none -> 63 | 13.7 % |
+| 42, 600x | 15.0 min | none -> about 60 | 14.2 % |
+| 7, 600x | 15.0 min | none -> about 60 | 13.9 % |
+| 42 and 7, 3600x | 15.7, 15.8 min | at once, both (over 5 min since the last arrival) | 17 % |
+
+- **The surges still ride.** Small break as its list says, alarm stops between 100 and 111 min (0 to 130 min in brackets), at 10x / 60x / 600x / 3600x: seed 42 2 (7) / 2 (7) / 1 (6) / 9 (14) -> 3 (8) / 3 (9) / 2 (7) / 3 (9); seed 7 1 (6) / 2 (7) / 8 (13) / 5 (10) -> 1 (6) / 3 (10) / 3 (11) / 3 (9). Very Low is lit 18 to 37 s in a surge. The added stop is the one where it no longer goes out (seed 42, 10x: lit for good from 106.2 min, stop at 107.2).
+- **FOUND with it, the many stops at 600x and 3600x:** an alarm lit at the last broadcast that goes out and comes back inside the next one dropped WARP, and the drop was not remembered, because `_noteCriticals` compares two broadcasts. So every surge after it dropped WARP again. The watch in the loop now writes the time itself.
+- TRAP: the time an alarm has stood cannot be read once a broadcast. At 60x that is 6 plant-seconds, and the few seconds between two surges vanish in it; `_critLook` runs on every evaluation, and only while a return is being judged.
+- A return the player has acknowledged, or that the step lists with `keeps_speed`, does not stop the clock at 60 s.
+- **TRAP: a check that collects every text ever put on the page passes on text no frame ever drew.** The old lesson's message and "State loaded" went into the one toast in the same tick (0 of 89 frames had the first). `applySave` hands the message back and the file handler shows one or the other; QW7 reads the toast that stands 1 s after the load.
+
+## Session log — 2026-12-28-develop-i (lane/rel1121: 1.12.1-rc1, first half)
+
+- **Letdown shut and never opened, Startup Part 3 (the line taken out, default seed).** Shut in step 2: Pressurizer level 28 to 81 % in 50 plant-minutes, tripped (87 %). Shut in step 3: 33 to 76 %, tripped at 53 min. Shut in step 4 or 5 the part finishes first, at 62 to 71 %. So steps 2 to 5 now name the trip.
+- **The waiting line names the speed button** only while the button is offered; its room is always kept (one 19 px line in 21 of 49 waiting lines at 1366x768, 25 on a phone).
+- TRAP: a value put into an attribute by string (`data-w="..."`) with a quote in the text ends the attribute; the room was then too short and the row under it moved 19 px. A page test at 300 px card width sees it.
+- TRAP: a count taken right after a press reads what was drawn before it. At a processor slowed 12x `verify_warp_back_ui` read 0 rings on a sound page, and its injection passed for the wrong reason. `RD_SLOW=12` slows both runners.
+- TRAP: the redraw key of the idle Instructor text held the old lesson's id, and only that id noticed the change from the Simplified PWR to the full plant. Taking the lesson out left the wrong text standing; the key names the plant now.
+- LEFT in the Instructor layer, with no shipped content on it: `watch`, `trend`, `scope`, `ask_buttons`, `pace`.
+
+## Session log — 2026-12-28-develop-g (lane/feed13: main feed AUTO takes over without a shock, #810)
+
+- **The cause was the set point, not the gains.** AUTO holds 65 % at every power, auxiliary feed holds 33 to 37 %: 28 points x `kp_lvl` 0.02 asked for 55 % flow in one go, on a plant whose pumps and decay heat can warm about 3 %. Two more bumps in the same place: the level lag stood still in MAN, and a feed isolation left the integral at the valve position of full power.
+- **MANUAL FIRST, full stack, Hot Standby, seed 42, 5 plant-minutes, feed in % of rated:** 2 % +7.3 points of level and 0.0 °F; 3.5 % +13.9 and -1.3 °F (-0.7 °C); 5 % +19.9 and -4.0 °F (-2.2 °C); 10 % +39.9 and -12.3 °F (-6.8 °C); 55 % fills it to 98 % and -20.6 °F (-11.4 °C). 119 kg a point, the shell's own 120. The plant's answer is right; the demand was not.
+- **Built:** `takeOver` in `pwr2_feedwater.js` (the controller lives there, not in `layers/control`): valve from the flow, lag and set point from the level, integral empty, then the set point walks to the program at 0.03 %/s + 2.0 x (steam flow fraction) squared. `lvlSp` null = not in control (MAN, isolated, overfeed, no pump); absent = an old save, on the program.
+- **SOURCES, read:** WTSM 11.1 (ML11223A293): "Below 20% power, feedwater flow is controlled through manual operation of the 6-inch feed regulating bypass valves"; the level program is 33 % at no load, 44 % from 20 % power. WTSM 19 (ML11223A342) step 15: "33 +/- 5% narrow-range level", step 26: feed control "to automatic when power exceeds 15%"; one motor-driven auxiliary pump carries "only about two percent of rated feed flow". WTSM 7.2 (ML11223A246): bypass valves throttled open while the auxiliary valves are throttled closed. NRC HRTD on Combustion Engineering plants, 15.9.2.3 (ML11251A048), after a trip: "a flow demand signal of sufficient magnitude to fill, but not overcool, the steam generator"; 15.9.5: "an adequate response at 5% power would be much too slow at 15% power". Westinghouse data sheet NA-0059: "Low-power (single-element with feed forward) and high-power mode (three-element) with auto transition", "Bumpless transfer". NOT FOUND: a number for the walk, and Ginna's own section 7.7.1.5. The rate is tuned.
+- **THE RATE, Hot Standby 37 -> 65 %:** 0.10 %/s cools 9.0 °F (5.0 °C), 0.05 3.9 °F (2.2 °C), 0.03 0.2 °F (0.1 °C).
+
+| AUTO pressed (seed 42; seed 7 within 0.3 points of level and 0.2 °F, 1 point in the two trip rides) | Top level, before -> now | Coolant after 2 min, before -> now | Most feed flow, before -> now | 63 % reached, before -> now |
+|---|---|---|---|---|
+| Hot Standby, 37 % | 71.5 -> 66.0 % | -12.8 -> -0.1 °F | 55 -> 3 % | 52 s -> 14.6 min |
+| 1 % power, 35 % (ridden at the first rate, 0.031 %/s; now 0.030) | 71.0 -> 66.1 % | -14.9 -> -1.7 °F | 59 -> 5 % | 54 s -> 15 min |
+| 2 %, 45 % | 69.0 -> 66.0 % | -10.5 -> -2.9 °F | 40 -> 5 % | 52 s -> 9.9 min |
+| 5 %, 45 % | 68.8 -> 66.0 % | -10.0 -> -4.6 °F | 44 -> 9 % | 51 s -> 8.7 min |
+| 10 %, 45 % | 69.2 -> 66.5 % | -10.0 -> -6.5 °F | 51 -> 16 % | 51 s -> 6.3 min |
+| 15 %, 45 % | 69.1 -> 67.1 % | -8.8 -> -7.0 °F | 57 -> 23 % | 51 s -> 4.1 min |
+| 30 %, 45 % | 69.1 -> 68.7 % | -6.0 -> -7.6 °F, lowest -8.2 -> -7.6 | 71 -> 49 % | 51 s -> 1.8 min |
+| 100 %, 45 % | 66.4 -> 66.4 % | -0.7 -> -0.7 °F | 120 -> 120 % | 90 -> 91 s |
+| 100 %, MAN 0 until 36 % | 66.4 -> 66.4 % | -4.9 -> -4.9 °F | 120 -> 120 % | 2.6 min both, lowest 29.9 both |
+| 10 %, 19 % (level lost) | 72.0 -> 66.3 % | -14.1 -> -9.2 °F | 97 -> 42 % | 60 s -> 9.8 min; 33 % back within 2 min |
+| Feed restored 10 min after a trip | 70.0 -> 65.9 % | -0.6 -> -1.1 °F, lowest -4.4 -> -1.6 | 63 -> 7 % | 21 s -> 5.1 min |
+| Feed pumps back 10 min after they failed | 70.4 -> 65.9 % | -4.0 -> 0.1 °F, lowest -8.3 -> -0.4 | 81 -> 6 % | 47 s -> 14.9 min |
+
+- About 5 °F of the 10 % rows is not AUTO's: the preparation starves the generator, the coolant warms, and matched feed in MAN alone brings it back 5.0 °F in 2 minutes. At the set level nothing changes; above it the level still comes down by itself. AUTO already in service is the same plant: a load rejection 100 -> 50 MW is equal to the last digit. No trip in any row that did not start with one.
+- **Alarms, before -> now:** Hot Standby at 37 %: PZR HTRS OFF at 67 s, the 17 % pressurizer level cutoff at 73 s, PZR LVL DEV HI -> none. 5 %, 45 %: PZR PRESS LO -> none. Feed restored after a trip: PZR PRESS LO -> none. Feed pumps back: RCS COOLDOWN RATE HI -> none. 10 %, 19 %: PZR PRESS LO at 22 s -> 42 s. The other rows are the same, mostly none.
+- **Content:** Startup Part 2 step 13 keeps its order (owner, 2026-09-28); its Background says why both hand and AUTO go slowly. Manual ch3 §3.1.1, ch5 §5.3.5, 12 §8.4.
+- **THE SQUARE (critic round 1).** With 0.10 x steam flow the shock was gone and a new risk was in: 50 % power, AUTO pressed at 40 %, all feed lost 25, 40 or 60 s later for 60 s. Lowest level, seed 42 (low-level trip at 17 %); the last two columns are what the rate costs, AUTO at 45 %, coolant after 2 min:
+
+| Set point walk, %/s | Lost at 25 s | 40 s | 60 s | 5 % power | 10 % power |
+|---|---|---|---|---|---|
+| No walk (before) | 29.5 % | 35.8 % | 38.5 % | -10.0 °F | -10.0 °F |
+| 0.03 + 0.10 x steam | 12.9 %, trip | 14.0 %, trip | 15.2 %, trip | -4.6 °F | -6.2 °F |
+| 0.03 + 0.40 x steam | 14.7 %, trip | 17.3 %, trip | 22.1 % | -5.2 °F | -7.1 °F |
+| 0.03 + 0.60 x steam | 15.9 %, trip | 20.0 % | 26.8 % | -5.5 °F | -7.7 °F |
+| 0.03 + 1.2 x steam squared | 16.0 %, trip | 20.1 % | 26.8 % | -4.6 °F | -6.3 °F |
+| **0.03 + 2.0 x steam squared** | 18.0 % | 25.2 % | 35.3 % | -4.6 °F | -6.5 °F |
+
+  LEFT: the square makes the new trips fewer, it does not remove them. MEASURED by the reviewer, 48 rides (30 to 70 % power, level 30 to 50 %, all feed lost 10, 25 or 40 s after AUTO for 60 s): 18 low-level trips with the walk, 11 without; seven are new. The level stands lower for longer while AUTO brings it up, so a feed loss in that time has less water to use. In the three rides of the table the margin is smaller too (18.0 against 29.5 %, 1 point over the trip; seed 7 18.6 %), and STEAM GENERATOR LEVEL LOW comes in where it did not at 40 s. At 100 % power the same loss trips the reactor with and without a walk, at 47 s. Not tuned further.
+- **Migration (critic round 2):** a 1.12.0 save has no `lvlSp`, and the controller read that as "in AUTO, on the program". Loaded paused in MAN with AUTO pressed before one step, it gave the whole old shock (70.9 %, -12.9 °F (-7.2 °C) in 2 min, reviewer). `loadState` now sets it: the program if AUTO was in control, else null.
+- **The card's word:** TO 65 % while the set point is more than 0.5 points off the program, from below or above, then HOLDING (`feed_level_sp_pct`, `feed_level_program_pct`). TRAP: the first form read `RD.feedwater`, which the page has not got; the word threw at every paint in the browser with 243 node checks green (none read that word in AUTO). The check hides the module now. The word is never wider than HOLDING: old board 31 px both, 36 against 39 in Verdana; new board 44 against 49; phone 55 against 60.
+- **Steam Generator Level step 5** (AUTO at 60 %, 60 MW): 63 % after 35 to 41 s, as before #810; top 67.2 %, pressed 60 s late 68.9 %, 130 s late 70.3 %. The level row's relief for a load off 60 MW STAYS. It was taken out for a round on cuts made at the moment AUTO is pressed; LOAD cut 40 or 75 s after it (critic) put Continue out at that rate. At the shipped rate a cut 5 to 40 s after AUTO still does (lit 13 to 18 s, then out), one at 60 or 75 s does not (8 seeds). Routes `load_cut_40_5` and `load_cut_75_5`; the injection `level_no_level_relief_5` rides the first.
+- **A red that was not the feed's.** Heatup 13 after the round trip listed PZR PRESS LO LO as not Expected: the reading clears 1800 psi and noise puts the alarm back for one 6 s tick (tree before this work, seed 1, at 1799.7 psi). The 10 psi release band that 1.12.0 has on the two pressure alarms (`clears_above`, d02b5586) ends it: same ride, same seed, none. This lane's base does not have that commit; on the new walk seeds 1, 7 and 42 meet none either. A 30 s memory in `_trackAlarms` was tried and taken out: it called a real turbine trip Expected.
+- **`no_overtaken_10` was stranded by the defect itself:** its helper pressed AUTO, and the cold feed took the startup rate to 7 DPM past the band it had to tick in. The claim (steps 10 and 11 are skipped) has its own check now, `skips`.
+- **In 1.12.1:** taken over by cherry-pick; the rides above were made on the 1.13 lane (its dump valve to air is larger, its flow gauge differs).
+
 ## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
 
 - 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
@@ -72,6 +178,30 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - In `run_instructor_rules_a.js` a slip laid while the player holds a rod button leaves the button down: put `rod_stop` first.
 - `test/verify_warp_back_ui.js` can break a file other than `app.js` now (third entry of the change).
 - **Two rows of one step can contradict each other where their limits overlap.** Hold Full Power 5: "hold WITHDRAW" ran to step 616, "do not withdraw" began at 610. Found by reading the step as text, by no test. `run_ckl_short` now asks for exactly one of them at every rod position (13 positions had both).
+
+## Session log — 2026-12-27-develop-g (lane/alarmbands: alarms that wavered with their gauges, a count, the tour's clock)
+
+**Reset bands on twelve alarms** (`pwr_control.js` "RESET BANDS"; the mechanism of the two pressure alarms, `clears_above` / `clears_below`). Every reading an alarm uses was recorded at each 0.1 s evaluation: the five accident
+starts left alone and played, a scram and a turbine trip from full power, seeds 42 and 7, and the walkthrough chain from cold to cold. Arrivals, before > after:
+- Pressurizer Level Far Below Program 8 > 1 and 6 > 1 (small break, alone); Very Low 2 > 1 (both steam breaks); Low, Letdown Isolated 3 > 1; Below Program 2 > 1; Above Program 9 > 2 (Three Mile Island), 6 > 1 (scram, turbine trip), 44 > 2 (chain).
+- Low Subcooling Margin 6 > 3 and 9 > 3. Steam Generator Level Low 8 > 1, Critical Low 5 > 1, High 4 > 1. High Coolant Temperature 2 > 1.
+- NOISE OR PLANT: the same ride with the instruments' noise at 0. Small break played as the list says, 101-113 min: Very Low still comes in 9 to 10 times, Far Below Program 6, Subcooling 5 to 6. The level surges 2 to 11 points every 25-30 s;
+  those returns are right and stay (with bands, by start and seed: 1 to 10, 5 to 11, 5). Very Low is critical, so each stopped the fast-forward (next paragraph but one).
+- Left alone: PORV Open 55-62 times in the steam break outside with the valve shut (the valve does cycle); SG PRESS HI 2-4 in 90 min (swings 3-5 psi past a 3 psi band); OPDT approach 4 on one seed of 28 rides; High-High has the band by its instrument, never seen to waver.
+- TRAP: an alarm's arrival shortens the broadcast (`_isActiveTransient`), so fewer arrivals move the plant's last digits: 1.21874 against 1.21880 MPa after 130 min. Two rides are bit-identical only with the same alarms.
+
+**A count beside "with Coolant temp in range".** `S.count` showed the time since the last Load press (`stopped`, 120 s) whatever the water read. Now it is blank while another reading of the same action is out of range. The grading is unchanged:
+Load at rest for 2 minutes AND the water cool; when the water comes back in range early the count comes back with the time Load has rested. The other timed rows count their own reading (`hold_s`), which starts over when it leaves.
+ROUND 2 (critic): read bare, that rule made counts blink. Now a met check hides nothing unless it has to stay (`keep`, `cont`), nor does an `overtaken` one, and the layer's `row_in` holds a reading in range until it is past the row's
+`release` (or WHEN_BAND). Count hidden, plant-seconds (changes), seeds 42 / 7 / 11, before > after: Raise Power 5 6 (2) / 18 (6) / 18 (6) of 162-180 > 0; Raise Power 3 2 (4) of 8 > 0; Lower Power 5 159 (11) / 147 (9) / 156 (9) of 186-190 > 152 (1) / 99 (3) / 134 (1).
+Seed 7's three changes are two counts: Output's 30 s, which ran out, then Load's 120 s. Lower Power 2 and 3 stay blank for all 133-139 s, the water still too hot; 4 shows throughout.
+
+**A returning critical alarm leaves the clock alone** (`CRITICAL_AGAIN_S` 300, `_critAgain`; the coordinator's decision). Counted from its LAST arrival, so a chain of returns stops nothing. Small break as the list says, stops between 100 and 111 min: seed 42 at 10x 12 > 2,
+seed 7 at 60x 8 > 2 (Pressurizer Level Very Low and Subcooling Lost, once each). TRAP: `simTime` stands still inside the step loop, six plant-minutes at 3600x, so the WARP watch judges by `_watchAt`, and the end of the broadcast does not judge a return the watch let ride (`_critNoted`).
+
+**The quick tour** took the player's own pause (`user`), which nothing but Play lifts. Over a game whose clock ran it now takes `tour` and releases it.
+
+**Not a fault, left: the card scrolled to its bottom at 1366x768.** The live action does not come back when the pointer leaves, because the text of More information is in view: `cklInMore`, "layout moves only when the player moves it" (owner, 2026-12-22), gated by `verify_ckl_relevance` 7d. With More shut it does come back.
 
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 

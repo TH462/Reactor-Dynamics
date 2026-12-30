@@ -28,6 +28,7 @@ import { sql, DATASET } from './cfapi.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { readReturning, windowClause, RETURNING_SINCE_DAY } from './returning.js';
 import { bundlesInWindow } from './feedback.js';
+import { SITE_NAME, siteOf, readVersions, versionOf } from './report_site.js';
 import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange } from './stats.js';
 import { GUIDED_STARTS } from './usage.js';
 import { WALKTHROUGHS, LESSONS, walkthroughName, countryName } from './names.js';
@@ -165,15 +166,22 @@ async function readNewest(env, w, today, fetchBundle) {
     for (const key of keys.sort().reverse()) {
       const ms = parseInt((key.split('/')[2] || '').split('-')[0], 36);
       if (!Number.isFinite(ms) || ms < etDayStartMs(w.from)) continue;
-      let text;
-      try { const b = await fetchBundle(env, key); text = (b && b.bundle && b.bundle.note) || '(no message)'; }
+      let text, site = '', bundle = null;
+      try { const b = await fetchBundle(env, key); text = (b && b.bundle && b.bundle.note) || '(no message)';
+        bundle = b && b.bundle; site = siteOf(b && b.origin, bundle && bundle.channel); }
       catch (e) { text = '(this report could not be opened)'; }
       text = String(text).replace(/\s+/g, ' ').trim();
-      out.push({ key, when: ms, text: text.length > 110 ? text.slice(0, 110) + '…' : text });
+      out.push({ key, when: ms, site, release: bundle && bundle.release, text: text.length > 110 ? text.slice(0, 110) + '…' : text });
       if (out.length >= NOTES_SHOWN) return out;
     }
   }
   return out;
+}
+
+/* ' · Preview about 1.12.0-rc9' */
+function fromOf(n, versions) {
+  const s = [SITE_NAME[n.site], versionOf(n, n.site, n.when, versions)].filter(Boolean).join(' ');
+  return s ? ' · ' + s : '';
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -320,7 +328,7 @@ export async function homePage(env, fetchBundle, url) {
       WHERE blob1 IN ${PLAYED} AND ${where(a, b)}`))[0] || {}).n));
 
   // The earlier week is read alongside, then shown only if there was one.
-  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest, cSite, cPlay, cRet, marks, runs] = await Promise.all([
+  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest, vers, cSite, cPlay, cRet, marks, runs] = await Promise.all([
     // SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing.
     ask(async () => {
       const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET}
@@ -334,6 +342,7 @@ export async function homePage(env, fetchBundle, url) {
     attempt(() => readTraffic(env.STATS, w)),
     attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
     attempt(() => readNewest(env, w, today, fetchBundle)),
+    ask(() => readVersions(t)),      // apart from the reports: unread, they show without a version
     attempt(() => readSiteDays(env.STATS, range.from, range.to, today)),
     ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where)),
     ask(() => readReturnDays(t, range.from, range.to, bots.where)),
@@ -394,7 +403,7 @@ export async function homePage(env, fetchBundle, url) {
     + (reports.err ? failed('Feedback', reports) : '<p><b>' + count(reports.v) + '</b> report' + (reports.v === 1 ? '' : 's')
       + ' since ' + esc(plainDay(w.from)) + ', today included.</p>')
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
-      + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when))) + '</span>' + esc(n.text) + '</a>').join(''))
+      + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when)) + fromOf(n, vers.v)) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'
     + fold('What these numbers count', '<p class="sub">The week is seven full Eastern days. Came back means the browser had been here before. Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
     + 'Parts finished adds up walkthroughs, scenarios and lessons, so a visit that finished three parts counts three times. '

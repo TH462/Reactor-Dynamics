@@ -302,7 +302,7 @@ Suggested time warp: 10×.
 
 Background
 
-Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.
+The heat the reactor makes now leaves as steam, and every bit of steam is water the steam generator loses. At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over. The new water is colder than the water in the steam generator. A lot of it at once would cool the reactor water, and cooler water strengthens the reaction, so power would rise although nobody touched the rods. That is why the level goes up slowly here. AUTO also raises it slowly, up to 65 %. You do the first part by hand to see how the feed flow moves the level.
 
 [HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
 

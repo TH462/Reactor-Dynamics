@@ -3316,10 +3316,7 @@
     });
     var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
       (ALARM_COL_W + ALARM_COL_GAP))));
-    /* A LESSON HOLDS THE PANEL AT ITS FULL WIDTH from its first step to its end: an alarm that opened the second column in the middle
-     * of a wait moved the chart and the panel under the player (GitHub's run of rc30: wider fonts wrap more names, so it came sooner). */
-    var least = lessonOn() && !stacked ? cap : 1;
-    if (!tiles.length) { alarmNeed = least; settleAlarmCols(panel, cap, stacked); return; }
+    if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
     // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
     var probe = document.createElement('div');
     probe.className = 'alarm-col alarm-probe';
@@ -3332,7 +3329,7 @@
       if (y && y + hs[i] > H) { cols.push([]); y = 0; }
       cols[cols.length - 1].push(t); y += hs[i] + ALARM_TILE_GAP;
     });
-    alarmNeed = Math.max(least, Math.min(cap, cols.length));
+    alarmNeed = Math.max(1, Math.min(cap, cols.length));
     while (cols.length > cap) { var rest = cols.pop(); cols[cols.length - 1] = cols[cols.length - 1].concat(rest); }
     stack.innerHTML = '';
     cols.forEach(function (c) {
@@ -3577,7 +3574,7 @@
     // the same `cklActiveStep` truth `syncCklAutoSpeed` gates on, so the two can never disagree
     // about whether one is running. Hidden in free play, missions, and after the last step.
     var wpRow = $('cklWarpPrefRow');
-    if (wpRow) { wpRow.hidden = !actv && !lessonOn(); wpRow.title = 'The ' + (lessonOn() ? 'lesson' : 'walkthrough') + ' sets the time warp'; }
+    if (wpRow) { wpRow.hidden = !actv; wpRow.title = 'The walkthrough sets the time warp'; }
     /* EVERY DROP STATES ITS OWN REASON, not just the held-at-real-time one (2026-09-15 layman
      * pass, #653). This branch read `warpNote.reason === 'hold'` and fell through for the other
      * reasons — alarm, scram and failure (and, until 2026-09-17, step) — printing the step's
@@ -3616,6 +3613,8 @@
        *    is '' on each, and "new alarm: Subcooling Lost" stood in red over a fresh plant (played 2026-12-27; verify_start_slb) */
       if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
+      /* 4. the alarm it names has gone out: "new alarm: ..." stood in red under the clock with nothing left on the alarm list (gauntlet, 1.12.0-rc7). The clock stays where it is */
+      else if (warpNote.alarm && !(s.alarms || []).some(function (a) { return a.id === warpNote.alarm && a.state !== 'clear'; })) warpNote = null;
     }
     if (warpNote) {
       cls = slowedByStep(warpNote.reason) ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
@@ -3801,7 +3800,7 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now() };
+      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now(), alarm: snap.alarm || '' };
       if (cklWent && warpNote && cklWent.step === pend.step) {   // the same cause within 10 s: not offered again, until another cause takes the clock down
         if (cklWent.why !== cklCause(warpNote)) cklWent.again = false; else if (Date.now() - cklWent.at < 10000) cklWent.again = true;
       }
@@ -4004,7 +4003,7 @@
    * Every button and message that names the tab asks here. */
   function sideWord(s) {
     var i = (s || latest || {}).instructor || {};
-    return i.checklist || i.follow ? 'Walkthrough' : ui.scenario || (i.chat && !ui.opener) || startDef(s || latest) ? 'Scenario' : 'Instructor';
+    return i.checklist || i.follow ? 'Walkthrough' : ui.scenario || i.chat || startDef(s || latest) ? 'Scenario' : 'Instructor';
   }
   RD.SideWord = function () { return sideWord(latest); };
   function syncSideWord(s) {
@@ -4103,58 +4102,8 @@
       'that check themselves off the instruments as you operate.">' +
       'Try the walkthroughs</button></div>';
   }
-  /* THE OPENER OFFER (#811). A short instructor chat for the starting condition the player is
-   * sitting at, offered above the walkthroughs bar. One per starting condition: the opener whose
-   * plant_id + initial_state match the running plant (RD.OPENERS, scenarios/opener_*.js). One
-   * click starts it; "Not now" hides it for this browser SESSION (sessionStorage — OWNER RULING
-   * 2026-09-28: "Make it appear in every session instead of being hidden for good."). Ignoring it
-   * changes nothing about free play. Behind the 'openers' area flag (site/flags.js). */
-  var openerHidden = {};
-  function openerDismissed(id) {
-    if (openerHidden[id]) return true;
-    try { return sessionStorage.getItem('rd_opener_hide_' + id) === '1'; } catch (e) { return false; }
-  }
-  /* THE OFFER STANDS WHENEVER THE TAB IS IDLE (#811, OWNER 2026-09-28: "keep the button for the
-   * full power opener on the instructor tab unless it's showing other content"). Replaces the
-   * fresh-plant-only gate. What that gate protected — a long free-play session wiped by one click —
-   * is now a one-line CONFIRM when the plant is not fresh (SimulationService.isFreshPlant); a fresh
-   * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
-  var openerConfirm = null;
-  /* THE OLD LESSON IS OFFERED NOWHERE (owner, 2026-12-23: "scrap the old lessons completely"). Its file stays loaded because a
-   * save made inside it must still open, and the chat, dimming and trend gates drive those through it: `?opener=1`. */
-  function openerDoor() { return /[?&]opener=1/.test(location.search || ''); }
-  function openerFor() {
-    /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
-     * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
-     * wears freePlayOnly too and keeps its opener. */
-    if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;
-    var all = RD.OPENERS || {};
-    for (var k in all) {
-      var o = all[k];
-      if (o.plant_id === service.activePlantId && o.initial_state === service.activeInitialState && !openerDismissed(o.id)) return o;
-    }
-    return null;
-  }
-  function openerOfferHtml(o) {
-    if (!o) return '';
-    if (openerConfirm === o.id) {
-      return '<div class="instr-launch instr-opener instr-opener-confirm">' +
-        '<div class="instr-opener-sub">This restarts the plant at full power. Your current plant will be lost.</div>' +
-        '<button type="button" class="btn instr-launch-bar" data-opener-confirm="' + mesc(o.id) + '">Restart at full power</button> ' +
-        '<button type="button" class="btn linkish" data-opener-cancel="' + mesc(o.id) + '">Cancel</button></div>';
-    }
-    return '<div class="instr-launch instr-opener"><button type="button" class="btn instr-launch-bar" ' +
-      'data-opener-start="' + mesc(o.id) + '" data-scanner-hint="' + mesc(o.offer || '') + '">' +
-      mesc(o.title) + ' — 5 min, guided</button>' +
-      '<div class="instr-opener-sub">' + mesc(o.offer || '') +
-      ' <button type="button" class="btn linkish" data-opener-dismiss="' + mesc(o.id) + '">Not now</button></div></div>';
-  }
   function idleKey() {
-    var o = openerFor();
-    // A confirm left standing over a plant that is now FRESH (a new load) or has no opener (another
-    // IC) is stale: its "Your current plant will be lost" is false. Drop it; the offer comes back.
-    if (openerConfirm && (!o || (service.isFreshPlant && service.isFreshPlant()))) openerConfirm = null;
-    return (o ? o.id : '-') + '|' + (openerConfirm || '') + '|' + flagOn('checklists') + '|' + !!startDef(latest) + (RD.PhoneView && RD.PhoneView.active() ? '|phone' : '');
+    return flagOn('checklists') + '|' + engSimp() + '|' + !!startDef(latest) + (RD.PhoneView && RD.PhoneView.active() ? '|phone' : '');
   }
   function showIdleInstructor() {
     setInstrRole('Instructor');
@@ -4162,7 +4111,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : RD.PhoneView && RD.PhoneView.active() ? IDLE_INSTR_PHONE_HTML : IDLE_INSTR_HTML));
+    cur.innerHTML = (startShowHtml() + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : RD.PhoneView && RD.PhoneView.active() ? IDLE_INSTR_PHONE_HTML : IDLE_INSTR_HTML));
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -4503,11 +4452,11 @@
   }
   /* what the Instructor says now, as a key that changes with a new message; for the button that stands in its place while the side panel is closed */
   function instrNews(s) {
-    var c = lessonOn() || xpOn() ? null : coachOf(s); if (c && coachUi.hidden[c.seq]) c = null;
-    return [c ? c.seq : '', xpOn() ? RD.ExperimentView.stepIndex() : '', lessonOn() ? RD.LessonView.stepIndex() : '', ui.scenario && s && s.instructor && s.instructor.message ? JSON.stringify(s.instructor.message).length : ''].join('|');
+    var c = xpOn() ? null : coachOf(s); if (c && coachUi.hidden[c.seq]) c = null;
+    return [c ? c.seq : '', xpOn() ? RD.ExperimentView.stepIndex() : '', ui.scenario && s && s.instructor && s.instructor.message ? JSON.stringify(s.instructor.message).length : ''].join('|');
   }
   function coachToastTick(s) {
-    var c = lessonOn() || xpOn() ? null : coachOf(s), t = $('coachToast');
+    var c = xpOn() ? null : coachOf(s), t = $('coachToast');
     if (RD.BoardPanels && RD.BoardPanels.live() && RD.BoardPanels.closed().side) { if (t) coachToastHide(); return; }   // no tab bar to stand under: the Instructor button in the bar says it
     /* the Instructor's rules use the same one small notice, once per message */
     var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
@@ -4604,7 +4553,6 @@
     // Follow state is derived FROM the snapshot (the Instructor owns it); ui.follow
     // is just a synced mirror. This survives start_follow's internal plant reset,
     // save/load restores, and anything else that broadcasts mid-transition.
-    if (lessonOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.LessonView.render(s); return; }
     if (xpOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.ExperimentView.render(s); return; }
     var cklRun = $('cklRun');
     var runningCkl = !!(s.instructor && s.instructor.checklist);
@@ -4718,16 +4666,9 @@
     sup: 'Shift Supervisor', supx: 'Shift Supervisor', aux: 'Aux Operator',
     chief: 'Chief', sys: 'ANNUNCIATOR', player: 'You', instr: 'Instructor',
   };
-  // A chat transcript's content: a scenario, or an opener (#811) — both run as instructor scenarios.
+  // A chat transcript's content: an instructor scenario's.
   function chatDef(sid) {
-    return (sid && ((RD.SCENARIOS && RD.SCENARIOS[sid]) || (RD.OPENERS && RD.OPENERS[sid]))) || null;
-  }
-  // `chat_clock: 'elapsed'` (openers): stamp lines with time since the chat began, not the
-  // TMI-2 night-shift wall clock.
-  function chatElapsed(t) {
-    if (chatState.t0 == null) chatState.t0 = t;
-    var sec = Math.max(0, Math.round(t - chatState.t0));
-    return Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60);
+    return (sid && RD.SCENARIOS && RD.SCENARIOS[sid]) || null;
   }
   // In-fiction wall clock: the shift picks up at 03:53 — the real TMI-2 turbine
   // trip landed at 04:00:37, seven minutes into anyone's coffee. The clock runs
@@ -4770,8 +4711,7 @@
     if (e.skip && prevStory != null && (story - prevStory) > 90) {
       h += '<div class="chat-gap">⏱ ' + mesc(chatGapText(story - prevStory)) + '</div>';
     }
-    var def = chatDef(chatState.sid);
-    var stamp = (def && def.chat_clock === 'elapsed') ? chatElapsed(e.t) : chatClock(story);
+    var stamp = chatClock(story);
     var pt = e.point && e.point.length ? ' data-point="' + mesc(e.point.join('|')) + '" data-scanner-hint="Click to show it on the board again."' : '';
     h += '<div class="chat-line chat-' + mesc(e.speaker) + (pt ? ' chat-has-point' : '') + '"' + pt + '>' +
       '<span class="chat-meta">' + stamp + ' · ' + mesc(CHAT_SPEAKERS[e.speaker] || e.speaker) + '</span>' +
@@ -4781,7 +4721,7 @@
   // Reading cadence for the one-at-a-time reveal (~220 wpm), clamped so short
   // annunciator callouts don't flash past and long lines don't stall the flow.
   function chatDwellS(e) {
-    // A `pace: 'reading'` scenario (the openers, #811) reveals on the instructor's own reading
+    // A `pace: 'reading'` scenario (#811) reveals on the instructor's own reading
     // clock — the flow waits the same time before its next beat, so line and board stay together.
     var d = chatDef(chatState.sid);
     if (d && d.pace === 'reading' && RD.InstructorLayer && RD.InstructorLayer.readingSeconds) return RD.InstructorLayer.readingSeconds(e);
@@ -4816,10 +4756,7 @@
       // a genuinely new conversation paces from its first line.
       chatState.instantThrough = freshConversation ? 0 : Math.max(0, total - 1);
       cur.classList.remove('instr-standby');
-      var isOpener = !!(sid && RD.OPENERS && RD.OPENERS[sid]);
-      cur.innerHTML = '<div class="chat-log" id="chatLog"></div><div class="chat-btns" id="chatBtns"></div>' +
-        (isOpener ? '<div class="chat-end"><button type="button" class="btn ghost" data-opener-end="1" ' +
-          'data-scanner-hint="End the guided opener and keep the plant as it is, clock at 1×.">End</button></div>' : '');
+      cur.innerHTML = '<div class="chat-log" id="chatLog"></div><div class="chat-btns" id="chatBtns"></div>';
       if (card) card.classList.add('chat-mode');
       // The persona header stays visible in chat mode now (#237) — it is the
       // collapse affordance and the mid-scenario orientation line. It shows the
@@ -4891,22 +4828,9 @@
     var cb = beat && beat.chat_button;
     var bid = beat ? beat.id : null;
     if (chatState.skipBid && chatState.skipBid !== bid) chatState.skipBid = null;
-    /* ASK BUTTONS (#811, OWNER RULING 2026-10-09 "do 1,2"): a beat's `ask_buttons` show while its
-     * BRANCHES are watched (it has fired; the player is on its ask) — "Show me", or the early
-     * trip's "Restart the opener" / "Carry on". The first is the primary. Such a beat's own
-     * `chat_button` (the Ready that fired it) is not shown again over its ask: it did nothing there. */
-    var asking = !!(beat && beat.ask_buttons && s.instructor.branch_beat_id === bid);
-    var key = bid + '|' + (asking ? 'ask' : (cb ? cb.style : '')) + '|' + ui.register + '|' + (chatState.skipBid === bid);
+    var key = bid + '|' + (cb ? cb.style : '') + '|' + ui.register + '|' + (chatState.skipBid === bid);
     if (key === chatState.btnKey) return;
     chatState.btnKey = key;
-    if (asking) {
-      btns.innerHTML = beat.ask_buttons.map(function (b, i) {
-        var lbl = b['label_' + ui.register] || b.label_learning || b.style;
-        return '<button class="btn chat-btn ' + (i === 0 ? 'chat-btn-ack' : 'ghost chat-btn-alt') +
-          '" data-chatbtn="' + mesc(b.style) + '">' + mesc(lbl) + '</button>';
-      }).join('');
-      return;
-    }
     if (!cb || (cb.style === 'skip' && chatState.skipBid === bid)) {
       btns.innerHTML = (cb && cb.style === 'skip')
         ? '<div class="chat-ff">⏩ running ahead — the board will pull us back</div>' : '';
@@ -4925,19 +4849,6 @@
       chatState.btnKey = null;
       cmd({ action: 'set_speed', value: speed || 60 });
       if (latest) renderChat(latest);
-      return;
-    }
-    // The early trip's "Restart the opener" (#811, 2026-10-09): the finish card's Retry path —
-    // a fresh opener at full power. Filed as an abandon at the beat it left, like End.
-    if (style === 'restart') {
-      var rs = latest, rid = ui.opener || (rs && rs.instructor && rs.instructor.scenario_id);
-      var rop = rid && RD.OPENERS && RD.OPENERS[rid];
-      if (!rop) return;
-      TEL.missionAbandon(rid, Math.max(0, rop.beats.map(function (b) { return b.id; }).indexOf(rs.instructor.current_beat_id)));
-      startOpener(rid);
-      // The button stands until the next broadcast re-renders: a double-click's second press
-      // filed a second abandon (against the fresh mission) and restarted twice (#811 QA 2026-10-09).
-      var rb = $('chatBtns'); if (rb) rb.innerHTML = '';
       return;
     }
     // A named ask button ("Show me", "Carry on") names itself; the plain Ready does not (#811).
@@ -5747,8 +5658,8 @@
     var btn = document.querySelector('#tabbar [data-tab="failures"]');
     if (!btn) return;
     var ins = s && s.instructor || {};
-    /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() || xpOn() ||
+    /* the instructor's one free-play predicate (#818 review); scenario is UI-side state */
+    var busy = ins.free_play === false || !!ui.scenario || xpOn() ||
       /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
       engSimp();
     /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
@@ -6686,6 +6597,9 @@
     var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
     /* a check the plant moved past (`overtaken`): why its action has the X though the player never did it */
     var skip = function (k) { return over ? '' : K.own(st, k).map(function (r) { return ((ck.accs || [])[r] || {}).overtaken ? '<span class="ckl-skip">' + mesc(cklOvertakenSay(st.accs[r]).replace(/ \u2014.*/, '.')) + '</span>' : ''; }).join(''); };
+    /* a line that only waits, while the button back to the time warp is there, says so: the button stands at the top of the card, and the eye is on this line (gauntlet, 1.12.0-rc7). The sentence keeps its room when it is not shown, so nothing moves */
+    var up = !over && cklSnap ? cklOffer(cklSnap) : 0, goSay = function (d, on) { var v = over || d.fix ? 0 : K.waitWarp(st, d); if (!v) return ''; var t = function (g) { return mesc(K.nb('Press "' + g + '".')); };
+      return on && up ? ' <span class="ckl-go-say">' + t(cklGoSay(up)) + '</span>' : ' <i class="ckl-go-say" aria-hidden="true" data-w="' + t('Go back to ' + v + '×').replace(/"/g, '&quot;') + '"></i>'; };
     var fn = over ? 0 : cklDone.n, all = st.do.filter(function (d) { return !d.fix && !K.isRule(d); }).length, no = 0, hid = fn > 0 && !cklDone.open;
     var fold = !fn ? '' : '<li class="ckl-fold"><button type="button" data-ckl-donefold aria-expanded="' + cklDone.open + '">' + K.markSvg('done') + '<span>' + mesc(K.foldSay(fn, all)) + '</span><i aria-hidden="true"></i></button></li>';
     if (hid && fn === all) rules = '';   // all done: the rules have nothing left to say either
@@ -6694,10 +6608,10 @@
       if (RD.CklShort.isRule(d)) return ''; if (!d.fix) no++;
       if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
-      var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
+      var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); }, ck.row_in);
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
       var li = '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq || d.sd || d.block ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && (sq || d.sd || d.block) ? '<b class="ckl-now">Now</b>' : '') +
-        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + goSay(d, on) + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
       if (d.sd || d.block) { top.push(li); return ''; } return li;
     }).join('');
     return (top.length ? '<ol class="ckl-do ckl-do-top">' + top.join('') + '</ol>' : '') + (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + list + '</ol>' + rules;
@@ -6828,7 +6742,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck), cklDueKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.do_look || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), cklAlarmsOn(pr.steps && pr.steps[ck.step_index], s).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.do_look || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), (ck.row_in || []).join(), cklAlarmsOn(pr.steps && pr.steps[ck.step_index], s).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -8378,7 +8292,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    xpStop(); lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    xpStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     if (RD.BoardPanels) RD.BoardPanels.open('side');   // a walkthrough starts in the open
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
@@ -8557,7 +8471,6 @@
   function renderScope(s) {
     var B = scopeBoard();
     if (!B || !B.setScope) return;
-    if (lessonOn()) { cklDimAlarms(false); B.setScope(RD.LessonView.scope()); return; }
     var ins = s && s.instructor;
     var live = !!(ins && ins.scenario_id && !ins.level_complete);
     if (!live) B.clearPointers();
@@ -8639,16 +8552,16 @@
   }
   /* The level-complete card's "Was this clear?" (critic round 1, 2026-12-15). A walkthrough never draws this card
    * (renderInstructor returns into renderChecklist first, which rates it), so the card is: a FOLLOWED procedure
-   * (kind walkthrough, its procedure id), the opener lesson (kind lesson) or a mission such as TMI-2's chat
+   * (kind walkthrough, its procedure id) or a mission such as TMI-2's chat
    * (kind mission). No id, no thumbs. Called only when a NEW finished card is drawn. */
   function lcRate(s, lc) {
     var ins = (s && s.instructor) || {}, f = ins.follow, sid = ins.scenario_id;
     var id = (f && f.procedure_id) || sid;
     if (!id) return '';
-    var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
+    var kind = (f && f.procedure_id) ? 'walkthrough' : 'mission';
     return rateHtml(id, kind, lc.title || id, 'lc|' + id);
   }
-  var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
+  var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', mission: 'mission' };
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
@@ -8661,7 +8574,6 @@
       lastLcKey = null;
       if (ui.follow) { followRetry(); return; }
       if (ui.scenario) { startScenario(ui.scenario); return; }
-      if (ui.opener) { startOpener(ui.opener); return; }
       return;
     }
     // continue — if this was a campaign mission, chain straight into the next
@@ -8669,7 +8581,7 @@
     lastLcKey = null;
     var finished = ui.scenario || (ui.follow && ui.follow.id);
     if (ui.follow) { ui.follow = null; cmd({ action: 'stop_follow' }); }
-    else { ui.scenario = null; ui.opener = null; cmd({ action: 'stop_scenario' }); }
+    else { ui.scenario = null; cmd({ action: 'stop_scenario' }); }
     var c = campaign();
     if (c && finished && campaignMissions(c).some(function (m) { return m.id === finished; })) {
       var nxt = campaignFrontier();
@@ -8708,11 +8620,6 @@
     } else if (ui.follow) {
       var cp = p.completed_procedures || [];
       if (cp.indexOf(ui.follow.id) === -1) { cp.push(ui.follow.id); saveProgress({ completed_procedures: cp }); }
-    } else if (ui.opener) {
-      /* #816: an opener's finish is a completion too — the Main Menu's Start-here card reads it
-       * to stop offering the opener as the first thing to do. */
-      var co = p.completed_openers || [];
-      if (co.indexOf(ui.opener) === -1) { co.push(ui.opener); saveProgress({ completed_openers: co }); }
     }
     refreshMissionSelect();
   }
@@ -8849,7 +8756,7 @@
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
     var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
-    if (m && m[1] === 'lessons' && !lessonsForEngine(ui.engineKey).length && !experimentsFor(ui.engineKey).length) return null;   // not offered here: open the list
+    if (m && m[1] === 'lessons' && !experimentsFor(ui.engineKey).length) return null;   // not offered here: open the list
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -9052,7 +8959,7 @@
      * is the picked category; null is the first view (every open resets it — openMissionSelect).
      * A category with nothing to offer on this channel is NOT LISTED (it used to be a tab over a
      * COMING SOON panel). The NEW badge is the isNew slot. The Start-here card
-     * is retired: its Next mark lives in the Walkthroughs pane, its opener in the Lessons pane. */
+     * is retired: its Next mark lives in the Walkthroughs pane. */
     var cats = menuCategories();
     if (msel.mode && !cats.some(function (c) { return c.id === msel.mode; })) msel.mode = null;
     $('mpModes').innerHTML = cats.map(function (c) {
@@ -9198,15 +9105,8 @@
       t.event('cta_click', { to: to, device: coarse ? 'coarse' : 'fine', width: t.widthBucket() });
     } catch (e) { /* never break the menu */ }
   }
-  function lessonsForEngine(key) {
-    if (!flagOn('openers') || engSimp(key) || !oldLessonDoor()) return [];   // none on the Simplified PWR (#950 critic H2)
-    var pid = engId(key), all = RD.LESSONS || {};
-    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (l) { return l.plant_id === pid; })
-      .sort(function (a, b) { return a.number - b.number; });
-  }
   /* THE LESSONS ON OFFER are the experiments (scenarios/experiment_*.js), and only on the card board they are written for (owner, 2026-12-25: "Hide the lessons
-   * in 1.12 until we perfect them in the new diagram."). The old one opens by `?lesson1=1` alone: its gates play it there. */
-  function oldLessonDoor() { return /[?&]lesson1=1(?=&|$)/.test(location.search || ''); }
+   * in 1.12 until we perfect them in the new diagram."). The ones before them went out of the code in 1.12.1 (owner, 2026-12-23: "scrap the old lessons completely"). */
   function cardBoardOn() { return !!(RD.BoardCards && RD.BoardCards.state().on); }
   function experimentsFor(key) {
     if (!flagOn('openers') || engSimp(key) || !cardBoardOn() || !RD.ExperimentView) return [];
@@ -9239,7 +9139,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short ones under Practice.' : 'Step-by-step guides, such as a full startup from cold.' });
-    if (lessonsForEngine(msel.engine).length || experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
+    if (experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -9303,39 +9203,28 @@
     var h = '', a = readAutosave();
     /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
     if (xpOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.ExperimentView.title()) + '</button></div>';
-    else if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
     else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
     }
-    var lost = !lessonOn() && lessonLost && lessonsForEngine(msel.engine).filter(function (l) { return l.id === lessonLost; })[0];
-    if (lost) h = '<div class="m-note" id="mpLessonLost" style="margin-bottom:10px">Lesson ' + lost.number + ' ended when the page was reloaded. To take it again, open Lessons.</div>' + h;
     el.innerHTML = h;
     el.hidden = !h;
   }
-  /* The Lessons pane: RD.LESSONS for this plant, in order (scenarios/lesson_*.js). */
+  /* The Lessons pane: RD.EXPERIMENTS for this plant, in order (scenarios/experiment_*.js). */
   function mpLessons() {
-    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [], xs = experimentsFor(msel.engine);
+    var doneL = progress().completed_openers || [], xs = experimentsFor(msel.engine);
     if (xs.length) return xs.map(function (l) {
       return '<div class="wt-row"><div class="wt-main"><div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + mesc(l.title) + '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
         '<div class="wt-desc">' + mesc(l.desc) + '</div></div><button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
     }).join('');
-    if (!all.length) return '<div class="m-note">More lessons are on the way.</div>';
-    return all.map(function (l) {
-      return '<div class="wt-row"><div class="wt-main">' +
-        '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
-        '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
-        '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
-        (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
-        '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
-    }).join('');
+    return '<div class="m-note">More lessons are on the way.</div>';
   }
   /* AN EXPERIMENT (ui/experiment_view.js draws it on the Instructor tab). It takes nothing from the page. It ends with its plant (rebuildPlantUI), or when a
    * walkthrough takes the tab. The autosave carries its place, so Continue after a reload goes on with it. */
   function xpOn() { return !!(RD.ExperimentView && RD.ExperimentView.active()); }
   function startExperiment(id, saved) {
     var def = (RD.EXPERIMENTS || {})[id]; if (!def) return;
-    xpStop(); lessonDrop();
+    xpStop();
     if (RD.BoardPanels) RD.BoardPanels.open('side');   // the lesson's text is on the Instructor tab
     if (!saved) { switchEngine(msel.engine || ui.engineKey, def.initial_state); diagReset('scenario', { scenario_id: id }); }
     resetInstrFlow();
@@ -9361,71 +9250,6 @@
     TEL.missionAbandon(RD.ExperimentView.id(), RD.ExperimentView.stepIndex());
     RD.ExperimentView.stop();
     lastInstrMsg = null; msgHold.shown = null; showIdleInstructor();
-  }
-  /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
-   * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
-  var lessonStarting = false;
-  function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
-  /* The lesson the player left, for as long as the plant is the one they left it on (rebuildPlantUI drops it). In memory only. */
-  var lessonKept = null;
-  /* Another activity takes the Instructor tab: the lesson ends, and there is nothing to go on with, because "Go on" would lay
-   * the lesson over a running walkthrough on a plant that has moved on. */
-  function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }
-  /* A RELOAD ENDS A LESSON, because a lesson is never saved. The mark outlives the page in this tab, so the Main Menu can say so. */
-  var LESSON_KEY = 'rd_lesson_open', lessonLost = null;
-  try { lessonLost = sessionStorage.getItem(LESSON_KEY); sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* no storage: nothing is said */ }
-  function lessonMark(id) {
-    lessonLost = null;
-    try { if (id) sessionStorage.setItem(LESSON_KEY, id); else sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* as above */ }
-  }
-  function kept(id) { return !!lessonKept && lessonKept.id === id; }
-  function startLesson(id, goOn) {
-    var def = (RD.LESSONS || {})[id]; if (!def) return;
-    var runner = goOn && kept(id) ? lessonKept.runner : null;
-    lessonStop();
-    ui.opener = null;
-    if (!runner) {
-      lessonStarting = true;
-      try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
-      diagReset('scenario', { scenario_id: id });
-    }
-    lessonKept = null;
-    lessonMark(id);
-    if (runner) TEL.lessonResume(id);
-    resetInstrFlow();
-    if (RD.BoardPanels) RD.BoardPanels.open('side');
-    RD.LessonView.start(def, {
-      service: function () { return service; }, board: scopeBoard, cmd: cmd,
-      warpOk: function () { return cklAutoWarpOn; },
-      done: function () {
-        var co = progress().completed_openers || [];
-        if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
-        TEL.lessonComplete(id);
-        lessonMark(null);
-      },
-      again: function () { startLesson(id); },
-      next: function () { openMissionSelect('accidents'); },
-      leave: function (step) {
-        var L = RD.LessonView.runner(), keep = L.over ? null : { id: id, runner: L };
-        lessonStop(step); lessonKept = keep;
-        if (latest) render(latest);
-      }
-    }, runner);
-    layoutAlarms();
-    setFocus('instructor', true);
-    inspectClear();
-    resumeSim();
-    layoutAlarms();                       // to its full width at the press of Start, not at the first alarm
-    if (latest) render(latest);
-  }
-  /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
-  function lessonStop(step) {
-    if (!lessonOn() || lessonStarting) return;
-    TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
-    RD.LessonView.stop();
-    alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
-    if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it, and on a new plant too: the lesson was what the wait was for
-    lastInstrMsg = null; msgHold.shown = null;
   }
   /* one card open at a time. The list is not drawn again, so the keyboard keeps its place; the open card is brought into sight whole */
   function wtOpenCard(id) {
@@ -9735,43 +9559,6 @@
     resumeSim();                 // the scenario runs it: clears the 'content' hold above
   }
 
-  /* ---- Openers (#811): the idle Instructor tab's guided chat for this starting condition.
-   * Same lifecycle as startScenario, but through `start_opener`, which resets to the opener's IC
-   * WITH the free-play lineup. Telemetry reuses the mission_* rows (diagReset 'scenario' files
-   * mission_start; the level_complete files mission_complete; End files mission_abandon with the
-   * beat reached) — the id (`opener_*`) keeps them apart from campaign missions. */
-  function startOpener(id) {
-    var op = RD.OPENERS && RD.OPENERS[id];
-    if (!op) return;
-    ui.follow = null; ui.scenario = null; ui.opener = id;
-    inspectClear();              // the offer's Scanner hint described a button that is now gone
-    restoreInstrTrend();         // clear any trend still borrowed from a PRIOR opener/beat — the
-                                  // afterPlantChange() below is what actually restores the chart,
-                                  // and it restores the plant's DEFAULTS, not the player's own pick
-    pauseSim('content');
-    service.handleCommand({ action: 'start_opener', opener_id: id });
-    afterPlantChange();
-    diagReset('scenario', { scenario_id: id });
-    resetInstrFlow();
-    resetChat();
-    setFocus('instructor', true);
-    service.handleCommand({ action: 'play' });
-    resumeSim();
-  }
-  function endOpener() {
-    var s = latest, sid = s && s.instructor && s.instructor.scenario_id;
-    var op = sid && RD.OPENERS && RD.OPENERS[sid];
-    if (op && !(s.instructor.level_complete)) {
-      var ids = op.beats.map(function (b) { return b.id; });
-      TEL.missionAbandon(sid, Math.max(0, ids.indexOf(s.instructor.current_beat_id)));
-    }
-    ui.opener = null;
-    restoreInstrTrend();                      // the chart was borrowed; hand it back too
-    cmd({ action: 'stop_scenario' });
-    cmd({ action: 'set_speed', value: 1 });   // the opener owned the clock; hand it back at 1×
-    if (latest) renderInstructor(latest);
-  }
-
   // ---- "Follow in Instructor" (Path 2): the Instructor (M6) runs the procedure —
   // auto-advance, instrument-first grading, strict gating. The UI just renders
   // the snapshot's instructor.follow block; step text comes from the same
@@ -9783,7 +9570,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    xpStop(); lessonDrop();
+    xpStop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -10126,23 +9913,17 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach, .start-list, .lsn-pane, .xp-pane')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list, .xp-pane')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
-    // Idle panel -> idle panel (the opener offer came or went, #811) is the same panel redrawn,
+    // Idle panel -> idle panel (the walkthroughs bar came or went) is the same panel redrawn,
     // not a new message: folding it drew the whole idle help twice.
     var idleToIdle = cur.classList.contains('instr-standby') && instrLog.html.indexOf('instr-idle') !== -1;
     if (instrLog.key && !idleToIdle) {
       var d = document.createElement('div');
       d.className = 'instr-msg';
       d.innerHTML = instrLog.html;
-      /* THE OPENER OFFER IS A LIVE CONTROL, NOT A MESSAGE (#811 QA pass). Measured in headless
-       * Edge: pressing "Not now" re-renders the idle panel, which folded the OLD panel — offer,
-       * Start and Not now buttons all still live — into the log, so the dismissed offer stayed
-       * on screen and still started the opener until the page was reloaded. */
-      var stale = d.querySelectorAll('.instr-opener');
-      for (var si = 0; si < stale.length; si++) stale[si].parentNode.removeChild(stale[si]);
       log.insertBefore(d, cur);
     }
     instrLog.key = first; instrLog.html = cur.innerHTML;
@@ -11736,7 +11517,6 @@
     // release the transcript's reading dwell so the exchange answers promptly.
     if (c && c.action === 'instructor_interact') chatState.nextAt = 0;
     if (c) bootUntouched = false;   // the player is acting on this plant: it is theirs now
-    if (c && lessonOn()) RD.LessonView.command(c, latest);
     // A THROW is a refusal, not a crash (#505/#506). The pwr2 shell deliberately throws
     // on a REFUSED command — right for a harness, but nothing on the click path caught it,
     // so the handler unwound silently: no record, no message, and the SECOND command of a
@@ -11763,7 +11543,6 @@
                         { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop'), seq: service.cpSeq || 0 });
     }
     TEL.command(c, !!(r && r.type === 'blocked'));
-    if (c && lessonOn() && !(r && (r.type === 'blocked' || r.type === 'error'))) RD.LessonView.accepted(c);
     if (c && REBASE_ON[c.action] && !(r && (r.type === 'blocked' || r.type === 'error'))) rebaseAutosave();   // #816
     // The command was blocked or refused, not executed — show why. Instructor gates focus
     // the Instructor card (its commentary carries the message); plant interlocks
@@ -11771,7 +11550,7 @@
     // a refused/unknown command — flashes the same way (#505: an errored press reading
     // as a dead button is exactly what the 2026-08-21 telemetry session was).
     if (r && r.type === 'blocked') {
-      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); if (!lessonOn()) showToast('⛔ ' + r.message, 'error'); }   // a lesson's own line says it
+      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); showToast('⛔ ' + r.message, 'error'); }
       /* A HELD CLOCK IS A PLANT REFUSAL, NOT INSTRUCTOR FEEDBACK *(owner playtest, 2026-09-04:
        * "when gated and i click on a warp button, it closes the checklist")*. SPEED_HELD comes
        * back `blocked` and fell into the instructor branch below, whose setFocus('instructor')
@@ -11902,7 +11681,6 @@
     var lastMode = (function () { var v = ssGet(MODE_KEY); return v === null ? null : Number(v); }());
     var lastPanel = null;
     var startedAt = 0, mission = null, ended = false;
-    var left = null;   // a lesson left on this same plant: { id, ms spent in it }, for lessonResume
     /* THE WALKTHROUGH RUN IN FLIGHT (#674): { id, steps, step, at, stepAt, ended }.
      *
      * A PLAIN VARIABLE, NOT A sessionStorage LATCH, and that is the deliberate call.
@@ -11964,7 +11742,7 @@
         // emitted on_grid a second time under one session. A plant reset inside one tab is
         // not a new visitor either: "sessions that reached the grid" has to count each
         // session once, or the number means nothing.
-        mission = null; left = null; ended = false;
+        mission = null; ended = false;
         startedAt = Date.now();
         pendingStart = {
           plant: ui.plant,
@@ -12076,7 +11854,6 @@
         }
 
         this.walkthrough(s.instructor && s.instructor.checklist);
-        this.openerBeat(s.instructor);
         this.guided(s);
       },
 
@@ -12135,21 +11912,6 @@
       feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
       saveUse: function (what) { ev('save_use', { what: String(what) }); },   // a closed word; never anything out of a save
 
-      /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
-       * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
-       * current beat changes, `beat` its index in the authored list — the same meaning
-       * mission_abandon.beat already carries (the beat pending or being watched), so the two
-       * read on one axis. Ids and an index only. A beat entered and left inside one broadcast
-       * (a delay(0) hop) is not seen; the funnel is the pending asks, which is the question. */
-      openerBeat: function (ins) {
-        var sid = ins && ins.scenario_id, op = sid && RD.OPENERS && RD.OPENERS[sid];
-        if (!op || !mission || mission.id !== sid || !ins.current_beat_id) return;
-        if (mission.openerBeat === ins.current_beat_id) return;
-        mission.openerBeat = ins.current_beat_id;
-        var idx = op.beats.map(function (b) { return b.id; }).indexOf(ins.current_beat_id);
-        if (idx >= 0) ev('opener_beat', { id: sid, beat: idx });
-      },
-
       /* THE WALKTHROUGHS (#674). Driven off the snapshot, from inside tick, because
        * `s.instructor.checklist` is the ONLY complete account of a run: the UI already
        * draws the card from it, the instructor's `done_by` verdicts are in it, and
@@ -12206,24 +11968,15 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
-      /* A LESSON LEFT AND GONE ON WITH is one run: no second start, and its completion counts from the first start, less the time
-       * away. Its mission_abandon row stays, so a run can carry both; what finished is read off mission_complete. */
-      lessonResume: function (id) {
-        if (mission || !left || left.id !== id) return;
-        mission = { id: id, at: Date.now() - left.ms };
-        left = null;
-      },
       lessonComplete: function (id) {
         if (!mission || mission.id !== id) return;
         ev('mission_complete', { id: id, seconds: since(mission.at) });
         mission = null;
       },
-      // An opener closed with End before its level_complete (#811) — the beat index is how far
-      // they got. Same row a pagehide files for a mission, with a real beat instead of 0.
+      // A lesson left before its end: `beat` is the step, how far they got. Same row a pagehide files for a mission.
       missionAbandon: function (id, beat) {
         if (!mission || mission.id !== id) return;
         ev('mission_abandon', { id: id, seconds: since(mission.at), beat: beat });
-        left = { id: id, ms: Date.now() - mission.at };
         mission = null;
       },
 
@@ -12247,12 +12000,8 @@
       end: function () {
         if (ended) return;
         ended = true;
-        // An opener files the beat it came to rest on, as End does: beat 0 here hid where 12 of
-        // the first 21 opener abandons happened (all tab closes, 2026-10).
         if (mission) {
-          var op = mission.openerBeat && RD.OPENERS && RD.OPENERS[mission.id];
-          var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) :
-            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : RD.ExperimentView && RD.ExperimentView.id() === mission.id ? RD.ExperimentView.stepIndex() : 0;
+          var beat = RD.ExperimentView && RD.ExperimentView.id() === mission.id ? RD.ExperimentView.stepIndex() : 0;
           ev('mission_abandon', { id: mission.id, seconds: since(mission.at), beat: beat });
         }
         // A walkthrough still running when the tab goes away never sees another tick, so
@@ -12374,7 +12123,7 @@
    * are not scenarios here; their check-offs are the trigger. */
   function nudgeHeld() {
     var ins = latest && latest.instructor;
-    return lessonOn() || xpOn() || !!(ins && ins.scenario_id && !ins.level_complete);
+    return xpOn() || !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
     if (nudge.el || nudgeOff() || nudgeHeld()) return;
@@ -13022,7 +12771,6 @@
        * choosing a rate. */
       var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
       cklAuto.over = cklAutoKey(latest); cklCapSet(cklActiveStep(latest), hv);
-      if (lessonOn()) RD.LessonView.playerSpeed();
       /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
        * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
       cklAuto.key = null;
@@ -13216,15 +12964,15 @@
        * the retired engine, whose constructor a published build no longer contains). Same
        * normalise-a-throw-into-the-service's-own-error-shape idiom as cmd(). */
       r.onload = function () {
-        var parsed, err, why;
+        var parsed, err, why, told = {};
         try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); why = 'unreadable'; }
-        if (!err) { err = applySave(parsed); if (err) why = saveWhy(err); }   // shared with Continue (#816)
+        if (!err) { err = applySave(parsed, told); if (err) why = saveWhy(err); }   // shared with Continue (#816)
         TEL.saveUse(err ? 'file_' + why : 'loaded');
         if (err) {
           showToast('Save not loaded — ' + (err || f.name), 'error');
           return;                            /* no afterPlantChange, no diagReset: nothing moved */
         }
-        showToast('State loaded — ' + f.name);
+        showToast(told.note || 'State loaded — ' + f.name);
       };
       r.readAsText(f);
     });
@@ -13629,28 +13377,6 @@
         openMissionSelect('walkthroughs');
         return;
       }
-      var os = e.target.closest('[data-opener-start]');
-      if (os) {
-        e.preventDefault();
-        var osid = os.getAttribute('data-opener-start');
-        // a fresh plant costs nothing to restart; anything else asks first (#811, owner 2026-09-28)
-        if (service.isFreshPlant && service.isFreshPlant()) startOpener(osid);
-        else { openerConfirm = osid; showIdleInstructor(); }
-        return;
-      }
-      var ocf = e.target.closest('[data-opener-confirm]');
-      if (ocf) { e.preventDefault(); openerConfirm = null; startOpener(ocf.getAttribute('data-opener-confirm')); return; }
-      if (e.target.closest('[data-opener-cancel]')) { e.preventDefault(); openerConfirm = null; showIdleInstructor(); return; }
-      var od = e.target.closest('[data-opener-dismiss]');
-      if (od) {
-        e.preventDefault();
-        var oid = od.getAttribute('data-opener-dismiss');
-        openerHidden[oid] = true;
-        try { sessionStorage.setItem('rd_opener_hide_' + oid, '1'); } catch (err) { /* hidden for this page only */ }
-        showIdleInstructor();
-        return;
-      }
-      if (e.target.closest('[data-opener-end]')) { e.preventDefault(); endOpener(); return; }
       if (e.target.closest('[data-open-help]')) { e.preventDefault(); $('helpOverlay').hidden = false; return; }
       if (e.target.closest('[data-open-tour]')) { e.preventDefault(); openTour(0); return; }
     });
@@ -13701,8 +13427,6 @@
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
        * to that handler below, so a leg starts exactly one way. */
       if (e.target.closest('[data-mlesson-back]')) { menuCta('continue'); closeMissionSelect(); return; }
-      var mgo = e.target.closest('[data-mlesson-go]');
-      if (mgo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mgo.getAttribute('data-mlesson-go'), true); return; }
       if (e.target.closest('[data-mcontinue]')) { menuCta('continue'); continueAutosave(); return; }
       /* THE SAME CONFIRM THE INSTRUCTOR-TAB OPENER ASKS (#816 review): a start button that
        * replaces a plant which has RUN arms on the first press and acts on the second. Since the
@@ -13725,7 +13449,7 @@
         return;
       }
       var mo = e.target.closest('[data-mlesson]');
-      if (mo) { menuCta('start_opener'); closeMissionSelect(); var mid = mo.getAttribute('data-mlesson'); if ((RD.EXPERIMENTS || {})[mid]) startExperiment(mid); else startLesson(mid); return; }
+      if (mo) { menuCta('start_opener'); closeMissionSelect(); var mid = mo.getAttribute('data-mlesson'); startExperiment(mid); return; }
       if (e.target.closest('[data-mcta]')) menuCta(e.target.closest('[data-mcta]').getAttribute('data-mcta'));
       // Reset lives here because reset is "restart what the session bar describes"
       // (#443, spec §9) — and it is a two-press arm rather than a browser confirm(),
@@ -13813,8 +13537,9 @@
     var boxKeys = null;
     document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
     document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
+    document.addEventListener('rd-box-note', function (e) { showToast(unitText(e.detail)); });   // the number went in, and something about it is worth saying
     document.addEventListener('rd-box-locked', function (e) {
-      boxKeys = { t: null }; var why = unitText(bw(e.detail)); inspectFlash('⛔ Blocked', why); if (!lessonOn()) showToast('⛔ ' + why, 'error');
+      boxKeys = { t: null }; var why = unitText(e.detail); inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
@@ -13985,7 +13710,7 @@
       // the control. The reactor vessel is pointer-events:none so the rod buttons
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
-      var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
+      var id = board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
       var info = id ? board.inspect(id) : null;
       if (info) {
         return { key: 'item:' + (info.id || id), title: info.title, brief: info.brief,
@@ -14067,7 +13792,6 @@
   function inspectRender() {
     var box = $('scanner'); if (!box) return;
     var it = inspectCur;
-    if (lessonOn()) RD.LessonView.hover(it);   // the lesson's line stands in the Scanner's place, so its words go to the Instructor tab
     if (!it) { box.innerHTML = '<span class="idle">Hover or tap anything on the board to see what it does.</span>'; return; }
     var h = it.title ? '<strong>' + mesc(it.title) + '</strong> — ' + mesc(it.brief) : mesc(it.brief);
     // What this control's channel is doing RIGHT NOW, above the authored copy. The
@@ -14114,7 +13838,6 @@
   // It goes through the same state as a hover so expanding does not silently
   // replace it with whatever was last inspected, and the next hover clears it.
   function inspectFlash(title, msg) {
-    if (lessonOn()) RD.LessonView.refused(msg);   // the lesson's line stands where the Scanner's was
     /* `flashAt` stamps which click dispatch raised this — inspectAt's guard (#558). */
     inspectCur = { key: 'flash:' + msg, title: title, brief: msg, detail: null, inherited: false,
                    flashAt: inspectClickSeq };
@@ -14335,13 +14058,16 @@
       place: 'bottom',
       title: 'Press Play when ready',
       body: '<p>Starts the clock. The tour closes. ' +
-        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
+        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>',
+      ran: { title: 'Close the tour when ready', body: '<p>The clock starts again when you close this tour. ' +
+        'Use <b>Help</b> anytime.</p>' }
     }
   ];
-  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }).map(function (t) { return !c && t.old ? Object.assign({}, t, t.old) : t; }); }
+  function tourSteps() { return tourStops().map(function (t) { return tourRan && t.ran ? Object.assign({}, t, t.ran) : t; }); }
+  function tourStops() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }).map(function (t) { return !c && t.old ? Object.assign({}, t, t.old) : t; }); }
   var tourIdx = 0;
   var tourLiveEls = [];
-  var tourOn = false;
+  var tourOn = false, tourRan = false;   // tourRan: the clock ran when the tour opened
 
   function tourElVisible(el) {
     if (!el) return false;
@@ -14395,8 +14121,12 @@
     if (!$('tourRoot')) return;
     if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
     tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
+    /* the first look at a plant nobody has touched: hold the clock and leave it held, the last card says "Press Play when ready" (#818). In the middle of a game
+     * (the Announcements over a walkthrough, played 2026-12-27) the clock ran before: the tour holds it under its own name and gives it back */
+    var pk = Object.keys(pauseWhy), beat = pk.length > 0 && pk.every(function (k) { return k === 'beat'; });   // a beat is the walkthrough's own moment, not a pause
+    if (!tourOn) tourRan = (!!service.running || beat) && !(service.isFreshPlant() && !((latest || {}).instructor || {}).checklist);
     tourOn = true;
-    pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */
+    pauseSim(tourRan ? 'tour' : 'user');
     $('tourRoot').hidden = false;
     document.body.classList.add('tour-active');
     renderTour();
@@ -14406,7 +14136,8 @@
     tourClearLive();
     if ($('tourRoot')) $('tourRoot').hidden = true;
     document.body.classList.remove('tour-active');
-    updatePausedVeil();   // the tour holds the clock and leaves it held (#818): say so once the tour is gone
+    if (tourRan) { tourRan = false; if (pausedFor('tour')) releaseHold('tour'); }   // not after Play, which has let go of every hold already
+    updatePausedVeil();   // the clock may still be held, by the tour on a new plant (#818) or by the player: say so once the tour is gone
   }
   /* `r` is a RECT, not an element, since #720 — a group step's spotlight is the union of its
    * members and there is no element whose box that is. */
@@ -14989,9 +14720,6 @@
 
   function rebuildPlantUI() {
     xpStop();   /* another plant */
-    lessonKept = null;
-    lessonStop();   /* another plant: the lesson was about the one that is gone */
-    lessonMark(null);
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;
@@ -15063,7 +14791,8 @@
    * format change cannot reach one and miss the other. */
   function serializeSave(pretty) { return JSON.stringify(service.saveState(), null, pretty ? 2 : 0); }
   // Returns null on success, or the refusal message. Nothing moves on a refusal (#553/#554).
-  function applySave(state) {
+  // `out.note`: what the player has to be told about this save. The caller shows it in place of its own line: there is one toast, and the last text put in it is the only one ever drawn.
+  function applySave(state, out) {
     var res;
     try { res = service.loadState(state); }
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
@@ -15071,23 +14800,22 @@
     if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
     cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
     bootUntouched = false;
-    /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
-     * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the
-     * opener UI stale. Re-derive from the restored instructor; ui.follow re-syncs on render. */
+    /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): a scenario or follow from
+     * BEFORE the load used to survive it in ui.*, leaving autosave off for the session. Re-derive from the restored instructor; ui.follow re-syncs on render. */
     var rIns = service.instructor || {}, rSid = rIns.mode === 'scenario' && rIns.scenario ? rIns.scenario.id : null;
-    var rPrev = ui.opener || ui.scenario || null;
+    var rPrev = ui.scenario || null;
     ui.follow = null;
-    ui.opener = rSid && RD.OPENERS && RD.OPENERS[rSid] ? rSid : null;
-    ui.scenario = rSid && !ui.opener ? rSid : null;
-    openerConfirm = null; lastLcKey = null;
-    /* Tear the chat/trend down only when the content CHANGED: a save of the SAME running opener
-     * continues its transcript, and resetting it there broke the next line's board pointer
-     * (verify_opener_ui, measured 53/55). */
+    ui.scenario = rSid;
+    lastLcKey = null;
+    /* Tear the chat/trend down only when the content CHANGED: a save of the SAME running scenario continues its transcript. */
     if (rPrev !== rSid) { restoreInstrTrend(); resetInstrFlow(); resetChat(); }
     if (startDef(service.assembleSnapshot())) ui.initState = service.activeInitialState;   // Reset returns to the scripted start (#934)
     /* a walkthrough in the save is shown, by whichever button it came: only Continue did this, so a file loaded on a fresh page left the panel empty (2026-12-24; so in 1.11.2) */
     if (rIns.checklist) { cklState.view = 'run'; cklState.preconHtml = rIns.checklist.idx > 0 ? '' : null; selectTab('instructor'); }   // past step 1 the entry conditions are history
     afterPlantChange();
+    /* a game saved inside one of the lessons that are gone (1.12.0 and before): its plant opens as Free Play, at 1x, because the lesson set the clock */
+    var gone = state && state.instructor && state.instructor.mode === 'scenario' && /^opener_/.test(state.instructor.scenario_id || '');
+    if (gone) { cmd({ action: 'set_speed', value: 1 }); if (out) out.note = 'The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play.'; }
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
   }
@@ -15105,7 +14833,7 @@
    * walkthrough's own Rewind use — so the save FORMAT is unchanged. `walkthrough` in the envelope
    * is only the Continue button's label.
    *
-   * NOT SAVED: an opener or scenario run (their beat clocks are wall-paced chat, and the brief
+   * NOT SAVED: a scenario run (their beat clocks are wall-paced chat, and the brief
    * excludes them), and a plant with no sim time since it was loaded — the menu opens paused on
    * every load, so without that guard simply opening the page would overwrite a heatup in
    * progress with a fresh Hot Full Power plant. Quota and storage errors are swallowed. */
@@ -15126,10 +14854,10 @@
     var ck = service && service.instructor && service.instructor.checklist;
     return ck ? ck.procedure_id + '#' + ck.idx + (ck.complete ? 'c' : '') : '';
   }
-  var REBASE_ON = { rewind: 1, start_follow: 1, start_checklist: 1, start_opener: 1, start_scenario: 1, reset: 1 };
+  var REBASE_ON = { rewind: 1, start_follow: 1, start_checklist: 1, start_scenario: 1, reset: 1 };
   function plantHasRun() { return !!service && plantBaseT != null && service.simTime !== plantBaseT; }
   function autosaveEligible() {
-    if (!service || ui.opener || ui.scenario || lessonOn()) return false;
+    if (!service || ui.scenario) return false;
     var ins = latest && latest.instructor;
     if (ins && ins.mode === 'scenario') return false;
     if (bootUntouched && !bootWrote) {
@@ -15202,7 +14930,7 @@
   function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
     var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
-    var err = applySave(a.snapshot);
+    var told = {}, err = applySave(a.snapshot, told);
     if (err) {
       TEL.saveUse('continue_' + saveWhy(err));
       try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {}
@@ -15213,7 +14941,7 @@
     if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
     var h = (Date.now() - a.savedAt) / 3600000;
     TEL.saveUse('continue_' + (a.walkthrough ? 'walkthrough_' : 'free_') + (h < 1 ? 'hour' : h < 24 ? 'day' : h < 168 ? 'week' : 'older'));
-    showToast('Restored — ' + autosaveLabel(a));
+    showToast(told.note || 'Restored — ' + autosaveLabel(a));
   }
 
   function downloadSave() {
@@ -15668,7 +15396,7 @@
   /* Anything the Instructor is running, read off the snapshot as well: a walkthrough and a scripted start set nothing in `ui`. */
   function phoneGuided() {
     var ins = (latest && latest.instructor) || {};
-    return !!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||
+    return !!(ui.scenario || ui.follow || ins.free_play === false || ins.checklist || ins.scenario_id ||
       (startDef(latest) && !startHidden(latest)));
   }
   /* The phone's speed key and the line under its clock, from the service's own clock. */
@@ -15824,7 +15552,7 @@
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
         clock: phoneClock,
-        showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
+        showGuide: function () { selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
           if (!startHidden(latest) && startDef(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
         latest: function () { return latest; },

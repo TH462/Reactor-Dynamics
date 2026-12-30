@@ -162,9 +162,9 @@ async function readRefused(t, where) {
  * index in the authored `beats` list. `mission_abandon.beat` is NOT read: a pagehide abandon
  * files beat 0 whatever beat the player was on (see "where they stopped" below).
  *
- * THE BEAT NAMES are copied here because the Worker cannot load scenarios/. A copy can rot,
- * so `test/run_usage_page.js` compares it to `RD.OPENERS[id].beats` and reddens on drift.
- * An index past the list (an opener re-authored after the row was written) prints bare. */
+ * THE BEAT NAMES. The lesson left the simulator in 1.12.1 and this list is all that is left of it: it
+ * names the parts in rows players already sent. So it never changes, and `test/run_usage_page.js` holds
+ * it to the 26 names, in the order the rows were filed. An index past the list prints bare. */
 export const OPENER_BEATS = {
   opener_pwr2_hfp: ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_small', 'o3_dump',
     'o4_rods', 'o4_wrong', 'o4_help', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o6_help',

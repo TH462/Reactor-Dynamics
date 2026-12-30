@@ -133,7 +133,7 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *   doubles[0]  seconds
  *   doubles[1]  sim_seconds
  *   doubles[2]  mode                plant_mode; failure_inject (2026-12-15) — the plant mode at the injection
- *   doubles[3]  beat                mission_abandon, opener_beat
+ *   doubles[3]  beat                mission_abandon (and the old opener_beat rows)
  *   doubles[4]  t_page              seconds since PAGE LOAD (envelope `e.t`)
  *   doubles[5]  t_session           seconds since the session id was minted (`e.st`)
  *   doubles[6]  blocked             1 the plant refused it, 0 it went through
@@ -272,9 +272,7 @@ const KEY_OF = {
   mission_start: 'id',
   mission_complete: 'id',
   mission_abandon: 'id',
-  /* The opener's beat rides in the key for the walkthrough_step reason: the funnel must
-   * survive the three-month edge, and doubles[3] does not (#811). */
-  opener_beat: ['id', 'beat'],
+  /* `opener_beat` (keyed `id:NN`, #811) is sent no more: that lesson left the simulator in 1.12.1. Its stored rows are still read (usage.js, sessions.js, details.js). */
   plant_mode: null,
   milestone: 'name',
   walkthrough_start: 'id',
@@ -287,7 +285,7 @@ const KEY_OF = {
   walkthrough_rewind: ['id', 'step'],
   walkthrough_end: ['id', 'reason'],
   /* The guided scenarios and player-injected failures (owner, 2026-12-15). The row index and
-   * the context ride in the key for the opener_beat reason: the funnel and the failure table
+   * the context ride in the key for the walkthrough_step reason: the funnel and the failure table
    * must outlive the three-month edge, and no double does. `guided_row` -> `steam_break_outside:03`;
    * `failure_inject` -> `stuck_porv_open:none`. The plant mode (doubles[2]) and plant seconds
    * (doubles[1]) are Analytics-Engine-only. */

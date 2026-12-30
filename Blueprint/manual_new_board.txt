@@ -809,9 +809,9 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 | The word beside **Main feed** | **HOLDING** | What the feed control is doing |
 >>>
 <<<
-The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
+The word at the top of the card can also read **TO 65 %**, **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **TO 65 %** means **AUTO** is still bringing the level to 65 %. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 ===
-That word can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
+That word can also read **TO 65 %**, **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **TO 65 %** means **AUTO** is still bringing the level to 65 %. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 >>>
 <<<
 1. Read **STEAM FLOW**.
@@ -1292,9 +1292,9 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 3. Press **STOP** under **Auxiliary feed**, then **AUTO**. **State** reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
-If you press **AUTO** on **SG FEED** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** on **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 ===
-If you press **AUTO** under **Main feed** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** under **Main feed** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 >>>
 <<<
 1. Tap **WITHDRAW** twice, wait a minute, and repeat until **REACTOR POWER** reads above 5 %. This is Mode 1.

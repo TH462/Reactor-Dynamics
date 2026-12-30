@@ -674,9 +674,11 @@
       var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && m[2].toLowerCase().replace('\u00b3', '3');
       if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
       if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
-      return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+      if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return NaN;
+      var n = parseFloat(t), b = (n < 0 || Object.is(n, -0)) && d && d.boundsFor && d.boundsFor(it);
+      return b && b[0] >= 0 ? NaN : n;   // a minus sign where the box takes none is a slip, not a wish for its lowest setting: "-2200" sent 1700 psi (gauntlet, 1.12.0-rc7)
     }
-    function commit(v) {
+    function commit(v, byHand) {   // byHand: a typed number, not an arrow's step
       var d = driver();
       if (isNaN(v)) {                                    // empty / non-numeric: revert, don't command
         rec.editing = false;
@@ -687,6 +689,9 @@
       // nearest acceptable value (both min and max). Bounds come from the plant driver.
       var b = d && d.boundsFor && d.boundsFor(it);
       var refused = false;
+      /* A NUMBER PAST 100 IN A PERCENT BOX IS MEANT FOR ANOTHER BOX: a player typed 2235 (psi) under Heaters, the box made 100 % of it and took the heaters out of AUTO (playtest, 2026-12-28). Keep the old number and say why.
+       * Typed numbers only: an arrow at 100 stops there (the old number was a stale one then, and a held arrow ran round from it; critic, 2026-12-28) */
+      if (byHand && b && b[0] === 0 && b[1] === 100 && v > 100 && d.refuseOverPct) { rec.editing = false; input.value = rec.preEdit != null ? rec.preEdit : input.value; d.refuseOverPct(it, rec.frameEl || input); return; }
       if (b) { if (v < b[0]) { v = b[0]; refused = true; } else if (v > b[1]) { v = b[1]; refused = true; } }
       rec.editing = false;
       input.value = v.toFixed(rec.digits);
@@ -750,8 +755,10 @@
       var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
       if (esc) { commit(NaN); return; }
       if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
+      /* a box entered and left untouched is no order: under Heaters it sent the number shown and took them out of AUTO (playtest, 2026-12-28). Enter and Set still send it */
+      if (!viaEnter && rec.preEdit != null && input.value === rec.preEdit) { rec.editing = false; return; }
       var n = typed(input.value); if (isNaN(n) && input.value.trim() && d && d.cueNumberRefusal) d.cueNumberRefusal(it, rec.frameEl || input, d.boundsFor && d.boundsFor(it));
-      commit(n);
+      commit(n, true);
     });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { enterCommit = true; input.blur(); }

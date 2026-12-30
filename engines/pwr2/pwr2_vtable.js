@@ -226,12 +226,21 @@
    * That is smaller, faster and exact where the ruling cared most — and it is what D2 §23.4
    * actually asks for, since "tabulate v on (quality, P) with x = 0 and x = 1 as exact grid
    * lines" is precisely the statement that the dome is spanned by its two edges. */
-  function interp1(arrLn, P) {
+  /* THE PLACE ON THE PRESSURE GRID, KEPT FOR THE PRESSURE LAST ASKED. The pressure solve reads every node at one trial
+   * pressure, so the logarithm (and the two edge volumes) were worked out about ten times over for one value. */
+  var PX = { P: NaN, i: 0, t: 0 }, EDGE = { P: NaN, vf: 0, vg: 0 };
+  function pIndex(P) {
+    if (PX.P === P) return;
     var lp = Math.log(P < P_MIN ? P_MIN : (P > P_MAX ? P_MAX : P));
     var fi = (lp - lnPmin) / (lnPmax - lnPmin) * (NP1 - 1);
     var i = fi | 0; if (i < 0) i = 0; if (i > NP1 - 2) i = NP1 - 2;
     var t = fi - i; if (t < 0) t = 0; if (t > 1) t = 1;
-    return Math.exp(arrLn[i] + (arrLn[i + 1] - arrLn[i]) * t);
+    PX.P = P; PX.i = i; PX.t = t;
+  }
+  function interp1(arrLn, P) {
+    pIndex(P);
+    var i = PX.i;
+    return Math.exp(arrLn[i] + (arrLn[i + 1] - arrLn[i]) * PX.t);
   }
 
   /* Linear read on the enthalpy grid. Returns the index fraction so several arrays share one
@@ -277,8 +286,8 @@
   function v_from_x(x, P) {
     if (!built) build();
     if (x >= 0 && x <= 1) {
-      var vf = interp1(LNVF, P), vg = interp1(LNVG, P);
-      return vf + x * (vg - vf);                       /* EXACT in x */
+      if (EDGE.P !== P) { EDGE.vf = interp1(LNVF, P); EDGE.vg = interp1(LNVG, P); EDGE.P = P; }
+      return EDGE.vf + x * (EDGE.vg - EDGE.vf);        /* EXACT in x */
     }
     /* Wings: 2-D in (ln P, x), interpolating ln(v) in both directions because v spans decades
      * in the superheated wing and is only mildly curved in the subcooled one. */
@@ -305,13 +314,13 @@
   /* h_f / h_g by linear read off the P grid — no polynomial, no Math.pow, no iteration. */
   /* Same one-slot rule as hIndex: the internal callers read hf/hg at once, before any further
    * call. The EXPORTED satPair hands back a fresh object (a caller outside may keep it). */
-  var SP = { hf: 0, hg: 0 };
+  var SP = { hf: 0, hg: 0, P: NaN };
   function satPairSlot(P) {
     if (!built) build();
-    var lp = Math.log(P < P_MIN ? P_MIN : (P > P_MAX ? P_MAX : P));
-    var fi = (lp - lnPmin) / (lnPmax - lnPmin) * (NP1 - 1);
-    var i = fi | 0; if (i < 0) i = 0; if (i > NP1 - 2) i = NP1 - 2;
-    var t = fi - i; if (t < 0) t = 0; if (t > 1) t = 1;
+    if (SP.P === P) return SP;
+    pIndex(P);
+    var i = PX.i, t = PX.t;
+    SP.P = P;
     SP.hf = HF[i] + (HF[i + 1] - HF[i]) * t; SP.hg = HG[i] + (HG[i + 1] - HG[i]) * t;
     return SP;
   }
@@ -376,7 +385,7 @@
    * pwr2_core note warns against); nothing else about the no-stored-table design changes. */
   var built = false;
   var buildTables = build;
-  build = function () { buildTables(); built = true; };
+  build = function () { buildTables(); built = true; PX.P = EDGE.P = SP.P = NaN; };
 
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};

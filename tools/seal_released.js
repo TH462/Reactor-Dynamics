@@ -88,12 +88,12 @@ function mdSections() {
   return out;
 }
 
-// ---- changelog.html: the <details> block carrying that version ------------------------------
+// ---- changelog.html and changelog-archive.html (#411): the <details> block carrying that version ------------------------------
 // Comments stripped FIRST, for run_release.js's reason: the ADDING AN ENTRY comment holds a
 // fully-formed specimen entry, and sealing a template as if it were the release would
 // freeze the wrong bytes AND shadow the real 1.5.0 entry.
 function htmlEntries() {
-  var src = norm(read('changelog.html')).replace(/<!--[\s\S]*?-->/g, '');
+  var src = (norm(read('changelog.html')) + '\n' + norm(read('changelog-archive.html'))).replace(/<!--[\s\S]*?-->/g, '');
   var out = {};
   var re = /<details class="log-entry"[^>]*>([\s\S]*?)<\/details>/g, m;
   while ((m = re.exec(src)) !== null) {
@@ -145,8 +145,8 @@ function main() {
       var s = seals.versions[v];
       if (!s) { bad.push(v + ': PUBLISHED but never sealed — was a release cut without running this tool?'); return; }
       if (sha(now.md[v]) !== s.md) bad.push(v + ': the CHANGELOG.md section has been EDITED since it shipped');
-      if (now.html[v] == null) bad.push(v + ': its changelog.html entry has been REMOVED');
-      else if (sha(now.html[v]) !== s.html) bad.push(v + ': the changelog.html entry has been EDITED since it shipped');
+      if (now.html[v] == null) bad.push(v + ': its entry has been REMOVED from changelog.html and changelog-archive.html');
+      else if (sha(now.html[v]) !== s.html) bad.push(v + ': the changelog entry on the site has been EDITED since it shipped');
     });
     Object.keys(seals.manual_rows).forEach(function (rev) {
       if (+rev > seals.manual_sealed_rev) return;              // above the seal = still pending

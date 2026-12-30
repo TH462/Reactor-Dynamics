@@ -485,13 +485,15 @@
       _A  = new Float64Array(N * N), _v = new Float64Array(N), _o = new Float64Array(N);
 
   function matmulInto(A, B, C) {
-    var i, j, k;
+    var i, k;
     for (i = 0; i < N * N; i++) C[i] = 0;
     for (i = 0; i < N; i++) {
       for (k = 0; k < N; k++) {
         var a = A[i * N + k];
         if (a === 0) continue;
-        for (j = 0; j < N; j++) C[i * N + j] += a * B[k * N + j];
+        var ci = i * N, bk = k * N;                      /* the row written out for N = 8 */
+        C[ci] += a * B[bk]; C[ci + 1] += a * B[bk + 1]; C[ci + 2] += a * B[bk + 2]; C[ci + 3] += a * B[bk + 3];
+        C[ci + 4] += a * B[bk + 4]; C[ci + 5] += a * B[bk + 5]; C[ci + 6] += a * B[bk + 6]; C[ci + 7] += a * B[bk + 7];
       }
     }
     return C;
@@ -529,12 +531,29 @@
     for (q = 0; q < N * N; q++) _M1[q] = A[q] * sc;
     for (q = 0; q < N * N; q++) { out[q] = 0; _T[q] = 0; }
     for (var d = 0; d < N; d++) { out[d * N + d] = 1; _T[d * N + d] = 1; }
+    /* THE TAYLOR CORE, WITH THE MATRIX'S KNOWN ZEROS LEFT OUT. `advance` builds an ARROW: row 0 is full, rows 1..6
+     * hold column 0 and the diagonal, row 7 is empty. The general product added a * 0 for the rest, which changes no
+     * bit while everything is finite. Any other shape, and a norm past 2^64, takes the general product. */
+    var arrow = nrm < 1e19, t0, tk;
+    for (i = 1; i < N && arrow; i++) for (j = 1; j < N; j++) if (_M1[i * N + j] !== 0 && (i !== j || i === N - 1)) { arrow = false; break; }
+    if (_M1[(N - 1) * N] !== 0) arrow = false;
     for (var k = 1; k <= 12; k++) {
-      matmulInto(_T, _M1, _M2);
-      for (q = 0; q < N * N; q++) _T[q] = _M2[q] / k;
-      for (q = 0; q < N * N; q++) out[q] += _T[q];
+      if (arrow) {
+        for (i = 0; i < N - 1; i++) {                    /* the last row of every power is zero */
+          var o = i * N, c0;
+          t0 = _T[o]; c0 = 0 + t0 * _M1[0];
+          for (j = 1; j < N - 1; j++) {
+            tk = _T[o + j];
+            c0 += tk * _M1[j * N];
+            _M2[o + j] = 0 + t0 * _M1[j] + tk * _M1[j * N + j];
+          }
+          _M2[o] = c0; _M2[o + N - 1] = 0 + t0 * _M1[N - 1];
+        }
+        for (j = 0; j < N; j++) _M2[(N - 1) * N + j] = 0;
+      } else matmulInto(_T, _M1, _M2);
+      for (q = 0; q < N * N; q++) { tk = _M2[q] / k; _T[q] = tk; out[q] += tk; }
     }
-    for (var p = 0; p < sPow; p++) { matmulInto(out, out, _M2); for (q = 0; q < N * N; q++) out[q] = _M2[q]; }
+    for (var p = 0; p < sPow; p++) { matmulInto(out, out, _M2); out.set(_M2); }
     return out;
   }
 

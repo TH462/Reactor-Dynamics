@@ -27,7 +27,7 @@
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), no_timeout (no auto-hide).
  * step_row_missing, step_row_above (drawn over the Continue row), step_wording (the old question back), step_files_rating (the link files a rating), step_link_underlined (shell.css: the old grey underlined link),
  * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_stale_row (the line never follows), scen_focus_drop (focus on the link lost to a row check), scen_back_after_end, step_no_focus (focus left on <body> after the leg-end tap), step_from_rating (the step's link counted as the leg-end button), step_on_kept (two asks on the finished card).
- * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
+ * no_clamp (the column edge ignored), no_hold (shown mid-lesson).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
 'use strict';
@@ -44,8 +44,7 @@ var PATCH = {
   placed_below: ['    var h = el.offsetHeight, top = r.top - 9 - h;', '    var h = el.offsetHeight, top = -1;'],
   no_clamp: ['    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));',
     '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
-  no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
-  lesson_as_walkthrough: ["(RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';", "'walkthrough';"],
+  no_hold: ['    return xpOn() || !!(ins && ins.scenario_id && !ins.level_complete);', '    return false;'],
   /* per step (owner, 2026-12-16; a statement since 2026-12-21) */
   step_row_missing: ["        h += stepFbHtml(pr.id + '.' + (i + 1), 'step',", "        if (0) h += stepFbHtml(pr.id + '.' + (i + 1), 'step',"],
   step_row_above: [["      h += ackRow;\n      /* \"IF YOU HAD ANY ISSUES", "      /* \"IF YOU HAD ANY ISSUES"],
@@ -256,33 +255,25 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
   await cgp.close();
 
-  /* ---- 2c. the opener lesson: no nudge while it runs; its finished card rated as a lesson; armed after ---- */
-  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';
+  /* ---- 2c. a lesson (the new board's experiment): no nudge while it runs; armed after ---- */
+  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&board=new&flags=+openers';
   var co = await ctxFor(1440, 900), po = await co.newPage();
   po.on('pageerror', function (e) { errs.push(e.message); });
   await po.goto(OURL); await po.waitForSelector('#mainMenuBtn', { state: 'attached' });
   await po.addStyleTag({ content: FONT });
   await po.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
-  if (await po.isVisible('#missionOverlay')) await po.click('#missionClose');
-  var offer = await po.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 8000 }).catch(function () { return null; });
-  if (offer) await offer.click();
-  await po.waitForTimeout(1500);
-  var sid = await po.evaluate(function () { return RD.__dev.service().assembleSnapshot().instructor.scenario_id; });
-  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
-  await po.evaluate(function () { RD.__dev.nudge().runS = 118; });
+  if (!(await po.isVisible('#missionOverlay'))) await po.click('#mainMenuBtn');
+  await po.click('[data-mmode="lessons"]'); await po.click('#mpContent [data-mlesson]');
+  await po.waitForFunction(function () { return RD.ExperimentView.active(); }, null, { timeout: 8000 }).catch(function () {});
+  var runs = await po.evaluate(function () { RD.__dev.service().start(); RD.__dev.nudge().runS = 118; return RD.ExperimentView.active(); });
   await po.waitForTimeout(3500);
-  ck('mid-lesson (' + sid + '): a tab opened and the 120 s clock both show nothing', !!sid && !(await shown(po)) && (await acts(po)) === '',
+  ck('mid-lesson: the 120 s clock shows nothing', runs && !(await shown(po)) && (await acts(po)) === '',
     await acts(po) + ' runS ' + await po.evaluate(function () { return RD.__dev.nudge().runS; }));
-  await po.click('#tabbar button[data-tab="instructor"]').catch(function () {});
-  await po.evaluate(function () { RD.__dev.nudge().runS = 0;   // the clock would show it on its own once the lesson ends; the tab is the trigger here
-    RD.__dev.service().instructor.levelComplete = { title: 'Full power', outcome: '', actions: ['continue'] }; });
-  await po.waitForSelector('.lc-panel .fb-rate', { timeout: 6000 }).catch(function () {});
-  var kindL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.getAttribute('data-rate-kind'); });
-  var lineL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.textContent.trim() + r.querySelectorAll('[data-rate]').length; });
-  ck('the finished lesson card asks for feedback on the lesson, no thumbs', kindL === 'lesson' && lineL === 'If you had issues with this lesson, leave feedback.0', kindL + ' ' + lineL);
-  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
-  await po.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
-  ck('after the lesson ends, the next tab opened shows it', await shown(po) && (await acts(po)) === 'shown', await acts(po));
+  await po.click('[data-xp="leave"]');
+  await po.waitForFunction(function () { return !RD.ExperimentView.active(); }, null, { timeout: 4000 }).catch(function () {});
+  await po.evaluate(function () { RD.__dev.nudge().runS = 118; var s = RD.__dev.service(); if (!s.running) s.start(); });
+  await po.waitForSelector('#fbNudge', { timeout: 6000 }).catch(function () {});
+  ck('after the lesson is left, the same clock shows it', await shown(po) && (await acts(po)) === 'shown', await acts(po));
   await co.close();
 
   /* ---- 3. the thumbs at a walkthrough's finished card ---- */

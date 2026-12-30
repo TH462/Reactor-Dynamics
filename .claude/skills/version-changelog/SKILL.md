@@ -78,6 +78,8 @@ A new `<details class="log-entry" open>` at the TOP (newest first): version, dat
   behaviour (Changed), then fixes (Fixed), each group largest first. The site entry is still
   not derived one-to-one from `CHANGELOG.md`, which is dense on purpose.
 
+Versions 1.0 to 1.9 stand in `changelog-archive.html` (#411); new entries never go there.
+
 ## The developer changelog — `CHANGELOG.md`
 
 Dense, skimmable, newest first. At each `develop` → `main` merge, rename `## [Unreleased]` to
