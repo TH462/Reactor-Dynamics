@@ -834,7 +834,7 @@
    The halo underneath keeps its glow class and loses its paint — except the PRESS ring under
    reduced motion, where the dashed rectangle is the one declared moving cue (#740) and stays. */
 .pwr-board-stage .bd-aura-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-index: 0; }   /* under pipes and machines, over the ground of the containment (-1 hid every light inside it): auraLayer() in pwr_board.js */
-.bd-aura { opacity: 0; transition: opacity .15s ease; pointer-events: none; } .bd-aura.bd-aura { will-change: auto; } .bd-aura-pic { position: absolute; } .bd-aura.lit { opacity: 1; } .bd-aura.bd-aura-tab.lit { opacity: .42; }   /* belongs to the tab: the same light, faint */
+.bd-aura { opacity: 0; transition: opacity .15s ease; pointer-events: none; } .bd-aura.bd-aura { will-change: auto; } .bd-aura.bd-aura-own { will-change: opacity; } .bd-aura-pic { position: absolute; } .bd-aura.lit { opacity: 1; } .bd-aura.bd-aura-tab.lit { opacity: .42; }   /* belongs to the tab: the same light, faint */
 .pwr-board-stage .bd-halo.bd-halo-soft, .pwr-board-stage .bd-halo.bd-halo-soft:is(.ckl-glow, .instr-glow, .ckl-panel-glow, .hl-glow, .hl-pin) { box-shadow: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { .bd-aura { transition: none; } }
 .bd-focus-ol.bd-step-ol { opacity: 0.95; }

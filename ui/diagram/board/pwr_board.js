@@ -1692,6 +1692,11 @@
   /* NOT IN SAFARI (owner, 2026-12-28: "when hovering over a system, a smaller ghost of that system appears behind it"). Its engine draws the nested drawings of a <foreignObject> picture at another size
    * and place, and without the filter. There the filter itself stays. */
   var NO_BAKE = /^Apple/.test(navigator.vendor || '');
+  /* The light behind a part in Safari: the browser's own shadow, not the filter above, which it cuts off with a hard edge at a tall part (the pressurizer). focusMakeOutline() says what else Safari needs. */
+  function auraShadow(ink) {
+    var k = 1 / (focus.scale || 1), s = function (px) { return 'drop-shadow(0 0 ' + (px * k).toFixed(2) + 'px ' + ink + ')'; };
+    return s(AURA.near) + ' ' + s(AURA.wide);
+  }
   function auraBake(el) {
     if (NO_BAKE) return;
     var sil = el.querySelector('.bd-focus-sil'), m = sil && /#([^")]+)/.exec(sil.style.filter), f = m && document.getElementById(m[1]); if (!f) return;
@@ -1778,6 +1783,10 @@
     var sil = h('div', { className: 'bd-focus-sil' });
     if (auraOn()) { ol.classList.add('bd-aura'); ol.setAttribute('data-ink', ink || '#8cc4ff'); if (tile.classList.contains('cc-flip')) sil.classList.add('cc-flip'); }
     sil.style.filter = 'url(#' + (auraOn() ? auraFilter(id, ink || '#8cc4ff') : focusFilter(id, ink)) + ')';
+    /* SAFARI (owner, 2026-12-29: "it flashes for a moment and then goes away"): its engine shows an SVG filter on a page element only while that element has a layer of its own, so the light went when
+     * its fade ended, and the walkthrough's outline never came. A layer that stays keeps it (measured round the reactor vessel: 723 lit pixels without, 11 903 with). */
+    if (NO_BAKE && auraOn()) { sil.style.filter = auraShadow(ink || '#8cc4ff'); ol.classList.add('bd-aura-own'); }
+    else if (NO_BAKE) sil.style.transform = 'translateZ(0)';
     sil.appendChild(clone);
     ol.appendChild(sil);
     return ol;
