@@ -308,9 +308,16 @@
   /* ---- one source for every copy of a reading: what the board's own tile shows ---- */
   function valve(id, s) { var o = drv().compProps({ id: id }, s), f = o && o.openFrac; return f == null ? '' : f >= 0.98 ? 'Open' : f <= 0.02 ? 'Shut' : Math.round(f * 100) + ' %'; }
   function si() { return !!(ctx && ctx.units && ctx.units() === 'SI'); }
-  /* the lit key of a control as a word at its machine: the first of each list is the ordinary one */
-  var MODE = { '=m:spray': ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], '=m:heat': ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], '=m:chg': ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], '=m:adv': ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'] };
-  function lit(id) { var L = MODE[id], n = -1, w = ''; L.forEach(function (i, k) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (n < 0 && b && b.classList.contains('bd-active')) { n = k; w = (b.firstChild.nodeValue || b.textContent || '').trim(); } }); return { n: w === 'MANUAL' ? 'MAN' : w, u: '', c: n > 0 ? '#ffd166' : '', odd: n > 0 }; }
+  /* THE SETTING BESIDE ITS PART (owner, 2026-12-29: "One issue is that some of the controls are readings, ie. the setting the system is currently in like auto or manual."; "i like your suggestion to put the setting next to the part."):
+   * the lit key itself, so the word and the key cannot differ. Every machine of the panel with an AUTO key has one. USUAL: where the plant's own starting conditions leave that key in each mode of the plant (MEASURED 2026-12-29 on full power,
+   * half power, hot zero, hot and cold shutdown); a list has more than one. Main feed in Mode 3 is OFF before a startup and AUTO after a trip. Another setting stands out by weight and a white letter, not by a colour (ui/board_ctl.css .pp-other) */
+  var MODE = { '=m:spray': ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], '=m:heat': ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], '=m:chg': ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], '=m:adv': ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'],
+    '=m:feed': ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], '=m:dump': ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], '=m:eccs': ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], '=m:afw': ['imrmssr9ihq', 'imrmssoa137'] };
+  var COLD = { '=m:spray': [2], '=m:heat': [1], '=m:feed': [2], '=m:dump': [2], '=m:afw': [1] }, USUAL = { 3: { '=m:feed': [0, 2] }, 4: COLD, 5: COLD, 6: COLD };   // the keys by their place in MODE; not named: AUTO
+  function lit(id, s) {
+    var n = -1, w = '', m = USUAL[((s || {}).true_state || {}).plant_mode] || {}; MODE[id].forEach(function (i, k) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (n < 0 && b && b.classList.contains('bd-active')) { n = k; [].forEach.call(b.childNodes, function (x) { if (x.nodeType === 3) w += x.nodeValue; }); w = (w || b.textContent || '').trim(); } });
+    return { n: w === 'MAN' ? 'MANUAL' : w, u: '', c: '', odd: false, other: n >= 0 && (m[id] || [0]).indexOf(n) < 0 };
+  }
   /* a system the player has shut: its word has the colour of its lit key, as the panel's frame and the attention list have it */
   var OFF = { imrppq5r7kw: ['CLOSED', 'imrppqxggbj'], ims3xw3vue6: ['SECURED', 'imrmssoa137'] };
   function tone(i) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'), m = b && b.classList.contains('bd-active') && /bd-fit-([yr])/.exec(b.className); return !m ? '' : m[1] === 'r' ? 'rgb(255, 138, 114)' : 'rgb(255, 209, 102)'; }
@@ -321,7 +328,8 @@
     if (id === '=way') { var lc = s.control_state || {}, ld = lc.load_cmd_mwe - lc.load_target_mwe, lr = lc.load_rate_mwe_min; return isFinite(ld) && Math.abs(ld) > 0.05 && (s.instruments || {}).turbine_tripped !== true && lr > 0 ? { n: (ld > 0 ? '+' : '\u2212') + +(+lr).toFixed(1), u: '/min', c: '' } : { n: '', u: '', c: '' }; }   // Load on its way: 96 typed and the output still 100 looked dead (play-test, 2026-12-26)
     if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
-    if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
+    if (id === '=holds') { var hd = src('imrppq5r7kw', s); return { n: hd.n.replace(/^HOLDS /, ''), u: '', c: hd.c, odd: hd.odd }; }   // behind the dump's setting: AUTO PRESSURE. With HOLDS before it the line ran into the condenser
+    if (MODE[id]) return lit(id, s); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
     if (id.slice(0, 3) === '=w:' && RD.BoardSystems) { var ws = RD.BoardSystems.word(id.slice(3), s); return ws ? { n: ws.n, u: '', c: ws.c, odd: ws.odd } : src({ injection: 'ims3w61jjbi', charging: '=m:chg', letdown: 'bdLetdownStatus', boron: 'ims3wy5oym4' }[id.slice(3)], s); }
     if (id === '=cool') return RD.BoardSystems.word('cooler', s);
     if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
@@ -724,7 +732,7 @@
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || (C1.OLD ? w : w.replace(/^MAN (?=\d)/, 'MANUAL ')); }); if (!C1.OLD) { say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); C1.boron(s); } } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
-    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
+    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; if (c.o !== !!v.other) { c.o = !!v.other; c.e.classList.toggle('pp-other', c.o); } var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
     if (RD.BoardWires) RD.BoardWires.tick(s, el, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); });
