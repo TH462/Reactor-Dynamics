@@ -123,6 +123,8 @@ async function sides(page) {
     return { d: t.style.getPropertyValue('--wf-d'), live: f.getAnimations({ subtree: true }).length, layer: getComputedStyle(t).willChange, gray: [gray(q.left, q.top, q.width, 1), gray(q.right - 1, q.top, 1, q.height), gray(q.left, q.bottom - 1, q.width, 1), gray(q.left, q.top, 1, q.height)] };
   }, shot);
 }
+/* moving dashes: the mean of four pictures. A dash is up to 130 px long, so one picture of a short side holds one more or one less: 87 against 86 on GitHub (2026-12-30), 63 to 80 on the Mac. A side that is not drawn stays 0 */
+async function sidesMoving(page) { var a = []; for (var i = 0; i < 4; i++) { a.push(await sides(page)); await page.waitForTimeout(130); } return Object.assign(a[0], { gray: a[0].gray.map(function (_, j) { return Math.round(a.reduce(function (n, s) { return n + s.gray[j]; }, 0) / 4); }) }); }
 function near(a, b, tol) { return Math.abs(a - b) <= tol; }
 (async function () {
   var server = await serve(), root = 'http://127.0.0.1:' + server.address().port + '/ui/', base = root + 'shell.html?engine=pwr2&dev=1';
@@ -160,12 +162,12 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       ck(at + 'each speed draws the approved thickness, dash, period and pace', [5, 10, 60, 600, 3600].every(function (v) { return got[v][0] === v && got[v][1] === WANT[v] && got[v][2] === parseFloat(WANT[v]); }), got);
       ck(at + 'the tab gives the speed and the plant time passed at every speed', [5, 10, 60, 600, 3600].every(function (v) { return new RegExp('^(' + v + '×|Running at [\\d,]+× \\(' + v + '× asked\\)) · [\\dh min]+s? of plant time passed$').test(got[v][3]); }), [got[5][3], got[3600][3]]);
       ck(at + 'frame and tab cover no reading, control or alarm and take no clicks', hits.length === 0, hits.slice(0, 5));
-      await wait(500); var sd = await sides(page), r3 = await read();
+      await wait(500); var sd = await sidesMoving(page), r3 = await read();
       ck(at + 'the frame lies 5 px outside the diagram, and all four sides are drawn (owner, 2026-12-23: "only visible on the top")', gapOk(r3.gap) && sd.gray.every(function (g) { return near(g, 72, 14); }), [r3.gap, sd.gray]);
       if (vp[0] === 1366) {   /* the bottom strip dragged larger, by its own bar */
         var bar = await page.evaluate(function () { var q = document.querySelector('.bd-split-h').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }), v0 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; });
         await page.mouse.move(bar[0], bar[1]); await page.mouse.down(); await page.mouse.move(bar[0], bar[1] - 90, { steps: 6 }); await page.mouse.up(); await wait(500);
-        var v1 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; }), dr = await sides(page), r4 = await read(), hh = await page.evaluate(function () { return window.__w.hits(); });
+        var v1 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; }), dr = await sidesMoving(page), r4 = await read(), hh = await page.evaluate(function () { return window.__w.hits(); });
         ck(at + 'the bottom strip dragged larger by its bar: the frame follows the diagram, four sides, covering nothing', v1 < v0 - 50 && gapOk(r4.gap) && dr.gray.every(function (g) { return near(g, 72, 16); }) && !hh.length, [v0, v1, r4.gap, dr.gray, hh.slice(0, 4)]);
       }
       if (vp[0] === 1600) {
