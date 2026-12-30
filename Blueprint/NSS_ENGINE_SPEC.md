@@ -28,7 +28,7 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 | 5.11 | isolation left out the steam stops and feed | both close |
 | 5.3 | group A lost worth between 25.5 and 27 in, right where it is parked | one curve, from the ship's calibration |
 | 5.2 | fuel feedback counted twice; the coefficient jumped at 508 °F | the ship's table is the **total**; the A group effect is its own term |
-| 5.6 | 11.5 in of swell needed more steam than the boiler holds | surface 35 ft², not 70, with 8,500 lb of water, not 9,700 |
+| 5.6 | 11.5 in of swell needed more steam than the boiler holds | 8,500 lb of water, not 9,700, and the drum's real size: surface about 56 ft², not 70 (5.6) |
 | 4.2 | the pumps sat before the wrong pipe section | sections renamed; valve split per node |
 | 5.5 | pressurizer steel 12,000 lb | 23,000 lb, from the wall sizes and the 154 ft³ volume; spray and heat loss ranges are wider |
 | 11 | limits sat just outside the check model's own misses | limits come from how well the ship's data can be read (11.0) |
@@ -452,19 +452,21 @@ Boiling heat transfer does improve with load, so the truth is likely both. Build
 **Level.** Program: -9.5 in at 20 % power and below, straight line to +2.0 in at 80 % and above. Zero is midway between the level nozzles. Alarms at +14 and -11.5 in.
 - The program was written to hold boiler water **mass** constant from 20 to 80 % (1260). So the 11.5 in rise **is the swell**: about **0.19 in per % power** at steady state [derived]. That is the only swell figure in hand, and it is a good one.
 - Level = mass term + swell term. **Timing: start with 12 s** [estimate], read off a figure of Lawson and Turso's 2012 model (§31, end), where swell is 63 % done about 12 s after a load step. Swell follows steam bubbles in the risers: up when steam flow rises or pressure falls, down when cold feed enters.
-- **Surface: 35 ft² (3.3 m²), about 150 lb per inch** [estimate, 25 to 45], **with 8,500 lb of water**. The two go together, because the steam must fit in the 227 ft³. CHECK, at constant mass:
+- **Drum size, from the builder's drawing** (SA1 Figure 23, scans 161 to 164): outside diameter **about 55.7 in (1.41 m)**, straight part **144 in (3.66 m)**, rounded ends about 15 in deep. [derived], scaled from the drawing's printed dimensions; two views agree within 0.5 in. **Wall thickness is not given:** 2 in [estimate, 1.5 to 2.5]. Inside volume then about 196 ft³.
+- **Level zero is 2.8 in below the drum centerline** [derived]. The end view has three pairs of small nozzles, 12.5 in above and 18.1 in below center. They are unlabeled; level connections is the likely reading, since +14 and -11.5 in both fall inside their 30.6 in span.
+- **Surface: 56 ft² (5.2 m²) on average, about 240 lb per inch** [derived]; 59 at +2.0 in, 51 at -9.5. Use the drum's shape, not one number. **This is the most it can be:** baffles and cyclones take some of it, how much is not known. Range 40 to 60.
+- **The 227 ft³ belongs near mid-range, about -3.4 in** [derived]: 355 full less 227 leaves 128 ft³ of steam space, and in this drum that puts the surface there. Earlier drafts put 227 at +2.0 in, which forced a surface too small. CHECK, at constant mass:
 
-| Water, lb | Surface, ft² | Steam at 20 % power, ft³ | at 80 % |
+| Water, lb | Wall, in | Steam at 20 % power, ft³ | at 80 % |
 |---|---|---|---|
-| 9,700 | 70 (draft 2) | -37, impossible | 36 |
-| 9,700 | 31 | 0 | 36 |
-| 8,500 | 45 | 11 | 60 |
-| **8,500** | **35** | **20** | **60** |
-| 8,500 | 25 | 30 | 60 |
+| **8,500** | **2** | **26** | **86** |
+| 8,500 | 1.5 to 2.5 | 21 to 32 | 81 to 90 |
+| 9,700 | 2 | 2 | 62 |
+| 9,700 | 1.5 | -3, impossible | 58 |
 
-  With 9,700 lb the surface would have to be near 20 ft² for a believable amount of steam at low power.
+  So 8,500 lb still fits best; 9,700 leaves almost no steam at low power.
 - The gauge is probably a pressure difference read in inches of water (§18.4). Then it shows the weight of water in the drum. The program is still right for it; the picture of "bubbles lifting the surface" is only half of it.
-- Derived feel: losing feed at 80 MW drops level from +2 to the -11.5 in alarm in about **47 s**, before shrink (33 to 60 s over the range). **This number sets how hard hand feeding is, so the drum size is the most wanted drawing.**
+- Derived feel: losing feed at 80 MW drops level from +2 to the -11.5 in alarm in about **74 s**, before shrink (72 to 76 s over the wall range; about 53 s if the open surface is only 40 ft²). **This number sets how hard hand feeding is.** Draft 3 first had 47 s, from a guessed surface.
 - Reference cup readings are pneumatic (section 9): losing control air sends the **gauge** to the bottom while the boiler is fine.
 
 ### 5.7 Steam plant and feed
@@ -744,7 +746,7 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 | T2 | Report only | Run 4D, base load to 45 MW (Figures 84, 85) | the report says rods were moved "at the very beginning" to hold temperature, not how far. Runnable by moving rods to hold 508 °F, then T1 limits | not run |
 | T3 | Study | Dump valve fails open at 69 MW, no scram, moderator -3.2e-4. **Imposed constant flow, 173 %** | lowest average 496, steam 413 °F, peak 168 % | 494.1, 427, 174. With the study's own boiler and fuel: 495.5, 408, 174 |
 | T3b | Behavior | Same with a real valve | peak clearly lower, since flow falls with pressure | 139 % |
-| T4 | Study, **suspect** | Same as T3 at -1.6e-4 | study prints lowest 472, steam 398 °F | with the study's own inputs: **485**, 398 |
+| T4 | Report only, **source suspect** | Same as T3 at -1.6e-4 | study prints lowest 472, steam 398 °F | with the study's own inputs: **485**, 398 |
 | T5 | Test | Pumps 4 to 2 at 40 % of 69 MW (27.6) | dip no more than 6 % of full, +1 for reading; lowest point 20 to 40 s after the switch [estimate] (§12.6) | 6.3 % at 14 s: size meets, **too early** |
 | T5b | Test | Pumps 2 to 4 at 40 % | rise no more than 7 %, +1 for reading; peak within 24 s | not run |
 | T6 | Study | 100 to 20 % steam in 3 s from 80 MW. In step 1 **with the relief blocked**, or it would clip the peak and hide a wrong condensation model; in step 2 with it. Step 1 has no spray either, so its peak is report only | no safety valve lifts; pressurizer as in 5.5 | average peaks 531 °F, drum 809 psig: **over the boiler safeties, 795 to 805. Likely miss**; steam pressure runs high in T1 too |
@@ -758,7 +760,7 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 | T14 | Study | All power lost at 80 MW, emergency cooler at 40 gpm (Part 2 §6) | safety valve lifts at 30 ±5 min | not run |
 | T15 | **Test** | 8 to 5 % load of 69 MW, rods still (§12.6) | power within 0.5 MW of final after 8 ±2 min | swings under; 0.4 MW low at 8 min: meets. Checks damping |
 
-**Why T4 is suspect.** With rods still, half the coefficient can at most about double the 12 °F drop of T3: near 484, not 472. With the study's own inputs CHECK matches its steam temperature exactly, 398 °F, at an average of 485. The study's own steam temperatures say the same: they sit 80 to 85 °F under the average in its other three runs, and only 74 here. A misread digit is likely. **Against that:** the record prints 472 in two columns, lowest and final, so it would have to be misread twice, or misprinted. **Read SA4 p 19, about scan 38.** Until then T4 passes or fails nothing.
+**Why T4 is suspect.** The page was read 2026-12-29 (SA4 Table I, p 19, scan 30): **472 is clearly printed, in both the lowest and the final column.** It is not a misread. It still does not fit the study's own table: in the other three runs steam ends 80 to 85 °F under the average, here only 74, though the power is the same as in T3. **482 would give 84.** With rods still, half the coefficient can also at most about double the 12 °F drop of T3, to near 484. CHECK gives 482, and 485 with the study's own inputs, whose steam temperature matches exactly, 398 °F. So a misprint of 482 is likely, but that is an inference. T4 passes or fails nothing.
 
 ### 11.4 Ship
 
@@ -830,7 +832,9 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
 | Dead volume | 200 ft³ | vessel drawing SA1 Figure 24 |
 | Loop volume beyond the gate valves | 140 of 155 ft³ | valve positions on the containment drawings, HAER 15 and 16 |
-| **Boiler free surface** | 35 ft², 25 to 45 | drum size on SA1 Figure 23; the site's Steam Drum page |
+| Boiler free surface | 56 ft² gross, 40 to 60 with baffles | an inside drawing of the drum; the site's Steam Drum page |
+| Drum wall thickness | 2 in, 1.5 to 2.5 | drum name plate or shop drawing |
+| Level nozzles | the three nozzle pairs on the drum head, 30.6 in apart | a labeled drum drawing |
 | Level controller gains | none. Shape known: level error plus steam flow sets feed flow, and a second controller moves the valve | full text of Lawson and Turso 2012 |
 | Feed temperature below 63 MW | straight line to 270 °F | not found |
 | Low flow trip logic | both loops | Technical Specifications page |
@@ -840,7 +844,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
 | Alarm windows 1 to 39, 41 | empty | control room panorama |
 | Heatup pressure limits | not modeled | PS-09 Figures I to III |
-| T4 | 472 looks misread for about 484 | SA4 p 19, about scan 38 |
+| T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
 

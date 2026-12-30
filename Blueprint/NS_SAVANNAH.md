@@ -29,7 +29,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 6 | **Section of a primary pump** | the one main component with no inside view | Safety Assessment I, Figure 22; ask the NRC or MARAD for a complete copy | listed in the book, but the scan goes from Figure 21 to 23 |
 | 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library | catalog record only |
 | 8 | **Alarm windows 1 to 39** | purification, seals, cooling water, containment | **the 360 degree control room panorama, high definition setting (Tim, link in section 25)**; Library of Congress 120 | windows 40 to 146 read, section 23 |
-| 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | outside view found (section 22.3), taps not labeled |
+| 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | drum size and likely taps found (section 22.3); controller settings still missing |
 | 10 | Lawson and Turso 2012, full text | working level control model with swell | ResearchGate, author copy or a library (Tim) | abstract and figure pages only |
 | 11 | Control band curve for group A; end of RC-04 | where the rods should sit at each power | procedures site (Tim) | page stops short |
 | 12 | Maneuvering procedure, SOP 4101; boilers, SOP 5100 | leaving port and stopping, step by step | procedures site (Tim) | titles only |
@@ -1319,7 +1319,7 @@ https://pure.psu.edu/en/publications/development-and-hardware-in-the-loop-analys
 
 **Status: read directly from the scanned page (IMG).** "curve" means read by eye from a small graph, good to about 3 % of full scale.
 SA1 and SA4 are defined in section 13. Both are 1960 **design** documents at 69 to 70 MW. Where a 1962 measurement or a 1964 limit exists, it wins.
-SA4 page to scan: p 31 is scan 50, p 44 is scan 63, Figure 12 is scan 92, p 106 is scan 151.
+SA4 page to scan: p 19 is scan 30, p 20 is scan 31, p 21 is scan 32, Figures 2 to 7 are scans 35 to 39, p 31 is scan 50, p 44 is scan 63, Figure 12 is scan 92, p 106 is scan 151.
 
 ### 14.1 Control rod worth, every group (SA4 Table III, p 33)
 
@@ -2326,7 +2326,8 @@ U-shaped heat exchanger lying flat, steam drum above, joined by 13 risers and 8 
 | Nozzles | 8 in steam, two 3 in safety valves, 4 in feedwater, 12 x 16 in manway |
 
 Tubes: 812, 3/4 in. Risers: twelve 8 in and one 6 in. Downcomers: 6 in (U 8.1.3.1).
-**Lead on the level taps (Derived, scaled by eye, low confidence):** the end view shows small unlabeled nozzles on the drum head about 12 in above and 18 in below its centerline. Check on the full size page before using.
+**Steam drum size (Derived, scaled from the printed dimensions on scans 161, 162 and 164, 2026-12-29):** outside diameter about 55.7 in, straight part 144 in between the end welds, ends about 15 in deep. No wall thickness or inside detail is given.
+**Likely level taps (Derived):** three pairs of small unlabeled nozzles on the drum head, 12.5 in above and 18.1 in below its centerline, so 30.6 in apart with the midpoint 2.8 in below center.
 In the safety report cutaway the label "boiler risers" may also point at downcomers. Trust the counts above.
 
 ### 22.4 Pressurizer
@@ -3156,13 +3157,13 @@ The build choices now live in `NSS_ENGINE_SPEC.md`. **Where that file and this o
 | **Rod margin** | all rods in: about 364 cents (2.7 % dk) below critical at 85 F, about 904 at 505 F |
 | **Pump law** | H = 346 - 5.78 q^2 with loop loss 0.661 and vessel loss 0.097 (feet, thousands of gpm) fits all five pump combinations within 0.2 %. Pumps alone in a loop run near 7,100 to 7,300 gpm, which explains the 7,000 gpm rule in section 18.3 |
 | **Spray flow** | 14 to 23 gpm, from the 1700 to 1535 psi test; the range is how much of the 23,000 lb of vessel steel follows. (18 ft 11 in must be outside height: 154 ft3 needs only 134 in inside.) It was missing |
-| **Swell** | the level program holds mass constant from 20 to 80 % power, so its 11.5 in rise is the swell: about 0.19 in per %. To fit the steam the boiler can hold, use a 35 ft2 surface with 8,500 lb of water; 9,700 lb allows 31 ft2 at most |
+| **Swell** | the level program holds mass constant from 20 to 80 % power, so its 11.5 in rise is the swell: about 0.19 in per %. With the drum's real size (section 22.3) the surface is about 56 ft2 before baffles, and 8,500 lb of water leaves believable room for steam; 9,700 lb leaves almost none |
 | **Surge** | the 21 cu ft design surge is exactly 16 in of level, from the normal 27 in to the 43 in alarm |
 | **START and Full** | Full at 60 rpm needs about 21 MW; START trips at 16. So maneuvering on Full needs RUN |
 | **Steel matters** | about 105,000 Btu/F of the 200,000 total. Without it the model overshoots the Yorktown test |
 | **Yorktown run 3D** | with the report's steam input and the measured power coefficient, the check model holds power within 1 MW and true average temperature within 1.4 F; steam runs 19 to 48 psi high |
 
-**Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 482, and 485 with the study's own boiler and fuel values. **Section 14.3's 472 is probably a misread of about 484:** half the coefficient can at most about double the first case's 12 F drop, and the steam temperature printed beside it fits 484. Read SA4 p 19, about scan 38.
+**Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 482, and 485 with the study's own boiler and fuel values. **Section 14.3's 472 is really printed** (SA4 p 19 is scan 30, read 2026-12-29), but it does not fit its own table: 482 would. See T4 in the spec.
 
 ### Lawson and Turso 2012: eight figures (images from Tim, 2026-12-30)
 

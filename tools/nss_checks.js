@@ -37,8 +37,15 @@ console.log('\n3 VOLUMES FROM TRANSIT TIMES (1260 table, 4 pumps, 8.63e6 lb/hr)'
 const seg=[['pump leg and inlet  ',1.36,496],['pass 1 (shields) ',4.15,496],['pass 2',.62*7.05/8.63,500],['turn, lower plenum',3.38*7.6/8.63,503],['pass 3',.77*6.30/8.63,512],['upper plenum',7.32,520],['hot legs, inlet head',1.66,520],['boiler tubes',1.78,508],['boiler outlet head',1.56,496]];
 let V=0,M=0;for(const [n,t,T] of seg){const m=8.63e6/3600*t,v=m/rho(T,P);V+=v;M+=m;console.log('  ',n.padEnd(26),f1(v),'ft3',Math.round(m),'lb')}
 console.log('   total',f1(V),'ft3',Math.round(M),'lb; UFSAR 1290 to 1375 less 62 pressurizer water. boiler tubes by geometry (812 x 25 ft x 0.606 in, two):',f1(2*812*25*Math.PI/4*(.606/12)**2));
-{const rf=p=>W.rho_l_sat(f2c(Tsat(p)))*.062428,r8=rf(490),r2=rf(655);console.log('\n3b BOILER CONTENTS at constant mass: 227 ft3 at 80 % power, 490 psia; level 11.5 in lower at 20 %, 655 psia');
-for(const [m,A] of [[9688,70],[9688,31],[9688,20],[8500,45],[8500,35],[8500,25]]){const s8=227-m/r8,s2=227-A*11.5/12-m/r2;console.log('  ',m,'lb, surface',A,'ft2: steam',f1(s2),'ft3 at 20 %,',f1(s8),'at 80 %'+(s2<0?'  IMPOSSIBLE':''),' ',Math.round(A/12*r8),'lb per in; feed lost at 80 MW, +2 to -11.5 in takes',Math.round(13.5*A/12*r8/(153700/3600)),'s')}}
+/* 3b: drum from SA1 Figure 23 (scans 161 to 164): 55.7 in outside, 144 in straight, 2:1 ends. Level zero is 2.8 in below center (midpoint of the nozzle pairs).
+ * 227 ft3 operating and 355 full leave 128 ft3 of steam space, which fixes the gauge level that 227 belongs to. */
+{const rf=p=>W.rho_l_sat(f2c(Tsat(p)))*.062428,r8=rf(490),r2=rf(655);console.log('\n3b BOILER DRUM and contents at constant mass: 490 psia and +2.0 in at 80 %, 655 psia and -9.5 in at 20 %');
+for(const wall of [1.5,2,2.5]){const D=(55.7-2*wall)/12,R=D/2,Lc=12;
+ const V=h=>Lc*(R*R*Math.acos(1-h/R)-(R-h)*Math.sqrt(Math.max(0,h*(D-h))))+Math.PI*h*h*(1.5*D-h)/6,A=h=>Lc*2*Math.sqrt(h*(D-h))+Math.PI*h*(D-h)/2,at=g=>R+(g-2.8)/12;
+ const h0=bis(h=>V(D)-V(h)-128,.01,D-.01),steam=(g,m,r)=>f1(227+V(at(g))-V(h0)-m/r);
+ console.log('   wall',wall,'in: drum',Math.round(V(D)),'ft3; 227 ft3 is at gauge',f1((h0-R)*12+2.8),'in; surface',Math.round(A(at(2))),'to',Math.round(A(at(-9.5))),'ft2, mean',f1((V(at(2))-V(at(-9.5)))/11.5*12)+'; feed lost at 80 MW, +2 to -11.5 in takes',Math.round((V(at(2))-V(at(-11.5)))*r8/(153700/3600)),'s');
+ for(const m of [8500,9700])console.log('     ',m,'lb: steam',steam(-9.5,m,r2),'ft3 at 20 %,',steam(2,m,r8),'at 80 %')}
+ console.log('   open surface only 40 ft2: feed lost takes',Math.round(13.5*40/12*r8/(153700/3600)),'s')}
 console.log('\n4 KINETICS, inhour, 1260 beginning of life');
 const lam=[3.0890,1.1566,.3057,.1134,.0306,.0125],bet=[.000354,.001,.002958,.001431,.001543,.000223],B=bet.reduce((a,b)=>a+b),L=2.7e-5;
 for(const [c,d] of [[8,.21],[16,.55],[24,1.05]]){const w=bis(w=>L*w+bet.reduce((s,b,i)=>s+b*w/(w+lam[i]),0)-c/100*B,1e-6,.5);console.log('  ',c,'cents ->',f2(w*60/Math.LN10),'dpm  (ship',d+')')}
