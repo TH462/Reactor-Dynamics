@@ -60,8 +60,8 @@
 .cp-step .btn { white-space: nowrap; font-size: 13px; height: 32px; padding: 0 12px; }
 .cp-step .btn[aria-disabled] { opacity: .45; cursor: default; }
 .cp-go:not([aria-disabled]) { background: #1f6b45; border-color: #43b57c; color: #fff; }
-@media (max-width: 1450px) { .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } }
+@media (max-width: 1450px) { .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } .cp.cp-side .cp-bar .speed button { padding: 7px 5px; } }   /* seven speeds since 25x: without these 42 px the reason why the clock dropped pushed the Scanner's key out of its box */
 .app.cp:not(.cp-any) .cp-keys { display: none; }
 .cp-hold .cp-step { height: auto; margin: 0; padding: 10px 10px 10px 12px; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; align-items: start; gap: 6px 8px; } .cp-hold .cp-step > :not(.btn) { grid-column: 1 / -1; } .cp-hold .cp-act { -webkit-line-clamp: 3; }   /* a card of one height, whatever it says */
 /* 1280 wide with the reason in the bar: the Scanner's name makes way, else its key moved 16 px and stood out of its box */
-@media (max-width: 1300px) { .cp.cp-side .cp-bar:has(.warp-info.dropped:not(:empty)) .scanline-tag { display: none; } }
+@media (max-width: 1300px) { .cp.cp-side .cp-bar:has(.warp-info.dropped:not(:empty)) .scanline-tag { display: none; } .cp.cp-side .cp-bar > .sim-controls { gap: 6px; } }
