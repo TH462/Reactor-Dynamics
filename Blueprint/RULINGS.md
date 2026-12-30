@@ -135,8 +135,9 @@ and a quote.
   a phone for outside jobs, lamp test only for systems not modeled; **the unread alarm windows are filled with our best guess,
   not left blank** (6.2a). *(OWNER RULING, 2026-12-30: "We could leave those windows blank until we figure out what they say.
   Or we could find the gaps in our alarms and fill them in which our best guess. The rest as recommended.")*
-- **NS Savannah: all four primary pumps are Westinghouse at start** (`NSS_ENGINE_SPEC.md` section 1, row 7), replacing
-  "none at start". *(OWNER RULING, 2026-12-30: "Yes, Westinghouse 1965 pumps.")*
+- **NS Savannah: the four original Allis-Chalmers primary pumps at start; Westinghouse is a setup option**
+  (`NSS_ENGINE_SPEC.md` section 1, row 7). *(OWNER RULING, 2026-12-30: "Yes", to switching back to the originals.)* Replaces
+  "Yes, Westinghouse 1965 pumps." of earlier the same day.
 - **NS Savannah panel: real controls with no system behind them are drawn under a cover marked "not simulated"**
   (`NSS_PANEL_SPEC.md` P7). *(OWNER RULING, 2026-12-30: "I agree", to that recommendation.)*
 - **NS Savannah panel: no blank plates.** Each gets what it most likely held, marked as inferred (`NSS_PANEL_SPEC.md` 3.3a);

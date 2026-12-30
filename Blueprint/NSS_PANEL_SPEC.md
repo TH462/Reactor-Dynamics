@@ -263,7 +263,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
 | Letdown isolation PP-1V to 4V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
 | Makeup | hand, auto at 27 in | `makeup` | | 2 |
-| Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 4 min at full speed, 20 at half (Westinghouse, all four); the card also shows 15 and 30 for Allis-Chalmers | 2 |
+| Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 15 min at full speed, 30 at half; the card also shows 4 and 20 for Westinghouse | 2 |
 | Emergency cooling | push, panel 6 | `emergency_cooling` | actuator lights go from white to green (§17.6). Then run from the bridge deck panel, by phone | 2 |
 
 ### 4.3 Steam, ship and electrical, panels 4 and 5
