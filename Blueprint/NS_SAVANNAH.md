@@ -2904,7 +2904,7 @@ Seen as on the left wing of the console, dials in the pattern of the core:
 | Point | Finding |
 |---|---|
 | **Blank blue plates on the center desk** | a **digital display of engine room data**, four figures showing in the drawing |
-| Large recorder, right wing | **reactor power** |
+| Large recorder, right wing | **reactor power**. Its own plate says startup channels 1 to 5 (§44.3): the plate wins |
 | Alarm windows | "150 various alarms and signals". Fits numbers up to 146 seen so far |
 | Reactor officer stands | left center, at the rod controls |
 | Watch officer stands | right center, at the throttles |
