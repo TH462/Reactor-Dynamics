@@ -4210,7 +4210,7 @@
      * window, so the hint is worth most before the player has arranged anything. */
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
-    '<li class="nb-only"><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
+    '<li class="nb-only"><b>Tabs</b> of the control panel hold the controls. Click a tab, press its key (R, P, S or E), or click a part of the plant diagram.</li>' +
     '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
@@ -13207,7 +13207,6 @@
     // their defaults; stack still accepts set_register for tests.
     $('unitsSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-units]'); if (!b) return; applyUnitsMode(b.getAttribute('data-units')); });
     [['partsSeg', 'form', 'data-parts'], ['partValveSeg', 'valve', 'data-partvalve']].forEach(function (q) { $(q[0]).addEventListener('click', function (e) { var b = e.target.closest('[' + q[2] + ']'); if (b && RD.BoardParts) { RD.BoardParts.set(q[1], b.getAttribute(q[2])); syncParts(); } }); });
-    $('ctlBySeg').addEventListener('click', function (e) { var b = e.target.closest('[data-ctlby]'); if (b) applyControlTabs(b.getAttribute('data-ctlby')); });
     var aseg = $('attnSeg');
     if (aseg) aseg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attn]'); if (!b) return;
@@ -13580,7 +13579,7 @@
     $('haltDismiss').addEventListener('click', function () { closeModal('haltOverlay'); });
     $('haltInspect').addEventListener('click', function () { closeModal('haltOverlay'); });
     // Settings — a pausing modal off the header (#439, spec §1).
-    $('settingsBtn').addEventListener('click', function () { var C = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol; $('ctlByRow').hidden = !C || C.OLD; if (C) syncSeg('[data-ctlby]', C.by, 'ctlby'); syncParts(); openModal('settingsOverlay'); });
+    $('settingsBtn').addEventListener('click', function () { syncParts(); openModal('settingsOverlay'); });
     $('settingsClose').addEventListener('click', function () { closeModal('settingsOverlay'); });
     $('settingsOverlay').addEventListener('click', function (e) {
       if (e.target === $('settingsOverlay')) closeModal('settingsOverlay');
@@ -14410,7 +14409,7 @@
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      get body() { var C = RD.BoardCol, T = C ? Object.keys(C.TABS).map(function (k) { return '<b>' + C.TABS[k] + '</b>'; }) : []; return '<p>Each tab opens the controls ' + (C && C.by === 'system' ? 'of one part of the plant: ' : 'for one kind of work: ') + T.slice(0, 3).join(', ') + ' and ' + T[3] + '. The keys <b>' + (C ? Object.keys(C.LETTER).join(' ').toUpperCase() : '') + '</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
+      get body() { var C = RD.BoardCol, T = C ? Object.keys(C.TABS).map(function (k) { return '<b>' + C.TABS[k] + '</b>'; }) : []; return '<p>Each tab opens the controls of one part of the plant: ' + T.slice(0, 3).join(', ') + ' and ' + T[3] + '. The keys <b>' + (C ? Object.keys(C.LETTER).join(' ').toUpperCase() : '') + '</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
         'When a control needs you, the tab to open first turns yellow or red.</p>'; }
     },
     {
@@ -14653,11 +14652,6 @@
   }
   /* CLICK A PART (owner, 2026-12-29): ui/board_parts.js. The valve's row only while a click does something */
   function syncParts() { var P = RD.BoardParts, C = P && RD.BoardCtl && RD.BoardCtl.col(); $('partsRow').hidden = !C; $('partValveRow').hidden = !C || P.form() === 'off'; if (C) { syncSeg('[data-parts]', P.form(), 'parts'); syncSeg('[data-partvalve]', P.valve(), 'partvalve'); } }
-  /* CONTROL TABS (owner, 2026-12-28): the panel's tabs by plant activity or by system, at once, with every text that names a tab (RD.BoardCol.arrange) */
-  function applyControlTabs(by) {
-    if (!RD.BoardCol) return; RD.BoardCol.arrange(by); syncSeg('[data-ctlby]', RD.BoardCol.by, 'ctlby'); startUi.html = null;
-    if (latest) render(latest); if ($('manualOverlay') && !$('manualOverlay').hidden) renderManual();
-  }
   function applyUnitsMode(units) {
     ui.units = units;
     syncSeg('[data-units]', units, 'units');
@@ -14897,8 +14891,8 @@
     else if (ui.manualSection === 'accidents') h = mAccidents();
     else {
       var doc = mm.docs.filter(function (d) { return d.id === ui.manualSection; })[0];
-      var tabsBy = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol, ckey = ui.engineKey + '|' + doc.id + (tabsBy ? '|' + tabsBy.by : '');
-      if (!mdocCache[ckey]) mdocCache[ckey] = '<div class="mdoc">' + RD.mdToHtml(tabsBy ? RD.BoardTabWords.manual(doc.md) : doc.md) + '</div>';
+      var ckey = ui.engineKey + '|' + doc.id;
+      if (!mdocCache[ckey]) mdocCache[ckey] = '<div class="mdoc">' + RD.mdToHtml(doc.md) + '</div>';
       h = mdocCache[ckey];
     }
     $('manualContent').innerHTML = h;

@@ -222,16 +222,6 @@
     if (r && r.height && y - H < r.bottom + FREE && y + H > r.top - FREE) y = r.bottom + FREE + H;
     y = (y - app.getBoundingClientRect().top).toFixed(1) + 'px'; [].forEach.call(app.querySelectorAll('.bd-split-v'), function (e) { if (e.style.getPropertyValue('--grip-y') !== y) e.style.setProperty('--grip-y', y); });
   }
-  /* THE TABS ARE FILE TABS in two rows (owner, 2026-12-27: "Could you use a file tab look with them?"). The row of the open tab stands in front, at its page; the other behind it. The rows change places only when no press is on them, or the
-   * release would come down on another tab; and the second press of a double click, now on the tab that has come to that place, does nothing. The order in the page, for the keyboard and a screen reader, stays */
-  var press = false, wait = null, last = null;
-  function rank(el, page) {
-    var tb = el.panel.querySelector('.cc-tabs'), b = tb.querySelector('.cc-brk'), t = el.tabs[page]; if (press) { wait = [el, page]; return; } wait = null;
-    tb.classList.toggle('pp-f2', !!(b && t && (b.compareDocumentPosition(t) & 4)));
-  }
-  function free() { press = false; if (wait) rank(wait[0], wait[1]); }
-  document.addEventListener('pointerdown', function (e) { press = !!(e.target.closest && e.target.closest('.pp-col .cc-tabs')); }, true); ['pointerup', 'pointercancel'].forEach(function (v) { document.addEventListener(v, function () { if (press) setTimeout(free, 0); }, true); }); window.addEventListener('blur', free);
-  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.pp-col .cc-tab'); if (!t) return; if (e.detail > 1 && last && last !== t) { e.stopPropagation(); return; } last = t; }, true);
   /* ΔREF, or below 5 % power the startup rate, over the rods' keys: the figure and a quiet bar */
   function dev(h) { return function (y) {
     var e = mk('div', 'pp-dev'), q = { dev: 1, e: e, n: e.appendChild(mk('span', 'pp-text')) }; e.style.top = y + 'px'; q.d = e.appendChild(h.tile('bdTrefDev')); q.d.classList.add('pp-fig', 'pp-hue'); q.d.classList.remove('cc-gone'); q.u = e.appendChild(h.copy('imro6qsncb9')); q.u.classList.add('pp-fig'); e.appendChild(gauge('pp_dref', function () { return null; }));
@@ -285,5 +275,5 @@
     var e = el.more; if (!e) { e = el.more = (el.low || el.panel).appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
     var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }
-  RD.BoardCtl = { size: size, grip: grip, rank: rank, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  RD.BoardCtl = { size: size, grip: grip, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();
