@@ -2,7 +2,7 @@
  * tools/hook_guard_push_merge.js — PreToolUse hook on Bash|PowerShell: the push/merge GUARD.
  *
  * WHY THIS EXISTS (2026-10-18). Three owner rules govern what moves between trees and to GitHub:
- *   - push `develop` whenever it is ready     (owner, 2026-12-12, superseding 2026-09-14's never-push); main,
+ *   - push `develop` whenever it is ready     (owner, 2026-12-12, superseding 2026-09-14's never-push), and `tmp/...` (owner, 2026-12-30); main,
  *     tags, other branches and a force still ask
  *   - merging into `develop` is allowed as needed (owner, 2026-12-11, replacing 2026-07-31's never-merge);
  *     only a reset or rebase that rewrites develop, or a force that re-points it, still asks
@@ -257,6 +257,7 @@ function scan(cmd, ctx) {
     }
 
     if (g.verb === 'push') {
+      g.args = g.args.filter(function (a) { return !/^(\d?>&\d|[\d&]?>>?\/dev\/null)$/.test(a); });   // a redirection is no branch
       if (g.args.some(function (a) { return a === '--all' || a === '--mirror' || a === '--branches'; })) return { d: 'deny', r: LANE_RULE };
       if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
         var pt = pushTargets(g.args);
@@ -268,10 +269,11 @@ function scan(cmd, ctx) {
         /* develop passes (owner, 2026-12-12, superseding 2026-09-14's never-push: "push develop whenever it is
          * ready" — RULINGS.md). A non-force push whose every destination is develop needs no prompt; until
          * 2026-12-19 this still asked, and a night of work sat at the prompt waiting for a yes already given. */
-        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || a === '-f' || a === '--force' || /^--force-with-lease/.test(a) || /^\+/.test(a); });
+        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) || a === '--force' || /^:/.test(a) || /^--force-with-lease/.test(a) || /^\+/.test(a); });
         var dests = pt.dests.slice();
         if (pt.needsHead) dests.push(ctx.checkedOut || branchOf(dir) || '');
-        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) return null;
+        /* tmp/... passes too (owner, 2026-12-30: "Yes make the change"): the hand-over branches between the Mac and a cloud session. Nothing is released from them. A force or a delete still asks. */
+        if (!forced && dests.length && dests.every(function (d) { return /^(develop|tmp\/[\w.\/-]+)$/i.test(d); })) continue;   // on to the next command: a push to main after it still asks
       }
       return { d: 'ask', r: PUSH_RULE };
     }

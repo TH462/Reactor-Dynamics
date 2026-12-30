@@ -525,6 +525,7 @@ var BASELINES = {
   // NEW 2026-12-18 (owner: "Let's impliment the improvements"). Gate for tools/precritic.js: parser, six flag
   // kinds, a benign diff, the CLI on a throwaway repo; one injection per kind (detector disabled -> its check reds).
   'run_precritic.js':      { code: 0, score: '94checks 0failed' },
+  'run_push_guard.js':     { code: 0, score: '6passed 0failed', secs: 10 },   // NEW 2026-12-30: what the push guard passes, asks about and refuses, 27 commands and five broken copies
   'run_doc_budget.js':     { code: 0, score: '4checks 0failed' },   // 3 -> 4 (2026-08-10): the standing-procedure trap list gets a cap of 25, owner-ruled, evicting to Blueprint/TRAPS.md. It was the only unbounded list left in a file sitting exactly on its 15,000-word limit — 30 bullets growing about one a session, while Recent themes right above it had a cap and a ritual and had held. Gated rather than left in prose for this gate's own founding reason: every cap that lived as prose inside the document it governed had been broken for weeks. Injection-verified: a 26th bullet reddens it,
 
   // New 2026-07-28 (#225) — static guard that the §6.3 true_state contract in

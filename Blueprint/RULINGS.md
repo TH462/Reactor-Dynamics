@@ -89,6 +89,7 @@ and a quote.
   day, git run against it reported 542 of 542 tracked files deleted (cloud placeholders), and the
   sync drops every dotfile (`.claude/`, `.github/`, `.gitignore`). `tools/lane_root.js` keeps
   `C:/grok_build` on Windows so the old box still works.
+- **A plain push to a `tmp/...` branch needs no prompt.** *(OWNER, 2026-12-30: "Yes make the change".)* Asked: let the push guard pass `tmp/...`, the hand-over branches between the Mac and a cloud session; main, tags, a force and a delete still ask, the lanes stay refused.
 
 ## Design criteria, curriculum and the premise
 
