@@ -1,4 +1,4 @@
-# Reactor⚛️Dynamics
+# Reactor Dynamics
 
 A nuclear power plant you can run in your browser. You operate one plant, a pressurized water
 reactor (PWR) called the SLS-100, from cold shutdown to full power and back. It is free, and

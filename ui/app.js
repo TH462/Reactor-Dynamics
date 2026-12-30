@@ -1,5 +1,5 @@
 /* ============================================================================
- * app.js — Reactor⚛️Dynamics control-room UI, wired to the live stack.
+ * app.js — Reactor Dynamics control-room UI, wired to the live stack.
  *
  * Builds a SimulationService (M5) and renders each broadcast snapshot. The UI is
  * PLANT-DRIVEN: a profile (PROFILES[plant]) supplies the gauges, numeric grid,
