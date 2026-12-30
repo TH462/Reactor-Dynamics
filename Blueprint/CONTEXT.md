@@ -752,6 +752,10 @@ physical-quantity vocabulary.
                                       //   temperature (°C) and the steam's share of its volume, 0..1. Display only: the new board's vessel drawing (2026-12-28)
     "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
     "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
+    "clad_melted": bool,              // the cladding reached its melting point, 3,362 °F (1,850 °C); latched. PWR2 (2026-12-29)
+    "damaged_core_frac": number,      // the greatest share of the fuel's length, from the top, that stood uncovered past the damage limit, 0..1
+    "clad_damage_share": number, "clad_melt_share": number, "fuel_melt_share": number,   // how far past each limit the core has gone: 0 at the
+                                      //   limit, up to 1, never falling. Display only: the vessel drawing. An order of core states, not a mass
     "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges
     "water_regime": string,           // whether the water state is inside the property tables: "ok" … "out"
     "model_held": bool, "model_held_why": string,   // the engine froze the plant past what it models, and why ("none")

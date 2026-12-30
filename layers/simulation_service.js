@@ -156,6 +156,17 @@
   /* ...read over CLAD_WINDOW_S plant-seconds, not one step: a rod pull heats the cladding at up to 0.30 degC/s for
    * 5-10 s (measured on the walkthrough chain, 0.07 degC/s over 60 s), the TMI-2 uncovery at 0.27-0.38 for minutes. */
   var CLAD_WINDOW_S = 60;
+  /* THE CLOCK DROPS TO 1x JUST BEFORE THE CORE IS HURT (owner, 2026-12-29: "The fast forward should go to 1x right before it starts
+   * animating the melt"). The core goes from whole to split in about two plant-minutes, 2 s of the player's time at 60x. Twice at most:
+   * before the damage limit (cladding temperature or oxide, whichever comes first) and before the fuel melts. DAMAGE_LEAD_S plant-seconds
+   * ahead at the present rate. NEAR: once said, it is not said again until the core has drawn back this far from the limit. The limits are pwr2_damage's own. */
+  var DAMAGE_LEAD_S = 10, DAMAGE_NEAR = { clad_temp_c: 50, oxidation_frac: 0.01, fuel_temp_c: 50 };
+  function damageLimits(ts) {
+    var D = RD.pwr2 && RD.pwr2.damage;
+    if (!D || !ts || ts.oxidation_frac == null) return [];
+    return [ts.fuel_damaged ? null : ['core_damage', 'clad_temp_c', (D.LIM.pct_limit_f - 32) / 1.8], ts.fuel_damaged ? null : ['core_damage', 'oxidation_frac', D.LIM.oxidation_frac],
+      ts.melted ? null : ['fuel_melt', 'fuel_temp_c', D.TMI.uo2_melt_k - 273.15]].filter(Boolean);
+  }
   // Rate of rise over the last CLAD_WINDOW_S of `hist` ([sim s, degC] pairs, pushed here). A window not yet full (both
   // restart on a load, rewind, reset or tier entry) is graded as if it were full: its rise over CLAD_WINDOW_S, so it
   // refuses only a rise already past the whole minute's budget (9 degC) — a fast heat-up is caught in seconds, not after
@@ -790,6 +801,7 @@
           if (why) { this._dropWarp(why); break; }
           if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
+        if (this._damageNear(this._watchAt)) break;
       }
       sinceRows += dt;
       if (rowEvery && sinceRows >= rowEvery - 1e-9 && i < steps - 1) {
@@ -951,6 +963,7 @@
     this._tier = 'play'; this._dt = PHYSICS_DT;
     this._warpLockedUntil = 0; this._warpLockWhy = null;
     this._warpPrev = null; this._warpDrop = null; this._speedNote = null;
+    this._dmgWatch = null; this._dmgStop = null;
     this._lastRapid = false; this._lastCladRate = 0; this._cladHist = []; this._cladT = 0; this._lastSpanS = 0;
     this._achieved = null; this._lastTickWallMs = null;
     this._applyTier();
@@ -1083,6 +1096,27 @@
     }
     return null;
   };
+  /* Called after every protection evaluation of an accelerated clock, at plant time `t`. True = the clock has just been taken to 1x
+   * (DAMAGE_LEAD_S, above). It locks nothing: the next press of a speed stands. */
+  SimulationService.prototype._damageNear = function (t) {
+    if (!(this.timeAcceleration > 1) || !this.attentionStops) return false;
+    var ts = this.engine.getTrueState(), w = this._dmgWatch;
+    if (!w || t < w.t) w = this._dmgWatch = { t: t, v: {}, rate: {}, said: {} };
+    var span = t - w.t, fresh = span >= 1 - 1e-9 || span === 0, hit = null, near = {};
+    damageLimits(ts).forEach(function (L) {
+      var x = ts[L[1]], left = L[2] - x;
+      if (fresh) { if (span > 0 && w.v[L[1]] != null) w.rate[L[1]] = (x - w.v[L[1]]) / span; w.v[L[1]] = x; }
+      if (left < DAMAGE_NEAR[L[1]]) near[L[0]] = true;
+      if (!w.said[L[0]] && w.rate[L[1]] > 0 && left <= w.rate[L[1]] * DAMAGE_LEAD_S) hit = hit || L[0];
+    });
+    if (fresh) w.t = t;
+    Object.keys(w.said).forEach(function (k) { if (!near[k]) delete w.said[k]; });
+    if (!hit) return false;
+    w.said[hit] = true; this._dmgStop = hit;
+    this.timeAcceleration = 1.0; this._authoredSpeed = false;
+    this._applyTier();
+    return true;
+  };
   // Leave WARP from inside the step loop: back to PHYSICS_DT, the clock to WARP_DROP_SPEED,
   // the quiet timer started, the reason kept for this broadcast's speed_snap.
   SimulationService.prototype._dropWarp = function (why) {
@@ -1156,6 +1190,8 @@
       // and keeps it there, where a toast alone was missed three times in one playthrough
       snap.metadata.speed_snap = stopDetail ? { reason: stop, detail: stopDetail } : { reason: stop };
       if (stop === 'alarm' && this._attnAlarmId) snap.metadata.speed_snap.alarm = this._attnAlarmId;   // the page takes its line away once this alarm is out
+    } else if (this._dmgStop) {
+      snap.metadata.speed_snap = { reason: this._dmgStop };   // the clock was taken to 1x inside the step loop (_damageNear)
     } else if (this._warpDrop) {
       // The in-loop watch dropped WARP this tick (#625): 60x, with the plant's reason.
       snap.metadata.speed_snap = { reason: 'transient', detail: this._warpDrop };
@@ -1175,7 +1211,7 @@
         if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.press ? 'press' : wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
-    this._warpDrop = null;
+    this._warpDrop = null; this._dmgStop = null;
     this._speedNote = null;
     // A beat's speed request takes effect from THIS broadcast — keep it honest.
     snap.metadata.time_acceleration = this.timeAcceleration;

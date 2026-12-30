@@ -1033,6 +1033,12 @@ function runSuite(quietRec) {
     JSON.stringify({ cladC: dHot.cladC, oxFrac: dHot.oxFrac, damaged: dHot.damaged, melted: dHot.melted }));
   q('...and the molten pool is drawn on the engine\'s melt latch alone',
     dMelt.melted === true && dOk.melted === false && dHot.melted === false, 'melted ' + dMelt.melted);
+  /* the same stages in words, on the new board's vessel (2026-12-29) */
+  var stage = function (t, classic) { var was = RD.BoardChoice; RD.BoardChoice = { classic: !!classic }; var n = D.liveNote('reactorVessel', { true_state: t, instruments: {}, control_state: {} }); RD.BoardChoice = was; return n ? n.text : ''; };
+  var said = [{ core_uncovered_frac: 0 }, { core_uncovered_frac: 0.4 }, { core_uncovered_frac: 0.7, fuel_damaged: true }, { core_uncovered_frac: 0.7, fuel_damaged: true, clad_melted: true }, { core_uncovered_frac: 1, fuel_damaged: true, clad_melted: true, melted: true }, { core_uncovered_frac: 0, fuel_damaged: true }].map(function (t) { return stage(t); });
+  q('the vessel\'s text names the stage the core is in, says nothing of a whole covered one, and the classic board has none',
+    said[0] === '' && /in steam/.test(said[1]) && /split/.test(said[2]) && /cladding, have melted.*still solid/.test(said[3]) && /fuel itself has melted/.test(said[4]) && /split.*damage stays/.test(said[5]) && stage({ core_uncovered_frac: 1, fuel_damaged: true }, true) === '', JSON.stringify(said));
+  q('...and the wiring hands the drawing how far each has gone', (function () { var v = vesselDmg({ damaged_core_frac: 0.7, clad_damage_share: 0.3, clad_melt_share: 0.02, fuel_melt_share: 0.1 }); return v.dmgLen === 0.7 && v.cladDmg === 0.3 && v.cladMelt === 0.02 && v.fuelMelt === 0.1 && dOk.cladDmg === null; })(), '');
   /* the component itself, read as source: the geometry is a function of the props and holds no latch */
   var RVSRC = fs.readFileSync(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_reactor_vessel.js'), 'utf8');
   q('the vessel component keeps no damage state of its own: the rods\' height is recomputed from the props every update (rewind the plant and the drawing rewinds)',
@@ -2878,6 +2884,8 @@ var MUTS = [
    'cladC: t.clad_temp_c, oxFrac: t.oxidation_frac,', 'oxFrac: t.oxidation_frac,'],
   ['the vessel draws a melt on the DAMAGE latch (a pool the plant is not having)', WIRING_PATH, WSRC,
    "melted: t.melted === true", "melted: t.fuel_damaged === true"],
+  ['the vessel\'s text calls melted cladding melted fuel', WIRING_PATH, WSRC, "var say = t.melted ?", "var say = t.melted || t.clad_melted ?"],
+  ['the vessel never hears how far the cladding has gone', WIRING_PATH, WSRC, "cladDmg: fin(t.clad_damage_share, null)", "cladDmg: null"],
   ['the vessel never hears the damage latch', WIRING_PATH, WSRC,
    "damaged: t.fuel_damaged === true,", "damaged: false,"],
   /* THE TMI-2 POLISHER (owner ruling 2026-10-10) — one mutation per claim */

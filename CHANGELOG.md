@@ -7,6 +7,13 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
+
+- **The core is damaged in stages** (new board, owner's playtest of 2026-12-29, item 9). The part of the fuel in steam glows; past
+  2,200 °F (1,204 °C) the rods split over the length that stood dry; then the cladding melts and sets lower down; then the fuel melts.
+  Each starts at nothing where the plant crosses the limit. The engine publishes `clad_melted`, `damaged_core_frac`, `clad_damage_share`,
+  `clad_melt_share` and `fuel_melt_share`; no physics changed. **Save migration:** an older save has no record of how far the damage had
+  gone; a damaged core counts its oxide from zero over its whole length, a melted one is drawn fully melted (`pwr2_damage.js` `record`).
+- **The clock drops to 1× ten plant-seconds before the core is damaged, and again before its fuel melts**, both boards. The player can speed up again at once.
 > below to the version being shipped (`## [X.Y.Z] — YYYY-MM-DD`; "Alpha" ended with 1.11.2) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.

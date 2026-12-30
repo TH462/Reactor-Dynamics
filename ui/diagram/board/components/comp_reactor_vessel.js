@@ -21,6 +21,10 @@
  *   damaged  the engine's fuel-damage latch (cladding past 2200 degF): the halo pulses.
  *   melted   the engine's fuel-melt latch: the rods are stubs and a molten pool lies in the
  *            core and the lower plenum.
+ * THE NEW BOARD DRAWS THE DAMAGE IN STAGES (owner, 2026-12-29: "the melted core jumps abruptly from fine to melted quickly with no slightly
+ * damaged state"). The classic board keeps the drawing above. See `applyStages`; from the engine's own record (pwr2_damage `record`), all 0..1:
+ *   dmgLen                     how much of the fuel, from the top, stood uncovered past the damage limit
+ *   cladDmg, cladMelt, fuelMelt   how far past its limit each has gone: 0 where the plant crosses it
  * WHERE THE WATER STANDS (2026-12-22, OWNER: "We should add bottom of the vessel able to drain. We could add a froth
  * layer."), from the engine's own nodes; a plant that publishes none of the four keeps a full lower plenum and no froth:
  *   coreInv                    the level the RODS see, 0..100: the top of the mixture (the wiring's comment has its law)
@@ -158,7 +162,7 @@
     };
     var R = {};   // refs to dynamic elements
     var st = { regFrac: 0.8333, shutFrac: 0.8333, power: 1, coreInv: 100, boil: 45, glow: true, showFlow: true, tcold: 290, thot: 320, cherenkov: 70,
-               cladC: 300, oxFrac: 0, damaged: false, melted: false, hotVoid: 0, lpVoid: null, dcVoid: 0, coreVoid: 0, headVoid: 0, headT: null, headSteam: null };
+               cladC: 300, oxFrac: 0, damaged: false, melted: false, dmgLen: null, cladDmg: null, cladMelt: null, fuelMelt: null, hotVoid: 0, lpVoid: null, dcVoid: 0, coreVoid: 0, headVoid: 0, headT: null, headSteam: null };
     var last = {};
     var lastBoil = -1;
     /* filter-free halo (#613 wave 4) — see RD.BoardH.softGlow. */
@@ -202,6 +206,9 @@
       NEW ? [h('clipPath', { id: gid + 'GoClip' }, R.goRect = h('rect', { 'data-role': 'rv-go-clip', x: 150, y: dcTop, width: 273, height: headBot + 20 - dcTop })),
         h('clipPath', { id: gid + 'HotGoClip' }, R.hotGoRect = h('rect', { x: coreL, y: hotresFullTop, width: OUT + 0.5 - coreL, height: coreTop - hotresFullTop })),
         [['Bleed', 424, 397], ['Fade', 424, 392], ['Fall', 424, 392], ['Veil', OUT, OUT + 17]].map(function (q) { return h('linearGradient', { id: gid + q[0], gradientUnits: 'userSpaceOnUse', x1: q[1], x2: q[2], y1: 0, y2: 0 }, R['g' + q[0]] = [1, 0].map(function (a, i) { return h('stop', { offset: i, stopOpacity: a }); })); })] : null,
+      NEW ? [h('linearGradient', { id: gid + 'Hot', x1: '0', y1: '0', x2: '1', y2: '0' }, R.hotStops = ['0', '0.4', '1'].map(function (o) { return h('stop', { offset: o }); })),
+        h('clipPath', { id: gid + 'HotClip' }, R.hotClip = h('rect', { 'data-role': 'rv-hot-clip', x: 150, y: 200, width: 260, height: 0 })),
+        h('clipPath', { id: gid + 'PoolRise' }, R.poolRise = h('rect', { x: 150, y: 600, width: 260, height: 60 }))] : null,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
       // CHERENKOV: radiance from the core. objectBoundingBox units, so the falloff stretches with the ellipse it fills.
@@ -385,15 +392,31 @@
     }
     R.intact = h('g', null, pins.map(function (q) {
       return h('rect', { 'data-role': 'fuel-pin', x: q.x - PIN_W / 2, y: pinTop, width: PIN_W, height: pinH, rx: 2, fill: 'url(#' + ids.fuel + ')' });
-    }), grids([300, 338, 376], coreTop - 3));
+    }), NEW ? null : grids([300, 338, 376], coreTop - 3));
+    /* what the stages add to the rods, in paint order: the glow of the length in steam, the splits, the upper grids and top nozzles (each on its own,
+     * for they sink with the rods), the pieces that have dropped, and the cladding that has melted and set again lower down */
+    var GRID_Y = [300, 338, 376], PIECES = [];
+    fuelXs.forEach(function (x, b) { [-13.6, 13.6].forEach(function (dx, k) { if (x + dx > coreL + 4 && x + dx < coreR - 4) PIECES.push({ x: x + dx, up: 3 + 5 * ((b * 2 + k) % 3), turn: [24, -38, 62, -14, 47][(b + k) % 5] }); }); });
+    function stageArt() {
+      function line(role) { return pins.map(function () { return h('path', { 'data-role': role, fill: 'none', display: 'none' }); }); }
+      return [h('g', { clipPath: 'url(#' + gid + 'HotClip)' }, R.hotRods = pins.map(function () { return h('path', { 'data-role': 'hot-rod', fill: 'url(#' + gid + 'Hot)', stroke: 'none', display: 'none' }); })),
+        R.oxide = line('rod-oxide'), R.splits = line('rod-split'),
+        R.grids = fuelXs.map(function (x) { return GRID_Y.map(function (y) { return h('rect', { x: x - 11, y: y, width: 22, height: 5, rx: 0.8, fill: '#a9b9c4', stroke: '#22303a', strokeWidth: 0.8 }); }); }),
+        R.tops = fuelXs.map(function (x) { return box(x - 11, coreTop - 3, 22, 8, STEEL, 1, 1.5); }),
+        R.pieces = PIECES.map(function () { return h('rect', { 'data-role': 'rod-piece', fill: 'url(#' + ids.fuel + ')', stroke: EDGE, strokeWidth: 0.8, display: 'none' }); }),
+        R.beads = pins.map(function () { return h('ellipse', { 'data-role': 'melt-bead', stroke: '#5a1a0c', strokeWidth: 0.5, display: 'none' }); }),
+        R.crust = fuelXs.map(function () { return h('ellipse', { 'data-role': 'melt-crust', stroke: '#5a1a0c', strokeWidth: 0.8, display: 'none' }); }),
+        R.pool = h('path', { 'data-role': 'core-pool', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none' })];
+    }
     R.bentRods = pins.map(function () {   // drawn in a pin's place once it has lost its shape
       return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeLinejoin: 'round', display: 'none' });
     });
-    svgKids.push(R.fuelG = h('g', { strokeWidth: 0.7 }, R.intact, R.bentRods, R.foot = h('g', null, grids([414], 450))));
+    svgKids.push(R.fuelG = h('g', { strokeWidth: 0.7 }, R.intact, R.bentRods, NEW ? stageArt() : null, R.foot = h('g', null, grids([414], 450))));
     svgKids.push(h('g', { clipPath: 'url(#' + gid + 'WetClip)' }, riseG), hotGo.g);
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
     svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
+    if (NEW) R.corium.setAttribute('clip-path', 'url(#' + gid + 'PoolRise)');   // it rises
     // ---- standardized connectors + uniform circulation flow ----
     // Drawn inside a scale(1/s) group with coordinates pre-multiplied by s, so every
     // diameter/dash renders at constant canvas px (watchScale pattern from the source).
@@ -461,7 +484,7 @@
       else fuelBaseArr = mixArr(fuelYellow, fuelWhite, Math.min(1, (p - 1.25) / 0.25));
       /* HEAT OF ITS OWN (core damage): an overheated rod glows whatever the fission power -- a
        * tripped, uncovered core is at zero power and climbing. Dull red, orange, yellow-white. */
-      if (heat > 0) {
+      if (heat > 0 && !NEW) {
         var hot = heat < 0.5 ? mixArr([150, 34, 22], [255, 122, 30], heat / 0.5) : mixArr([255, 122, 30], [255, 240, 190], (heat - 0.5) / 0.5);
         fuelBaseArr = mixArr(fuelBaseArr, hot, Math.min(1, 0.35 + heat * 1.3));
       }
@@ -696,6 +719,7 @@
      * criterion; `melted` takes the rods to stubs. Each rod loses a slightly different height (a
      * fixed pattern, no randomness: the same plant state always draws the same core). */
     function applyDamage(force) {
+      if (NEW) { applyStages(force); return; }
       var heat = heatOf(st.cladC);
       var melted = !!st.melted, dmg = !!st.damaged;
       /* NO SHAPE CHANGE BEFORE THE PLANT SAYS DAMAGE (critic round 2, M4a). The oxidised fraction only ever rises,
@@ -734,6 +758,88 @@
       /* the pool on the floor of the lower head, where it lies whether the head is full or dry: only on the engine's melt latch */
       show(R.corium, melted);
       if (melted) { R.corium.style.animation = 'corePulse 2.8s ease-in-out infinite'; }
+    }
+
+    /* THE STAGES (new board). Every length below is a continuous function of the props, nought at the plant's own limit, and nothing here
+     * remembers or runs on a clock: a rewind, a loaded game and any speed draw the same core for the same plant.
+     *   uncovered and hot    the length standing in steam glows, dull red to yellow-white; the length in water keeps its own colour
+     *   damaged cladding     over dmgLen: the rods split across, darken, lose their tops, and the pieces lie between the rods *[Kemeny report
+     *                        finding 12a, ML12167A050: "several feet of the upper part of the core fell into the gaps between the fuel rods"]*
+     *   melted cladding      it runs down the rods and sets where the core was colder, at the foot of that length *[GEND-061 4.3: "Zircaloy melting
+     *                        and relocation to generally colder regions"]*; the bare rods lean and sink
+     *   melted fuel          the rods go down to stubs into a pool, and the lower head fills
+     * The cladding's melting takes the 0.4 power of its share: on Three Mile Island's list the share ends at 2 %, and it has to be seen. */
+    function applyStages(force) {
+      var heat = heatOf(st.cladC), pool = st.coreInv >= 50 ? 1 : st.coreInv / 50;
+      function pick(v, or) { return Math.round((v == null ? or : v) * 200) / 200; }
+      var on = st.damaged || st.melted, L = on ? pick(st.dmgLen, 1) : 0, d = on ? pick(st.cladDmg, clamp(st.oxFrac / 0.17, 0, 1)) : 0;
+      var c = on ? Math.round(Math.pow(st.cladMelt == null ? (st.melted ? 1 : 0) : st.cladMelt, 0.4) * 200) / 200 : 0, f = st.melted ? pick(st.fuelMelt, 1) : 0;
+      var wet = pool < 0.999 ? pinBot - pinH * pool : heat > 0 ? pinBot : pinTop;   // the glow's foot; the pumps turning, the whole core is one froth and as hot
+      var key = [Math.round(heat * 200), Math.round(wet * 2), L, d, c, f].join('|');
+      if (!force && last.dmgKey === key) return;
+      last.dmgKey = key;
+      var glow = heat < 0.5 ? mixArr([150, 34, 22], [255, 122, 30], heat / 0.5) : mixArr([255, 122, 30], [255, 206, 96], (heat - 0.5) / 0.5), lit = clamp(heat / 0.12, 0, 1);
+      var slag = rgbStr(mixArr([92, 78, 70], mixArr(glow, [255, 150, 48], 0.62), lit));
+      [0.42, 0, 0.42].forEach(function (k, i) { R.hotStops[i].setAttribute('stop-color', rgbStr(mixArr(glow, k ? [0, 0, 0] : [255, 226, 175], k || 0.18))); });
+      R.hotClip.setAttribute('y', '200'); R.hotClip.setAttribute('height', (wet - 200).toFixed(1));
+      var halo = Math.min(0.85, heat * 1.1), hh = wet - coreTop + 60;
+      show(R.meltGlow, halo > 0.01 && wet > pinTop + 1);
+      R.meltGlow.setAttribute('opacity', halo.toFixed(3)); R.meltGlow.setAttribute('height', Math.max(1, hh).toFixed(1));
+      var y0 = pinBot - pinH * (1 - L), len = y0 - pinTop, broken = L > 0, tipOf = [];
+      show(R.intact, !broken); show(R.debris, false);
+      pins.forEach(function (q, i) {
+        var a = ((i * 5) % 4) / 3, b = ((i * 7) % 5) / 4, lean = LEAN[q.b] * (1 + 0.16 * (q.k - 1) * (LEAN[q.b] > 0 ? 1 : -1));
+        var lose = d * (0.03 + 0.13 * a) + c * (0.12 + 0.16 * b); lose += (0.86 + 0.1 * b - lose) * f;
+        var tall = len * (1 - lose), P = [[q.x, y0]], w = PIN_W / 2, n = 8;
+        for (var j = 1; broken && j <= n; j++) {
+          var u = j / n;
+          P.push([q.x + lean * (2.5 * d + 9 * c + 5 * f) * u * u + (0.9 * d + 1.6 * c) * Math.sin(u * 7 + i * 1.9) * u, y0 - tall * u]);
+        }
+        function side(k) { return P.map(function (z) { return (z[0] + k * w).toFixed(1) + ',' + z[1].toFixed(1); }); }
+        var top = P[P.length - 1], body = !broken ? null : 'M' + (q.x - w) + ',' + pinBot + ' L' + side(-1).join(' L') + ' Q' + (top[0] - w * 0.4).toFixed(1) + ',' + (top[1] - 2 - 3 * d * a).toFixed(1) + ' ' + side(1).pop() + ' L' + side(1).reverse().join(' L') + ' L' + (q.x + w) + ',' + pinBot + ' Z';
+        show(R.bentRods[i], broken); if (broken) R.bentRods[i].setAttribute('d', body);
+        show(R.hotRods[i], lit > 0);
+        if (lit > 0) { R.hotRods[i].setAttribute('d', body || 'M' + (q.x - w) + ',' + pinTop + ' H' + (q.x + w) + ' V' + pinBot + ' H' + (q.x - w) + ' Z'); R.hotRods[i].setAttribute('opacity', lit.toFixed(2)); }
+        var mid = 'M' + P.map(function (z) { return z[0].toFixed(1) + ',' + z[1].toFixed(1); }).join(' L');
+        [[R.oxide[i], '#4a1206', PIN_W, 0.4 * d], [R.splits[i], '#0b141b', PIN_W + 1.6, 1]].forEach(function (e, k) {
+          show(e[0], broken && d > 0); if (!broken || !(d > 0)) return;
+          e[0].setAttribute('d', mid); e[0].setAttribute('stroke', e[1]); e[0].setAttribute('stroke-width', String(e[2])); e[0].setAttribute('opacity', e[3].toFixed(2)); if (!k) return;
+          var g = 4.4 * d;   // three splits of unequal spacing, each growing from nothing
+          e[0].setAttribute('stroke-dasharray', [0.55 * g, 27 + 6 * a, g, 41 - 8 * b, 0.7 * g, 19 + 5 * b].map(function (v) { return v.toFixed(2); }).join(' ')); e[0].setAttribute('stroke-dashoffset', String((i * 37) % 89));
+        });
+        var e = R.beads[i], z = P[Math.min(P.length - 1, 2 + (i * 2) % 5)];   // a run of melted cladding, partway down each rod
+        show(e, c > 0 && f < 1);
+        if (c > 0) {
+          e.setAttribute('cx', z[0].toFixed(1)); e.setAttribute('cy', (z[1] + 14 * c).toFixed(1)); e.setAttribute('fill', slag);
+          e.setAttribute('rx', Math.min(4.2, 13 * c * (1 - f)).toFixed(2)); e.setAttribute('ry', Math.min(13, 24 * c * (1 - f)).toFixed(2));
+        }
+        (tipOf[q.b] = tipOf[q.b] || []).push(top);
+      });
+      fuelXs.forEach(function (x, b) {
+        var T = tipOf[b], high = broken ? Math.min.apply(null, T.map(function (t) { return t[1]; })) : pinTop, dx = broken ? T[1][0] - x : 0, melt = clamp(1 - 1.5 * c, 0, 1);
+        R.tops[b].setAttribute('transform', 'translate(' + dx.toFixed(1) + ',' + (high - pinTop).toFixed(1) + ') rotate(' + (broken ? LEAN[b] * (4 * d + 10 * c) : 0).toFixed(1) + ' ' + x + ' ' + (coreTop + 1) + ')');
+        R.tops[b].setAttribute('opacity', melt.toFixed(2));
+        R.grids[b].forEach(function (g, k) {
+          var y = GRID_Y[k], u = clamp((y0 - y) / Math.max(1, y0 - high), 0, 1);
+          show(g, high < y + 1); g.setAttribute('transform', 'translate(' + (dx * u * u).toFixed(1) + ',0)'); g.setAttribute('opacity', (y < y0 ? melt : 1 - f).toFixed(2));
+        });
+      });
+      PIECES.forEach(function (q, i) {
+        var e = R.pieces[i], w = 8 * d, t = 5.4 * d, y = Math.min(y0, pinBot) - q.up - t / 2;
+        show(e, d > 0 && f < 1); e.setAttribute('x', (q.x - w / 2).toFixed(2)); e.setAttribute('y', (y - t / 2).toFixed(2)); e.setAttribute('width', w.toFixed(2)); e.setAttribute('height', t.toFixed(2));
+        e.setAttribute('transform', 'rotate(' + q.turn + ' ' + q.x + ' ' + y.toFixed(1) + ')');
+      });
+      R.crust.forEach(function (e, b) {
+        show(e, c > 0); e.setAttribute('cx', String(fuelXs[b])); e.setAttribute('cy', (y0 - 4 * c + 2 * (b % 2)).toFixed(1)); e.setAttribute('fill', slag);
+        e.setAttribute('rx', Math.min(b % 4 ? 23 : 12.5, 46 * c).toFixed(2)); e.setAttribute('ry', (5 + 9 * c > 14 ? 14 : (5 + 9 * c) * Math.min(1, c / 0.15)).toFixed(2));
+      });
+      show(R.pool, f > 0); show(R.corium, f > 0); R.foot.setAttribute('opacity', (1 - f).toFixed(2)); show(R.foot, f < 1);
+      if (f > 0) {
+        var yb = Math.max(y0, Math.min(plateY, y0 + 40 * f)), yt = yb - 12 - 40 * f, xl = coreL + 1, xr = coreR - 1, m = (xl + xr) / 2;
+        R.pool.setAttribute('d', 'M' + xl + ',' + yb.toFixed(1) + ' L' + xl + ',' + (yt + 5).toFixed(1) + ' Q' + (xl + 48) + ',' + (yt - 4).toFixed(1) + ' ' + m + ',' + yt.toFixed(1) + ' Q' + (xr - 48) + ',' + (yt + 3).toFixed(1) + ' ' + xr + ',' + (yt + 6).toFixed(1) + ' L' + xr + ',' + yb.toFixed(1) + ' Z');
+        R.pool.setAttribute('opacity', Math.min(1, f * 8).toFixed(2));
+        R.poolRise.setAttribute('y', (592 - 42 * f).toFixed(1));
+      }
     }
 
     function applyAll(force) {
@@ -851,6 +957,7 @@
       if (props.oxFrac != null && isFinite(props.oxFrac)) st.oxFrac = clamp(props.oxFrac, 0, 1);
       if (props.damaged != null) st.damaged = !!props.damaged;
       if (props.melted != null) st.melted = !!props.melted;
+      ['dmgLen', 'cladDmg', 'cladMelt', 'fuelMelt'].forEach(function (k) { if (props[k] !== undefined) st[k] = frac(props[k]); });
       if (props.headT !== undefined) st.headT = isFinite(props.headT) ? props.headT : null;
       if (props.headSteam !== undefined) st.headSteam = frac(props.headSteam);
       if (props.lpVoid !== undefined) st.lpVoid = frac(props.lpVoid);

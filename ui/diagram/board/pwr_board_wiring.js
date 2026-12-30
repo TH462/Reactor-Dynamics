@@ -708,7 +708,20 @@
     var c = s && CS(s).msiv_close_cause, m = c && MSIV_CAUSE[c];
     return m ? { id: c, tile: m[reg === 'industry' ? 'industry' : 'learning'], note: m.note } : null;
   }
+  /* THE CORE'S STATE IN WORDS (2026-12-29), for the new board's drawing of it: the same published facts, no figure, for no gauge reads them. */
+  function coreStage(t) {
+    var dry = t.core_uncovered_frac > 0.001, hurt = t.fuel_damaged || t.melted;
+    var say = t.melted ? 'The fuel itself has melted and run down into a pool.'
+      : t.clad_melted ? 'The metal tubes round the fuel, the cladding, have melted in part and run down the rods. The fuel inside them is still solid.'
+      : hurt ? 'The heat has split the metal tubes round the fuel, the cladding. The rods still stand.'
+      : dry ? 'The top of the fuel rods stands in steam, not in water. Steam carries off too little heat, so that part heats up.' : null;
+    return !say ? null : hurt && !dry ? say + ' Water covers the core again, but the damage stays.' : say;
+  }
   function liveNoteFor(id, s) {
+    if (id === 'reactorVessel') {
+      var cs = cutaway() && s && s.true_state ? coreStage(s.true_state) : null;
+      return cs ? { channel: null, engaged: false, note: cs, text: cs } : null;
+    }
     if (id === 'imrpp99kx2y') {
       var mc = msivCause(s, REG());
       return mc ? { channel: null, engaged: false, note: mc.note, text: mc.note } : null;
@@ -2316,6 +2329,8 @@
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
         cladC: t.clad_temp_c, oxFrac: t.oxidation_frac, damaged: t.fuel_damaged === true, melted: t.melted === true,
+        /* ...and how far past each limit it has gone (2026-12-29), the engine's own record; null on a plant that publishes none */
+        dmgLen: fin(t.damaged_core_frac, null), cladDmg: fin(t.clad_damage_share, null), cladMelt: fin(t.clad_melt_share, null), fuelMelt: fin(t.fuel_melt_share, null),
         /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). true_state only.
          * The four voids are the vessel's own nodes; the art stacks the liquid they hold and calls what stands between it and
          *   coreInv FROTH (owner, 2026-12-22). It replaced a flag (pumps turning, core void > 0.5, nothing uncovered) that the
