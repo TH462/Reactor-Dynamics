@@ -49,7 +49,7 @@
           ['2 min', 'Containment spray starts by itself.', 'The signal comes at 30 psig. The cold spray water turns steam back into water. Containment Spray Running alarms.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure', 'Containment Spray Alarm'] }],
           // MEASURED 2:06: containment past 35 psig (0.343 MPa absolute) with the MSIV shut since 1:00. (#799 walls, 0 psig start; was 40 psig at 2:07)
-          ['2 min', 'Containment pressure keeps rising.', 'The break is before the valve, so the valve cannot stop it.',
+          ['2 min', 'Containment pressure keeps rising.', 'The break is between the steam generator and the valve, so the valve cannot stop it.',
             { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.34264, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
         { head: 'Keep cooling until containment pressure falls', rows: [
           // STEAM GENERATOR LEVEL, seeds 42 / 7 / 123 (2026-12-27): LOW 2:04-2:10, CRITICAL LOW 4:44-5:00, bottom 6.1-6.2 % at 11:55-13:15, back at 33 % by 30 min; the pumps give their full flow from 2 min.
@@ -63,7 +63,7 @@
           // MEASURED 7:54-7:57 on seeds 42 / 7 / 1 / 3 with the MSIV at 5 s, 60 s and hands off (peaks 48.86-48.88 at 7:23-7:24,
           // 57.07 at 7:29 with the MSIV at 5 s), printed 8 min (was 7). Structural heat sinks (#799) and the 0 psig start (owner
           // 2026-12-15): under the 60 psig design (was 62.7 psig at 8:41). MSIV at 5 s: 59.0 psig at 7:28.
-          ['8 min', 'Containment pressure peaks near 49 psig.', 'The design limit is 60 psig. The colder generator now gives less steam than spray and coolers remove.',
+          ['8 min', 'Containment pressure peaks near 49 psig.', 'The design limit is 60 psig. The colder steam generator now gives less steam than the spray and the fan coolers remove.',
             { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.41160, peak: 0.000345, after: 'rise' }, hl: ['Containment Pressure'] }],
           // MEASURED 12:33-12:38, seeds 42 / 7 / 1 / 3 (2026-12-23: the thinner vessel steel holds less heat; 12:49 on rc30). Earlier: 13:37 under 45 psig (0.412 MPa absolute). (#799, 0 psig start; was under 60 psig at 12:54)
           ['12½ min', 'Containment pressure falls under 45 psig.', 'Spray and fan coolers still turn steam into water.',

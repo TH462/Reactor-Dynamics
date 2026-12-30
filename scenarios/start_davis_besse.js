@@ -63,12 +63,12 @@
           ['0 s', 'The feed is lost: Main feed reads NO FLOW.', 'A false signal shut the feed valve, so no water reaches the steam generator. In 1977 the crew did not see that it was shut.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
           // MEASURED 2026-12-27 with the 9 % dump valve, seeds 42 / 7: no steam leaves from 1:03 to 1:16; the atmospheric dump opens at 1:17, is 39-40 % open at 1:20, 88-89 % at 1:30 and 96-97 % at most, never full to 2:40; coolant 551.9 degF at 1:00, 558.0 at 1:30.
-          ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (the valve to the open air) opens and lets some steam out.',
+          ['1 min', 'The main steam valve (MSIV) shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (the valve to the open air) opens and lets some steam out.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
-          ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'From now on water and steam leave the plant through it. Relief valve reads CLOSED all the same. The 1977 board had no lamp for this valve.',
+          ['1 min', 'The relief valve (PORV) opens by itself and sticks open.', 'From now on water and steam leave the plant through it. Relief valve reads CLOSED all the same. The 1977 board had no lamp for this valve.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
           // MEASURED 3 min 36 s, on low pressurizer pressure at 1,747 psig (12.15 MPa absolute). IR p. 21: tripped by hand at 1:47.
-          ['3½ min', 'The reactor trips on low pressure.', 'Primary pressure has fallen to about 1,760 psi, because of what leaves through the relief valve. (1977: tripped by hand at 1¾ min.)',
+          ['3½ min', 'The reactor trips on low pressure.', 'Primary pressure has fallen to about 1,760 psi, because water and steam leave through the relief valve. The control rods drop in and stop the chain reaction. (1977: tripped by hand at 1¾ min.)',
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
           // MEASURED 3 min 50 s. B&W-1589 p. 3: safety features at 1,600 psig, 21:37:17 (2 min 57 s).
           ['4 min', 'Safety injection (emergency cooling, ECCS) starts by itself.', 'Primary pressure keeps falling, and at about 1,700 psi the plant starts these pumps to replace the lost water. (1977: 3 min.)',
@@ -76,7 +76,7 @@
           // THE MISTAKE, SOURCED (ML12167A079 pp. 47-48): "Relying on that indication alone, the operator terminated HPI"; Dunn: "This action would have been acceptable only after the primary system had been in
           // a subcooled state ... they were continuously losing important fluid inventory"; as trained: "the operators at Toledo responded in the correct manner considering how they had been trained".
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
-          ['6 min', 'Emergency tab: press STOP under Safety injection. If the button then reads CONFIRM?, press it again within 3 s.', 'This is the mistake of 1977. The crew judged by Pressurizer level, as they were trained to. The level looked normal, so they believed the plant had enough water. But water still left through the stuck relief valve, and nothing replaces it once the pumps are off.',
+          ['6 min', 'Emergency tab: press STOP under Safety injection. If the button then reads CONFIRM?, press it again within 3 s.', 'This is the mistake of 1977. The pressurizer is the tank that holds the plant\'s pressure, with water below and steam above. The crew judged by Pressurizer level, as they were trained to. The level looked normal, so they believed the plant had enough water. But water still left through the stuck relief valve, and nothing replaces it once the pumps are off.',
             // `lit_when`: injection starts at 3 min 50 s and STOP is refused in its first minute, so the row lights when STOP works (it lit at 4.0 min, 58 s too early; 2026-12-27)
             { act: true, lit_when: { p: 'eccs_stop_ready', ch: 'ctl', v: true }, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop', 'Pressurizer Level'] }],
           // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
@@ -87,7 +87,7 @@
           // `hold: 5` (layman replay 2026-12-15: ticked at 12:06 with the tile on 99): the tile is the transmitter damped 2.5 s
           // (pwr_board_wiring DISPLAY_DAMP), so at the first 99.5 it drew 99.04-99.25 (seeds 42 / 7 / 4660 / 13); held 5 s it
           // draws 99.68-99.93, i.e. 100, at 12:14-12:19. Still graded on the transmitter (#670 ruling A), not on the drawn value.
-          ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop and pushes water up into the pressurizer. (1977: 8 min.)',
+          ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop (the pipes between the reactor and the steam generator) and pushes water up into the pressurizer. (1977: 8 min.)',
             { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
           ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the same pipe, before the stuck relief valve, so shutting it stops the leak. (1977: about 21 min.)',
@@ -104,11 +104,12 @@
           // (tile back at 100 %) 10.6 / 11.6 / 13.3 min after START; at 40 min, 24 % and 18.3 with no heat loss, 26 % and 18.0 with twice the plant's. No safety valve lift on any, the core covered throughout.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
-          ['~25 min', 'Emergency tab: when Subcooling still reads near 0, press START under Safety injection.', 'The plant needs the lost water back. The cold water turns steam back into water, and that takes less room, so Pressurizer level dips first. (1977: 47 min, as the level fell.)',
+          ['~25 min', 'Emergency tab: Subcooling still reads near 0, so press START under Safety injection.', 'The plant needs the lost water back. The cold water turns steam back into water, and that takes less room, so Pressurizer level dips first. (1977: 47 min, as the level fell.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
           // the list: level still reads near 100 % for the first seconds after START. At the real STOP the margin is 33 degF (18 degC).
-          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 %, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The core never uncovered.',
+          // "over 30 °F" in the step (writing review 2026-12-29): MEASURED full stack, 8 seeds, block valve and START at 20/25, 17/22, 25/30 and 20/40 min: 31.2 to 42.2 degF as the level tile is back at 100 %, about 70 two minutes on.
+          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }]] }],
       /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
        * (ML12167A050) prints the same memo as "quite possible ... would have occurred". TATF sets it off as a block quotation, so its wording stands here.
