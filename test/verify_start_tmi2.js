@@ -53,7 +53,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps, from AUTO under HEATER on\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -94,7 +94,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
       return out; });
-    dead = (await TABS.dark(p, dead)).join();
+    ck(T + 'the row that waits for the hydrogen alarm points at that alarm, the pump and the block valve (owner 2026-12-29: "What pump? No alarms or pumps were highlighted")', ['PORV Block Valve', 'Containment Hydrogen Alarm', 'Reactor Coolant Pumps (RCP)'].every(function (l) { return dead.indexOf(l) >= 0; }), dead.join());
+    /* the alarm's tile stands only while it sounds: here a tile of that name is put in the alarm list. INJECTION: the label out of ui/highlight_bus.js -> red */
+    var h2 = await p.evaluate(function () { var t = document.createElement('div'); t.className = 'alarm-tile'; t.setAttribute('data-ack', 'ctmt_h2_hi'); document.getElementById('alarmStack').appendChild(t); var ok = RD.Highlight.resolve('Containment Hydrogen Alarm') === t; t.remove(); return ok && !!RD.PWR_PROTECTION.alarms.filter(function (a) { return a.id === 'ctmt_h2_hi' && a.label_learning === 'Containment Hydrogen Above Flammability Limit'; }).length; });
+    ck(T + 'and the alarm it names is the plant\'s, under that name', h2);
+    dead = (await TABS.dark(p, dead.filter(function (l) { return l !== 'Containment Hydrogen Alarm'; }))).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */

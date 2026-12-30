@@ -70,5 +70,20 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
   ck(id + ': the last line checked, the list closes with a line of its own, and not before', typeof done === 'string' && /^(Done|Result)[.:] /.test(done) && before === null, done);
 });
 
+/* A STEP SAYS WHAT TO PRESS, ON WHAT, AND WHY (owner, 2026-12-29: "press stop on what?"; "a lot of these steps are a little vague trying to be concise"). Every row the player acts on names its tab and, with each key, the thing it
+ * belongs to; every row gives a reason of at least one full sentence. INJECTION: INJECT=bare puts the wording of 1.12.1 back -> red. */
+if (process.env.INJECT === 'bare') { var RB = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (p) { RB = RB.concat(p.rows); }); RB[18][1] = 'Subcooling over 50 \u00b0F, level over 5 %: press STOP.'; RB[18][2] = 'The water is enough.'; }
+Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
+  var bad = [], thin = [];
+  RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { var t = r[1];
+    if (((r[2] || '').match(/[\w\u00c0-\u024f%-]+/g) || []).length < 7) thin.push(r[0] + ' ' + (r[2] || 'no reason'));
+    if (!r[3].act) return;
+    var key = /\b(STOP|START|OPEN|CLOSE|ON|OFF|AUTO)\b(?!, )/g, m, own = 0; if (!/\b(Reactor|Primary( pressure)?|Primary inventory|Inventory|Containment|Secondary|Turbine|Emergency) tab: /.test(t)) bad.push(r[0] + ' no tab: ' + t);
+    while ((m = key.exec(t))) { own++; if (!/^ (?:under|beside) [A-Z]/.test(t.slice(m.index + m[0].length)) && !/\bOpen the auxiliary feed valve\. .*yellow tag|Letdown reads ISOLATED|under Heaters lights/.test(t)) bad.push(r[0] + ' ' + m[0] + ' on what: ' + t); }
+    if (!own) bad.push(r[0] + ' no key: ' + t); }); });
+  ck(id + ': every step names its tab, the key and what the key belongs to', !bad.length, bad.join(' | ') || null);
+  ck(id + ': every row gives its reason in a full sentence', !thin.length, thin.join(' | ') || null);
+});
+
 console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

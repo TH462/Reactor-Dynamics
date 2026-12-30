@@ -160,7 +160,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
            ['shut2', { action: 'close_block_valve' }], ['heat', { action: 'set_heater', auto: true }], ['stop3', { action: 'set_hpi', active: false }], ['rcp_on', { action: 'set_rcp', running: true }], ['let', { action: 'set_letdown', open: true }]];
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, on = {}, chk = {}, at = {}, k = 0, z, ts, ins,
-      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, cut = 0, unchk = 0, man = null, manCut = null, made = 0, madeUn = 0, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
+      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, ven = { p: Infinity, gpm: 0, gas0: null, out: 0, h2: null }, gas = {}, end = null, early = null, spr = 0, cut = 0, unchk = 0, man = null, manCut = null, made = 0, madeUn = 0, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
   /* TURN-OFF MARGINS (owner 2026-12-16): every evaluation of the two tiles counted from ECCS START (3 h 20 min) to the STOP. */
   var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {}, tv = [], relitAt = [];
   var alL = q.layer, alE = alL._evalAlarms;
@@ -184,6 +184,8 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
     if (t > 14400) unc2 = Math.max(unc2, ts.core_uncovered_frac);
     if (at.restart2 && !at.vent && t > at.restart2 + 600) { flowHi = Math.max(flowHi || 0, ts.hpi_flow_normalized || 0); hot = Math.max(hot || 0, ts.subcooling_c); }
     if (at.vent && !at.shut2) flowVent = Math.max(flowVent, ts.hpi_flow_normalized || 0);
+    if (at.vent && t <= at.vent + 900) { ven.p = Math.min(ven.p, ins.primary_pressure * 145.038); ven.gpm = Math.max(ven.gpm, ins.hpi_flow * RD.pwr2.eccs.ratedGpm()); if (ven.gas0 === null) ven.gas0 = ts.rcs_h2_kg; }
+    if (at.vent && !ven.out && ts.rcs_h2_kg < ven.gas0 - 0.05) { ven.out = t - at.vent; ven.h2 = ins.ctmt_h2; }
     if (at.rcp_on) { low = Math.min(low, ts.subcooling_c); if (ts.rcp_cavitating) end = 'cavitating'; else if (t >= at.rcp_on + 36000) end = 'smooth';
       if (t >= at.rcp_on + 14400) { tail.p0 = Math.min(tail.p0, ts.pressure_mpa * 145.038); tail.p1 = Math.max(tail.p1, ts.pressure_mpa * 145.038); tail.low = Math.min(tail.low, ts.subcooling_c * 1.8); } }
     if (t > 12000 && !ts.pump_running) spr = Math.max(spr, ts.spray_flow_pct || 0);
@@ -234,6 +236,11 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('the crew\'s STOP: the pressurizer reads full and the loop boils again, SUBCOOLING MARGIN at 0 within 10 min', !!at.restart2 && on.stop2.lvl > 98 && at.restart2 - at.stop2 <= 600 && on.restart2.sub <= 0.5, txt('restart2'));
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,
      'highest margin ' + (hot * 1.8).toFixed(1) + ' degF; ' + txt('vent') + '; ' + txt('shut2') + '; flow ' + flowVent.toFixed(3));
+  /* THE ROW'S OWN NUMBERS (owner, 2026-12-29: "I don't see any gas going out on this step or water coming in"): the water within 15 min, the gas after one to three hours. INJECTION: INJECT=vent_text puts "within minutes" for the hydrogen -> red. */
+  var vr = rowsT[rowOf('vent')][2]; if (process.env.INJECT === 'vent_text') vr = vr.replace('after 1 to 3 hours', 'after 0 to 1 hours');
+  var vn = /falls to about ([\d,]+) psi within 15 min, so Injection rises from under 20 to about (\d+) gpm.*only after (\d+) to (\d+) hours.*from about (\d+) % to 4 %/.exec(vr) || [], num = function (i) { return +String(vn[i]).replace(',', ''); };
+  ck('what the open row says is what the gauges show: pressure and injection within 15 min, hydrogen only later', !!vn[0] && Math.abs(ven.p - num(1)) <= 60 && Math.abs(ven.gpm - num(2)) <= 15 && ven.out >= num(3) * 3600 && ven.out <= num(4) * 3600 && Math.abs(ven.h2 - num(5)) < 0.5,
+     ven.p.toFixed(0) + ' psi, ' + ven.gpm.toFixed(0) + ' gpm, gas leaves after ' + (ven.out / 60).toFixed(0) + ' min with ' + (ven.h2 || 0).toFixed(2) + ' % in the containment');
   /* INJECTION, by hand 2026-12-23: the shut row's cue and `and` 6.6 kg raised to 12 and the 4.1 % dropped -> red. */
   ck('gas leaves while it is open until the containment hydrogen alarm (4.1 %) stands, and with the heaters on SUBCOOLING MARGIN passes 50 degF within 90 min of the valve shutting',
      on.shut2 && on.shut2.gas <= 6.7 && on.shut2.h2 >= 4.1 && at.stop3 - at.shut2 <= 5400, txt('shut2') + ', containment ' + (on.shut2 && on.shut2.h2.toFixed(2)) + ' %; ' + txt('stop3'));
