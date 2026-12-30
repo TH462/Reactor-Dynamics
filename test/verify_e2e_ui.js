@@ -1874,20 +1874,21 @@ async function testMainMenuButton(page) {
    * each button's centre is that button (it takes the click), and the bubble's rect misses it. */
   var cover = await page.evaluate(function () {
     var t = document.getElementById('mainMenuTip'), tr = t.getBoundingClientRect(), bad = [];
-    var btns = [document.getElementById('playBtn')].concat([].slice.call(document.querySelectorAll('[data-speed]')));
+    var btns = [document.getElementById('playBtn')].concat([].slice.call(document.querySelectorAll('[data-speed]'))).filter(function (e) { return e.getClientRects().length; });
     btns.forEach(function (e) {
       var r = e.getBoundingClientRect(), hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
       var lbl = e.id || ('[data-speed=' + e.getAttribute('data-speed') + ']');
       if (hit !== e && !e.contains(hit)) bad.push(lbl + ' hit-tests to ' + (hit && (hit.id || hit.className || hit.tagName)));
       if (!(r.right <= tr.left || r.left >= tr.right || r.bottom <= tr.top || r.top >= tr.bottom)) bad.push(lbl + ' is overlapped by the tip rect');
     });
-    return { n: btns.length, hidden: t.hidden, bad: bad };
+    return { n: btns.length, want: document.documentElement.classList.contains('board-new') ? 8 : 7, hidden: t.hidden, bad: bad };
   });
-  if (cover.hidden || cover.n !== 7) throw new Error('S-4 control: tip hidden=' + cover.hidden + ', buttons=' + cover.n + ' (want shown, 7)');
+  /* 7 until 2026-12-30: the new board has a seventh speed, 25x (bc524b2d); the board before it does not show it */
+  if (cover.hidden || cover.n !== cover.want) throw new Error('S-4 control: tip hidden=' + cover.hidden + ', buttons=' + cover.n + ' (want shown, ' + cover.want + ')');
   if (cover.bad.length) {
     throw new Error('S-4 (#653): the Main Menu coach tip covers the transport bar — ' + cover.bad.join('; '));
   }
-  log.push('coach tip clears ▶ and the six speed buttons (hit-test and rect)');
+  log.push('coach tip clears ▶ and the ' + (cover.n - 1) + ' speed buttons (hit-test and rect)');
   var cue = await page.evaluate(function () {
     var t = document.getElementById('mainMenuTip'), a = t.querySelector('.mm-arrow'), b = document.getElementById('mainMenuBtn');
     var ar = a ? a.getBoundingClientRect() : null, cs = a ? getComputedStyle(a) : null;
