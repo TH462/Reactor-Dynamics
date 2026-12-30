@@ -176,13 +176,57 @@
        * Old saves carry no field and land false, which is the healthy value. */
       clad_melted: false,
       melted: false,
-      destruction_cause: 'none'
+      destruction_cause: 'none',
+      /* THE RECORD (2026-12-29), for the vessel drawing alone: nothing here is read back by the plant. See `record`. */
+      ox_at_damage: null, damaged_len: 0, fuel_at_clad_melt_c: null, fuel_max_c: null, melt_heat_kJ: 0
+    };
+  }
+
+  /* record(dm, drivers, ox) — HOW FAR PAST ITS LIMIT EACH KIND OF DAMAGE HAS GONE. The latches say THAT a limit was crossed,
+   * and a drawing keyed on them alone jumps (owner, 2026-12-29: "the melted core jumps abruptly from fine to melted").
+   * Kept here, not in the drawing, so a save and a rewind carry it, and none of it falls when the core is cooled again:
+   *   ox_at_damage          the oxidised fraction when `fuel_damaged` latched
+   *   damaged_len           the greatest share of the fuel's length that stood uncovered with its cladding past 2200 degF;
+   *                         all of it when nothing was uncovered (the pumps turning, #892: then the whole core is one node)
+   *   fuel_at_clad_melt_c   the fuel's temperature when the cladding reached its melting point
+   *   fuel_max_c            the highest fuel temperature since
+   *   melt_heat_kJ          the most heat held in fuel already at its melting point (pwr2_fuel `debris_kJ`)
+   * MIGRATION: an older save has none of it. Already damaged, it counts its oxide from zero over the whole length, as it was drawn
+   * then; already melted, how hot it got is lost, so it reads as gone the whole way. */
+  var SHOW = { ox_span: 0.16, melt_kJ: 1.5e6 };   /* [display] what the drawing calls the whole way */
+  function record(dm, dv, ox) {
+    var clad = dv.cladTemp_c, fuel = dv.fuelTemp_c, unc = dv.uncovered > 0 ? Math.min(1, dv.uncovered) : 1;
+    if (dm.damaged_len === undefined) {
+      dm.ox_at_damage = dm.fuel_damaged ? 0 : null; dm.damaged_len = dm.fuel_damaged ? 1 : 0;
+      dm.fuel_at_clad_melt_c = dm.clad_melted ? Math.min(fuel, 1660) : null;   /* measured 1,641 and 1,682 degC on the two rides of 2026-12-29 */
+      dm.fuel_max_c = dm.clad_melted ? fuel : null; dm.melt_heat_kJ = dm.melted ? SHOW.melt_kJ : 0;
+    }
+    if (dm.fuel_damaged) {
+      if (dm.ox_at_damage === null) { dm.ox_at_damage = ox; dm.damaged_len = unc; }
+      else if (clad >= (LIM.pct_limit_f - 32) * 5 / 9 && unc > dm.damaged_len) dm.damaged_len = unc;
+    }
+    if (dm.clad_melted) {
+      if (dm.fuel_at_clad_melt_c === null) dm.fuel_at_clad_melt_c = dm.fuel_max_c = Math.min(fuel, TMI.uo2_melt_k - 273.15 - 1);
+      if (fuel > dm.fuel_max_c) dm.fuel_max_c = fuel;
+    }
+    if (dm.melted && dv.debris_kJ > dm.melt_heat_kJ) dm.melt_heat_kJ = dv.debris_kJ;
+  }
+  /* The three as shares, 0 at the limit to 1. [display] They order one core state against another; they are not masses. */
+  function shares(dm, ox) {
+    function s(x) { return Math.max(0, Math.min(1, x)); }
+    var melt = s(dm.melt_heat_kJ / SHOW.melt_kJ), f0 = dm.fuel_at_clad_melt_c;
+    return {
+      damaged_core_frac: dm.damaged_len,
+      clad_damage_share: dm.fuel_damaged ? s((ox - dm.ox_at_damage) / SHOW.ox_span) : 0,
+      clad_melt_share: !dm.clad_melted ? 0 : dm.melted ? 1 : s((dm.fuel_max_c - f0) / (TMI.uo2_melt_k - 273.15 - f0)),
+      fuel_melt_share: dm.melted ? melt : 0
     };
   }
 
   /* stepDamage(dm, dt, drivers) -> the reaction over one step, and the damage state.
    *
    *   drivers.cladTemp_c   REQUIRED. The reaction happens ON THE CLAD, at the clad's temperature.
+   *   drivers.uncovered, debris_kJ   optional, for `record` only.
    *   drivers.fuelTemp_c   REQUIRED. The melt latch is a FUEL temperature against the UO2 melting
    *                        point; the damage latch is a CLAD temperature against 50.46's limit.
    *
@@ -287,6 +331,7 @@
       dm.melted = true;
       dm.destruction_cause = 'thermal_melt';
     }
+    record(dm, drivers, w1 / w_max);
 
     return {
       w_mg_cm2: w1,
@@ -301,6 +346,7 @@
       clad_melted: dm.clad_melted === true,
       melted: dm.melted,
       destruction_cause: dm.destruction_cause,
+      shares: shares(dm, w1 / w_max),
       /* Margins, REPORTED so a consumer does not have to re-derive the criteria. */
       pct_margin_f: LIM.pct_limit_f - (drivers.cladTemp_c * 9 / 5 + 32),
       w_max_mg_cm2: w_max

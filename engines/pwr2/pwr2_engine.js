@@ -2399,7 +2399,8 @@
 
     var rrx = R.stepReactor(eng.rx, sys, dt,
       { boron_ppm: cvr.boron_ppm, rodGroups: eng.rodBank, Q_ox_kW: eng._Qox });
-    var dr = DG.stepDamage(eng.dm, dt, { cladTemp_c: rrx.T_clad_c, fuelTemp_c: rrx.T_fuel_c });
+    var dr = DG.stepDamage(eng.dm, dt, { cladTemp_c: rrx.T_clad_c, fuelTemp_c: rrx.T_fuel_c,
+      uncovered: rrx.core_uncovered, debris_kJ: eng.rx.fuel.debris_kJ });
     eng._Qox = dr.Q_ox_kW;
 
     /* THE RHR, BEFORE THE PLANT STEP AND WIRED IN (#507 wave 2). It used to run after
@@ -3097,6 +3098,9 @@
     ts.pzr_heater_kw = pzr.heater_energized_kW;
     ts.pzr_heater_ask_kw = pzr.heater_ask_kW;   /* equal to it unless heaters are stuck on (#576) */
     ts.oxidation_frac = dr.oxidation_frac;
+    /* how far each kind of core damage has gone, for the vessel drawing (pwr2_damage `record`) */
+    ts.clad_melted = dr.clad_melted;
+    for (var dk in dr.shares) ts[dk] = dr.shares[dk];
     /* the instruments read THIS step's truth; every consumer sees them NEXT step.
      * The sg_level SHIFT is the downcomer shrink/swell (#872) — a band-pass on the steam
      * leaving the generator, pwr2_instruments `stepSwell` (sources and the UNVERIFIED fit

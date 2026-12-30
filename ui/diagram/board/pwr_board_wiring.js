@@ -2316,6 +2316,8 @@
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
         cladC: t.clad_temp_c, oxFrac: t.oxidation_frac, damaged: t.fuel_damaged === true, melted: t.melted === true,
+        /* ...and how far past each limit it has gone (2026-12-29), the engine's own record; null on a plant that publishes none */
+        dmgLen: fin(t.damaged_core_frac, null), cladDmg: fin(t.clad_damage_share, null), cladMelt: fin(t.clad_melt_share, null), fuelMelt: fin(t.fuel_melt_share, null),
         /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). true_state only.
          * The four voids are the vessel's own nodes; the art stacks the liquid they hold and calls what stands between it and
          *   coreInv FROTH (owner, 2026-12-22). It replaced a flag (pumps turning, core void > 0.5, nothing uncovered) that the
