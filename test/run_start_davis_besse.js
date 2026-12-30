@@ -81,6 +81,7 @@ if (process.env.INJECT === 'level_cue') {   // the cue before 2026-12-23: level 
   ROWS[9][3].done = { ch: 'instr', p: 'pzr_level', max: 95, hold: 60, after: 'full', and: { p: 'block_valve_open', v: false } };
 }
 if (process.env.INJECT === 'no_margin') delete ROWS[11][3].done.and;
+if (process.env.INJECT === 'old_stop') { ROWS[11][3].done.and = { p: 'subcooling_c', min: 5.6 }; delete ROWS[11][3].cue; }   // the row as it was in 1.12.3-rc1
 var AMB = RD.pwr2.pressurizer.AMBIENT, UA0 = AMB.UA_kW_per_K;
 function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
@@ -190,6 +191,27 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   to(q, t + 5); q.handleCommand({ action: 'set_hpi', active: false });
   var d = to(q, t + 65).metadata.start_script.done || [];
   ck('STOP pressed seconds after START: the last row stays open, and the START row opens again', d.indexOf(11) < 0 && d.indexOf(10) < 0 && d.indexOf(9) >= 0, d.join());
+})();
+
+/* 2e. THE LAST STOP COUNTS ONLY AT THE TWO READINGS THE STEP NAMES (review of 1.12.3-rc1: pressed at 33 min, at 72 % and 19 degF, it ticked, and the loop boiled again within the hour). The route's own STOP, with the tile back at
+ * 100 %, ticks on eight seeds and finds the card lit. INJECTION: INJECT=old_stop -> red. */
+function lit2(z) { return [].concat(ROWS[11][3].cue || []).every(function (c) { return RD.startCondMet(c, z.true_state, z.instruments); }); }
+(function () {
+  var r = ride(42, { end: 1980, block: 1200, start: 1500 }), q = r.q, z = q.assembleSnapshot(), l = tileLevel(z), u = tileSub(z), on = lit2(z);
+  q.handleCommand({ action: 'set_hpi', active: false });
+  var d = to(q, q.simTime + 60).metadata.start_script.done || [];
+  ck('STOP at 33 min, before the level is back: its card is dark, it does not tick, and the START row opens again', l < 98 && u < 30 && !on && d.indexOf(11) < 0 && d.indexOf(10) < 0, l + ' %, ' + u + ' degF, card ' + (on ? 'lit' : 'dark') + ', ' + d.join());
+  q.handleCommand({ action: 'set_hpi', active: true }); var t0 = q.simTime, took = null; z = to(q, t0 + 60);
+  while (took === null && q.simTime < t0 + 2400) { z = to(q, q.simTime + 5); if (lit2(z) && tileLevel(z) >= 100) { q.handleCommand({ action: 'set_hpi', active: false }); took = q.simTime - t0; } }
+  d = to(q, q.simTime + 30).metadata.start_script.done || [];
+  ck('...and START, then STOP at the two readings, ends the list all the same', took !== null && d.length === 12, took + ' s after START, ' + d.length + ' rows');
+})();
+(function () {
+  var out = [1, 2, 3, 5, 13, 42, 7, 4660].map(function (seed) {
+    var r = ride(seed, { end: 3000, block: 1200, start: 1500, stopAt: 0 }), z = r.q.assembleSnapshot(), on = lit2(z), d = to(r.q, r.q.simTime + 30).metadata.start_script.done || [];
+    return { ok: r.stop2 !== null && on && d.length === 12, t: seed + ': ' + mmss(r.stop2) + ' ' + tileLevel(z) + ' % ' + tileSub(z) + ' degF' + (on ? '' : ' DARK') + ' ' + d.length };
+  });
+  ck('the listed route on eight seeds: at the STOP the card is lit and the row ticks', out.every(function (x) { return x.ok; }), out.map(function (x) { return x.t; }).join('; '));
 })();
 
 /* THE STOP ROW LIGHTS WHEN STOP WORKS (gauntlet, 1.12.0-rc5: it lit at 4.0 min, and STOP was refused for 58 s more). `lit_when` on the row reads `eccs_stop_ready`; STOP is pressed
