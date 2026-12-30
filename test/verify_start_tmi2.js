@@ -308,6 +308,26 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
   ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
   await sp.close();
+  /* ONE TYPE SIZE ON EVERY BOARD (owner, 2026-12-29: "When I started the accident, the font size in the scenario tab shrank."). MEASURED before the fix: the 1.13 board 12 px with the button up, 11.5 counting down, 10 with the
+   * accident running; the board players have 11.5, 11, 11.5; the phone up to 12, then 11. INJECTIONS: INJECT=shrink, INJECT=no_scroll (test/card_tabs.js); the old ui/app.js -> red. */
+  for (var c of [['the new board', 1728, 1000], ['the new board', 1366, 768], ['the phone', 390, 780]]) {
+    var ph = c[1] < 500, np = await b.newPage({ viewport: { width: c[1], height: c[2] }, isMobile: ph, hasTouch: ph }), N = c[0] + ', ' + c[1] + 'x' + c[2] + ': ';
+    await np.goto(URL.replace('&channel=public', '') + '&board=new'); await np.waitForSelector('#mainMenuBtn', { state: 'attached' }); await np.waitForTimeout(900);
+    if (await np.isVisible('#missionOverlay')) await np.evaluate(function () { document.getElementById('missionClose').click(); });
+    await np.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); }); await np.waitForTimeout(700);
+    if (ph) await np.tap('.bp-line'); else await np.click('#tabbar [data-tab="instructor"]');
+    await np.waitForSelector('.start-list', { state: 'visible' }); await np.waitForTimeout(500);
+    var look = function () { return np.evaluate(function () { var l = document.querySelector('.start-list'), e = document.querySelector('.sl-cur'), r = e && e.getBoundingClientRect(), g = document.getElementById('instrLog'), q = g.getBoundingClientRect(), b = g.parentNode.getBoundingClientRect(), t = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { px: getComputedStyle(l.querySelector('td b')).fontSize, seen: !r || (r.top >= Math.max(q.top, b.top) - 1 && r.bottom <= Math.min(q.bottom, b.bottom, innerHeight) + 1 && !!t && e.contains(t)), cur: e && e.getAttribute('data-sl-row'), wide: l.scrollWidth > l.clientWidth + 1 }; }); };
+    var a = [await look()]; if (SHOT) await np.screenshot({ path: path.join(SHOT, 'new_' + c[1] + '_before.png') });
+    await np.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'begin_start_script' }); }); await np.waitForTimeout(500); a.push(await look());
+    var on = async function (min, cmds) { await np.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60; a[1].forEach(function (x) { s.handleCommand(x); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(window.__sn = s.assembleSnapshot()); }, [min, cmds]);
+      await TABS.drew(np); await np.waitForTimeout(500); var o = await look(); if (process.env.INJECT === 'shrink') o.px = '10px'; a.push(o); if (SHOT) await np.screenshot({ path: path.join(SHOT, 'new_' + c[1] + '_' + min + 'min.png') }); };
+    await on(1, []); await on(9, [{ action: 'set_afw_block', open: true }]); await on(20, [{ action: 'set_hpi', active: false }]); await on(80, [{ action: 'set_rcp', running: false }]); await on(145, []); await on(205, [{ action: 'close_block_valve' }]);
+    ck(N + 'the type is 12 px before the accident, counting down, and all through it', a.every(function (o) { return o.px === '12px' && !o.wide; }), a.map(function (o) { return o.px; }).join(' '));
+    ck(N + 'the step that is due is whole in sight each time, down to START at 3 h 20 min', a.every(function (o) { return o.seen; }) && a[a.length - 1].cur === '11', a.map(function (o) { return o.cur + (o.seen ? '' : ' out of sight'); }).join(', '));
+    await np.close();
+  }
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
