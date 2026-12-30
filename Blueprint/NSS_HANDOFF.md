@@ -21,7 +21,7 @@
 
 **Done by the Mac session 2026-12-30:** gauge scales of panels 1 to 3 read from Tim's photos and the Commons photos (record section 34, panel spec 5); the cold leg split checked: volumes and steel are right, pipe steel lag changed from 120 to 30 s.
 
-1. **Alarm windows: done.** All 154 read from full-size photos on the procedures site (record section 23.2). Left open: the numbers of 10, 73, 108, 153 and the words of 148. **The procedures site now loads and is archived** (record sections 36 and 37); the 19 EFP pages are in section 38; the 20 POS pages are done (section 39); still to mine: RM-83 figures, the SC-48 rod drive drawings, `job_descriptions.pdf`.
+1. **Alarm windows: done.** All 154 read from full-size photos on the procedures site (record section 23.2). Left open: the numbers of 10, 73, 108, 153 and the words of 148. **The procedures site now loads and is archived** (record sections 36 and 37); the 19 EFP pages are in section 38; the 20 POS pages are done (section 39); instrument diagrams and RM-83 figures in section 40 (the SC-48 drawings are these, **not** rod drives); still to mine: `job_descriptions.pdf`, the NNI, PP, PS, SA, WL and TSML drawings.
 2. **Blank plates:** ruled 2026-12-30, all inferred (panel spec 3.3a). Look for a photo of the control room at sea to check them.
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
 4. After that: open points in engine spec section 13 and panel spec section 10.

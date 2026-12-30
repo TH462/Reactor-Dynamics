@@ -43,7 +43,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 20 | **Two articles on the 1964 hurricane shutdown** | the best real scenario found; cause and restart in detail | Baltimore Sun, 19 May 2019; Joy Tsao, Substack (Tim, links in section 24) | only extracts seen; both sites refuse Claude's reader |
 | 21 | Shaft rpm for each telegraph order | slow, half, full | SOP 4101 | **nearly solved: maneuvering speeds found, section 28.1.** Only the match to each word is inferred |
 | 22 | **The rest of McCready's 1965 notebook** | one hand-drawn page per system, by code letters: power supplies, valves, crew tips | wherever the photo in section 27 was taken (Tim) | one page in hand. Searched by name 2026-12-29: Flickr and the open web have no other page (section 29.4). **Best route: ask the NS Savannah Association or MARAD** |
-| 23 | RM-83 Figures I to IV | turn monitor counts into activity in the air or water | - | **archived** (`procedures_site/POS_RM-83_fig_1` to `4`), not yet mined |
+| 23 | RM-83 Figures I to IV | - | - | **read, section 40.4** |
 
 **No longer wanted from the site:** separate system flow diagrams. They are in Safety Assessment I, Figures 35 to 47 (section 22.6).
 
@@ -3088,7 +3088,7 @@ Set points are the **maximum** allowed alarm settings.
 | 3 | Stack charcoal filter | 0.01 to 1e4 mR/hr | 5 mR/hr |
 | 4 | Stack absolute filter | 0.01 to 1e4 mR/hr | 5 mR/hr |
 | 5 | Intermediate cooling water | 10 to 1e6 cpm | 260,000 cpm |
-| 6 | Inside containment | 10 to 1e6 cpm | 100,000 cpm |
+| 6 | Inside containment, **neutrons** (§40.4) | 10 to 1e6 cpm | 100,000 cpm |
 | 7 | Gland seal exhauster, particles | 8e-10 to 8e-7 uCi/cc | 8e-9 uCi/cc |
 | 8 | Stack exhaust, particles | 10 to 1e6 cpm | 88,000 cpm |
 | 9 | Stack exhaust, gas | 10 to 1e6 cpm | 1,800 cpm |
@@ -3103,13 +3103,13 @@ Set points are the **maximum** allowed alarm settings.
 - All channels should work with the reactor running. A failed one may be replaced by hand instruments and samples.
 - **No radiation window appears among alarms 40 to 146.** They are in windows 1 to 39, or on the five monitor cabinets on the starboard side of the control room (section 26.1). Not known which.
 
-**Conflict:** EOP 1 names channel **7** as a sign of a leak inside containment. In RM-83 that is channel **6**, and 7 is the gland seal exhauster. The codes page calls RM a *revised* system, so EOP 1 probably uses the older numbers (inferred). **Use the RM-83 numbers.**
+**No conflict after all (2026-12-30):** EOP 1 uses channel 7 to look for a leak **from primary to secondary** (its immediate actions say so twice), and 7 is the turbine gland exhauster. Right in both papers.
 
 **What each fault should light up (inferred from what each channel watches):**
 
 | Fault | Channels |
 |---|---|
-| Primary leak inside containment | 6; then 10 and 11 when valved to containment |
+| Primary leak inside containment | 10 and 11 when valved to containment. **Not 6:** it is a neutron counter (§40.4) |
 | Boiler tube leak | 7, through steam at the turbine glands |
 | Letdown cooler or pump cooling jacket leak | 5 |
 | Waste gas release | 10, 11, then 3, 4, 8, 9 |
@@ -3594,3 +3594,61 @@ Limited power history beforehand, set for each port; take home motor tried ahead
 
 - Emergency air tie valve: **NI-5V** in the standard, **NI-8V** in the failure procedure (§38.1). EOP 4 names both (§20.4): NI-5V fails open on loss of air, NI-8V is opened by hand.
 - Compartment limit 120 F here; the ventilation failure procedure allows the upper void 150 F (§38.1). Use 120 to warn and 150 to shut down.
+
+## 40. Instrument diagrams: what runs on air and what on electricity (added 2026-12-30)
+
+**Source:** the SC-48-300 series, "Instrumentation Schematic Diagram", 1958 to 1960, figures 3.1.x-2 of a safety report, archived in `procedures_site/`. Solid lines are pipes, dashed electric, and lines with double strokes air. They show the design of early 1960; the ship's EOPs of 1964 win where they differ.
+
+**The usual chain:** electric transmitter in the containment, electric **recorder** in the control room, then an air transmitter that feeds the gauge, the alarm switches and the controller. So on loss of air **the gauge drops while the recorder stays true.**
+
+### 40.1 Channel by channel
+
+| Channel | Recorder or safety part, electric | On air | Drawing |
+|---|---|---|---|
+| Pressurizer pressure PE-2, two transmitters | recorders | gauge, high and low alarms, **heater switches of all five banks, spray, PR-3V** | 320, 321 |
+| Pressurizer level PE-1, two transmitters | recorders | **roll compensator, heater low level cutout**, gauge, both alarms, makeup controller | 320 |
+| Pressurizer temperature PE-3 | gauge, recorder, high alarm: all | - | 320 |
+| Reactor outlet pressure PS-5, two transmitters | recorders, **high and low alarms, low pressure to the safety system** | gauge; signal to the seal controller | 313 |
+| Outlet temperature PS-15, four elements | everything: alarm, switches, safety system | - | 313 |
+| Loop temperatures, averages, differences | everything | - | 313 |
+| Loop flow PS-6, PS-7 | recorder, low alarm switch | gauge | 313 |
+| Letdown flow, temperature, pressure; filter drop | conductivity only | all, with their alarms | 322 |
+| Seal surge tank level, pressure, temperature; seal flows; booster discharge | - | all, with their alarms | 323 |
+| Effluent tank level, pressure, temperature | **all four alarms** | gauges | 321 |
+| Containment pressure | **three isolation switches CC-8**, straight on the vessel | both gauges, low range alarm | 316 |
+| Containment temperature and humidity, four places each | cooling duct temperature | gauges, dome alarm | 316 |
+| Containment drain tank level; drain well | gauge and alarms | - | 315 |
+| Waste, lab and inner bottom tanks | - | level, pressure, alarms | 315 |
+| Steam, condensate, feed, condenser, oil and deaerator readings | - | all gauges | 329 |
+| Control air receiver; diesel start air | low alarm | gauge | 329 |
+
+### 40.2 What the diagrams settle
+
+- **Loss of air cuts the heaters out.** The low level cutout hangs on the air level signal and opens all five automatic heater circuits. EFP says the same of a failed level instrument (§38.3). Two banks also have switches on the **emergency cooling panel**, wired past the cutout. Whether the console's hand position is cut out too is not shown.
+- **The emergency cooling panel takes level and pressure ahead of the air step**, so it reads true without air. That is where to look.
+- **Low temperature alarms are on the cold legs:** TAL-PS1 starboard, TAL-PS2 port, from elements at the boiler outlets. These are windows 33 and 34.
+- **Pump start interlock:** one relay compares the two cold legs, and permits P1 and P2, or P3 and P4.
+- **Letdown is trimmed by the seals:** the difference between seal supply and seal return flow goes to the letdown flow controller, so letdown follows the inleakage.
+- **Seal surge tank level** works its own makeup valve PP-43V and drain valve PD-32V, both with open, auto and closed.
+- **Low seal pressure difference shuts the return valve SL-8V.** So does containment isolation.
+- **Containment isolation acts on the steam stops SS-1V and SS-4V** as well (§30.2 agrees). Feed is not on the drawing.
+- **Condenser leak:** seven conductivity points in the tube sheet drains; high salt turns the drains from the feed tank to the bilge by itself.
+
+### 40.3 Does not agree
+
+- Loop flow alarm: electric on the diagram, but EOP 4 lists it as false on loss of air. **Use EOP 4**, the later paper.
+- Outlet temperature: four elements here, "two elements" in the failure procedure.
+
+### 40.4 Radiation counts to activity (RM-83 Figures I to IV, Rev 2, 2/6/64)
+
+Straight lines on log paper, read by eye, good to about 20 %.
+
+| Channel | Measures | Microcuries per cc for one count per minute |
+|---|---|---|
+| 5 | cobalt 60 in cooling water | 2e-8 |
+| 8, 10, 12 | particles: strontium 89; thallium 204 | 3.5e-14; 2.4e-13 |
+| 9, 11, 13 | gas: argon 41; iodine 131; xenon 133; krypton 85 | 1.6e-9; 4e-9; 1e-8; 3e-6 |
+| 6 | **fast neutrons**: 400 counts per minute for 1 neutron per cm2 per second (270 for thermal) | - |
+
+- **Check:** channel 11's alarm, 16,000 cpm, is 2.6e-5 as argon 41. EOP 9 gives 3e-5. Agrees.
+- Channel 6's alarm, 100,000 cpm, is 250 neutrons per cm2 per second. It should follow reactor power, and says little about a leak [derived].

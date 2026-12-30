@@ -28,7 +28,7 @@ The control room console: what is on it, what each part shows or does, and which
 1. **The panel shows readings, never truth** (HR1, HR4). The truth overlay is a separate switch, off at start, and draws beside the gauge in its own color.
 2. **Commands go through the simulation service** (HR5). A switch shows where the player put it. A lamp shows what the plant did. They may disagree, and that is how a failure is found.
 3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then its place is a blank plate.
-4. **Every gauge is `pneumatic` or `electric`** (E 9). Losing control air drops every pneumatic gauge to the bottom of its scale. §30.4 says the gauges were "largely pneumatic"; which ones is mostly [estimate], marked in section 5.
+4. **Every gauge is `pneumatic` or `electric`** (E 9). Losing control air drops every pneumatic gauge to the bottom of its scale. §30.4 says the gauges were "largely pneumatic"; which ones is now mostly sourced (record §40), marked in section 5.
 5. **Scales are the ship's** where read. A reading past the end of the scale pins there and does not show a number.
 6. **Units:** US first, as on the ship. The SI setting relabels the scale and changes no control.
 7. **Two registers:** Industry shows the ship's wording. Learning shows plain words and may group controls, but hides no alarm.
@@ -301,7 +301,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 
 ## 5. Gauges
 
-"Kind" is pneumatic (P) or electric (E); Kinds marked * follow from §20.4: their alarms go false when air is lost. The rest are [estimate]. Lags are the engine's (E 9).
+"Kind" is pneumatic (P) or electric (E); Kinds marked * follow from §20.4: their alarms go false when air is lost. Record §40 has the ship's own diagrams: **gauges on air, recorders and most safety switches electric.** The rest are [estimate]. Lags are the engine's (E 9).
 
 | Gauge | Scale | Kind | Panel | Step |
 |---|---|---|---|---|
@@ -317,7 +317,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Second recorder | total steam flow 0 to 320 thousand lb/hr; average temperature 450 to 550 °F [estimate] | E | 6 | 2 |
 | Pressurizer pressure, two strips | wide 1,400 to 2,400; narrow 1,650 to 1,850 psig. The strips print 140 to 240 and 165 to 185 (§34) | P* | 3 | 2 |
 | Pressurizer temperature | 0 to a little over 600 °F, numbers 0, 200, 400, 600. Alarm 51 at 650 must fit [estimate] | E | 3 | 2 |
-| Reactor outlet pressure | 0 to 2,000 psig; prints 0 to 200. Drives windows 61 and 62 | E [estimate] | 3 | 2 |
+| Reactor outlet pressure | 0 to 2,000 psig; prints 0 to 200. Windows 61 and 62 read an electric switch, not this gauge | P [sourced] | 3 | 2 |
 | Pressurizer outlet (surge line) temperature | 68 to 650 °F | E | 3 | 2 |
 | Reactor power recorder, in the reactor block | 0 to 150 MW, two pens | E | 3 | 2 |
 | Pressurizer level | 0 to 75 in; a plate says **10 gallons per inch** | P* | 3 | 2 |
@@ -335,23 +335,23 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Filter pressure drop | 0 to 30 psi | P | 2 | 2 |
 | Shield tank temperature; shield surge tank level | 0 to 200 °F; **0 to 120 in of water** (holds alarms 57 and 58) | P | 3 | 2 |
 | Containment pressure, low and high | **0 to 15; 0 to 200 psig** (only the low range has an alarm) | P | 2 | 2 |
-| Containment temperature, humidity | not found on the console | P | 2 [estimate] | 2 |
+| Containment temperature, humidity | four places each, in the control room; place on the panel not found | P [sourced] | 2 [estimate] | 2 |
 | Purification: flow; filter effluent flow | 0 to 60 gpm each | P* | 2 | 2 |
 | Purification: pressure; temperature | 0 to 200 psig; 0 to 200 °F | P | 2 | 2 |
 | Water conductivity, in and out | 0 to 50; 0 to 5 micromho per cm (unit inferred) | E | 2 | 2 |
 | Flow from primary makeup pump PD-P2 | 0 to 50 gpm | P | 2 | 2 |
-| Seal surge tank: level; pressure; temperature | **0 to about 70 in; 0 to 200 psig; 0 to 200 °F.** Holds alarms 40 and 55 | P*; P; E | 2 | 2 |
+| Seal surge tank: level; pressure; temperature | **0 to about 70 in; 0 to 200 psig; 0 to 200 °F.** Holds alarms 40 and 55 | P*; P; P | 2 | 2 |
 | Booster pump discharge | 0 to 150 psig | P* | 2 | 2 |
 | Charge pump discharge | 0 to 2,000 psig; prints 0 to 200 [derived]: they must pump into the reactor | P | 2 | 2 |
 | Seal water in | 0 to 75 gpm | P | 2 | 2 |
-| Seal return, twin gauge | 0 to 175 gpm; 0 to 200 °F (labels hard to read) | P; E | 2 | 2 |
+| Seal return, twin gauge | 0 to 175 gpm; 0 to 200 °F (labels hard to read) | P; P | 2 | 2 |
 | Seal strainer pressure drop | 0 to 50 psi | P | 2 | 2 |
 | Seal to reactor pressure difference | not found; must exist, it has an alarm | P* | 2 | 2 |
 | Intermediate cooling: pressure; flow | 0 to 100 psig; 0 to 700 gpm (units inferred) | P*; P | 2 | 2 |
 | Intermediate cooling: inlet; outlet temperature | 0 to 400; 0 to 200 °F | E | 2 | 2 |
-| Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read) | P; P; E | 2 | 2 |
+| Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read). Alarms electric | P; P; P | 2 | 2 |
 | Deaerator level | not read | P* | 4 [estimate] | 2 |
-| Control air pressure | not read. Must pass 70 psig | E [estimate], or its own loss could not be seen | 5 | 2 |
+| Control air pressure | not read. Must pass 70 psig | P [sourced]; its low alarm is electric | 5 | 2 |
 | Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
 | Tank levels, a row | not read | P, except diesel tanks and rod oil: E | 5 | 2 |
@@ -571,7 +571,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | What the plates of 3.3a really held | inferred | a photo of the control room at sea, 1962 to 1970; a sharper copy of the factory photo |
 | Which button is emergency cooling | [estimate] | photo of the panel 6 desk |
 | Seal to reactor pressure difference: where it is shown | not found | a photo of panels 2 and 3, desk included |
-| Which gauges were pneumatic | section 5 | instrument list; Operating Manual |
+| Which gauges were pneumatic | mostly settled, record §40; boilers and cooling water open | drawings SC-48-314, 319 |
 | Alarm sequence, first out, horn | common practice | Operating Manual Volume 2 (alarm responses) |
 | 1965 alarm set points | the later tags | "Set point list standard" (`NSS_DOWNLOADS.md` list C) |
 | Normal pump current | 321 A, worked out (6.3) | pump nameplate; a photo of the gauges at power |
