@@ -3845,6 +3845,8 @@
   /* THE LOOP HAS ONE MORE STEP AT THE BOTTOM (critic, 2026-12-28): with little decay heat natural circulation settles lower than any step above. MEASURED, hot standby with no fuel burnt, five minutes after the pump
    * stopped: 1.84 %, and the reading said 700 gpm beside a loop that stood. 0.5 % is where the board's own figure turns to 1 %. The classic board keeps its ladder. */
   var LOOP_STEPS = [0, 0.005].concat(FRAC_STEPS.slice(1));
+  /* THE INJECTION PIPE HAS ONE TOO: the first step above is 1.6 gpm there, and a trickle under it was drawn as standing water. From 0.2 gpm (0.8 L/min) its marks crawl, slower than any other flow of the board, so that it does not look like a stream (speedOf) */
+  var INJECT_STEPS = [0, 0.0025].concat(FRAC_STEPS.slice(1));
   var BAND_HYST = 0.15;      // overshoot past a boundary, as a fraction of the step gap
   var _band = {};
   /* A two-threshold switch for something the board shows or hides on a reading: on at `on`, off again only at `off`.
@@ -3856,7 +3858,7 @@
   }
   function bandOf(key, frac) {
     if (!isFinite(frac) || frac < 0) frac = 0;
-    var S = cutaway() && (key === 'primary' || key === 'core') ? LOOP_STEPS : FRAC_STEPS, i = S.length - 1;
+    var S = cutaway() && (key === 'primary' || key === 'core') ? LOOP_STEPS : cutaway() && key === 'eccs' ? INJECT_STEPS : FRAC_STEPS, i = S.length - 1;
     while (i > 0 && frac < S[i]) i--;
     var prev = _band[key];
     // Hysteresis on ADJACENT bands only. A jump of two or more bands is a real transient
@@ -3874,7 +3876,7 @@
   // the flow through the same pipe is twice the velocity. Floored at 0.1 (StdPipe's own
   // minimum) so a trickle reads as a slow crawl rather than as a stopped line — the
   // difference between "no flow" and "4 % flow" is exactly what item 18 asks the board to show.
-  function speedOf(frac) { return frac <= 0 ? 0 : Math.min(4, 0.16 + 0.84 * frac); }
+  function speedOf(frac) { return frac <= 0 ? 0 : frac === INJECT_STEPS[1] ? 0.1 : Math.min(4, 0.16 + 0.84 * frac); }
 
   // Per-snapshot cache: lineFrac reads ~15 instruments and every pipe, fitting and pump asks
   // for it. Same once-per-snapshot idiom as IN().

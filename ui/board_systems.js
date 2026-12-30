@@ -21,6 +21,7 @@
   /* The drawing is the plant, the words are its gauges (owner, 2026-12-25: a true cutaway): the driver's own drawn values, and the instruments while a word is asked for */
   var gauges = false;
   function I(s) { return s ? (!gauges && base ? base.drawn(s) : s.instruments) || {} : {}; } function T(s) { return (s && s.true_state) || {}; } function C(s) { return (s && s.control_state) || {}; }
+  var CHECK = 'pvCheck', SI_IN = 'pms3ytv6lm2';
   var MIN = 1e-6, GPM = 450000, base = null, topping = false;
   function chg(s) { return I(s).charging_flow || 0; }
   function net(s) { return ((T(s).charging_flow_actual || 0) + (T(s).seal_injection_flow_actual || 0) - (T(s).letdown_flow_actual || 0)) * GPM; }   // gpm the plant gains
@@ -118,6 +119,7 @@
     if (id === 'pvRhrValve') { o = I(s).rhr_valve_open; q = stateOf('cooldown', s); return { openFrac: o ? 1 : 0, contents: 'water', temp: temp('pvRhr', s), flow: q === 'run', speed: 1, sys: 'rhr' }; }
     if (id === 'pvRhrPump') { q = stateOf('cooldown', s) === 'run'; return { running: q, speed: q ? 0.6 : 0, temp: temp('pvRhr', s) }; }
     if (id === 'pvCooler') { q = stateOf('cooldown', s) === 'run'; return { on: q && C(s).rhr_hx_fraction > 0, wet: q, temp: temp('pvRhrBack', s) }; }
+    if (id === CHECK) { p = RD.PwrBoardDriver; return { open: !!(p.pipeFlow(SI_IN, s) || {}).active, temp: p.pipeTemp(SI_IN, s) }; }   // the water itself opens it, so it goes by the flow in its pipe: the cooldown system's water passes it too
     if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
     if (id === SG_SAFE) { p = base.comp({ id: 'imsgu6qi776' }, s); return p && { openFrac: lifts(s) ? 1 : 0, flowing: lifts(s), contents: p.contents, temp: p.temp }; }
     if (id === SAFE_TEE) { p = base.comp({ id: T_ADV }, s); q = flow(TO_SAFE, s) || {}; return p && Object.assign({}, p, { flowing: !!q.active, speed: q.speed || 0.3, legA: 'in', legC: lifts(s) ? 'out' : 'off' }); }
@@ -140,7 +142,7 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', SPRAY, 'pvRegen', 'pvHeater'], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', SPRAY, 'pvRegen', 'pvHeater', CHECK], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
@@ -202,6 +204,19 @@
       port(h, 'a', W, cfg.portY, 'right', true)]);
     return { el: el, update: function (p) { if (p.on === was) return; was = p.on; fill.setAttribute('fill', p.on ? '#8a6434' : '#3a444d'); el.setAttribute('data-running', p.on ? '1' : '0'); } };
   } };
+  /* A CHECK VALVE IN A PIPE THAT RUNS UP, cut open: a flap on a hinge over a seat. Ginna has one in each injection line ("867A SI Pump Discharge and Accumulator A Check Valve to RCS Cold Leg B", TS Bases, ML20339A221). Shut, the flap lies across the
+   * bore; open, it hangs aside. The middle of the drawing is left free, so the pipe's own marks run through it; the water beside them has the pipe's colour */
+  RD.BoardComps['Check Valve'] = { build: function (cfg, env) {
+    var h = env.h, id = env.uid('cv'), K = env.StdPipe.createKit(h), m = 16, b = 2.1, was = null, hue = null,
+      side = function (k) { return h('path', { d: 'M' + (m + k * b) + ',6 L' + (m + k * 5) + ',6 Q' + (m + k * 11) + ',8 ' + (m + k * 11) + ',15 V25 Q' + (m + k * 10) + ',31 ' + (m + k * 5) + ',32 L' + (m + k * b) + ',32 Z', stroke: 'none' }); }, L = side(-1), R = side(1),
+      flap = h('path', { d: 'M5.6,23.6 H25.4', stroke: '#eef4f8', strokeWidth: 4.4, strokeLinecap: 'round', fill: 'none' }), el = svg(h, 32, 38, [steel(h, id),
+        h('path', { fillRule: 'evenodd', fill: 'url(#' + id + ')', stroke: '#8ea4b3', strokeWidth: 0.8, d: 'M9,0.5 H23 V4.5 Q30.5,7 30.5,15 V25 Q30.5,32 23,34 V37.5 H9 V34 Q1.5,32 1.5,25 V15 Q1.5,7 9,4.5 Z M' + (m - b) + ',0 V38 H' + (m + b) + ' V0 Z' }), L, R,
+        h('path', { d: 'M5,28.6 H11.5 M20.5,28.6 H27', stroke: '#91a5b2', strokeWidth: 3.4, fill: 'none' }), flap, h('circle', { cx: 5.6, cy: 23.6, r: 2.5, fill: '#91a5b2', stroke: '#26343e', strokeWidth: 0.8 })]);
+    flap.style.transition = 'transform .5s ease'; flap.style.transformOrigin = '5.6px 23.6px';
+    return { el: el, update: function (p) {
+      var c = K.phaseTempColor('water', p.temp).bore; if (c !== hue) { hue = c; L.setAttribute('fill', c); R.setAttribute('fill', c); }
+      if (p.open === was) return; was = p.open; el.setAttribute('data-open', was ? '1' : '0'); flap.style.transform = was ? 'rotate(-78deg)' : 'none'; } };
+  } };
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
@@ -210,7 +225,7 @@
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own
    * tiles are hidden there, where the old board had them. A copy names its reading (`data-rd`); one that no reading of the board stands behind has its item here, or its own text. Gate: test/verify_gauges_ui.js */
-  var SAY = { '=trip': 'imrsk4xz2dm', '=way': 'bdLoadRate', '=flowpct': 'pvFlow', '=rhr': 'pvRhrPump', '=cool': 'pvCooler', '=w:boron': 'ims3wy5oym4', pvEdgeSi: 'ims3vqox0fc', pvEdgeMake: 'pvAcidTee' },
+  var SAY = { '=holds': 'imrppq5r7kw', '=trip': 'imrsk4xz2dm', '=way': 'bdLoadRate', '=flowpct': 'pvFlow', '=rhr': 'pvRhrPump', '=cool': 'pvCooler', '=w:boron': 'ims3wy5oym4', pvEdgeSi: 'ims3vqox0fc', pvEdgeMake: 'pvAcidTee' },
     TEXT = {
       '=tref': { title: 'TREF', brief: 'The coolant temperature that belongs to the load: 547 °F (286 °C) with no load, 580 °F (304 °C) at full load.', detail: 'TREF moves by itself when the load changes. Coolant temp minus TREF is ΔREF, so ΔREF reads 0 when Coolant temp equals TREF. You move Coolant temp toward TREF with the rods or the boron.' },
       '=temp': { title: 'Containment air', brief: 'The temperature of the air inside the containment, the building around the reactor.' },

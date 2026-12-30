@@ -572,6 +572,11 @@
     pvRhr: e('Cooldown suction pipe', 'Takes hot water from the hot leg to the cooldown pump and the cooler.', 'It crosses in front of the cold leg without joining it. It carries water only while the cooldown valve is open and the cooldown pump runs.', RX, '2.7.3'),
     pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', 'How cool the water is depends on Cooler flow: at 0 % it comes back as hot as it left the hot leg.', RX, '2.7.3'),
     /* the two heat exchangers and the pipes at them (owner, 2026-12-28). MEASURED at full power, normal lineup: letdown 551 to 210 °F, charging 140 to 515 °F */
+    pvCheck: e('Check valve (injection pipe)',
+      'It lets water into the reactor loop and never back out.',
+      'The water works it: there is no motor and no control. The flap opens only when the pumps push harder than the pressure in the loop. While the loop pressure is ' +
+      'higher, it holds the flap shut. That is why at first no water goes in during the Three Mile Island accident, although the injection pump runs: the water starts to flow when ' +
+      'the pressure in the loop has fallen far enough. When the cooldown system runs, its water comes back into the loop through this valve too.', RX, '2.7.1'),
     pvRegen: e('Regenerative Heat Exchanger', 'Here the hot water leaving the reactor loop warms the cold water going in. The two never mix.',
       'The water leaving the loop (letdown) arrives at about 550 °F (287.8 °C) and flows round a tube. Inside the tube is the water going in (charging water). In normal operation it reaches the cold leg at about 515 °F (268.3 °C). ' +
       'That saves heat, and it spares the hot metal of the cold leg a stream of cold water. With letdown shut there is nothing to warm it: the charging water arrives cold.', RX, '2.5'),
@@ -1584,7 +1589,7 @@
       });
     });
   }
-  if (!CARDS) { ['pvRegen', 'pvHeater', 'pvLetHot', 'pms3l18h7og', 'pvChgCold', 'pms3l178g39'].forEach(function (id) { delete ITEMS[id]; }); toOld(); }   // the classic board draws neither heat exchanger
+  if (!CARDS) { ['pvCheck', 'pvRegen', 'pvHeater', 'pvLetHot', 'pms3l18h7og', 'pvChgCold', 'pms3l178g39'].forEach(function (id) { delete ITEMS[id]; }); toOld(); }   // the classic board draws neither heat exchanger
   function said(t) { return t && RD.BoardWords ? RD.BoardWords.say(t) : t; }
 
   // ======================================================================= API
