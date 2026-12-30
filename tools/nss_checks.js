@@ -158,11 +158,11 @@ function make(o){o=Object.assign({q0:69,am:null,ad:-1.5e-5,Kf:5.0,flow:1,UA:6.4e
  {const a=Math.pow(1/(1+ntu/NS),NS);s.Ts=(tc-th*a)/(1-a);T=th;s.T.sg=[];for(let i=0;i<NS;i++){T=s.Ts+(T-s.Ts)/(1+ntu/NS);s.T.sg.push(T)}}
  s.Tf2=o.Kf*o.q0*ps2*2*.87;s.Tf3=o.Kf*o.q0*ps3*2*1.0;s.c=bet.map((b,i)=>b/(lam[i]*L)*o.q0);
  s.H=[.02,.02,.022].map(f=>f*o.q0);
- s.Mf=508;s.Ms1=th;s.ref={m2:avg(s.T.c2),m3:avg(s.T.c3),f2:s.Tf2+avg(s.T.c2),f3:s.Tf3+avg(s.T.c3)};s.steam=o.q0*MW/(hg(Psat(s.Ts))-o.hf);s.Q=o.q0;return s}
+ s.Mf=508;s.Ms1=th;s.ref={m2:(tc+t2)/2,m3:(t2+t3)/2,f2:s.Tf2+(tc+t2)/2,f3:s.Tf3+(t2+t3)/2};s.steam=o.q0*MW/(hg(Psat(s.Ts))-o.hf);s.Q=o.q0;return s}
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 function ua(s){return 1e6/((1/(s.o.UA/1e6))*(1-.357+.357*Math.pow(Math.max(s.fl,.02),-.8)))}
 function step(s,dt,steam){const o=s.o;const w=FULL*s.fl/3600; // lb/s
- const T=s.T;const m2=avg(T.c2),m3=avg(T.c3);const f=1;
+ const T=s.T;const m2=(T.p1[5]+T.c2[1])/2,m3=(T.turn[1]+T.c3[1])/2;/* pass mean = mean of inlet and outlet, whatever the cell count */const f=1;
  const Rm=T=>o.am!==null?o.am*(T-508):Riso(T)+1.14e-5*(T-508),ad2=o.ad*.29,ad3=o.ad*.71;
  const rho_=.442*(Rm(m2)-Rm(s.ref.m2))+.558*(Rm(m3)-Rm(s.ref.m3))+ad2*(s.Tf2+m2-s.ref.f2)+ad3*(s.Tf3+m3-s.ref.f3)+s.rod;s.rho=rho_;
  // prompt jump implicit
@@ -195,11 +195,20 @@ const base={ad:-1.14e-5,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
  console.log('ISOTHERMAL at 508 F, A banked:',(k(508)-.1518).toFixed(2),'cents/F; fuel time constant',(1080*5*3600/MW).toFixed(1),'s')}
 /* T1. Compared the way the ship saw it: Tavg through the 20 s element. Limits are the spec's, set from how the curves can be read. */
 {const ship=[[0,45,508,540],[60,30,510,660],[120,18.5,514.5,700],[180,13.5,517,718],[300,11,517.5,725]],lim=[[2,3,3,2,2],1.5,15];
- for(const [nm,x] of [['no metal',{Cfast:0,Cslow:0}],['metal 105,000 Btu/F',{}]]){const row={};let ind=508;
- const r=run(Object.assign({q0:45,hf:hl(200,600)},base,x),600,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);for(const z of [0,60,120,180,300,600])if(Math.abs(t-z)<.01)row[z]=[s.n,ind,Psat(s.Ts)-14.7]},steam:(t,s0,s)=>lerp(s0,11*MW/(hg(Psat(s.Ts))-s.o.hf),t/48)},[]);
+ for(const [nm,x] of [['4 pumps, no metal',{Cfast:0,Cslow:0}],['4 pumps, metal 105,000 Btu/F',{}],['2 pumps, 1 per loop, metal',{flow:4.6/7.62}],['2 pumps, metal, steam 175,000 to 20,000 lb/hr as recorded',{flow:4.6/7.62,lb:20000/175000}]]){const row={};let ind=508;
+ const r=run(Object.assign({q0:45,hf:hl(200,600)},base,x),600,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);for(const z of [0,60,120,180,300,600])if(Math.abs(t-z)<.01)row[z]=[s.n,ind,Psat(s.Ts)-14.7]},steam:(t,s0,s)=>lerp(s0,x.lb?s0*x.lb:11*MW/(hg(Psat(s.Ts))-s.o.hf),t/48)},[]);
  console.log('\nT1 Yorktown 3D, rods still, '+nm+' (true highest Tavg '+f1(r.mx)+')\n   min   MW  (ship)   indicated Tavg (ship)   psig (ship)');
  ship.forEach((q,i)=>{const v=row[q[0]],bad=[Math.abs(v[0]-q[1])>lim[0][i],Math.abs(v[1]-q[2])>lim[1],Math.abs(v[2]-q[3])>lim[2]];console.log('  ',q[0]/60,'  ',f1(v[0]),'('+q[1]+')'+(bad[0]?' MISS':''),'  ',f1(v[1]),'('+q[2]+')'+(bad[1]?' MISS':''),'  ',Math.round(v[2]),'('+q[3]+')'+(bad[2]?' MISS':''))});
  console.log('   10   ',row[600].map(f1).join('   '),' (ship not recorded)')}}
+/* What the ship's own T1 power trace needs, against what her own temperatures give, rods still. No plant model in this. */
+{const P=[[0,45],[60,30],[120,18.5],[180,13.5],[300,11]],Tg=[[0,508],[60,510],[120,514.5],[180,517],[300,517.5]];
+ const lin=(p,t,g)=>{for(let i=1;i<p.length;i++)if(t<=p[i][0]){const x=(t-p[i-1][0])/(p[i][0]-p[i-1][0]),a=p[i-1][1],b=p[i][1];return g?a*Math.pow(b/a,x):a+(b-a)*x}return p[p.length-1][1]};
+ const sm=(p,t,g)=>{let S=0;for(let d=-15;d<=15;d++)S+=lin(p,Math.max(0,t+d),g);return S/31};
+ const c=bet.map((b,i)=>b/(lam[i]*L)*45),dt=.05;console.log('\nT1 BY THE SHIP\'S OWN NUMBERS: net cents needed for her power; cents her temperature (less 20 s lag) and power give');
+ for(let t=0;t<=300;t+=dt){const n=sm(P,t,1),n2=sm(P,t+dt,1);let S=0;for(let i=0;i<6;i++)S+=lam[i]*c[i];const rho=B+L*((n2-n)/dt-S)/n;for(let i=0;i<6;i++)c[i]+=dt*(bet[i]/L*n-lam[i]*c[i]);
+  const T=sm(Tg,t)+20*(sm(Tg,t+5)-sm(Tg,Math.max(0,t-5)))/(t<5?5+t:10),fb=-3.43*(T-508)+.85*(45-n);
+  for(const z of [60,120,180,240])if(Math.abs(t-z)<dt/2)console.log('  ',z/60,'min  needed',f1(rho/cent),' given',f1(fb),' gap',f1(rho/cent-fb),'cents =',f1((rho/cent-fb)/-3.43),'F')}}
+{const r=run(Object.assign({q0:5.5},base),1500,{steam:(t,s0)=>s0*(t<30?1:.625)},[0,120,240,480,720,900,1500]);show('T15 8 to 5 % of 69 MW, rods still (ship settled in about 8 min)',r)}
 console.log('\nT3, T4 dump valve fails open at 69 MW');
 for(const [am,lo,st] of [[-3.2e-4,496,413],[-1.6e-4,472,398]])for(const [nm,x,fl] of [['ship boiler, constant steam flow',{},0],['study boiler and fuel (UA 4.83, -1.5e-5), constant flow',{UA:4.83e6,ad:-1.5e-5},0],['ship boiler, flow falls with pressure',{},1]]){
  let p0;const r=run(Object.assign({q0:69},base,x,{am}),900,{steam:(t,s0,s)=>{const p=Psat(s.Ts);p0=p0||p;return s0*1.73*(fl?p/p0:1)}},[]);console.log('  ',am,nm.padEnd(56),'lowest',f1(r.mn),'steam',Math.round(r.s.Ts),'F  peak',Math.round(r.pk/69*100)+' %   (study '+lo+', '+st+', 168)')}

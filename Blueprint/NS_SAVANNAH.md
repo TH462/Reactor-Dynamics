@@ -3149,6 +3149,6 @@ The build choices now live in `NSS_ENGINE_SPEC.md`. **Where that file and this o
 | **Surge** | the 21 cu ft design surge is exactly 16 in of level, from the normal 27 in to the 43 in alarm |
 | **START and Full** | Full at 60 rpm needs about 21 MW; START trips at 16. So maneuvering on Full needs RUN |
 | **Steel matters** | about 105,000 Btu/F of the 200,000 total. Without it the model overshoots the Yorktown test |
-| **Yorktown run 3D** | the ship read 517.5 F at 5 minutes; the check model, read through the same 20 s gauge lag, shows 519.2 |
+| **Yorktown run 3D** | the ship read 517.5 F at 5 minutes; the check model, read through the same 20 s gauge lag, shows 517.9 (corrected; the pumps running in that test are not known) |
 
 **Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 488, and 483 with the study's own boiler and fuel values. **Section 14.3's 472 is probably a misread of about 484:** half the coefficient can at most about double the first case's 12 F drop, and the steam temperature printed beside it fits 484. Read SA4 p 19, about scan 38.
