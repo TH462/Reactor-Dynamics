@@ -32,7 +32,7 @@ for(const r of rows){
   let files;try{files=expand(r)}catch(e){bad.push(r.name+': '+e.message);continue}
   for(const f of files){const to=path.join(DIR,f.rel);if(fs.existsSync(to)){had++;continue}
     fs.mkdirSync(path.dirname(to),{recursive:true});const part=to+'.part';console.log('  getting '+f.rel);
-    if(/wikimedia\.org/.test(f.url))spawnSync('sleep',['20']); // Wikimedia answers 429 when files are asked for back to back
+    if(/wikimedia\.org/.test(f.url))spawnSync('sleep',['90']); // Wikimedia answers 429 when files are asked for back to back
     const get=()=>curl(['--retry','3','--connect-timeout','30','--speed-limit','1000','--speed-time','60','-C','-','-o',part,f.url]);
     let c=get();if(c.status===22&&fs.existsSync(part)){fs.unlinkSync(part);c=get()} // a finished .part cannot be resumed: start it over
     if(c.status){bad.push(f.rel+': '+(c.stderr.trim()||'curl '+c.status));continue} // the .part file stays, so the next run goes on from there

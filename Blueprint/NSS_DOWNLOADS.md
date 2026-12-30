@@ -32,6 +32,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | PowerShips_Savannah_articles.pdf | 6 | https://shiphistory.org/wp-content/uploads/2019/06/Savannah-articles.pdf | walk through the plant |
 | ASME_Landmark_brochure.pdf | 1 | https://www.asme.org/wwwasmeorg/media/ResourceFiles/AboutASME/Who%20We%20Are/Engineering%20History/Landmarks/87-NS-Savannah-1962.pdf | plant performance table |
 | Landmark_nomination.pdf | 2 | https://vesselhistory.marad.dot.gov/documents/11b92117-75b9-4049-ab01-162ab10da24c.pdf | history, training, bridge |
+| HAER_138_reactor_panel.tif | 215 | https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/color/582678cu.tif | **The reactor panel, every label readable** (record section 34.5) |
 | HAER_photo_captions.pdf | 1 | https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/data/dc1047cap.pdf | index to the 165 photos in list B |
 | General_Plans_booklet.pdf | 2 | https://legacy.maritime.org/doc/plans/savannah.pdf | 12 sheets, every deck |
 | AEC_booklet_1960.txt | 1 | https://www.gutenberg.org/cache/epub/63584/pg63584.txt | public booklet, plain text |

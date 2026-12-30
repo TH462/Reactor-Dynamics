@@ -3246,7 +3246,7 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 |---|---|
 | Pressurizer: level; pressure; pressure; temperature | 0 to 75; 140 to 240; 165 to 185; 0 to 600 and a little more |
 | Plate on the pressurizer | **10 gal/in.** That is 1.34 ft³ per inch. The 4 ft 6 in bore gives 1.33: **size confirmed** |
-| Reactor outlet pressure; temperature | 0 to 200; 60 to 600 and a little more |
+| Reactor outlet pressure; **pressurizer outlet temperature** ("PRESS OUT TEMP") | 0 to 200 (tens of psig); 68 to 650 °F |
 | Purification flow; filter effluent flow | 0 to 60 gpm each |
 | Purification conductivity; pressure; temperature | 0 to 50; 0 to 200 psi; 0 to 200 °F |
 | Conductivity after the filters | 0 to 5 |
@@ -3260,13 +3260,20 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 | A tank, probably effluent condensing: level; pressure; temperature | 0 to 40; 0 to 100; 0 to 400. A fourth strip is covered with paper |
 | Rod dials | "Rod travel, inches", 0 to about 70 |
 
-**Heaters:** each bank has a white lamp above and a colored one below, a pressure printed at each. Bank 5 is at the left. Upper row about 1,700 to 1,760, lower row about 1,675 (bank 5) to 1,740 (bank 1), rising toward bank 1. Single digits are not certain. Likely the off and on points: bank 1 works nearest normal pressure, bank 5 last.
+**Heaters** (read at full size, 34.5): a white lamp above and a colored one below, a pressure printed at each.
+
+| Bank, left to right | 5 | 4 | 3 | 2 | 1 |
+|---|---|---|---|---|---|
+| Upper lamp, white, psig | 1729 | 1729 | 1733 | 1735 | 1760 |
+| Lower lamp, psig | 1675 | 1685 | 1695 | 1705 | 1745 |
+
+The lower row is where a bank comes on, the upper where it goes off [derived]: bank 1 works nearest normal pressure, bank 5 last.
 
 ### 34.2 Labels that settle open questions
 
 - **Rod dial lamps:** In (amber), Out (blue), Disengage (red).
 - **Pistol switches, panel 3 left:** *Primary system T avg selector* with *T avg reset* under it; *Channels 1 & 2 counting rate*, two lamps.
-- **Blank plates on panel 3 were temperature meters** [derived]. The two large ones beside the reactor have drawn pipes from both legs of their loop, and signs under them: STBD TAVG / PLANT TAVG and PORT TAVG / PLANT TAVG. The one under the reactor has PLANT TAVG and a second word, not certain. The second word is most likely SYSTEM TEMP. The two upper ones tap the hot leg only; each large plate also has a pipe from the cold leg alone. **The 1960 photo (scan 130) has a small lamp beside exactly three of the seven dials:** the inner one at each side of the reactor and the one below. Those are the places of the T avg signs. So: three averages, two cold legs, two hot legs.
+- **Blank plates on panel 3 were temperature meters** [derived]. The two large ones beside the reactor have drawn pipes from both legs of their loop, and signs under them: STBD TAVG / PLANT TAVG and PORT TAVG / PLANT TAVG. The one under the reactor has PLANT TAVG and a second word, not certain. **Read 2026-12-30: SYSTEM TEST.** The two upper ones tap the hot leg only; each large plate also has a pipe from the cold leg alone. **The 1960 photo (scan 130) has a small lamp beside exactly three of the seven dials:** the inner one at each side of the reactor and the one below. Those are the places of the T avg signs. So: three averages, two cold legs, two hot legs.
 - **Start-Run card:** to go to Start, put to Start, pumps to half; to go to Run, pumps to full, put to Run.
 - **Cooling water card** at the reactor: time limits for the pumps on loss of cooling water, one row for each pump make.
 - **Seal pumps:** SL-P1 to P3 charge, SL-P4 and P5 booster. Panel 2 also has "isolation system bypassed" lamps, and drain well sump pumps PD-P3 (forward) and PD-P4 (aft).
@@ -3289,3 +3296,38 @@ Wall board, "Periodic Tests Check Off", pencil dates of October 1970, the last m
 | Special | scrams and interlocks; containment drain and purge valves (after each use); drain strainer and air lock leak tests; rod drive check before startup |
 
 Other reactor tests: diesel 2 hour load test (monthly); DK heat removal, maximum letdown [unsure] (twice a year); hydraulic pressure scram check, accumulator alarms and nitrogen, rod drive oil levels, blower motor relays, exercise PR-2V and PR-25V, containment flooding alarm (yearly).
+
+### 34.5 Reactor panel at full size (HAER DC-64-138)
+
+Library of Congress scan, 9,968 x 7,191 pixels, Renee Bieretz, National Park Service, no known copyright limits. In the archive as `HAER_138_reactor_panel.tif`. **Every label on the reactor panel is readable; these are certain.**
+
+- **Card, "Permissible Pump/Speed Combinations":**
+
+| % full power | MW | Loops | Pumps | Speed |
+|---|---|---|---|---|
+| 100 | 80 | 2 | 4 | full |
+| 85 | 68 | 2 | 3 | full |
+| 65 | 52 | 2 | 2 | full |
+| 50 | 40 | 1 | 2 | full |
+| 60 | 48 | 2 | 1 and 2 | full and half |
+| 30 | 24 | 2 | 4 | half |
+| 30 | 24 | 2 | 3 | half |
+| 25 | 20 | 1 | 2 | half |
+
+  **It differs from §18.3 at half speed:** 24 MW, not 40 and 32. One loop at full speed is 40, the boiler limit there. The card's date is not known.
+- **Loss of cooling water to the primary pumps:** Allis-Chalmers 15 min at full speed, 30 at low; Westinghouse 4 and 20. Confirms §18.3 and §28.2.
+- **Relief PR-3V:** "Pilot operated valve, set to open at 1930 psig." Confirms §19.2; it is gauge pressure, so the "1930 psia" of the safety report is not.
+- **Signs under the blank plates:** STBD TAVE / PLANT TAVE; PORT TAVE / PLANT TAVE; PLANT TAVE / SYSTEM TEST.
+- **Recorder in the reactor block:** Westronics, scale 0 to 150 megawatts, two pointers. So it drew power, not temperature.
+- **Scales:** steam flow and feed flow, each boiler, 0 to 160 thousand lb/hr; total steam flow 0 to 320 thousand; shield tank temperature 0 to 200 °F; shield surge tank level 0 to 120 in of water; pressurizer pressure 140 to 240 and 165 to 185 (tens of psi); seal water return temperature 0 to 200 °F; seal flow in 0 to 75 gpm.
+- Right of the power meters: **shaft turning gear** lamp, **steering gear motor** lamps (port, starboard running), **general alarm** button with a guard.
+
+### 34.6 Tim's second set of photos (2026-12-30)
+
+Twelve of the console, most of them HAER DC-64-118 to 122 at about 1,200 to 1,600 pixels. The Library lists those as not digitized, so these may be the best copies there are.
+
+- **Alarm strip:** eleven blocks, 154 windows. Counts and what can be read are in panel spec sections 3 and 6.2a. Windows 147 to 150 exist on panel 6.
+- **Panel 2 desk, stations:** upper row CW-29V intermediate cooling pressure, SL-6V, purification flow, CW-39V purification temperature, PR-2V relief stop valve (single strip), PR-3V relief valve. Lower row PP-7V, PP-8V, PP-6V purification (one a single strip), transfer switches for surge tank level and spray, primary spray, SL-121V primary makeup, SL-9V makeup and seal controller.
+- **Panel 2 desk, others:** five heater bank switches and one with no handle; alarm acknowledge at the far left, test at the right.
+- **Panel 4:** a STEAM DUMP VALVE position meter with two lamps, right of the main steam gauge. The deaerator gauge has a plate, 34 gal/in (unsure).
+- **Panel 6:** Honeywell recorder with red and green pens, scale 0 to 10, a plate naming the pens (not readable); a reactor space exhaust fan selector.

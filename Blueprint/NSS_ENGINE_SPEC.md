@@ -442,6 +442,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 | Level | normal 27 in; 1 in = 1.33 ft³ in the cylinder. The ship's own plate says 10 gal/in, 1.34 ft³ (§34) | [sourced]; [derived], **confirmed** |
 | Heaters | 222 kW in five banks: 12, 12, 24, 40, 72 rods of 160. Bank 1 varies smoothly, the rest are on or off | [sourced] §27.3 |
 | Heaters cut out | below 6 in | [sourced] |
+| **Heater set points, on / off** | bank 1, 1745 / 1760 psig; bank 2, 1705 / 1735; bank 3, 1695 / 1733; bank 4, 1685 / 1729; bank 5, 1675 / 1729 | [sourced] §34, printed on the panel; on and off [derived] |
 | Vessel steel | 23,000 lb (10,500 kg), wall 3 5/8 in, heads 2 7/8 in | [sourced] §22.4 sizes; [derived] weight |
 | Heat loss | about **8 kW** | [derived] from 1720 to 1555 psi in 4 h, steel following the water |
 | **Spray, all pumps at full speed** | **14 to 23 gpm (0.9 to 1.5 L/s)**; start at 18 | [derived] from 1700 to 1535 psi in 5 min. The range is how much steel follows in 5 minutes: none, or all. **Model the wall in layers, then set spray to meet T7** |
@@ -638,8 +639,8 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 **Operator rules, not blocks.** The switch moves if the player moves it:
 - START to RUN: average temperature above 490 °F, and one pump at full speed first. With none, RUN reads a loss of flow and **scrams**.
 
-**Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 at half speed, 40 but held to 16 by START.
-**Alarm set points:** §23.2, windows 40 to 146. Windows 1 to 39 and 41 were never read: panel spec 6.2a fills 26 of them and marks which are guesses.
+**Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 or 3 at half speed, **24**, but held to 16 by START; one loop with 2 at half speed, 20. The half speed figures are the card on the panel (§34); §18.3 allows 40 and 32. **Use the card: it is the lower.**
+**Alarm set points:** §23.2, windows 40 to 146. Panel spec 6.2a fills 1 to 39, 41 and eight more, and marks which are guesses.
 
 ---
 
@@ -648,7 +649,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Controller | Rule | Off position |
 |---|---|---|
 | Boiler level, each | steam flow against feed flow, trimmed by level to the program in 5.6. Gains [estimate] | hand feed valve |
-| Pressurizer pressure | heaters and spray around 1,735 to 1,765 psig | hand |
+| Pressurizer pressure | heaters by bank at their set points (section 5, pressurizer table), spray around 1,765 psig | hand |
 | Makeup | holds 27 in; ignores fast swings on purpose | hand |
 | Seal pressure | spill-back valve SL-9V, 60 psi over primary | hand |
 | Feed pump speed | fails **high** on loss of air | - |
@@ -913,7 +914,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed | containment panorama, SOP 5100 |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
-| Alarm windows 1 to 39, 41 | all filled: 11 from the ship's papers, 29 by best guess (panel spec 6.2a) | a sharp photo of panels 1 and 2 |
+| Alarm windows 1 to 39, 41 | all filled: 20 read, part read or from the ship's papers, 20 by best guess (panel spec 6.2a) | the full-size original of the strip photo |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | not modeled | PS-09 Figures I to III |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
