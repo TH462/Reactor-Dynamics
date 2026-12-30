@@ -209,6 +209,17 @@
   ].forEach(function (a) { a[0].forEach(function (i) { ACT[i] = a[1]; }); });
   /* the same where the cooldown system, the boric acid and the makeup water have parts of their own (ui/board_layout.js systems) */
   var ACT0 = {}, ACT1 = {}; [[['imrqp6avzkw', 'imrpq29jo7t'], ['pvAcidTank', 'pvAcid', 'pvMake', 'imrqp87ueqb', 'pms3l178g39']], [['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], ['imrobnzlha1', 'pvSiOut', 'pms3ytv6lm2', 'pms3x1rbkod']], [['ims3wg27iif', 'ims3xfeye1q'], ['pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhr', 'pvRhrBack']], [['ims3xu86zm5'], ['pvCooler']]].forEach(function (a) { a[0].forEach(function (i) { ACT0[i] = ACT[i]; ACT1[i] = a[1]; }); });
+  /* A ROW NAMES A MACHINE, THE WHOLE MACHINE LIGHTS (owner, 2026-12-29: "The 3 min ECCS step should also highlight the ECCS pipe, pump."): what a label of a list or a text resolves to -> the machine with its pipes.
+   * A label that is only a reading (Plant Pressure) is not here: it lights its figure alone. */
+  var ROWS = {}; [
+    ['ims3l6k3mb0 imrzpfd4qox imrle1mc0lk imrldymb837 imrldz0wqds', 'imrobnzlha1 pvSiOut pms3ytv6lm2 pms3x1rbkod'], ['imrmssto6d imrmssr9ihq imrmssoa137', 'ims2k81zwi8 pms3kx59u4x imrpp2g2m8k pms31ro0qi0'], ['imrpp2g2m8k', 'pms3kx59u4x imrpp2g2m8k pms31ro0qi0'],
+    ['imrsjyqoq6t imrsjy1m9g imrsjy59pnu', 'imrobpq4a70 pms2kovvgnh pms2kozvu94 pms2kp1148p'], ['porv', 'porv pms3tcop5ni pms3tdwi5n9'], ['imrppb3kuav', 'imrppb3kuav pms3tda86bw pms3tcop5ni'], ['imrpp99kx2y', 'imrpp99kx2y pmsgu7yzs7q pmsgu7mar1c'],
+    ['imrqxsodu5j imrsgjmrjfg imrsgjuh7l0 imrsgjwq1q0 imro8xhy2me', 'imrobph7xrq pms31qm4iqh pms31qjbqhy'], ['imrqrouhrdr', 'imrqrnclhn pmrr0uryodr pvFwCold'], ['imro8k5pzem imro8rmka2y bdLoadRate imro8ktzs3u imro8lddxi imro8len0oi', 'imrr45syy4v turbineGenerator'],
+    ['imrppx5n1ay imrppxt2aqd', 'imrppx5n1ay imrppxt2aqd pms3l053p3x pms3x3czo4r'], ['imrmslvu2c0 imrmtimyxef imrmtin8wm3', 'pvLetHot pms3l18h7og'], ['imrmslginf9 imrmtg3r8ez imrprbi6ui1 imrqn630s3b imrpq48hn3t', 'imrqp87ueqb pms3l178g39 pvChgCold'],
+    ['ims3xf18pk8 ims3wg27iif ims3xfeye1q', 'pvRhrValve pvRhrPump pvCooler pvRhr pvRhrBack'], ['ims3xu86zm5', 'pvCooler pvRhr pvRhrBack'], ['imrop5ouw7h imrprmm4u5q imrppqg6mcc imrppquqg16 imrppqxggbj ims31tq7mgc', 'imrprmm4u5q pmsgu16h63l pmrr0u9nib3'], ['imsgt1ebv1d bdAdvAuto bdAdvMan bdAdvClose bdAdvSp', 'imsgu6qi776 pvToAir'],
+    ['imrmtlyf64y imrqp6avzkw imrpq29jo7t', 'pvAcidTank pvAcid pvMake imrqp87ueqb pms3l178g39'],
+    ['imro94kec8b imro969lnex imro96ei9hd imro96h8lip imro96mj15p imrsg8b7b9o', 'pressurizer'], ['imro8ymb0jw imro8zestdm imro900yzeq imro901sddd imro929i738', 'pressurizer pmColdSpray pms3ytzwwqw'], ['imrpk3wvydp imrpny66npx imrqr8ecji6 bdRodMg imrpk6qzjq8 imrpk79mwng imrpnyaxsb3 imrpnyf37ju', 'reactorVessel']
+  ].forEach(function (a) { a[0].split(' ').forEach(function (i) { ROWS[i] = a[1].split(' '); }); });
   var WITH = { Pressurizer: ['Heaters', 'Spray'], Charging: ['Letdown'] };   // one drawing, more than one set of controls
   /* a control's name for a screen reader, with its machine: "Heaters, AUTO", "Relief valves, Block valve, CLOSE". Its own tooltip stays its description */
   var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' || i === 'imrpq29jo7t' ? l : '' }; }); }); }); });
@@ -584,6 +595,13 @@
     var G = RD.PwrBoard.glow, hand = {}, ways = []; Object.keys(want).forEach(function (t) { if (BIT[t]) return; var w = LAY.ways.filter(function (q) { return q[0] === t; })[0]; if (w) ways.push([t, w.slice(1), null, wide_(t)]); else hand[t] = '#ffffff'; });
     G.set('hand', hand); G.drop(el.softP); el.softP = null; if (ways.length) G.show(G.layer().appendChild(el.softP = soft(ways, 'cc-glow cc-soft'))); G.drop(el.softB); el.softB = null;
   }
+  /* the same light in the lists' cyan. Taken away at once, like the ring of the row it belongs to */
+  var INK = '#5af0ff';
+  function row(ids) {
+    var want = {}; ids.forEach(function (i) { (ROWS[i] || []).forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if ((el.rowKey || '') === key) return; el.rowKey = key;
+    var G = RD.PwrBoard.glow, map = {}, ways = []; Object.keys(want).forEach(function (t) { var w = LAY.ways.filter(function (q) { return q[0] === t; }); if (w.length) w.forEach(function (q) { ways.push([t, q.slice(1), null, wide_(t)]); }); else map[t] = INK; });
+    G.set('row', map); G.drop(el.softR); el.softR = null; if (ways.length) G.show(G.layer().appendChild(el.softR = soft(ways, 'cc-glow cc-soft cc-soft-row', null, INK)));
+  }
   function acts(ids) {
     if (pp()) PP.point(ids); var want = {}; ids.forEach(function (i) { ACT[i].forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if (!el || (el.act || '') === key) return; el.act = key;
     [].forEach.call(el.stage.querySelectorAll('.cc-hit, .cc-full'), function (x) { x.classList.remove('cc-hit', 'cc-full'); }); el.glow.textContent = '';
@@ -648,14 +666,16 @@
   /* a valve lit in the diagram: its key is on the panel, and a text names that tab (2026-12-27) */
   var KEYOF = { porv: 'bdVlvPorv', imrppb3kuav: 'bdVlvBlock', imrpp99kx2y: 'bdVlvMsiv', imrpp2g2m8k: 'bdVlvAfw', imrppxt2aqd: 'bdVlvAccum' };
   function guide() {
-    if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {};
+    if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {}, named = [], keys = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
-      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id; if (pp() && KEYOF[id]) id = KEYOF[id]; if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
+      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; var hov = c === 'ckl-glow' && !h.classList.contains('ckl-act'); if (hov) named.push(id); id = SAME[id] || id; if (pp() && KEYOF[id]) { id = KEYOF[id]; if (hov) keys[id] = 1; } if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
      
-      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var g = homeAt(id); if (hov && TABS[g]) { want[g] = want[g] === 'press' ? 'press' : 'row'; return; } var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
-    Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
+    Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); x.classList.toggle('cc-want3', want[k] === 'row'); }); });
+    if (pp() && document.querySelector('#alarmStack.ckl-glow, .ckl-glow[data-ack="ctmt_h2_hi"]')) lit['=h2'] = 1;   // the hydrogen alarm's own reading
+    if (pp()) { row(named); Object.keys(el.tiles).forEach(function (i) { el.tiles[i].classList.toggle('pp-ask', !!keys[i]); }); }
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim(); if (el.col) seek();
   }
   /* A LOW WINDOW: a long tab scrolls, so a machine clicked on the diagram and the control a walkthrough step asks for are scrolled into sight. Once for each control, never against the player's own scrolling */

@@ -1518,7 +1518,7 @@
       b.b = parseFloat(cs.borderBottomWidth) || 0;
     }
     el.style.left = (-(o.l + b.l)).toFixed(2) + 'px';
-    var drvT = driver(), trim = (drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading
+    var drvT = driver(), trim = (stage.contains(tile) && drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading; the control panel's figures have none
     el.style.top = (trim - (o.t + b.t)).toFixed(2) + 'px';
     el.style.right = (-(o.r + b.r)).toFixed(2) + 'px';
     el.style.bottom = (-(o.b + b.b)).toFixed(2) + 'px';
@@ -1583,7 +1583,7 @@
   var ALARM_HUES = { '#d8a657': 1, '#ffd166': 1, '#ff6a4d': 1, '#ff5a4d': 1, '#ff7a6a': 1 };
   var focus = null;
   function focusReset() {
-    auraNow = {}; auraWant = { tab: {}, hand: {}, halo: {} };
+    auraNow = {}; auraWant = { tab: {}, row: {}, hand: {}, halo: {} };
     focus = { key: null, layer: null, defs: null, ptrs: {}, names: [], lit: [], dim: false, scale: 0,
               undimTimer: null, stepKey: '|', stepOl: {} };
   }
@@ -1660,7 +1660,7 @@
    * Drawn once; after that only the opacity of its own layer moves, so an animated part in front never has it drawn again. A pipe needs no filter: strokes in each other, wider and fainter, with the
    * same fall. The older boards and the phone (no .pp on the stage) keep the outline. */
   var AURA = { wide: 9, near: 3.2, a: 0.62, b: 0.7 };   // SCREEN px: how far the light reaches, and the brighter part at the edge; a, b: how strong each is
-  var auraNow = {}, auraWant = { tab: {}, hand: {}, halo: {} };
+  var auraNow = {}, auraWant = { tab: {}, row: {}, hand: {}, halo: {} };
   function auraOn() { return !!stage && stage.classList.contains('pp'); }
   function auraLayer() {
     var L = stage.querySelector('.bd-aura-layer'); if (L) return L;
@@ -1711,9 +1711,9 @@
   }
   function auraShow(el) { el.classList.add('bd-aura'); if (NO_BAKE) el.classList.add('bd-aura-own');   /* the pipes' light too: no fade in Safari */ void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
   function auraDrop(el) { if (!el) return; el.classList.remove('lit', 'bd-step-ol', 'bd-step-press'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 180); }
-  /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at. { item id: colour } */
+  /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at; 'row', the rest of the machine a list's row names. { item id: colour } */
   function setAuras(who, map) {
-    if (!auraOn()) return; auraWant[who] = map; var want = Object.assign({}, auraWant.tab, auraWant.hand, auraWant.halo);
+    if (!auraOn()) return; auraWant[who] = map; var want = Object.assign({}, auraWant.tab, auraWant.row, auraWant.hand, auraWant.halo);
     Object.keys(auraNow).forEach(function (id) { if (want[id] === auraNow[id].ink) return; auraDrop(auraNow[id].el); delete auraNow[id]; });
     var add = Object.keys(want).filter(function (id) { return !auraNow[id] && tiles[id]; }); if (!add.length) return;
     if (!halosMeasured) measureHalos(); focusLayer(); if (!focus.scale) focusTune();
@@ -1913,6 +1913,15 @@
       focus.ptrs[id] = rec;
     });
     return ids;
+  }
+  /* THE KEY STAYS ON ITS CARD WHILE THE TAG HANGS (owner, 2026-12-29: "User might think its loss is a bug. Keep valve button on the card."). The new board only. Its own word would say which way the valve is, so a key that can
+   * not be worked stands over it, with the reason; a press on it shows the tag on the drawing. The tag alone lifts. */
+  var tagLit = 0;
+  function tagHeld(tile, over) {
+    var k = tile.querySelector('.bd-tag-held'), b = tile.querySelector('.bd-btn'); if (over === !!k) return;
+    if (b) b.style.visibility = over ? 'hidden' : ''; if (!over) { tile.removeChild(k); return; }
+    k = h('button', { className: 'bd-tag-held' }, 'TAGGED'); k.type = 'button'; k.setAttribute('aria-disabled', 'true'); k.title = 'A tag hangs on this valve. Click the tag in the drawing, then this button works.'; k.setAttribute('aria-label', k.title); tile.appendChild(k);
+    k.addEventListener('click', function (e) { e.stopPropagation(); var t = stage && stage.querySelector('.bd-maint-tag'); if (!t) return; t.classList.add('bd-tag-shown'); clearTimeout(tagLit); tagLit = setTimeout(function () { t.classList.remove('bd-tag-shown'); }, 4000); });
   }
   function clearPointers() {
     Object.keys(focus.ptrs).forEach(function (id) {
@@ -2546,7 +2555,9 @@
       if (!host) return;
       var tag = host.querySelector('.bd-maint-tag');
       var key = d.tagHides && tiles[d.tagHides()];   // a tag over the valve is over its button: the button's word would say which way the valve is
-      if (key) key.style.visibility = tagId && visible && !(opts && opts.compact) ? 'hidden' : '';
+      var over = !!(tagId && visible && !(opts && opts.compact)), cards = !!(RD.BoardCards && RD.BoardCards.state().on);
+      if (key && !cards) key.style.visibility = over ? 'hidden' : '';
+      if (key && cards) tagHeld(key, over);
       if (!!(tagId && visible)) {
         if (!tag) {
           tag = h('div', { className: 'bd-maint-tag bd-mono' });

@@ -103,7 +103,7 @@
           // #956 (2026-12-18): 2 h 27 min -> 2 h 11 min, MEASURED seeds 42 / 7: damaged 130.85 / 130.75 min -- now 7 min BEFORE
           // the block valve, as Rogovin puts it ("Between 5:41 when the last two pumps are turned off and 6:18 when the block
           // valve is closed, the principal core damage begins", NUREG/CR-1250 Vol. I).
-          ['2 h 10 min', 'The fuel is damaged.', 'Without water around it the fuel gets so hot that its metal tubes react with steam. The tubes break, and the reaction makes hydrogen gas, which collects in the loop. Safety injection is still off.',
+          ['2 h 10 min', 'The fuel rods are damaged.', 'Without water around it the fuel gets so hot that its metal tubes react with steam. The tubes break, and the reaction makes hydrogen gas, which collects in the loop. Safety injection is still off.',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
 
         // SUPERSEDED BY #956 (2026-12-18) where it gives 102.5 / 147.0-147.5 min: those rode the manometer-froth defect. On this
@@ -192,7 +192,7 @@
            * #976 (2026-12-28), hot water in the vessel head, seeds 42 / 7 / 4660 / 1 / 2 / 3 / 5 / 13: the gas is out between 10 h 10 and 11 h 6, the last steps come between 11 h 17 and 12 h 23. The rows stay. */
           ['~10 h 30 min', 'Emergency tab: when Containment Hydrogen Above Flammability Limit alarms, or when the coolant pump is on again, press CLOSE beside Block valve.', 'The alarm comes when the air in the containment holds about 4 % hydrogen, and by then most of the gas has left the loop. If the coolant pump is on, it moves water past the gas, so you need not wait for the alarm. Either way the plant has to keep its water now.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
-              done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Containment Hydrogen Alarm', 'Containment Pressure', 'Reactor Coolant Pumps (RCP)'], due: false }],
+              done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Containment Hydrogen Alarm', 'RCP — On', 'Plant Pressure'], due: false }],
           ['~10 h 30 min', 'Primary pressure tab: press AUTO under Heaters.', 'Safety injection switched the heaters off, and they do not come back by themselves. They heat the water in the pressurizer, and that raises Primary pressure. At a higher pressure water has to be hotter to boil, so the boiling in the loop stops.',
             { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],

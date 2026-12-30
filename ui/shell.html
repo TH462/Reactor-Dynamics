@@ -194,7 +194,7 @@
         <div class="sim-row">
           <button class="play paused attention" id="playBtn" data-scanner-hint="Play / Pause — starts or stops the simulation. Separate from the speed selector."
               data-scanner-detail="Paused, the plant is frozen but the board stays live and controls still queue commands. Pausing clears the lit speed button — a stopped plant is not accelerating at any rate — and pressing play again always resumes at 1×, never the speed that was showing when you paused (#691).">▶</button>
-          <div class="speed" id="speed" data-scanner-hint="Speed — time acceleration in two tiers. PLAY (1× to 60×) runs the full physics; WARP (600× and 3600×) steps the same physics at a coarser 0.5 s step for the long, quiet evolutions — xenon, decay heat, boron, a heatup — and is unavailable while the plant is in a transient. Keys 1 to 6 select the rungs."
+          <div class="speed" id="speed" data-scanner-hint="Speed — time acceleration in two tiers. PLAY (1× to 60×) runs the full physics; WARP (600× and 3600×) steps the same physics at a coarser 0.5 s step for the long, quiet evolutions — xenon, decay heat, boron, a heatup — and is unavailable while the plant is in a transient. The number keys select them, from the slowest up."
               data-scanner-detail="A running walkthrough drives this bar for you: each step sets the rung it should be played at, and drops back to 1× the moment the step's check-off criterion is met. Press a rung yourself and it stands for the rest of that step. WARP drops back to 60× on its own the moment the plant moves fast — a trip, a new failure, a new alarm on a quiet board, power or pressure running away — and the buttons stay dark for as long as the condition stands, with no timer. The readout to the right shows the rate actually achieved: amber when the physics cannot keep up with the request (the honest ceiling of this machine), red when the page itself is stalling. Fast-forward dropout (a Settings option) still drops the clock to real time on a scram, a new failure, or the first alarm on a quiet board.">
             <!-- 5x added #619 item 18 (OWNER, 2026-09-03: "Add a 5x sim speed."). The service
                  accepts ANY value (simulation_service.js set_speed is unclamped), so this is a
@@ -206,7 +206,7 @@
                  on top, the info line between (why WARP is locked and for how long, what it is
                  achieving, why the clock last dropped), PLAY underneath. DOM order is warp-first;
                  every reader of [data-speed] sorts or looks up by value, so the order is free. -->
-            <button class="on" data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="10">10×</button><button data-speed="60">60×</button><button class="warp" data-speed="600" title="WARP — coarser physics step; long quiet evolutions only">600×</button><button class="warp" data-speed="3600" title="WARP — coarser physics step; long quiet evolutions only">3600×</button>
+            <button class="on" data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="10">10×</button><button class="nb-only" data-speed="25">25×</button><button data-speed="60">60×</button><button class="warp" data-speed="600" title="WARP — coarser physics step; long quiet evolutions only">600×</button><button class="warp" data-speed="3600" title="WARP — coarser physics step; long quiet evolutions only">3600×</button>
           </div>
 
         </div>
@@ -746,7 +746,7 @@
             </div>
             <div class="help-sec pv-not">
               <h4>Keyboard</h4>
-              <p class="mono help-keys">Space — play / pause · 1–6 — speed · A — ack all alarms ·
+              <p class="mono help-keys">Space — play / pause · <span class="nb-only">1–7</span><span class="ob-only">1–6</span> — speed · A — ack all alarms ·
               M — manual · ? — this guide · Esc — close / cancel</p>
             </div>
             <div class="help-sec">

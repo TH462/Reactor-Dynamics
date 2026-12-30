@@ -156,6 +156,7 @@
      * (wall-clock duration near the 1x ladder's), the #625 values. */
     5:    [180, 900, 1800, 5400],
     10:   [300, 900, 3600, 10800],
+    25:   [600, 1800, 7200, 21600],   /* the new board's (owner, 2026-12-29: "add a 25x speed."): between its neighbours */
     60:   [900, 3600, 10800, 43200],
     600:  [3600, 10800, 21600, 43200],
     3600: [3600, 10800, 21600, 43200],
@@ -5246,12 +5247,14 @@
     { speed: 60, warp: false }, { speed: 600, warp: true }, { speed: 3600, warp: true },
   ];
   var WAIT_TARGET_WALL_S = 30;   // RULED — see the table above before moving it
+  /* 25x IS THE PLAYER'S OWN (owner, 2026-12-29: "add a 25x speed."). The walkthroughs' speeds were measured on the ladder without it (table above), so no step sets or names it: a wait of 5 to 12 plant-minutes stays at 60x */
+  var BY_HAND = 25;
   function speedLadder() {
     var btns = document.querySelectorAll('#speed [data-speed]');
     var out = [];
     for (var i = 0; i < btns.length; i++) {
       var v = +btns[i].getAttribute('data-speed');
-      if (v > 0) out.push({ speed: v, warp: btns[i].classList.contains('warp') });
+      if (v > 0 && v !== BY_HAND) out.push({ speed: v, warp: btns[i].classList.contains('warp') });
     }
     if (!out.length) return SPEED_LADDER_FALLBACK.slice();
     out.sort(function (a, b) { return a.speed - b.speed; });
@@ -13932,8 +13935,9 @@
      * 2026-09-04; six rungs since #625) shifted every key above it. `2` was 10x and is now 5x;
      * the ladder ends at `6`. Kept as a literal map rather than derived from the DOM because a
      * missing button must not silently renumber the rest; a key with no matching button does
-     * nothing. The help string in shell.html says "1 to 6" and moves with this. */
-    var SPEED_KEYS = { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 };
+     * nothing. The help string in shell.html says "1–6" (1–7 on the new board) and moves with this. */
+    /* 25x has the fourth key and those above it moved up one, on the new board only; the older board has no such button and keeps its six */
+    var SPEED_KEYS = RD.BoardChoice && RD.BoardChoice.classic ? { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 } : { '1': 1, '2': 5, '3': 10, '4': 25, '5': 60, '6': 600, '7': 3600 };
     /* DIGITS THAT BELONG TO A NUMBER BOX ARE NO CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on a locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x).
      * One rule: from Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 s pass without a digit.
      * After a locked press the 2 s start at the first digit (`t` null until then), because the reason takes longer than that to read. */

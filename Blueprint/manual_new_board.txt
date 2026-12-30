@@ -1073,6 +1073,12 @@ The plant's clock is at the top of the side panel. The ▶ button beside it star
 The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
 >>>
 <<<
+- At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
+===
+- The walkthroughs never choose 25×. It is there for you, for when 10× is too slow and 60× is too fast to watch.
+- At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
+>>>
+<<<
 The chart under the board draws readings over time.
 ===
 The chart under the diagram draws readings over time. On a wide window a second panel of charts stands at the left of the diagram.
@@ -1103,6 +1109,11 @@ The chart under the diagram draws readings over time. On a wide window a second 
 Press **Rewind** on the chart, then click the moment you want. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.
 ===
 **Rewind** is in two places: beside the clock, and beside the **⚙** button of the chart under the diagram. Press either one, then click the moment you want on the chart. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.
+>>>
+<<<
+| **1** to **6** | Speed: 1×, 5×, 10×, 60×, 600×, 3600× |
+===
+| **1** to **7** | Speed: 1×, 5×, 10×, 25×, 60×, 600×, 3600× |
 >>>
 
 ## ch4_how_it_works.md

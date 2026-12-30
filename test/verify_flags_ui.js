@@ -344,7 +344,8 @@ function pinChannel(ch) {
      * procedure must not redden this, but dropping pwr2 out of the sweep must. */
     var hint = await b.page.evaluate(function () {
       var lad = [];
-      document.querySelectorAll('#speed [data-speed]').forEach(function (btn) {
+      /* 25x is the player's own (owner, 2026-12-29): no walkthrough suggests or sets it, BY_HAND in ui/app.js */
+      document.querySelectorAll('#speed [data-speed]:not([data-speed="25"])').forEach(function (btn) {
         lad.push({ speed: +btn.getAttribute('data-speed'), warp: btn.classList.contains('warp') });
       });
       lad.sort(function (a, b2) { return a.speed - b2.speed; });

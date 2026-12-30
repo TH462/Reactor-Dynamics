@@ -123,13 +123,14 @@
     'Plot window close': '#oomWin [data-oom="close"]',
     /* the inside steam break's spray row (2026-12-14-develop-q): the annunciator tile, present only while it sounds */
     'Containment Spray Alarm': '#alarmStack .alarm-tile[data-ack="ctmt_spray_on"]',
-    /* Three Mile Island's "close the block valve" row: the alarm it waits for (owner, 2026-12-29: "What pump? No alarms or pumps were highlighted") */
-    'Containment Hydrogen Alarm': '#alarmStack .alarm-tile[data-ack="ctmt_h2_hi"]'
+    /* the Three Mile Island list's row "Hydrogen alarm or pump on" (owner, 2026-12-29: "No alarms or pumps were highlighted when I moused over this step") */
+    'Containment Hydrogen Alarm': ['#alarmStack .alarm-tile[data-ack="ctmt_h2_hi"]', '#alarmStack']   // before it sounds: the list it will stand in
   };
   function shellTarget(label) {
     var sel = SHELL_TARGETS[label];
     if (!sel || typeof document === 'undefined') return null;
-    return document.querySelector(sel);
+    for (var i = 0, l = [].concat(sel); i < l.length; i++) { var e = document.querySelector(l[i]); if (e) return e; }
+    return null;
   }
 
   function Bus() {
