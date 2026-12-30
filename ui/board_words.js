@@ -12,7 +12,7 @@
   var SAID = [
     /* the accident lists, the report after a trip and the lesson: valves and pump stand on the diagram, not under a tab */
     [/\b[Pp]ress (CLOSE|OPEN) beside Main steam valve \(MSIV\), then CONFIRM\? within 3 s/g, 'press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s'],
-    [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
+    [/\b[Cc]lick the yellow tag, then press OPEN(?: beside Auxiliary feed valve)?\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
     [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Click the AFW block valve on the diagram to open it'],
     [/\b([Pp])ress (CLOSE|OPEN) beside Block valve\b/g, function (m, p, b) { return (b === 'OPEN' ? 'open' : 'close') + ' the PORV block valve (left of the PORV)'; }],
     [/\bPress CLOSE, Block valve\b/g, 'Close the PORV block valve'],
@@ -91,7 +91,7 @@
     t = t.replace(RE, function (m, a, n, at) {
       var pre = t.slice(0, at) + a, rest = t.slice(at + m.length), start = /(?:^|[.!?:]["”)]?\s+)(?:<b>|\*\*)?$/.test(pre), name = NAMES[n];
       if (/^ (?:alarm|High|Low|Rate)\b/.test(rest) || (n === 'Injection' && /\b(?:Pressure|Safety|Seal) $/.test(pre)) || (n === 'Spray' && /\bContainment $/.test(pre))) return m;
-      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? at\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
+      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? (?:at|near)\b| has (?:fallen|risen)\b| keeps (?:falling|rising)\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
     t = low ? t : cap(t); if (tick) t = t.replace(/(^|; |; then )[Tt]he (?=BORON target )/g, '$1'); cache[key] = t; return t;

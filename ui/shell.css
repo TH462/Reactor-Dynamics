@@ -1834,7 +1834,7 @@ select.num-input { width: auto; }
   color: var(--text); font-size: 12px; padding: 7px 8px 7px 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
   opacity: 0; pointer-events: none; transition: opacity .18s ease; }
 .coach-toast.show { opacity: 1; pointer-events: auto; }
-/* A scripted free-play start's list (#934): the whole of it fits the Instructor tab at 1366x768. */
+/* A scripted free-play start's list (#934). One type size from the button to the closing line; a list longer than the tab scrolls (2026-12-29, ui/app.js startCurInView). */
 .start-list { font-size: 12px; line-height: 1.35; color: var(--text); font-style: normal; }
 .start-list { position: relative; }
 .sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
