@@ -164,10 +164,34 @@
   /* WIDE LETTERS. Some machines have no font of the list and draw with a much wider one (DejaVu Sans, most Linux: one line of text 473 px, Segoe UI and the Mac's own about 407). There every letter of the readings stands closer, so that none reaches
    * its neighbour. Asked at the mount and when a font has arrived (test/wide_font.js, 2026-12-28) */
   var LINE = 'The steam turns the turbine. OUTPUT reads 100 MW. It is cooled', wideFor = null;
+  /* THE LETTERS STAND WHERE THEY WERE DRAWN FOR (2026-12-30). Every frame, name and figure of this board is placed to a few tenths of a pixel for the Mac's own font. Another font has the same letters at another height in its line:
+   * MEASURED at 1600x1000, Segoe UI (Windows) up to 1.3 px lower and DejaVu Sans (Linux) up to 0.9 higher, and the frames ran through them. So the font that is really drawn is asked for its line, and when that is another one it is
+   * taken again from the same machine under the name RD Board, the same letters at the same size, with the line of the Mac's (ascent-override). The Mac's own has that line and stays untouched; so does a font that is not in the list. */
+  var LINE_UP = 0.967, LINE_DOWN = 0.211, CAP = 0.705, TAIL = 0.19, FONTS = [['Segoe UI', '', ' Semibold', ' Bold'], ['DejaVu Sans', '', ' Bold', ' Bold'], ['Inter', ' Medium', ' SemiBold', ' Bold'], ['Liberation Sans', '', ' Bold', ' Bold'], ['Noto Sans', ' Medium', ' SemiBold', ' Bold'], ['Ubuntu', ' Medium', ' Bold', ' Bold'],
+    ['Cantarell', '', ' Bold', ' Bold'], ['Roboto', ' Medium', ' Bold', ' Bold'], ['Arial', '', ' Bold', ' Bold']], stood = null;
+  /* the font of this machine with the line of the Mac's; a frame stands off by as much as its capitals are higher and its tails longer than there (px at 13 px letters) */
+  function dress(stage, font) {
+    var c = document.createElement('canvas').getContext('2d'), m, px = function (x) { return Math.max(0, x * 13).toFixed(2) + 'px'; }; c.font = '500 1000px "RD Board"'; m = c.measureText('H').actualBoundingBoxAscent / 1000 - CAP;
+    stage.classList.add('pp-own'); stage.style.setProperty('--cc-font', '"RD Board", ' + font); stage.style.setProperty('--iu', px(m)); stage.style.setProperty('--id', px(c.measureText('p').actualBoundingBoxDescent / 1000 - TAIL));
+  }
+  function macLine(h) {
+    if (!window.FontFace || !document.fonts || !('ascentOverride' in FontFace.prototype)) return; var font = getComputedStyle(h.stage).getPropertyValue('--cc-font'), c = document.createElement('canvas').getContext('2d'), size = function (w, f) { c.font = w + ' 1000px ' + f; var m = c.measureText(LINE); return [m.width, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]; };
+    if (/RD Board/.test(font)) return; if (stood) { if (stood.ok) dress(h.stage, font); return; }
+    var a = size(500, font), b = size(600, font); if (!a[1] || Math.abs(a[1] - LINE_UP * 1000) < 12 && Math.abs(a[2] - LINE_DOWN * 1000) < 12) return;
+    var near = function (x, y) { return Math.abs(x[0] / y[0] - 1) < 0.004; }, like = FONTS.filter(function (q) { return near(size(500, '"' + q[0] + '", monospace'), a) && near(size(600, '"' + q[0] + '", monospace'), b); }); stood = { ok: false };
+    (function next() {   // a machine may answer to a name it does not have with the letters of another font, so each of the like is asked for until one is really there
+      var F = like.shift(); if (!F) return; Promise.all([['100 450', ''], ['451 550', F[1]], ['551 650', F[2]], ['651 900', F[3]]].map(function (q) {
+        return new FontFace('RD Board', 'local("' + F[0] + q[1] + '"), local("' + F[0] + (q[1] || ' Regular') + '")', { weight: q[0], ascentOverride: LINE_UP * 100 + '%', descentOverride: LINE_DOWN * 100 + '%', lineGapOverride: '0%' }).load(); })).then(function (L) {
+        L.forEach(function (q) { document.fonts.add(q); }); if (!near(size(500, '"RD Board"'), a) || !near(size(600, '"RD Board"'), b)) { L.forEach(function (q) { document.fonts.delete(q); }); return next(); }
+        stood.ok = true; if (wideFor && wideFor.stage.isConnected) { dress(wideFor.stage, getComputedStyle(wideFor.stage).getPropertyValue('--cc-font')); widths(wideFor); letters(); }
+      }).catch(next);
+    })();
+  }
+  function widths(h) { Object.keys(h.tags).forEach(function (i) { var t = h.tags[i]; if (t.w || t.wide) { t.w = 0; t.wide = false; t.key = t.min = null; t.e.style.minWidth = ''; } }); }   // each box takes its width anew
   function letters() {
-    if (!wideFor || !wideFor.stage.isConnected) return; var c = document.createElement('canvas').getContext('2d'), h = wideFor, on; c.font = '600 13px ' + getComputedStyle(h.stage).getPropertyValue('--cc-font'); on = c.measureText(LINE).width > 440;
+    if (!wideFor || !wideFor.stage.isConnected) return; macLine(wideFor); var c = document.createElement('canvas').getContext('2d'), h = wideFor, on; c.font = '600 13px ' + getComputedStyle(h.stage).getPropertyValue('--cc-font'); on = c.measureText(LINE).width > 440;
     if (col) { var F = col.querySelector('.bd-value'); c.font = '600 13px ' + getComputedStyle(F || col).fontFamily; col.classList.toggle('pp-broad', c.measureText(LINE).width > 440); }   // the panel has a list of fonts of its own
-    if (h.stage.classList.contains('pp-broad') === on) return; h.stage.classList.toggle('pp-broad', on); Object.keys(h.tags).forEach(function (i) { var t = h.tags[i]; if (t.w || t.wide) { t.w = 0; t.wide = false; t.key = t.min = null; t.e.style.minWidth = ''; } });
+    if (h.stage.classList.contains('pp-broad') === on) return; h.stage.classList.toggle('pp-broad', on); widths(h);
   }
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', letters);
   function extra(h) {
