@@ -1709,7 +1709,7 @@
       var pic = document.createElement('img'); pic.alt = ''; pic.className = cv.className; pic.style.cssText = cv.style.cssText; pic.onload = function () { if (sil.parentNode === el) el.replaceChild(pic, sil); }; pic.src = u; };
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="' + q.join(' ') + '">' + X.serializeToString(f) + '<g filter="url(#' + f.id + ')"><foreignObject x="' + q[0] + '" y="' + q[1] + '" width="' + q[2] + '" height="' + q[3] + '"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + q[2] + 'px;height:' + q[3] + 'px">' + X.serializeToString(c) + '</div></foreignObject></g></svg>');
   }
-  function auraShow(el) { el.classList.add('bd-aura'); void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
+  function auraShow(el) { el.classList.add('bd-aura'); if (NO_BAKE) el.classList.add('bd-aura-own');   /* the pipes' light too: no fade in Safari */ void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
   function auraDrop(el) { if (!el) return; el.classList.remove('lit', 'bd-step-ol', 'bd-step-press'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 180); }
   /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at. { item id: colour } */
   function setAuras(who, map) {
