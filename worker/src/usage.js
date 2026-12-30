@@ -194,7 +194,7 @@ export const GUIDED_STARTS = {
     "The water boils.",
     "PRESSURIZER LEVEL climbs to 100 %.",
     "Close the PORV block valve (left of the PORV).",
-    "Subcooling stays near 0: the water still boils.",
+    "SUBCOOLING MARGIN stays near 0: the water still boils.",
     "SUBCOOLING MARGIN still reads near 0, so press START on the ECCS card.",
     "After the dip, when PRESSURIZER LEVEL is back at 100 % and SUBCOOLING MARGIN reads over 30 °F, press STOP on the ECCS card.",
     "Press AUTO under HEATER.",

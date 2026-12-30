@@ -47,7 +47,7 @@ var OLDP = /beside Safety injection|line beside SCRAM|ON THIS CARD|The panel bel
 var turned = function (D) { return SCAN.map(function (q) { return D.BoardTabWords.text(q.replace(/^line beside/, 'The line beside')); }).filter(function (q) { return OLDP.test(q); }); };
 ck('the scanner names no card, panel or line the desktop board does not have (' + SCAN.length + ' sentences)', SCAN.length >= 6 && !turned(A.D).length, turned(A.D));
 ck('   red when broken: one of them not turned', turned(load(on('ui/board_tab_words.js', "'beside ECCS'", "'beside Safety injection'")).D).length > 0);
-ck('   red when broken: a trip block\'s line known by its second sentence only', lost(load(on('ui/board_tab_words.js', "['does not read BLOCKED', 'blocks'],", ''))).length > 0);
+ck('   red when broken: a trip block\'s line known by its second sentence only', lost(load(on('ui/board_tab_words.js', "['does not read BLOCKED', 'blocks'], ['is not BLOCKED', 'blocks'],", ''))).length > 0);
 ck('   red when broken: they choose it', tabs(load(on('ui/board_tab_words.js', 'if (most && (d.sd || d.block)) return;', '')).D) !== tabs(without.D));
 /* the relief valve's light: this panel writes Shut beside PORV; the lists are written with the CLOSED of the phone and the classic board, and keep it there */
 var light = function (T) { return (JSON.stringify(T).match(/(?:Relief valve|PORV) (?:still )?reads (?:CLOSED|Shut)/g) || []).join(); }, LIT = 'PORV reads Shut,PORV still reads Shut,PORV reads Shut', WR = light(JSON.parse(A.raw).starts);

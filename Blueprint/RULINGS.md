@@ -89,6 +89,7 @@ and a quote.
   day, git run against it reported 542 of 542 tracked files deleted (cloud placeholders), and the
   sync drops every dotfile (`.claude/`, `.github/`, `.gitignore`). `tools/lane_root.js` keeps
   `C:/grok_build` on Windows so the old box still works.
+- **A plain push to a `tmp/...` branch needs no prompt.** *(OWNER, 2026-12-30: "Yes make the change".)* Asked: let the push guard pass `tmp/...`, the hand-over branches between the Mac and a cloud session; main, tags, a force and a delete still ask, the lanes stay refused.
 
 ## Design criteria, curriculum and the premise
 
@@ -404,6 +405,10 @@ and a quote.
   below are my observations. they are minor and after you fix them you can release V1.12.")*
 - **Hold Full Power is public in 1.12.** *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*
 - **The vital gauge trends show 10 minutes.** *(OWNER, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes.")*
+- **1.12.2 is released** once its gates are green. *(OWNER, 2026-12-30: "Release 1.12.2.")*
+- **The About page waits for a later release; the owner writes it.** *(OWNER, 2026-12-30: "I do want to add my own about page but I don't have time to write right now. Let's save it for a later release..")*
+- **A logo is to be designed, several to choose from.** *(OWNER, 2026-12-30: "yes, design a logo. Design a few to set me see different ideas to figure out what I like.")* No choice yet; the atom emoji stays.
+- **For 1.14: "Late fuel" stops near 210 ppm boron at full power, and "A Restless Night" is the load-following scenario of #529, with grid demand.** *(OWNER, 2026-12-30: "Yes to all three.")* The third: #976, #970, #876 and #576 close when 1.12.2 is released.
 
 ## Issues
 
@@ -665,5 +670,6 @@ and a quote.
 - **A walkthrough's introduction stands on the menu's card, not on the step.** *(OWNER, 2026-12-26: "I think if we have an introductory/summary paragraph for a walkthrough it should be on the menu when you select the walkthrough. We could make the design language of the walkthrough selection similar so you click on it and it expands the scenario card showing the introduction. This keeps the walkthrough tab cleaner.")* Never "In this part" *("it sounds odd")*. Its pattern is his text for Startup Part 3: "The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods."
 - **The side panel's first tab is named for what runs.** *(OWNER, 2026-12-26: "Rename the instructor table to \"Walkthrough\" when a walkthrough is running. Same for Scenarios change it to say scenario. This tab should be dynamic.")*
 - **A walkthrough opens at step 1, also when the plant has already done it.** *(OWNER, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1 is.")* Replaces the catch-up of #607 item 7.
+- **1.13: a click on a part of the plant opens its controls in a tab of its own, not in a pop-up.** *(OWNER, 2026-12-30, multiple choice in the main session, passed on by it: "Own tab".)* The pop-up goes once the code has settled on the tab.
 - **The turbine's load rate starts at 2 MW a minute.** *(OWNER, 2026-12-28: "we should change the default turbine rate to 2mw/min instead of 5".)* The box still takes 1 to 200. The sourced 5 %/min of rated stays the envelope and the steam
   dump's arming limit (C-7). A save keeps the rate it carries; one without a rate was made while the box read 5 and loads 5.

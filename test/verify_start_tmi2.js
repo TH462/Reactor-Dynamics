@@ -349,9 +349,45 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var due = function (n) { return tp.evaluate(function (n) { var s = RD.__dev.service(); s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n); };
   await due(9); await tp.waitForTimeout(700); var h0 = await at();
   var bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), cdp = await tc.newCDPSession(tp);
-  await cdp.send('Input.synthesizeScrollGesture', { x: bx.x, y: bx.y, yDistance: 4000, speed: 8000, gestureSourceType: 'touch' }); await tp.waitForTimeout(300); var h1 = await at();
+  /* real touches, strokes of 300 px: on Linux one gesture of 4,000 px from Input.synthesizeScrollGesture moved nothing (MEASURED 2026-12-30, the list stood at 849 px) */
+  var drag = async function () { for (var n = 0; n < 6; n++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bx.x, y: bx.y }] });
+    for (var d = 30; d <= 300; d += 30) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: bx.x, y: bx.y + d }] }); await tp.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } };
+  await drag(); await tp.waitForTimeout(300); var h1 = await at();
   await due(10); await tp.waitForTimeout(2500); var h2 = await at(); await tp.waitForTimeout(9500); var h3 = await at();
   ck('on touch: the list dragged to its top stands there when a step ticks, and the due step comes into view ten seconds after the finger', h0.seen && h0.top > 0 && h1.top < h0.top && h2.top === h1.top && h2.row === 10 && !h2.seen && h3.seen, JSON.stringify([h0, h1, h2, h3]));
+  /* SCROLLED AWAY WITH NO STEP TICKING (play test of 1.12.3-rc1: the due step still away after 25 s): it comes back thirty seconds after the finger, not after ten, which is less than a long step takes to read. Beside it, in their own
+   * windows, three lists that must not move (review of 1.12.3): a tap where the due step is in sight, a finished list dragged to its top, and a finger that rests on the list for 33 s. INJECTIONS, by hand, in ui/app.js: the setTimeout out of
+   * startTouched -> the first red; the in-sight test out of startBack -> the second; its verdict test out, startUi.cur's row replaced by the end -> the third; startHolds always false -> the fourth. */
+  var swipe = async function (c, x, y, n) { for (var k = 0; k < n; k++) { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y }] });
+    for (var d = 30; d <= 300; d += 30) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x, y: y + d }] }); await new Promise(function (r) { setTimeout(r, 16); }); } await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } };
+  var look = function (p) { return p.evaluate(function () { var l = document.getElementById('instrLog'), b = l.parentNode, e = document.querySelector('.sl-cur') || document.querySelector('.sl-end.sl-verdict'), r = e && e.getBoundingClientRect(), g = l.getBoundingClientRect();
+    return { top: Math.round(l.scrollTop + b.scrollTop), seen: !!r && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, b.getBoundingClientRect().bottom, innerHeight) + 1, end: !!document.querySelector('.sl-end.sl-verdict') }; }); };
+  var side = async function (n, act) { var c = await b.newContext({ viewport: { width: 1024, height: 600 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); }); await p.waitForTimeout(500); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
+    await p.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await p.waitForSelector('[data-sl-start]');
+    await p.evaluate(function (n) { var s = RD.__dev.service(), m = document.querySelectorAll('[data-sl-row]').length; n = n < 0 ? m : n; s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n);
+    await p.waitForTimeout(700); var g = await p.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), q = await c.newCDPSession(p); await act(q, g.x, g.y, p); await p.waitForTimeout(300);
+    var a = await look(p); await p.waitForTimeout(33000); var z = await look(p); await c.close(); return [a, z]; };
+  var still = await Promise.all([
+    (async function () { await drag(); await tp.waitForTimeout(12500); var a = await at(); await tp.waitForTimeout(20000); return [a, await at()]; })(),
+    side(16, async function (q, x, y, p) { await p.evaluate(function () { var c = document.querySelector('.sl-cur'), l = document.getElementById('instrLog'); [l, l.parentNode].forEach(function (b) { if (b.scrollHeight > b.clientHeight + 1) b.scrollTop += c.getBoundingClientRect().bottom + 2 - b.getBoundingClientRect().bottom; }); });   /* the step is the last thing in sight: only the one after it is not */
+      await q.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y + 60 }] }); await q.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }),
+    side(-1, function (q, x, y) { return swipe(q, x, y, 12); }),
+    side(10, async function (q, x, y) { await swipe(q, x, y, 6); await q.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y }] }); })]);
+  ck('on touch: dragged to its top and no step ticks, the list stands for twelve seconds, and the due step is back after thirty', !still[0][0].seen && still[0][1].seen, JSON.stringify(still[0]));
+  ck('...a tap where the due step is in sight moves nothing', still[1][0].seen && still[1][1].top === still[1][0].top, JSON.stringify(still[1]));
+  ck('...a finished list dragged to its top stands there', still[2][0].end && !still[2][0].seen && still[2][1].top === still[2][0].top, JSON.stringify(still[2]));
+  ck('...and so does the list under a finger that rests on it', !still[3][0].seen && still[3][1].top === still[3][0].top, JSON.stringify(still[3]));
+  await tc.close();
+  /* THE SAME UNDER A MOUSE, on a stopped clock: the list stands while the pointer is on it and the due step comes back when it leaves. INJECTIONS, by hand: the `startAway = true` out of startTouched, or the mouseout listener out -> red. */
+  tc = await b.newContext({ viewport: { width: 1024, height: 600 } }); tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
+  await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
+  await tp.waitForTimeout(500); if (await tp.isVisible('#missionOverlay')) await tp.click('#missionClose');
+  await tp.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await tp.waitForSelector('[data-sl-start]');
+  await tp.mouse.move(5, 5); await due(10); await tp.waitForTimeout(700); var m0 = await at();
+  bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; });
+  await tp.mouse.move(bx.x, bx.y); await tp.mouse.wheel(0, -4000); await tp.waitForTimeout(1500); var m1 = await at(); await tp.mouse.move(5, 5); await tp.waitForTimeout(500); var m2 = await at();
+  ck('under a mouse: scrolled to its top the list stands, and the due step comes back when the pointer leaves', m0.seen && !m1.seen && m1.top < m0.top && m2.seen, JSON.stringify([m0, m1, m2]));
   await tc.close();
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
