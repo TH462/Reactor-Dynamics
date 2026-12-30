@@ -281,7 +281,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
 | Telegraph | Finished With Engine, Stand By, Stop, Slow, Half, Full, ahead and astern. **No Dead Slow** | **new** `telegraph_answer` | bell until answered [estimate]. Two dark red lamps, **THROTTLE WRONG DIRECTION**, when lever and order disagree (§25.3) | 2 |
-| Station selectors, 2 | left: main control console, local throttle, others not read; right: which station sends the orders | **new** `station_select` | | 3 |
+| Station selectors, 2 | left: main control console, local throttle, others not read; right: which station sends the orders, navigating bridge or stern docking bridge [sourced] press kit PDF p 34 | **new** `station_select` | | 3 |
 | Throttles, 2 levers | **ahead in front, astern behind** | `throttle` | full travel 27 s ahead, 19 s astern; the other must be shut first | 2 |
 | **Throttle reset after a scram or fast insertion** | push | **new** `throttle_reset` | the throttle will not open until pressed [derived from the label: a scram or fast insertion shuts it] | 2 |
 | Throttle fast close, 2 | normal, fast close; a CLOSE button beside each | `throttle_emergency` | valve shuts at the emergency rate, 9 s [estimate] | 2 |
@@ -308,7 +308,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Command | Step |
 |---|---|---|
 | Acknowledge, silence, reset | **new** `alarm_ack`, `alarm_silence`, `alarm_reset` | 2 |
-| Lamp test | panel only | 2 |
+| Lamp test: **one button on each of the six panels**, for that panel's lamps [sourced] press kit PDF p 35 | panel only | 2 |
 
 ### 4.5 The phone: jobs the Outside Man does
 
@@ -320,7 +320,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Hand transfer of board B-109-2 | that fan waits for it (manual is inferred, §27.3) | §27.3 |
 | Start a main feed pump | takes minutes, so losing one at 80 MW means a small power cut: the other carries about 79 MW | §46 |
 | Turning gear (jacking gear) on or off | used in startup and after shutdown [sourced] §13.2, §12.5; shaft stopped and throttles shut first [estimate] | §13.2, §12.5 |
-| Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
+| Put the take-home motor on, **shaft stopped first** (press kit PDF p 28): open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
 | Cross connect service air, NI-8V | **always possible.** EOP 4 (air lost): for repairs only, not with the reactor running. EOP 5 (cooling water lost): done first, **before the scram**, because the compressors are about to stop | §20.4, EOP 5 B1 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |

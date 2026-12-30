@@ -541,7 +541,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 | Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
 | **Raising steam** (SOP 1101) | the deaerator has its own temperature: cold, heated to at least 212 °F before a generator starts, 269 °F running. Auxiliary boiler: gives ship's steam and holds vacuum with the reactor down. A generator needs vacuum and 250 psig; a main feed pump 200 psig. All started by phone: panel spec 4.5 | [sourced] SOP 1101; 1961 Standard Operations |
 | Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
-| Take-home motor | 750 hp, 440 V, on either diesel through a clutch on the high pressure side; turbine throttles shut first [estimate]. 716 kW on trial, so it takes nearly a whole diesel | [sourced] §44.2; UFSAR p 91 |
+| Take-home motor | 750 hp, 440 V, on either diesel through a clutch on the high pressure side; **shaft stopped first** [sourced] press kit PDF p 28, so throttles shut. 716 kW on trial, so it takes nearly a whole diesel | [sourced] §44.2; UFSAR p 91 |
 | Feed pumps | 2 steam, **650 gpm each at working pressure** (§3; the 735 of the safety report is then the rating). Taken as the most each can deliver [derived], one carries about 79 MW, which fits the ship: both needed at 80, one enough at 69; 1 electric port pump, 125 gpm. The 1966 replacements are a setup option (1.1). **A main pump is started by hand in the engine room** [derived] §46: the source says only that it had no remote start. The console can stop it [estimate]. Until step 3 its speed holds discharge 100 psi over the boilers [estimate]. **The ship's most frequent fault:** give them a trip failure | [sourced] |
 | Feed temperature | **325 °F at 69.5 MW, 340 at 75.7**, measured on the sea trial (Sea Trials PDF p 151); 345 at 80 [derived] from 307,400 lb/hr. Below 69.5: a straight line to 270 °F (deaerator outlet) at base load. The design values, 347 at 63.5 and 343 at 69, are not used | [sourced], then [estimate] |
 | Deaerator | 5,000 gal at 269 °F. The gauge shows 34 gal per inch (§45): 3,200 gal above its zero at the normal 94 in, **about 4.9 min of full feed**; feed pumps lose suction at gauge zero [estimate]. Alarms at 108 and 80 in (§23.2); 94 is midway [estimate] | [sourced]; [derived] |
@@ -564,7 +564,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 
 | Source | Rating | Starts when |
 |---|---|---|
-| Turbine generators, 2 | 1,500 kW | - |
+| Turbine generators, 2 | 1,500 kW; 25 % overload for two hours [sourced] press kit PDF p 32 | - |
 | Auxiliary diesels, 2 | 750 kW, on line in 10 s | either generator trips or overloads, **any scram**, low bus voltage |
 | Emergency diesel | 300 kW | main bus below 380 V |
 | Battery | **one hour** of vital load (§39.1; the older paper says about 30 min) | - |
@@ -573,7 +573,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - Emergency diesel carries: two primary pumps at half speed, one containment fan, emergency cooling, heater banks 1 and 2.
 - Low speed pump feeds: board D1 has P1 and P3, D2 has P2 and P4. **Losing one board still leaves one pump in each loop.** Each board moves by itself to the emergency switchboard when its main section dies [sourced] §32.2.
 - **Emergency switchboard** [sourced] §43.2: fed from the port or the starboard main switchboard, whichever is chosen (`emergency_board_select`, port at start [estimate]), then the other, then the emergency diesel [derived]. Its 120 V final bus goes to battery below 98 V and back at 114 V.
-- Below 1,500 kW of capacity the rule is shut down and cut load. **Loads that are not vital drop by themselves when a generator is lost** (EOP 2 D; window 143); `shed_load` drops them by hand (EOP 1 C6). Which loads: 500 kW as one block [estimate].
+- Below 1,500 kW of capacity the rule is shut down and cut load. **Loads that are not vital drop by themselves when a generator is lost** (EOP 2 D; window 143) **and on any scram** [sourced] press kit PDF p 24, 25; `shed_load` drops them by hand (EOP 1 C6). Which loads: 500 kW as one block [estimate].
 - **Throttle motors** are fed from the emergency switchboard: with all power lost the throttle waits for the emergency diesel (EOP 2 A3).
 - Primary pumps have no automatic bus transfer.
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
@@ -959,7 +959,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Alarm windows | all read (§23.2). Open: the numbers of 10, 73, 108 and 153, and the words of 148 | the set point list; Operating Manual Volume 2 |
 | No-flow heat transfer; dead volume exchange; PR-3V capacity; gate valve bypass size; throttle trip on low oil | 11 % of UA; 150 gpm; 18,000 lb/hr; 5 gpm at 25 psi; 5 psig | drawings of the valves; a trace of an isolated loop |
 | Westinghouse option: make, head and flow of the 1965 spares | make derived (§46); head and flow taken as those of the original pumps | the 1965 outage report; a dated photo of the pumps |
-| Trip and isolation reset rules; feed suction lost at gauge zero; emergency switchboard on port; take-home motor needs throttles shut; pump lineups and histories of the starting points and of T10, T13, T14 | as written in 5.7, 5.9, 5.11, 6, 8 | the Operating Manual; the test logs |
+| Trip and isolation reset rules; feed suction lost at gauge zero; emergency switchboard on port; pump lineups and histories of the starting points and of T10, T13, T14 | as written in 5.7, 5.9, 5.11, 6, 8 | the Operating Manual; the test logs |
 | Makeup SL-121V | port boiler only; the safety report says both (§43.1) | drawing SL-37 as revised |
 | Boiler running dry; loads dropped when a generator is lost; mending times | UA in proportion to water left; 500 kW; 30 min to 4 h | an accident trace; the load list; - |
 | Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |

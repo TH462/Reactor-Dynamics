@@ -621,7 +621,8 @@ original before use.** "Derived" marks arithmetic done here (IAPWS-97 water prop
 Short names:
 - **ANS** = W. Davis, "A Savannah Story", ANS Nuclear Newswire, 13 Jul 2018: https://www.ans.org/news/article-2061/a-savannah-story/
 - **PRESS** = builder-era press kit, Part II, Propulsion Plant (74 / 69 MW DESIGN stage): https://legacy.maritime.org/tour/savannah/press/part2b.php
-  Pages 1 to 18 are archived from Tim's copy (`Press_kit_Part_IIa_Propulsion_Plant.pdf`): containment, shielding, core. The rest, from "Control rods and drive mechanisms", is this link; the site was down on 2026-12-30.
+  Archived whole, 36 PDF pages, from Tim's copy (`Press_kit_Part_IIa_Propulsion_Plant.pdf`).
+  Added from it 2026-12-30: loads that are not critical trip **on a scram too**, not only on a lost generator (PDF p 24, 25); the turbine generators carry 25 % overload for two hours (p 24, 32); the take-home motor is engaged only with the **shaft stopped** (p 28); **each of the six console sections has its own lamp test button** (p 35); the bridge order can come from the navigating bridge or the stern docking bridge (p 34).
 - **ROOM** = control room tour page: https://legacy.maritime.org/tour/savannah/controlroom.php
 - **ACRS-63** = ACRS letter after the 11-13 Apr 1963 meeting: https://www.nrc.gov/docs/ML2520/ML25203A154.pdf
 - **ACRS-65** = ACRS letter, 25 Jan 1965: https://www.nrc.gov/docs/ML2520/ML25203A018.pdf
