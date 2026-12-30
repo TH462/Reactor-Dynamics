@@ -6993,6 +6993,8 @@
     loopFillReset: loopFillReset,
     drawn: DR,           // what a drawing reads, by the instrument's name (the simplified board and pwr_failart.js use it too)
     drawnFrom: DRAWN_FROM,
+    /* the word beside a valve's key in the control panel: by the same indication that names the key (HR1), so the two never disagree; the relief valve's is its light */
+    valveSays: function (key, s) { return key === 'bdVlvAccum' ? VALUES.imrppztrng1(s) : VALVE_KEYS[key] ? VALVE_OPEN[VALVE_KEYS[key][0]](s) ? 'Open' : 'Shut' : ''; },
     cutaway: cutaway,
     pzrSolid: pzrSolid,  // water, not steam, at the relief valves: one answer for the valve, its line, the tank and pwr_failart.js
     /* also with AUTO not lit at all (CLOSE or MANUAL pressed): it never turns yellow then, and the player needs AUTO now */

@@ -9,6 +9,8 @@
   function T(x, y, t) { return { x: x, y: y, t: t }; }
   function N(x, y, t) { return { x: x, y: y, t: t, name: 1 }; }   // the title of a card that has no line of its own for it: the same letters
   function C(y, t, id) { return { y: y, t: t, copy: id }; }   // a word and a reading at the right end
+  /* THE STATE OF A VALVE beside its key: the key names what a press does, so CLOSE stands on an open valve, and the drawing no longer writes Open and Shut beside a round valve (owner, 2026-12-29). Small and quiet, from the indication */
+  function V(x, y, id) { return { x: x, y: y, state: '=v:' + id }; }
   /* name: [height, title, loop (P primary, S steam, C cooling water), [[tile, x, y, width, height] | text], half as wide] . x of a figure is its right end */
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
@@ -26,11 +28,11 @@
     adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 101, 3, 84, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
     cond: [34, '', 'C', [N(10, 10, 'OUTSIDE WATER'), ['ims3v42jghn', 113, 4, 72, 26]]],   // the water that cools the condenser comes from outside the plant (Manuals/ §3.5): not a control of the plant, so it stands last and apart (owner, 2026-12-28)
     ltd: [55, '', 'P', [N(8, 2, 'LETDOWN'), ['bdLetdownStatus', 88, 13.6], ['imrmtimyxef', 6, 32, 40, 21], ['imrmtin8wm3', 49, 32, 40, 21]], 1],
-    accum: [27, '', 'P', [N(10, 6, 'ACCUMULATORS'), ['bdVlvAccum', 130, 1, 55, 25]]],
+    accum: [33, '', 'P', [N(10, 2, 'ACCUMULATORS'), V(10, 17, 'bdVlvAccum'), ['bdVlvAccum', 130, 4, 55, 25]]],
     rhr: [72, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [55, 'CHARGING', 'P', [C(5, '', 'imsgti1p0rm'), ['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],
-    porv: [33, '', 'P', [N(5, 9, 'PORV'), ['bdVlvPorv', 47, 4, 44, 25]], 1], block: [33, '', 'P', [N(5, 3, 'BLOCK VALVE'), ['bdVlvBlock', 47, 4, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 9, 'MSIV'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [33, '', 'S', [N(5, 3, 'AUX VALVE'), ['bdVlvAfw', 47, 4, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV". The two valves have two lines, in the diagram's words (Block valve, Auxiliary feed valve): "AFW" did not say that it is the valve of AUX FEED, and BLOCK is also a key of the TRIP BLOCKS list (writing review, 2026-12-28)
+    porv: [46, '', 'P', [N(5, 8, 'PORV'), V(5, 23, 'bdVlvPorv'), ['bdVlvPorv', 47, 10, 44, 25]], 1], block: [46, '', 'P', [N(5, 2, 'BLOCK VALVE'), V(5, 30, 'bdVlvBlock'), ['bdVlvBlock', 47, 10, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 2, 'MSIV'), V(5, 17, 'bdVlvMsiv'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [46, '', 'S', [N(5, 2, 'AUX VALVE'), V(5, 30, 'bdVlvAfw'), ['bdVlvAfw', 47, 10, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV". The two valves have two lines, in the diagram's words (Block valve, Auxiliary feed valve): "AFW" did not say that it is the valve of AUX FEED, and BLOCK is also a key of the TRIP BLOCKS list (writing review, 2026-12-28)
   };
   /* THE FOUR TABS, by system (owner, 2026-12-29: "I dont think having the control tabs sorted by activity is right. if we do use the controls panel it should be sorted by system."; "can we find more proper terms for the control panel tabs? mostly turbine side bothers me").
    * Every box stands in ONE tab. Over the tabs: the rods with SCRAM, and the load. Boron is under a tab ("It's not set constantly; it's set once and then it takes a while to get to the set point."); the diagram always shows it.
@@ -58,7 +60,7 @@
   function build(h) {
     boxes = {}; of = {};
     Object.keys(TIGHT).forEach(function (n) {
-      var d = TIGHT[n], w = OLD && WAS[n], b; if (!w) { b = frame(n, d[0], d[1], d[2], d[4]); d[3].forEach(function (q) { if (typeof q === 'string') b.appendChild(h.dev(+q.slice(3))); else if (q.copy) { var c = b.appendChild(mk('div', 'pp-text pp-side', q.t + ' ')); c.style.top = q.y + 'px'; c.appendChild(h.copy(q.copy)); } else if (q.t) text(b, q); else if (!of[q[0]]) lay(b, q, h); }); return; }
+      var d = TIGHT[n], w = OLD && WAS[n], b; if (!w) { b = frame(n, d[0], d[1], d[2], d[4]); d[3].forEach(function (q) { if (typeof q === 'string') b.appendChild(h.dev(+q.slice(3))); else if (q.copy) { var c = b.appendChild(mk('div', 'pp-text pp-side', q.t + ' ')); c.style.top = q.y + 'px'; c.appendChild(h.copy(q.copy)); } else if (q.state) { var v = b.appendChild(mk('div', 'pp-text pp-state')); v.style.left = q.x + 'px'; v.style.top = q.y + 'px'; v.appendChild(h.copy(q.state)); } else if (q.t) text(b, q); else if (!of[q[0]]) lay(b, q, h); }); return; }
       b = mk('div', 'pp-box' + (w[2] < 100 ? ' pp-half' : '')); b.style.height = w[3] + 'px'; b.setAttribute('data-box', n); boxes[n] = b; var out = (OUT[n] || '').split(' ');
       h.items.forEach(function (i) { var x = i.left - w[0], y = i.top - w[1]; if (i.kind === 'component' || out.indexOf(i.id) >= 0 || x < -1 || y < -1 || x > w[2] || y >= w[3] - 4) return; var t = h.tile(i.id); if (!t) return; var l = parseFloat(t.style.left) - w[0], p = parseFloat(t.style.top) - w[1]; lay(b, [i.id, l, p], h); if (/box/.test(i.kind)) t.classList.remove('cc-tile'); });
       if (n === 'rod') { b.appendChild(h.dev(236)); b.style.height = '262px'; } if (out[0]) b.style.height = (w[3] - 40) + 'px'; if (out[0]) { var f = b.querySelector('.bd-card'); if (f) f.style.height = '100%'; }

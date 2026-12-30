@@ -340,6 +340,7 @@
     if (id === '=rodroom') { var rm = F.rod_limit_margin, pw = F.power_range > 5 && F.rps_scrammed !== true && rm != null, tight = pw && rm < 10; return { n: pw ? String(Math.round(rm)) : '\u2014', u: pw ? 'steps' : '', c: tight ? '#ffd166' : '', odd: tight, near: pw && rm <= 20 }; }   // steps the control rods may still go in; it counts only while the reactor makes power
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id === '=pvSgSafe') { var sv = valve('pvSgSafe', s), up = sv === 'Open'; return { n: sv, u: '', c: up ? '#ffd166' : '', odd: up }; }   // shut is its ordinary state; open it shows with Main too
+    if (id.slice(0, 3) === '=v:') return { n: drv().valveSays(id.slice(3), s), u: '', c: '', odd: false };   // the state of a valve beside its key (V in ui/board_col.js)
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     if (id === FLOW) return flow(plain(id), s);
     if (id === 'imro6qsncb9' && pp()) { var sv0 = F.startup_rate, sq = plain(id), low = !(F.power_range > 5), k0 = !low || sv0 == null ? '' : RD.BoardGauges.colors.num[sv0 > 1 ? 'trip' : sv0 > 0.7 ? 'alarm' : 'best']; return { n: sq.n, u: sq.u, c: k0, odd: sq.odd || low && sv0 > 0.7 }; }   // green to 0.7, yellow to 1, red above 1 DPM; at power it says nothing
@@ -704,7 +705,7 @@
   /* THE ORDER OF WHAT NEEDS ATTENTION, in one sentence: after a trip first what says that the steam generator gets no water (Secondary, auxiliary feed), then what says that the core loses water or
    * pressure (Inventory, safety injection), then the rest, in each the worse first; before a trip the worse first. So the first entry leads to the control that helps. */
   var FIRST = { sbo: 2, sg_level_lolo: 2, pzr_pressure_lolo: 1, subcooling_lost: 1, pzr_level_lolo: 1, hpi_active: 1 }, HELPS = { sg_level_lolo: 'secondary/Auxiliary feed', pzr_pressure_lolo: 'inventory/Safety injection', subcooling_lost: 'inventory/Safety injection', pzr_level_lolo: 'inventory/Safety injection', hpi_active: 'inventory/Safety injection' };
-  var ONLY = /^(pzr_level_(low|cutoff|lolo)|ctmt_h2_(hi|burn))$/;   // what helps stands under Emergency alone: they had no light outside an accident
+  var ONLY = /^(pzr_level_(low|cutoff|lolo)|ctmt_h2_(hi|burn)|rhr_not_aligned)$/;   // what helps stands under Safety alone: they had no light outside an accident
   function alarms(s, dry) {
     var off = (s.instruments || {}).rps_scrammed === true;
     var P = ctx.protection && ctx.protection(), rowsOf = {}, out = {}, hot = {}; ((P && P.alarms) || []).forEach(function (a) { rowsOf[a.id] = a; });
@@ -714,7 +715,7 @@
       if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (pp() && h && !TABS[h]) h = h === 'top' ? page : (C1.where(h, null, page) || {}).tab; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); if (!hs.length && pp()) hs = ['emergency']; /* no control of its own (containment pressure): the list says it all the same */ }
       hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label, m: at0[1], g: off && FIRST[a.id] || 0, o: ONLY.test(a.id) }); });
     });
-    if (dry) (out[pp() ? 'emergency' : 'secondary'] = out[pp() ? 'emergency' : 'secondary'] || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });
+    var DT = pp() ? (C1.where(null, 'Auxiliary feed', page) || {}).tab : 'secondary'; if (dry) (out[DT] = out[DT] || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });
     Object.keys(out).forEach(function (h) { out[h].sort(function (a, b) { return b.p - a.p; }); });
     el.hot = hot; return out;
   }
@@ -756,7 +757,7 @@
       if (pp()) { var ea = k === 'emergency' && (A[k] || []).filter(function (a) { return a.o; }); if (ea && ea.length) tone = ea.some(function (a) { return a.p === 3; }) ? 'r' : 'y'; else ea = null; /* Emergency lights outside an accident too for ONLY's alarms */ if (tone && k !== page && (k !== 'emergency' || ea)) TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = TN[0]; if (go) E = go.k === 'emergency' ? go.c : '';   /* no tab holds all an accident needs: the tab of the worst trouble lights */ Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    var E = calls(s, dry && !pp()) /* the panel lights the tab of the auxiliary feed for it, above */, acc; if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = TN[0]; acc = go && E === 'r' && go.c !== 'r' && page !== 'emergency'; if (acc) go = null; /* an accident's red goes before another system's yellow */ if (go) E = go.k === 'emergency' ? go.c : '';   /* no tab holds all an accident needs: the tab of the worst trouble lights */ Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a

@@ -231,12 +231,16 @@
 
   /* ---- the machines of a tab: a faint light behind them and their pipes, in their own shape (owner, 2026-12-27: "a nice glow coming from behind/around it"), while the pointer is on the tab or on one of them. At rest the diagram is the same whatever tab is open ---- */
   var at0 = null;
+  /* the tabs of the panel are systems, the drawing knows areas: a tab pointed at lights the machines and pipes its cards work. Of the inventory area the accident and cooldown systems belong to Safety, the acid tank to the BORON card */
+  var AREAS = { primary: 'coolant', inventory: 'coolant', secondary: 'steam', turbine: 'steam' }, OWN = { pvAcidTank: 'reactor', pvAcid: 'reactor' };
+  'imrobnzlha1 imrppx5n1ay imrppxt2aqd pvRhrPump pvCooler pvRhrValve pms3x3czo4r pms3l053p3x pms3x1rbkod pvRhr pvRhrBack pvSiOut pms3ytv6lm2'.split(' ').forEach(function (i) { OWN[i] = 'emergency'; });
+  function tabFor(i, area) { return !RD.BoardCol || RD.BoardPhone && RD.BoardPhone.active() ? area : OWN[i] || AREAS[area] || area; }
   function mark(c) {
     if (!c && !(c = at0)) return; at0 = c; var k = c.el.near || '', L = c.LAY, g = c.el.mine; c.el.stage.classList.toggle('pp-ctmt', k === 'containment'); if (g ? g.__k === k : !k) return; var ways = [], own = {}, G = RD.PwrBoard.glow; G.drop(g); c.el.mine = null; if (!k) { G.set('tab', {}); return; }
-    var cls = 'cc-glow cc-soft pp-mine cc-g-' + ({ secondary: 'secondary', turbine: 'turbine', emergency: 'emergency' }[k] || 'primary');
-    L.ways.forEach(function (w) { if (L.whose[w[0]] === k) ways.push([null, w.slice(1), null, RD.BoardCards.wide(w[0])]); });
+    var cls = 'cc-glow cc-soft pp-mine cc-g-' + ({ secondary: 'secondary', steam: 'secondary', turbine: 'turbine', emergency: 'emergency' }[k] || 'primary');
+    L.ways.forEach(function (w) { if (tabFor(w[0], L.whose[w[0]]) === k) ways.push([null, w.slice(1), null, RD.BoardCards.wide(w[0])]); });
     var P = Object.assign({}, L.parts), big = function (i, tab) { var q = L.at[i]; if (q) P[i] = [tab, q.x, q.y, q.w, q.h]; }; big('reactorVessel', 'reactor'); big('steamGenerator', 'secondary');   // the two big ones stand in no list of parts
-    Object.keys(P).forEach(function (i) { var a = P[i]; if (k === 'emergency' ? !c.bright[i] : a[0] !== k) return; /* Emergency has no machines of its own: what its keys move */ own[i] = 1; });
+    Object.keys(P).forEach(function (i) { var a = P[i]; if (k === 'emergency' && !RD.BoardCol ? !c.bright[i] : tabFor(i, a[0]) !== k) return; own[i] = 1; });
     g = c.el.mine = ways.length ? RD.BoardCards.soft(ways, cls, 0.5, 'var(--tint)') : document.createElementNS(NS, 'svg'); g.setAttribute('class', cls); g.__k = k;
     G.layer().appendChild(g); var ink = '~' + getComputedStyle(g).getPropertyValue('--tint').trim(); Object.keys(own).forEach(function (i) { own[i] = ink; }); G.set('tab', own); G.show(g);
   }
