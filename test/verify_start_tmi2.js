@@ -1,6 +1,6 @@
 /* verify_start_tmi2.js — the Three Mile Island free-play start in the page (#934), at 1440x900 and
- * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the WHOLE list shows without scrolling in every state of its
- * button, the button counts down and starts the accident, the failures read ACTIVE, the free-play
+ * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the list keeps one type size in every state of its
+ * button and the due step is in sight, the button counts down and starts the accident, the failures read ACTIVE, the free-play
  * debrief never replaces the list, the list closes and comes back, Reset puts the button back.
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
@@ -45,7 +45,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
-    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the list is in its one type size, button up', f.ok, f.note);
     ck(T + 'the button heads the list', /^Start the accident$/.test(await text('.sl-start')) &&
        await p.evaluate(function () { return document.querySelector('.sl-start').getBoundingClientRect().bottom <= document.querySelector('.sl-h').getBoundingClientRect().top; }));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
@@ -73,14 +73,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var t1 = await text('.sl-start'); await p.waitForTimeout(700); var t2 = await text('.sl-start');
     ck(T + 'pressed on a stopped clock it says to press Play, and holds', /press Play/.test(t1 || '') && t1 === t2, t1 + ' / ' + t2);
     ck(T + 'a pressed button cannot be pressed again', await p.evaluate(function () { return document.querySelector('.sl-start').disabled; }));
-    f = await fit(); ck(T + 'the list still fits while it counts down', f.ok, f.note);
+    f = await fit(); ck(T + 'the type keeps its size while it counts down', f.ok, f.note);
     await p.click('#playBtn');
     await p.waitForTimeout(1500); var cd = await clk();
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
     await p.waitForTimeout(500); var cs = await clk();
     ck(T + 'the clock counts down T-, then T+ from the start of the accident, and the button goes', /^T-00:00:0[1-5]$/.test(cd || '') && /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cd + ' / ' + cs);
     await p.waitForTimeout(6000);
-    f = await fit(); ck(T + 'the list still fits with the accident running', f.ok, f.note);
+    f = await TABS.whole(p, true); ck(T + 'with the accident running the type keeps its size, and every step is in sight in its turn', f.ok, f.note);
     ck(T + 'the debrief does not replace the list, and raises no toast', await p.evaluate(function () {
       var t = document.getElementById('coachToast');
       return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
@@ -108,19 +108,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
     await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(window.__sn = sn); });
     await TABS.drew(p); await p.waitForTimeout(400);
-    var vtxt = await text('.sl-end'), vf = await fit();
-    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    var vtxt = await text('.sl-end'), vf = await p.evaluate(function () { var e = document.querySelector('.sl-end').getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); return { ok: e.top >= g.top - 1 && e.bottom <= g.bottom + 1, note: Math.round(e.bottom - g.bottom) + ' px past the edge' }; });
+    ck(T + 'with the last step checked the end line gives the verdict, and it is in sight', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
     ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
-    // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
-    // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
+    // A WIDE SYSTEM FONT (CI's, some players'): the list gets longer, never smaller. Arial widened by letter-spacing, because Verdana is not on every machine.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
-    await p.evaluate(function () { document.querySelector('.start-list').removeAttribute('data-fit'); });
-    await p.waitForTimeout(1000);
+    await p.waitForTimeout(600);
     f = await fit();
-    var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
-    ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
+    ck(T + 'a wide system font keeps the type size too', f.ok, f.note);
     await wide.evaluate(function (e) { e.remove(); });
     // SCRAMMED FITS ITS BUTTON (owner's playtest 2026-12-15: "the new smaller scram button has the text spill over it when
     // scrammed"). MEASURED before the fit, at 1440: SCRAMMED overhung both edges by 0.9 px on the default fonts and 13.1 px
@@ -306,6 +303,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
   ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
   ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
+  await sp.close();
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
