@@ -4320,7 +4320,7 @@
   }
   /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
    * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
-  function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too
+  function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0').replace(/(\d+\u00a0min)\u00a0(\d+\u00a0s)$/, '$1</span> <span class="sl-nb">$2') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too; "1 min 20 s" may take two, or its width narrows every row (151 px longer list)
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
