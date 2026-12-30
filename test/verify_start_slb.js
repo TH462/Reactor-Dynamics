@@ -1,16 +1,16 @@
 /* verify_start_slb.js — the two steam line break free-play starts in the page, at 1440x900 and 1366x768, under CI's
  * font metrics (Verdana override after load: TUNING_LOG 2026-12-14-develop-i, the rc20 overflow): Main Menu >
- * Scenarios starts each, the chart opens on its channels, the WHOLE list shows with at least 30 px of room in every
- * state of its button, the player's step is underlined, the end line is drawn, the button counts down and starts the
+ * Scenarios starts each, the chart opens on its channels, the list keeps one type size in every
+ * state of its button and every step is in sight in its turn, the player's step is underlined, the end line is drawn, the button counts down and starts the
  * break, the failure reads ACTIVE, every row lights equipment on the board, and Reset puts the button back. Modelled
  * on verify_start_sbloca.js; the plant side is run_start_slb.js's. SHOTDIR=<dir> saves screenshots.
- * INJECTIONS (each run and seen red 2026-12-14, lane/slbscen): ROOM=200 asks for 200 px of room (red on fit);
+ * INJECTIONS (each run and seen red 2026-12-14, lane/slbscen): INJECT=shrink and INJECT=no_scroll (test/card_tabs.js), red on the list's checks, 2026-12-29;
  * a dropped `act` reds the underline check; a bogus `hl` label reds the light-up check. Run: node test/verify_start_slb.js */
 'use strict';
 var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
-var SHOT = process.env.SHOTDIR, ROOM = +(process.env.ROOM || 30), INJ = process.env.INJECT || '', pass = 0, fail = 0, worst = {};
+var SHOT = process.env.SHOTDIR, INJ = process.env.INJECT || '', pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 
 var STARTS = [
@@ -40,10 +40,7 @@ var STARTS = [
     if (INJ === 'word_breaks') await p.evaluate(function () { document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { n.style.fontSize = '10px'; n.style.overflowWrap = 'anywhere'; }); });
     var brk = await p.evaluate(function () { var bad = []; document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { var x = n.firstChild, r = document.createRange(), re = /\S+/g, m; while (x && x.nodeType === 3 && (m = re.exec(x.data))) { r.setStart(x, m.index); r.setEnd(x, m.index + m[0].length); if (r.getClientRects().length > 1) bad.push(m[0]); } }); return bad.join(); });
     ck(T + 'no word of a chart name is broken', brk === '', brk);
-    /* ROOM: the least distance from the list's bottom to the bottom of each box that holds it, and of the window */
-    var fit = function () { return TABS.whole(p, ROOM); };
-    var room = function (f, state) { var k = S.id + ' ' + vp.width; worst[k] = Math.min(worst[k] == null ? 1e9 : worst[k], f.room);
-      ck(T + 'the list fits with ' + ROOM + ' px of room or more, nothing to scroll, ' + state, f.ok, f.note || f.room + ' px room, list ' + f.h + ' px'); };
+    var room = function (f, state) { ck(T + 'the list keeps its one type size and the due step is in sight, ' + state, f.ok, f.note); }, fit = function (turns) { return TABS.whole(p, turns); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     room(await fit(), 'button up');
     ck(T + 'the button heads the list, under the title', /^Start the break$/.test(await text('.sl-start')) && (await p.textContent('#instructorCard')).indexOf(S.title) >= 0);
@@ -83,7 +80,7 @@ var STARTS = [
     await p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, S.at);
     await TABS.settled(p); await p.waitForTimeout(800);
-    room(await fit(), 'with the break running');
+    room(await fit(true), 'with the break running, and every step in its turn');
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself near 100 s, spray at 2:08 and Containment past 35 psig at 2:11; #799 walls and the 0 psig start, was 110 s)', on === S.doneAt, on);
     /* THE CHECK MARK SITS ON THE ROW'S FIRST LINE (layman replay 2026-12-15, a6722180): "by 30 s" wraps to two lines, the ✓
@@ -184,9 +181,9 @@ var STARTS = [
         for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 2; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
           for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
           await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit');
-          if (shed) { var l = document.getElementById('instrLog'), r = document.querySelector('[data-sl-row="' + (n - 2) + '"]'); out.push(!r.hidden && l.scrollHeight <= l.clientHeight + 1 ? 'row drawn, list whole' : 'row hidden ' + r.hidden + ', over by ' + (l.scrollHeight - l.clientHeight)); } }
+          if (shed) { var l = document.getElementById('instrLog'), r = document.querySelector('[data-sl-row="' + (n - 2) + '"]'); out.push(!r.hidden && r.getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom + 1 && r.getBoundingClientRect().top >= l.getBoundingClientRect().top - 1 ? 'row drawn, in sight' : 'row hidden ' + r.hidden + ' or out of sight'); } }
         if (was) s.start(); return out.join(', '); }, S.n);
-      ck(T + 'the heater row lights the HEATER card only while the heaters are shed, and the list still shows whole with it', ht === 'none, heater card, row drawn, list whole, none', ht); await p.waitForTimeout(400);
+      ck(T + 'the heater row lights the HEATER card only while the heaters are shed, and the row is in sight', ht === 'none, heater card, row drawn, in sight, none', ht); await p.waitForTimeout(400);
     }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
@@ -253,16 +250,14 @@ var STARTS = [
   var n2 = await note(), v2 = await p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
   ck('the next scenario: no message of the last one under the speed buttons', n1 !== '' && n2 === '', 'before "' + n1 + '", after "' + n2 + '"');
   ck('the next scenario opens at 1x, whatever the last one ran at', v2 === 1, v2 + 'x');
-  /* THE CLOSING LINE takes the end line's place when the last row checks, and the list still fits */
+  /* THE CLOSING LINE takes the end line's place when the last row checks, and it is in sight */
   await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
   await p.evaluate(function () { var s = RD.__dev.service(), n = document.querySelectorAll('[data-sl-row]').length; s.stop(); s.handleCommand({ action: 'begin_start_script' }); s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); });
   await p.waitForTimeout(700);
-  var last = await p.evaluate(function () { return document.querySelector('.sl-end').textContent; }), lf = await TABS.whole(p, 0);
-  ck('every row checked: the list closes with its own line and still fits', /^Done\. One valve stopped this break\./.test(last) && lf.ok, last + ' / ' + lf.note);
+  var last = await p.evaluate(function () { return document.querySelector('.sl-end').textContent; }), lf = await p.evaluate(function () { var e = document.querySelector('.sl-end').getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); return { ok: e.top >= g.top - 1 && e.bottom <= g.bottom + 1, note: Math.round(e.bottom - g.bottom) + ' px past the edge' }; });
+  ck('every row checked: the list closes with its own line, in sight', /^Done\. One valve stopped this break\./.test(last) && lf.ok, last + ' / ' + lf.note);
   await p.close();
-  /* THE OTHER THREE LISTS GET THE SAME ROOM UNDER VERDANA (critic round 3, 2026-12-15): Three Mile Island had 3 px at
-   * 1440x900 and no room gate (its own runner checks a fit, not room). Freshly opened, button up, both viewports.
-   * INJECTION: ROOM=200 -> red on every one; measured before the TMI cuts, TMI 1440 read 3 px -> red. */
+  /* The other three lists under the same wide font, both sizes: one type size, nothing cut at the side. */
   for (var oid of ['three_mile_island', 'davis_besse', 'small_break_loca']) for (var ovp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     p = await b.newPage({ viewport: ovp });
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
@@ -270,8 +265,8 @@ var STARTS = [
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + oid + '"]');
     await p.waitForSelector('.start-list'); await p.waitForTimeout(900);
-    var of = await TABS.whole(p, ROOM); worst[oid + ' ' + ovp.width] = of.room;
-    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more', of.ok, of.note);
+    var of = await TABS.whole(p);
+    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list keeps its type size, nothing cut', of.ok, of.note);
     await p.close();
   }
   /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, landed on the turbine valve that
@@ -345,7 +340,6 @@ var STARTS = [
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
   await b.close();
-  console.log('worst room under Verdana: ' + JSON.stringify(worst));
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
 })();

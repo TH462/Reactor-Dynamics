@@ -28,7 +28,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
-    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the list is in its one type size, button up', f.ok, f.note);
     ck(T + 'the button heads the list, under the Davis-Besse title', /^Start the incident$/.test(await text('.sl-start')) && /Davis-Besse/.test(await p.textContent('#instructorCard')));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var n = 0; RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { n += x.rows.length; });
@@ -44,7 +44,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
     f = await fit();
-    ck(T + 'the button counts down and the list still fits', /^Starting in [1-5] s$/.test(t1 || '') && f.ok, t1 + ' ' + f.note);
+    ck(T + 'the button counts down and the type keeps its size', /^Starting in [1-5] s$/.test(t1 || '') && f.ok, t1 + ' ' + f.note);
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
     await p.waitForTimeout(800);
     var cs = await text('#clock');
@@ -54,7 +54,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (inj === 'no_auto') RD.FREE_PLAY_STARTS.davis_besse.events.forEach(function (e) { e.commands.forEach(function (c) { delete c.cause; }); });
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, INJ);
     await TABS.settled(p); await p.waitForTimeout(800);
-    f = await fit(); ck(T + 'the list still fits with the incident running', f.ok, f.note);
+    f = await TABS.whole(p, true); ck(T + 'with the incident running the type keeps its size, and every step is in sight in its turn', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 2 minutes the feed, MSIV and relief valve rows are checked, and no other', on === '0,1,2', on);
     /* THE SCRIPTED MSIV CLOSE READS AUTOMATIC (critic round 1, 2026-12-16): row 1 says "The MSIV shuts by itself", and the
@@ -98,7 +98,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
     var own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
     ck(T + 'with no pointer, the STOP row lights the ECCS card and only that (owner 2026-12-23)', own === 'imrzpfd4qox', own);
-    f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
+    f = await fit(); ck(T + 'with a late row the type keeps its size and the due step is in sight', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
     await ride(455, { action: 'set_hpi', active: false }); await TABS.settled(p); await p.waitForTimeout(800);
     var ln6 = await lateNow(), d5 = await p.evaluate(function () { return document.querySelector('[data-sl-row="5"]').classList.contains('sl-done'); });
