@@ -49,6 +49,10 @@ ck('the scanner names no card, panel or line the desktop board does not have (' 
 ck('   red when broken: one of them not turned', turned(load(on('ui/board_tab_words.js', "'beside ECCS'", "'beside Safety injection'")).D).length > 0);
 ck('   red when broken: a trip block\'s line known by its second sentence only', lost(load(on('ui/board_tab_words.js', "['does not read BLOCKED', 'blocks'],", ''))).length > 0);
 ck('   red when broken: they choose it', tabs(load(on('ui/board_tab_words.js', 'if (most && (d.sd || d.block)) return;', '')).D) !== tabs(without.D));
+/* the relief valve's light: this panel writes Shut beside PORV; the lists are written with the CLOSED of the phone and the classic board, and keep it there */
+var light = function (T) { return (JSON.stringify(T).match(/(?:Relief valve|PORV) (?:still )?reads (?:CLOSED|Shut)/g) || []).join(); }, LIT = 'PORV reads Shut,PORV still reads Shut,PORV reads Shut', WR = light(JSON.parse(A.raw).starts);
+ck('the accident lists give the relief valve the word this panel prints, Shut', light(A.T.starts).split(',').sort().join() === LIT.split(',').sort().join() && !/Shut/.test(WR) && WR.split(',').length === 3, [WR, light(A.T.starts)]);
+ck('   red when broken: the word is not turned', /CLOSED/.test(light(load(on('ui/board_tab_words.js', "'PORV $1reads Shut'", "'Relief valve $1reads CLOSED'")).T.starts)));
 /* THE WHOLE MANUAL of the new board, (critic, 2026-12-28: "On the same tab, type 0 in HX SPLIT" sent the player to the wrong tab in eight places by system, and in three by activity; the check before read two lines written for it).
  * Read as a player reads it: a control stands on the tab named with it, else on the tab its section named last. Its own list of names, not ui/board_tab_words.js's */
 var NB = require('../tools/manual_new_board.js'), MAN = NB.all(NB.DIR, rd('Blueprint/manual_new_board.txt')).files;

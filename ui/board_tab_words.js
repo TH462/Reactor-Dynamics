@@ -27,6 +27,7 @@
   function alt(o) { return Object.keys(o).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[()]/g, '\\$&'); }).join('|'); }
   function cap(b, w) { return /(^|[.!?:]\s+)$/.test(b) ? up(w) : w; }
   var SAID = [
+    [/\bRelief valve ((?:still )?)reads CLOSED\b/g, 'PORV $1reads Shut'],   // the word beside its key on this panel (valveSays); the phone and the classic board print CLOSED
     [/\bBoron target and "In the coolant" are over\b/g, 'The BORON box and Boron on the diagram are over'], [/\bthe number under "In the coolant"/g, 'the Boron number on the diagram'],
     [/\bThe line named Holds then reads Steam pressure\b/g, 'STEAM DUMP then reads HOLDS PRESSURE'], [/\bSteam dump holds Coolant temp, not ARMED\b/g, 'STEAM DUMP reads HOLDS TEMP, not ARMED'],
     [/\bTAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED\b/g, 'HOLDS TEMP, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, TOO COLD or CLOSED'], [/\bLO TAVG\b/g, 'TOO COLD'], [/\bSTM PRESS\b/g, 'HOLDS PRESSURE'], [/\b((?:in|to) )TAVG\b/g, '$1HOLDS TEMP'], [/\bTAVG means\b/g, 'HOLDS TEMP means'], [/\bTAVG (?=with it on line)/g, 'HOLDS TEMP '], [/\bAUX FEED WATER\b/g, 'AUX FEED'], [/\bMAN\b/g, 'MANUAL'],   // the dump's words and the short name on this panel
