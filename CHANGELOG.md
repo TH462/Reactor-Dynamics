@@ -34,6 +34,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 Everything of 1.12.1, 1.12.2 and 1.12.3 is in it; 1.12.3's own entry comes with its release. The new board stands behind `?board=new` until it becomes the default.
 
+### The walkthrough clock on a slow computer (2026-12-30)
+
+- **When a walkthrough slows to 10× for a rod move, the line under the speed buttons says why, and the speed you pressed comes back afterwards, on a slow computer too.** The reason was lost when the reading left its range in the last plant-second before a screen update, which is nearly always the case on a slow computer and can happen on a fast one. The line then read "The walkthrough set the speed to 10× for the next action." `InstructorLayer.consumeWatchDrop` asks the rules before it hands the drop over; `run_grid_day.js` has two checks more (39).
+
 ### The logo (2026-12-30)
 
 - **The atom sign gives way to a drawn logo: the simulator's own reactor vessel, two rods, three fuel bars, hot water above cold, the blue glow.** Owner: "1 is still the best". `tools/brand_mark.js` draws it once and writes it into the eleven site pages, the online manual, the simulator and the two app icons; the browser tab has a simpler one with a single rod. `run_brand_mark.js` (10 checks) holds every copy to the source.
