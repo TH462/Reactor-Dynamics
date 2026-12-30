@@ -1,6 +1,6 @@
 # NS Savannah engine spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for a full review against the sources, then Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
 **Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
@@ -41,7 +41,7 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 
 ## 1. Decisions, ruled
 
-**All seven recommendations below are accepted** *(OWNER RULING, 2026-12-29: "they look good.")*, in answer to "Do you accept all seven recommendations, or do you want to change any?"
+**All seven recommendations below are accepted; number 7 was changed on 2026-12-30** *(OWNER RULING, 2026-12-29: "they look good.")*, in answer to "Do you accept all seven recommendations, or do you want to change any?"
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 | 4 | Ship motion? | **Straight line only**: speed, shaft, reversal. No steering in version 1 | Bridge orders drive the plant. Turning does not |
 | 5 | Reuse the current engine's code? | **Share plant-neutral math, never plant numbers.** L0 as is; L2 with two small changes (3.4), run once per pressure zone (4.6) | The rest is one loop, boron and Ginna numbers |
 | 6 | How much of the auxiliaries? | Purification, seals, cooling water, emergency cooling and electrical as **working systems**; waste, hydrogen, sampling as **tanks, lamps and working switches** | The first group drives real casualties. The second is simple, but every switch must do something the player can see (3.2) |
-| 7 | Which pumps are Westinghouse? | **None at start.** A setup option swaps any pump | §28.2: the ship had some; which is not known. **Found since (§46): from August 1965 all four were spares, probably Westinghouse.** The ruling stands until Tim changes it |
+| 7 | Which pumps are Westinghouse? | **All four** *(OWNER RULING, 2026-12-30: "Yes, Westinghouse 1965 pumps.")*, replacing "none at start" of 2026-12-29. A setup option swaps any pump | §46: from August 1965 all four were spares of another design, probably Westinghouse [derived] |
 
 ### 1.1 Ruled 2026-12-30
 
@@ -265,7 +265,7 @@ No ship test of either path is in hand.
 | Letdown heat, 20 gpm | about 1.2 MW leaves by the letdown coolers | [derived], 508 to 110 °F. **Twice the pump heat: do not leave it out at port load** |
 | Gate valves, travel | hot leg (reactor outlet) 1 min, cold leg (inlet) 4 min | [sourced] §14.5 |
 | Isolated loop | a one-way bypass (PR-10V, PR-11V) lets expansion out to the reactor side | [sourced] §21.1 |
-| Pump without cooling water | seizes after 15 min at full, 30 min at half. Westinghouse: 4 and 20. The pump make is data, one entry per pump | [sourced] limits, §28.2; seizure itself is an [estimate] |
+| Pump without cooling water | **Westinghouse, all four at start: seizes after 4 min at full, 20 at half.** Allis-Chalmers: 15 and 30. The pump make is data, one entry per pump. Procedures that say 15 and 30 (EOP 5, EOP 7, PS-09) were written for the first pumps | [sourced] limits, §28.2; seizure itself is an [estimate] |
 
 ### 4.5 Metal
 
@@ -943,7 +943,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
 | Alarm windows | all read (§23.2). Open: the numbers of 10, 73, 108 and 153, and the words of 148 | the set point list; Operating Manual Volume 2 |
 | No-flow heat transfer; dead volume exchange; PR-3V capacity; gate valve bypass size; throttle trip on low oil | 11 % of UA; 150 gpm; 18,000 lb/hr; 5 gpm at 25 psi; 5 psig | drawings of the valves; a trace of an isolated loop |
-| Primary pump make in 1965 | none Westinghouse, as ruled; the evidence says probably all four (§46) | the 1965 outage report; a dated photo of the pumps |
+| Primary pump make in 1965; head and flow of the spares | all four Westinghouse, as ruled; head and flow taken as those of the first pumps, which the tests measured | the 1965 outage report; a dated photo of the pumps |
 | Trip and isolation reset rules; feed suction lost at gauge zero; emergency switchboard on port; take-home motor needs throttles shut; pump lineups and histories of the starting points and of T10, T13, T14 | as written in 5.7, 5.9, 5.11, 6, 8 | the Operating Manual; the test logs |
 | Makeup SL-121V | port boiler only; the safety report says both (§43.1) | drawing SL-37 as revised |
 | Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |

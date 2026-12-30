@@ -25,7 +25,7 @@
 2. **Blank plates:** ruled 2026-12-30, all inferred (panel spec 3.3a). Look for a photo of the control room at sea to check them.
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
 4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. Panel 4 is in record section 45, the 1965 pump change in 46.
-5. **Waiting on Tim:** approval of both specs; P7 (covers on controls with no system); primary pump make (engine spec section 1, row 7).
+5. **Waiting on Tim:** approval of both specs, after the full review against the sources that Tim asked for on 2026-12-30 ("a fable agent do a full review using the downloaded source material"). Pump make and P7 are ruled.
 6. **Waiting on the release:** this work is on local branch `lane/nss-spec`. It goes into `develop` after pull request 980 is in `main` and the cloud session has merged its branch.
 7. Then: open points in engine spec section 13 and panel spec section 10.
 

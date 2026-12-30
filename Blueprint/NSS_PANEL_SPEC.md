@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for Tim's approval, and P7 for a ruling. Tim ruled on P1 to P6 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for a full review against the sources, then Tim's approval. Tim ruled on P1 to P7 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
@@ -20,7 +20,7 @@ The control room console: what is on it, what each part shows or does, and which
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
 | P5 | Alarm windows 1 to 39 and 41 could not be read | **Settled: all are read** (6.2a), so no guess is needed | Ruled as "best guess" and done that way first. Full-size photos then gave the real words |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
-| P7 | **Proposed, not ruled:** real controls whose system version 1 does not have (waste gas, steering gear), and buttons whose label nobody can read | **Draw them under a clear cover marked "not simulated".** They cannot be pressed; the hover text says why | Keeps the whole console on view with no dead switch and no blank |
+| P7 | *(OWNER RULING, 2026-12-30: "I agree")* Real controls whose system version 1 does not have (waste gas, steering gear), and buttons whose label nobody can read | **Draw them under a clear cover marked "not simulated".** They cannot be pressed; the hover text says why | Keeps the whole console on view with no dead switch and no blank |
 
 ---
 
@@ -28,7 +28,7 @@ The control room console: what is on it, what each part shows or does, and which
 
 1. **The panel shows readings, never truth** (HR1, HR4). The truth overlay is a separate switch, off at start, and draws beside the gauge in its own color.
 2. **Commands go through the simulation service** (HR5). A switch shows where the player put it. A lamp shows what the plant did. They may disagree, and that is how a failure is found.
-3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then it sits under the cover of P7 **if Tim accepts P7; if not, it is not drawn**. Every "cover, P7" below means this.
+3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then it sits under the cover of P7. Every "cover, P7" below means this.
 4. **Every gauge is `pneumatic` or `electric`** (E 9). Losing control air drops every pneumatic gauge to the bottom of its scale. §30.4 says the gauges were "largely pneumatic"; which ones is now mostly sourced (record §40), marked in section 5.
 5. **Scales are the ship's** where read. A reading past the end of the scale pins there and does not show a number.
 6. **Units:** US first, as on the ship. The SI setting relabels the scale and changes no control.
@@ -263,7 +263,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
 | Letdown isolation PP-1V to 4V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
 | Makeup | hand, auto at 27 in | `makeup` | | 2 |
-| Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 15 min at full speed, 30 at half; card shows 4 and 20 for Westinghouse | 2 |
+| Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 4 min at full speed, 20 at half (Westinghouse, all four); the card also shows 15 and 30 for Allis-Chalmers | 2 |
 | Emergency cooling | push, panel 6 | `emergency_cooling` | actuator lights go from white to green (§17.6). Then run from the bridge deck panel, by phone | 2 |
 
 ### 4.3 Steam, ship and electrical, panels 4 and 5
