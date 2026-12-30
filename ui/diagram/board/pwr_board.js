@@ -1917,13 +1917,15 @@
     return ids;
   }
   /* THE KEY STAYS ON ITS CARD WHILE THE TAG HANGS (owner, 2026-12-29: "User might think its loss is a bug. Keep valve button on the card."). The new board only. Its own word would say which way the valve is, so a key that can
-   * not be worked stands over it, with the reason; a press on it shows the tag on the drawing. The tag alone lifts. */
+   * not be worked stands over it, with the reason; a press on it shows the tag on the drawing, and the tag alone lifts. ON A PHONE THE KEY TAKES THE TAG OFF: the tag in the drawing is 12 by 6 px there (MEASURED at 390 wide), and a newcomer who was told
+   * to tap the yellow tag tapped this yellow key and lost 8 plant-minutes (playthrough 2026-12-30, S-1). */
   var tagLit = 0;
+  function named(k, small) { var w = small ? 'A tag hangs on this valve. Tap to take it off, then this button works.' : 'A tag hangs on this valve. Click the tag in the drawing, then this button works.'; if (k.title === w) return; k.title = w; k.setAttribute('aria-label', w); if (small) k.removeAttribute('aria-disabled'); else k.setAttribute('aria-disabled', 'true'); }
   function tagHeld(tile, over) {
-    var k = tile.querySelector('.bd-tag-held'), b = tile.querySelector('.bd-btn'); if (over === !!k) return;
+    var k = tile.querySelector('.bd-tag-held'), b = tile.querySelector('.bd-btn'), small = !!(RD.BoardPhone && RD.BoardPhone.active()); if (k && over) named(k, small); if (over === !!k) return;
     if (b) b.style.visibility = over ? 'hidden' : ''; if (!over) { tile.removeChild(k); return; }
-    k = h('button', { className: 'bd-tag-held' }, 'TAGGED'); k.type = 'button'; k.setAttribute('aria-disabled', 'true'); k.title = 'A tag hangs on this valve. Click the tag in the drawing, then this button works.'; k.setAttribute('aria-label', k.title); tile.appendChild(k);
-    k.addEventListener('click', function (e) { e.stopPropagation(); var t = stage && stage.querySelector('.bd-maint-tag'); if (!t) return; t.classList.add('bd-tag-shown'); clearTimeout(tagLit); tagLit = setTimeout(function () { t.classList.remove('bd-tag-shown'); }, 4000); });
+    k = h('button', { className: 'bd-tag-held' }, 'TAGGED'); k.type = 'button'; named(k, small); tile.appendChild(k);
+    k.addEventListener('click', function (e) { e.stopPropagation(); var t = stage && stage.querySelector('.bd-maint-tag'); if (!t) return; if (RD.BoardPhone && RD.BoardPhone.active() && t.classList.contains('bd-tag-lift')) { t.click(); return; } t.classList.add('bd-tag-shown'); clearTimeout(tagLit); tagLit = setTimeout(function () { t.classList.remove('bd-tag-shown'); }, 4000); });
   }
   function clearPointers() {
     Object.keys(focus.ptrs).forEach(function (id) {

@@ -688,7 +688,8 @@
                  { cont: true, p: 'shutdown_bank_steps', op: '<', v: 1,
                    overtaken: { p: 'shutdown_bank_steps', op: '>=', v: 1, label: 'the shutdown bank was already out' },
                    tick: 'Shutdown rods 0 of 627', label: 'Shutdown rods 0 of 627' },
-                 { p: 'pump_flow_pct', op: '>', v: 90, hl: ['RCP — On'], hl_watch: ['RCP ON/OFF'],
+                 /* AS THE BOARD DRAWS IT (playthrough 2026-12-30, S-6): the meter reads high in cold, dense water and passed 90 with 78 % drawn. `coolant_flow_pct` (layers/instructor_layer.js AS_DRAWN) is the drawn percent, cold and hot. */
+                 { p: 'coolant_flow_pct', op: '>', v: 90, hl: ['RCP — On'], hl_watch: ['RCP ON/OFF'],
                    tick: 'Coolant flow above 90 %',
                    /* LAYMAN PASS 6 (2026-09-26, AGENT-DRAFTED) S-2: MEASURED on the chain with the
                     * cooldown's spray shut late (19 psia at the seam): Tavg 194 -> 203 degF, SUBCOOLING
@@ -1359,7 +1360,7 @@
                    strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 8,
                      text: 'Water left reads below 100 %. Primary pressure fell under 665 psi with the valve open, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be connected and full (this plant asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until Primary pressure reads 665 psi.',
                      industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas with the isolation valves open. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
-          hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
+          hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Accumulator Water Left', 'Primary Pressure'] },
         /* THE TEMPERATURE IS IN THE LINE ITSELF *(OWNER, 2026-09-03, #619 item 15: "step 9 is
          * looking for a temperature that it does not specify")*. It was in `target` and in the
          * acceptance line, both of which render — but the numbered instruction, which is what a
@@ -1811,7 +1812,7 @@
                 industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas after alignment. LCO 3.5.1 requires contained volume within SR limits in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Maintain PZR heaters in AUTO.' } },
           ],
           hl: null,
-          hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV', 'Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status', 'Reactor Power'] },
+          hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV', 'Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status', 'Reactor Power', 'Accumulator Water Left'] },
       ],
       guard: {
         never_melted: true,
@@ -1897,7 +1898,7 @@
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
                { t: 'Primary pressure tab: check Coolant flow reads 90 % or more.', proc: 'On the diagram: check Coolant flow reads 90 % or more. In a small window the percentage stands beside RCP on the Primary tab.', rows: [2] },   /* on the phone it stands on this tab only */
                { t: 'Reactor tab: check Startup rate reads −0.02 to +0.02.', rows: [3] },
-               { t: 'Check Shutdown rods read 627 of 627.', proc: 'Reactor tab: check SHUTDOWN reads 627 of 627.', rows: [4] },
+               { t: 'Reactor tab: check Shutdown rods read 627 of 627.', proc: 'Reactor tab: check SHUTDOWN reads 627 of 627.', rows: [4] },
                { t: 'Primary inventory tab: check AUTO is lit under Safety injection.', proc: 'Emergency tab: check AUTO is lit under ECCS (the emergency cooling pumps).', rows: [5] }],
           past: { p: 'power_pct', op: '>', v: 1 },
           wait_speed: 1, speed_text: true,
@@ -2600,9 +2601,9 @@
          * needs the count) and before the final pulls. */
         { tab: 'Reactor', text: 'Block the source range trip once the plant gives permission (P-6).', proc: 'Block the source range trip, which would shut the reactor down as the count rises. The plant allows the block once Intermediate range reads 1.0e-10 A.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
-          do: [{ t: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count.', proc: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count. Intermediate range is the number in A (amperes) under Reactor power. In 1.0e-10, read the part after the e: −10 is ten times more than −11.', rows: [0], line: 'Check Intermediate range reads 1.0e-10 A or more and Source range a count.' },
+          do: [{ t: 'Check Intermediate range (the number in A at Reactor power) reads 1.0e-10 A or more and Source range still shows a count.', proc: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count. Intermediate range is the number in A (amperes) under Reactor power. In 1.0e-10, read the part after the e: −10 is ten times more than −11.', rows: [0], line: 'Check Intermediate range reads 1.0e-10 A or more and Source range a count.' },
                { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).', proves: [1], rows: [1] },
-               { t: 'Check Source range reads a dash, then press TRIP BLOCKS to close the list.', hl: ['Trip Blocks'], look: { win: 'trip_blocks' }, rows: [1] }],
+               { t: 'Check Source range shows no number any more, then press TRIP BLOCKS to close the list.', hl: ['Trip Blocks'], look: { win: 'trip_blocks' }, rows: [1] }],
           control: 'Trip Blocks', target: 'SR HIGH FLUX reads BLOCKED; Source range off',
           cmd: { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, hold: 10,
           wait_hint: false, wait_speed: 1,
@@ -5606,7 +5607,7 @@
                  { p: 'rhr_hx_fraction', op: '>=', v: 0.005,
                    tick: 'Cooler flow above 0 %',
                    label: 'Cooler flow above 0 %' }],
-          hl: null, hl_watch: ['Tavg', 'Primary Pressure', 'Accumulators', 'Residual Heat Removal (RHR)'] },
+          hl: null, hl_watch: ['Tavg', 'Primary Pressure', 'Accumulators', 'Accumulator Water Left', 'Residual Heat Removal (RHR)'] },
         /* STEP 16 (STEP 14 SINCE THE 2026-12-14 FOLD) IS NEW (2026-09-25, AGENT-DRAFTED) — OWNER RULING, 2026-09-25, selected "Both A
          * and B" (option text, not verbatim; relayed by the coordinator). Option B: the cooldown
          * ENDS by inserting the shutdown bank, closing the steam dump and resetting DUMP SETPOINT
@@ -5872,7 +5873,7 @@
   var START = 'a start condition; the step itself changes it', PEAK = 'the step goes on to undo it', EVENT = 'it happened; the later checks hold what matters',
     DOSE = 'the line for a wrong Boron target sets it lower again: checked as true now, the card asked for the dose again every 10 minutes after 200 minutes away, and the reactor tripped (2026-12-29)';
   RD.CKL_NOW = {
-    pwr_heatup: { 1: { tavg_c: START, pressure_mpa: START, rcp_running: START, control_bank_steps: START, shutdown_bank_steps: START, pump_flow_pct: 85 }, 2: { 'shutdown_bank_steps>': EVENT, 'shutdown_bank_steps>=': true },
+    pwr_heatup: { 1: { tavg_c: START, pressure_mpa: START, rcp_running: START, control_bank_steps: START, shutdown_bank_steps: START, coolant_flow_pct: 85 }, 2: { 'shutdown_bank_steps>': EVENT, 'shutdown_bank_steps>=': true },
       3: { turbine_tripped: true, mwe_output: 1 }, 4: { afw_pump_running: true }, 5: { steam_dump_off_mode: true, steam_dump_valve_pct: 2 }, 6: { letdown_open_lit: true }, 7: { spray_auto: true },
       8: { rhr_hx_fraction: true, heater_off_lit: PEAK, tavg_c: EVENT, heater_auto: true, pressure_mpa: 4.516, subcooling_c: 10 }, 9: { accumulator_valve_open: true, accumulator_volume_pct: true }, 10: { tavg_c: 281.6 },
       11: { rhr_active: true, letdown_flow_actual: true }, 12: { steam_dump_auto: true }, 13: { eccs_auto_on: true, heater_auto: true, pressure_mpa: 15.1 }, 14: { adv_valve_pct: 2, power_pct: 2, accumulator_valve_open: true, accumulator_volume_pct: true } },
@@ -6329,7 +6330,7 @@
    * `accs[].watch`: what is left of the step's list for a check with no list of its own. With Continue lit nothing is marked (cklSubstepHl, ui/app.js). A label that is not in WATCH is never marked: add its words */
   S.WATCH = { 'Tavg': /Coolant temp/, 'Primary Pressure': /Primary pressure/, 'Reactor Power': /Reactor power/, 'Generator Output': /\bOutput\b/, 'Turbine Load': /\bLoad\b(?! rate)/, 'ΔREF': /ΔREF/, 'Boron Concentration': /In the coolant/, 'Boron Status': /Boron target\b.*\bHOLD\b/, 'Subcooling Margin': /Subcooling/,
     'SG Level': /Steam gen\. level|the level/, 'SG Pressure': /Steam pressure|Pressure under Steam dump/, 'Feed Flow': /Feed flow/, 'Steam Flow': /Steam flow/, 'Startup Rate': /Startup rate/, 'Source Range': /Source range/, 'Intermediate Range': /Intermediate range (?!and)/, 'Control Rod Position': /Control rods (?:both )?read|Control rods and|about \d+ steps/, 'Shutdown Rod Position': /Shutdown rods (?:both )?read/,
-    'Pressurizer Level': /Pressurizer level/, 'Letdown Flow': /Letdown/, 'Letdown Orifices (CVCS)': /Letdown/, 'Accumulators': /Accumulator/, 'HPI/LPI': /Safety injection/, 'Residual Heat Removal (RHR)': /Cooldown system|Cooler flow|Cooldown rate/, 'RCP ON/OFF': /Reactor coolant pump/, 'Reactor Coolant Pumps (RCP)': /Coolant flow/, 'AFW': /Auxiliary feed/, 'ADV': /Steam to air/,
+    'Pressurizer Level': /Pressurizer level/, 'Letdown Flow': /Letdown/, 'Letdown Orifices (CVCS)': /Letdown/, 'Accumulators': /Accumulator/, 'Accumulator Water Left': /Water left/, 'HPI/LPI': /Safety injection/, 'Residual Heat Removal (RHR)': /Cooldown system|Cooler flow|Cooldown rate/, 'RCP ON/OFF': /Reactor coolant pump/, 'Reactor Coolant Pumps (RCP)': /Coolant flow/, 'AFW': /Auxiliary feed/, 'ADV': /Steam to air/,
     'Steam Dump': /Steam dump/, 'Steam Dump Status': /Steam dump/, 'Steam Dump Valve': /Steam dump/, 'Steam Dump Opening': /Steam dump/, 'Steam Dump — Close': /Steam dump/, 'Dump Setpoint': /Dump setting/, 'Pressurizer Heaters (PZR)': /Heaters/, 'Pressurizer Spray (PZR)': /Spray/, 'Turbine — Trip': /TRIP is lit/, 'Load Setpoint': /in Load\b(?! rate)/, 'Trip Blocks': /TRIP BLOCKS/,
     'SG Feed AUTO': /Main feed/, 'Feed Pumps': /Main feed/, 'SG Feed Rate': /Feed by hand/ };
   /* the sentences a check stands for: its actions, not the lines that come only when something is wrong */

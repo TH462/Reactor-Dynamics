@@ -680,13 +680,14 @@
   var KEYOF = { porv: 'bdVlvPorv', imrppb3kuav: 'bdVlvBlock', imrpp99kx2y: 'bdVlvMsiv', imrpp2g2m8k: 'bdVlvAfw', imrppxt2aqd: 'bdVlvAccum' };
   /* a row of a list that tells what the plant does by itself lights the machine, no key and no tab: there is nothing to press (ui/app.js startRowGlow) */
   function SELF() { return !!document.querySelector('.sl-self'); }
+  var BESIDE_KEY = { bdRhrCooldownRate: 'ims3xu86zm5' };   // a figure that stands in a box of the panel, by a control of that box
   function guide() {
     if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {}, named = [], keys = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; var hov = c === 'ckl-glow' && !h.classList.contains('ckl-act'); if (hov) named.push(id); id = SAME[id] || id; var look = hov && SELF(); if (pp() && KEYOF[id] && !look) { id = KEYOF[id]; if (hov) keys[id] = 1; } if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
      
-      var g = homeAt(id); if (look) return; if (hov && TABS[g]) { want[g] = want[g] === 'press' ? 'press' : 'row'; return; } var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ var cov = !!(RD.BoardParts && RD.BoardParts.covers()); if (!TABS[g] || !hid && (g === page && !cov || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var bare = pp() && BESIDE_KEY[id] && !el.tags[id] && !(el.rows && el.rows[id]) /* a low window has no room for it in the diagram: the tab of its box is marked (Cooldown rate, 1366x700) */, g = homeAt(bare ? BESIDE_KEY[id] : id); if (look) return; if (hov && TABS[g]) { want[g] = want[g] === 'press' ? 'press' : 'row'; return; } var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ var cov = !!(RD.BoardParts && RD.BoardParts.covers()); if (!TABS[g] || !hid && (g === page && !cov || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); x.classList.toggle('cc-want3', want[k] === 'row'); }); });
     if (pp() && document.querySelector('#alarmStack.ckl-glow, .ckl-glow[data-ack="ctmt_h2_hi"]')) lit['=h2'] = 1;   // the hydrogen alarm's own reading
@@ -753,7 +754,7 @@
       PARTS[k].parts.forEach(function (g) { g[1].forEach(function (i) {
         var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (!b || !b.classList.contains('bd-active')) return;
         var m = /bd-fit-([gwyr])/.exec(b.className), c = b.classList.contains('bd-actuated') || b.classList.contains('bd-warn') ? 'y' : m ? m[1] : 'w', x = (b.firstChild.nodeValue || '').trim();
-        if (RANK[c] < 2) return; if (pp()) { var ho = C1.home(i, page); box(C1.boxOf(i), c); if (ho === 'top') { if (k === page) todo.push({ k: k, t: g[0] + ': ' + x.toLowerCase(), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); return; } if (ho !== k) return; } todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
+        if (RANK[c] < 2) return; if (pp()) { var ho = C1.home(i, page); box(C1.boxOf(i), c); if (ho === 'top') { if (k === page) todo.push({ k: k, t: g[0] + ': ' + state(x), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); return; } if (ho !== k) return; } todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : state(x)), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
       (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); var bn = pp() && a.m && C1.machine(null, a.m); if (bn) { box(bn, a.p === 3 ? 'r' : 'y'); if (C1.TOP.indexOf(bn) >= 0) return; } tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
       if (pp()) { var ea = k === 'emergency' && (A[k] || []).filter(function (a) { return a.o; }); if (ea && ea.length) tone = ea.some(function (a) { return a.p === 3; }) ? 'r' : 'y'; else ea = null; /* Emergency lights outside an accident too for ONLY's alarms */ if (tone && k !== page && (k !== 'emergency' || ea)) TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
@@ -770,6 +771,8 @@
     var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : (s.metadata || {}).start_script ? 'start' : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; el.need.style.minHeight = h = ''; fresh = true; }
     if (k && fresh && !el.need.hidden && !(PH() && PH().active())) { var n = el.need.offsetHeight; if (n > 62 && n > (parseFloat(h) || 0)) el.need.style.minHeight = n + 'px'; }
   }
+  /* a lit key says what is, not what to press: "Steam dump: close" read as an order beside a step that asked for AUTO (playthrough 2026-12-30, S-9) */
+  var IS = { START: 'running', STOP: 'stopped', CLOSE: 'closed', ISOLATE: 'isolated' }; function state(x) { return IS[x] || x.toLowerCase(); }
   function attention(todo, s) {
     var said = ['instrCurrent', 'cklRun'].map(function (i) { var e = document.getElementById(i); return e && !e.hidden ? e.textContent : ''; }).join(' ').toLowerCase(), have = {}, max = 3;   // the report above comes first; the alarm list has them all
    

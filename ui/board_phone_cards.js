@@ -218,7 +218,7 @@
   }
   function bring() {
     var c = el && document.querySelector('.bp > .cc-slot'); if (!c || hold || busy() || c.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return;
-    var g = [].slice.call(c.querySelectorAll('.ckl-step-glow')).map(function (h) { return h.closest('[data-item]'); }).filter(function (t) { return t && t.getClientRects().length; }), k = g.map(function (t) { return t.getAttribute('data-item'); }).join();
+    var g = [].slice.call(c.querySelectorAll('.ckl-step-glow, .ckl-act')).map(function (h) { return h.closest('[data-item]'); }).filter(function (t) { return t && t.getClientRects().length; }), k = g.map(function (t) { return t.getAttribute('data-item'); }).join();
     if (k === asks) return; asks = k; if (!g.length) return; var b = c.getBoundingClientRect(), q = g[0].getBoundingClientRect(); if (q.top >= b.top + 4 && q.bottom <= b.bottom - 4) return; c.scrollTop += q.top - b.top - Math.max(8, (b.height - q.height) / 3);
   }
   function tick(s, todo) {

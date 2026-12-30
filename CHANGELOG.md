@@ -42,6 +42,14 @@ Everything of 1.12.1, 1.12.2 and 1.12.3 is in it; 1.12.3's own entry comes with 
 
 - **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
 - **Each valve card of the control panel says Open or Shut** beside its OPEN or CLOSE key, the accumulators ARMED or ISOLATED: by the indication that names the key, for the relief valve its light. While the yellow tag of Three Mile Island hangs on the auxiliary feed valve its state is not written, on the phone neither.
+- **A playthrough by a fresh agent, and what it found** (`Diagnostic/CHECKLIST_PLAYTEST_2026-12-30_LAYMAN.md`; new board unless it says otherwise).
+  - On a phone a tap on TAGGED takes the tag off the valve. It did nothing; the tag in the drawing is about 12 by 6 pixels there.
+  - Three Mile Island, every board: the hydrogen alarm the list waits for stops the clock, and Subcooling Lost, which comes and goes, stops it once and not 9 or 10 times. A row of a scenario's list names such alarms (`stops`).
+  - Startup Part 1, step 1, every board: "Coolant flow above 90 %" ticks with 90 % drawn, three seconds later than before. The meter reads high in cold water and had ticked it at 78 %.
+  - "Water left" is drawn on Main while a step asks for it. In a low window, where Cooldown rate has no room in the diagram, its tab is marked.
+  - On a phone the open tab scrolls once to the button the list asks for.
+  - "Needs attention" says closed, stopped and running, no longer the word on the key.
+  - A step's heading names no tab for the sake of a line that is not shown. Startup Part 2 says where the ampere figure stands. The help for a plant that still cools gives the step's own numbers.
 - **Pointing at a tab lights the machines of its system again.** Primary, Secondary and Safety had lit none, or the wrong ones, since the tabs were sorted by system.
 - **The tab that lights is the one to go to**: Secondary when no feedwater reaches the steam generator, a red Safety before another system's yellow, and Safety for the alarm "RHR not aligned".
 - **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is

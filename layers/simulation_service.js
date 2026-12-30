@@ -448,6 +448,7 @@
     if (pm) Object.keys(pm).forEach(function (k) { if (pm[k] && typeof pm[k] === 'object') pm[k].old = 1; });
     this.alarmTimes = {};
     this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
+    this._rowStopped = null;   // the alarms the due row of a scenario's list has had its stop for (`_rowStops`)
     this._critBack = {};   // the returns that rode and are still judged: since when each is lit, null while it is out (CRITICAL_STAYS_S)
     this._prevTrueState = null;
     this._prevAlarms = null;
@@ -1491,7 +1492,7 @@
     var transient = this._isActiveTransient(snap);
     this.broadcastMs = transient ? TRANSIENT_MS : NORMAL_MS;
     this._prevTrueState = snap.true_state;
-    this._noteCriticals(snap.alarms, this._prevAlarms);
+    this._noteCriticals(snap.alarms, this._prevAlarms); this._noteRowStops(snap.alarms, this._prevAlarms);
     this._prevAlarms = snap.alarms;
     this._prevScrammed = this._snapScrammed(snap);
     this._prevFailureIds = this._failureIdSet(snap.active_failures);
@@ -1697,9 +1698,11 @@
       var wasClear = !prevState[a.id] || prevState[a.id] === 'clear';
       if (!wasClear || a.state !== 'active_unacknowledged') continue;
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
-      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;
+      var row = this._rowStops(a.id);
+      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority] && row !== 'first') continue;
+      if (row === 'again') continue;                // this row has had its one stop for it
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
-      if (this._critAgain(a)) continue;             // it stopped the clock a moment ago
+      if (this._critAgain(a) && row !== 'first') continue;   // it stopped the clock a moment ago, for another row or none
       return a;
     }
     return null;
@@ -1723,8 +1726,28 @@
   SimulationService.prototype._critStayed = function (now) {
     var B = this._critBack || {}, at = this._watchAt != null ? this._watchAt : this.simTime;
     this._critLook(now, at);
-    for (var i = 0; i < now.length; i++) { var a = now[i], t = B[a.id]; if (t != null && at - t >= CRITICAL_STAYS_S - 1e-9 && a.state === 'active_unacknowledged' && !this._stepExpectsAlarm(a)) return a; }
+    for (var i = 0; i < now.length; i++) { var a = now[i], t = B[a.id]; if (t != null && at - t >= CRITICAL_STAYS_S - 1e-9 && a.state === 'active_unacknowledged' && !this._stepExpectsAlarm(a) && this._rowStops(a.id) !== 'again') return a; }
     return null;
+  };
+  /* THE ROW OF A SCENARIO'S LIST THAT IS DUE MAY NAME ALARMS (2026-12-30, playthrough S-2; scenarios/start_tmi2.js `stops`). Such an alarm stops the clock when it first comes in, also on a board that is lit, and not again while
+   * that row stays due. MEASURED before, Three Mile Island at 60x with the relief path open: Subcooling Lost came and went and took the clock 10 times (seed 42) and 9 times (seed 7) between 7 h 48 and 8 h 16, and the hydrogen
+   * alarm the row waits for did not stop it at all: a warning on a lit board. The alarm still lights, sounds and is listed each time, and every other alarm stops the clock as before.
+   * 'first': the due row names it and it has not come in yet; 'again': it has; null: not named. */
+  SimulationService.prototype._rowStops = function (id) {
+    var ss = this.startScript, def = ss && ss.armed_at != null && this._startDef(ss.id, this.activePlantId); if (!def || !def.list || !this.engine) return null;
+    var flat = []; def.list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+    if (!flat.some(function (r) { return r[3] && r[3].stops && r[3].stops.indexOf(id) >= 0; })) return null;
+    var i = RD.startCurRow({ metadata: { start_script: ss }, true_state: this.engine.getTrueState(), instruments: this.engine.getInstruments() }, flat), o = i >= 0 && flat[i][3];
+    if (!o || !o.stops || o.stops.indexOf(id) < 0) return null;
+    var R = this._rowStopped; return R && R.key === ss.id + '|' + ss.armed_at + '|' + i && R.on[id] ? 'again' : 'first';
+  };
+  // Once a broadcast, after the readers: what came in for the row that is due.
+  SimulationService.prototype._noteRowStops = function (now, prev) {
+    var ss = this.startScript, was = {}, self = this; if (!ss || ss.armed_at == null || !now || !prev) return; prev.forEach(function (a) { was[a.id] = a.state; });
+    now.forEach(function (a) { if (a.state !== 'active_unacknowledged' || (was[a.id] && was[a.id] !== 'clear') || self._rowStops(a.id) !== 'first') return;
+      var def = self._startDef(ss.id, self.activePlantId), flat = []; def.list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+      var key = ss.id + '|' + ss.armed_at + '|' + RD.startCurRow({ metadata: { start_script: ss }, true_state: self.engine.getTrueState(), instruments: self.engine.getInstruments() }, flat);
+      if (!self._rowStopped || self._rowStopped.key !== key) self._rowStopped = { key: key, on: {} }; self._rowStopped.on[a.id] = true; });
   };
   /* Written once a broadcast, after both readers (`_attentionStop`, and `_warpBlocked` inside the step loop) have judged the arrival. */
   SimulationService.prototype._noteCriticals = function (now, prev) {
@@ -2209,6 +2232,7 @@
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
     this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
+    this._rowStopped = null;   // not saved: after a load or a Rewind an alarm the row waits for stops the clock again, whenever it comes
     this._critAt = m.crit_at ? JSON.parse(JSON.stringify(m.crit_at)) : {};   // the saved moment's own memory; an old save has none, so its first return stops the clock
     this._critBack = m.crit_back ? JSON.parse(JSON.stringify(m.crit_back)) : {};   // a return that stays through a save, a load or a rewind keeps its time
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)

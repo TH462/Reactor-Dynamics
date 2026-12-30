@@ -4818,7 +4818,7 @@
      * above. Two `pwr_heatup` steps tell the player to read "LETDOWN above 0 gpm" — one of them
      * GRADES on it (`letdown_flow_actual`) — and neither could point at it: the only letdown key
      * was the orifice CARD. Same hole as 'Reactor Power' and 'Control Rod Position'. */
-    'Letdown Flow': 'imsgti0gnpf',
+    'Letdown Flow': 'imsgti0gnpf', 'Accumulator Water Left': 'imrpq0n2ujv',   // two heat-up steps and a cooldown step tell the player to read it, and with Readings on Main it was not drawn (playthrough 2026-12-30, S-4)
     /* THE FIVE REMAINING "SET A NUMBER / READ A NUMBER" HOLES (#745). #744 opened the turbine
      * and steam-dump BUTTON vocabulary; what it left unnamed is the SETPOINT BOX a step types
      * into and the READOUT it then tells the player to watch — so eleven steps outside

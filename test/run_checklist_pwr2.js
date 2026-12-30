@@ -963,9 +963,11 @@ if (!only && RUN_LIVE) {
     RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { var c = look(open(pr.id, pr.from), 15); if (c.step_index !== 0 || c.done_by[0]) bad.push(pr.id + ' at ' + (c.step_index + 1)); });
     ck('2h.1 every walkthrough opens at step 1 from its own starting condition', !bad.length, bad.join());
     bad = [];
-    var past = [['pwr_heatup', 'cold_shutdown', function (svc) { svc.handleCommand({ action: 'set_rcp', running: true }); for (var i = 0; i < 400 && !(svc.assembleSnapshot().true_state.pump_flow_pct > 90); i++) svc.tick(); }],
+    var past = [['pwr_heatup', 'cold_shutdown', function (svc) { svc.handleCommand({ action: 'set_rcp', running: true }); for (var i = 0; i < 400 && !(svc.assembleSnapshot().true_state.pump_flow_pct > 90); i++) svc.tick(); look2(svc, 60); /* the check asks for the flow as drawn, three seconds later than the meter in cold water (2026-12-30) */ }],
       ['pwr_heatup', 'hot_full_power'], ['pwr_startup', 'hot_full_power'], ['pwr_raise_power', 'low_power'], ['pwr_raise_power', 'hot_full_power']];
     past.forEach(function (q) { var c = look(open(q[0], q[1], q[2]), 20); if (c.step_index !== 0 || !c.awaiting_ack || !c.accs.every(function (a) { return a.met; })) bad.push(q[0] + ' on ' + q[1] + ' step ' + (c.step_index + 1) + ' lit ' + c.awaiting_ack); });
+    /* hot water, the pump off when the list opens and then switched ON: the meter reads 100 there and not 115 (critic, 2026-12-30: a check of 104 on the meter could never be met) */
+    var hp = open('pwr_heatup', 'hot_zero_power', function (v) { v.handleCommand({ action: 'set_rcp', running: false }); look2(v, 1200); }), h0 = look(hp, 20); hp.handleCommand({ action: 'set_rcp', running: true }); var h1 = look(hp, 600), hf = h1.accs[h1.accs.length - 1]; if (h0.accs[h0.accs.length - 1].met || !hf.met || !h1.awaiting_ack) bad.push('hot, pump off then on: ' + [h0.accs[h0.accs.length - 1].met, hf.met, h1.awaiting_ack].join());
     ck('2h.2 on a plant past step 1 it still opens there, every check marked and Continue lit', !bad.length, bad.join());
     /* the save laid in the first moments, before the checks have stood down: the same as the checkpoint a Rewind of step 1 goes back to */
     var a = open('pwr_startup', 'hot_full_power'); look2(a, 1); var sv = JSON.parse(JSON.stringify(a.saveState())), b = mkSvc('cold_shutdown'); b.loadState(sv); b.running = true; var c = look(b, 20);

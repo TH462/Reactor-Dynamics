@@ -8,7 +8,7 @@ module.exports = function (h) {
   name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Cooler flow', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Dump setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
   floor: {
-    pump_flow_pct: function (v) { return 'Coolant flow above ' + v + ' %'; },
+    coolant_flow_pct: function (v) { return 'Coolant flow above ' + v + ' %'; },
     shutdown_bank_steps: function (v) { return v ? 'Shutdown rods ' + v + ' or more' : 'counting up'; },
     tavg_c: function (v) { return 'Coolant temp ' + Math.ceil(v * 9 / 5 + 32 - 0.1) + ' °F or more'; },
     pressure_mpa: function (v) { return 'Primary pressure ' + (psi(v) > 1000 ? 'above ' + Math.floor(psi(v) / 10) * 10 : Math.round(psi(v))) + ' psi'; },

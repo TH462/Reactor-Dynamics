@@ -66,6 +66,7 @@
       pzr_level_pct: 'pzr_level', tavg_c: 'tavg', thot_c: 'thot', tcold_c: 'tcold',
       steam_pressure_mpa: 'steam_pressure', boron_ppm: 'boron_analyzer',
       startup_rate_dpm: 'startup_rate', pump_flow_pct: 'rcs_flow',
+      coolant_flow_pct: 'rcs_flow',   // the same meter, as the board draws it (AS_DRAWN)
       /* TAVG MINUS ITS PROGRAM (relations plan 2026-10-14, item a) — the board's own deviation
        * instrument, so a threshold on it grades Tavg against Tref off what the operator reads
        * (Hard Rule 1), not off true_state. */
@@ -2510,6 +2511,11 @@
    * SAME channel the acceptance grades — instrument-first, per Hard Rule 1 — rather than
    * becoming a second sampler of the same truth (the #605/#432 shape). Byte-for-byte the
    * branches `_grade` used to carry; nothing about resolution changed. */
+  /* COOLANT FLOW IN PERCENT OF WHAT THE PUMP MOVES (2026-12-30, playthrough S-6), as the board draws it in gpm: the meter reads mass flow by the root of the density, so it settles at 115 % in cold water and 100 % in hot, and
+   * a check of 90 on the meter ticked beside 78 % drawn. The same two gauges and the same formula as ui/board_systems.js LOOP.gauge; test/verify_due_reading_ui.js FLOW holds the two together. */
+  var AS_DRAWN = { coolant_flow_pct: function (i) {
+    var E = RD.pwr2 || {}, S = E.sources, c = i.tcold; if (!S || !E.water || typeof c !== 'number' || !isFinite(c)) return 1;
+    return Math.sqrt(S.rhoRated() / E.water.rho_l(Math.max(5, Math.min(340, c)), S.DESIGN.P_mpa)); } };
   function readParam(snapshot, p) {
     if (RPS_BLOCK_PARAMS[p]) return { value: rpsBlockParam(snapshot, p), graded_by: 'rps_state' };
     if (ROD_PARAMS[p]) return { value: rodParam(snapshot, p), graded_by: 'control_state' };
@@ -2535,7 +2541,7 @@
      * channel, and it trades Hard Rule 1, instruments versus truth, for cosmetic agreement.
      * github.com/TH462/Reactor-Dynamics/issues/670#issuecomment-5604928260 */
     if (iid && snapshot.instruments && snapshot.instruments[iid] != null) {
-      v = snapshot.instruments[iid]; by = 'instrument';
+      v = snapshot.instruments[iid]; by = 'instrument'; if (AS_DRAWN[p]) v *= AS_DRAWN[p](snapshot.instruments);
     } else {
       v = snapshot.true_state ? snapshot.true_state[p] : undefined; by = 'true_state';
     }
