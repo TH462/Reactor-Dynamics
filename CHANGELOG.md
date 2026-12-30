@@ -32,7 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.13.0-rc1] — 2026-12-29
 
-Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=new` until it becomes the default.
+Everything of 1.12.1, 1.12.2 and 1.12.3 is in it; 1.12.3's own entry comes with its release. The new board stands behind `?board=new` until it becomes the default.
 
 ### For 1.13, not 1.12 — tabs by system, the phone pauses behind a card, the core's damage in stages (2026-12-30)
 
@@ -44,7 +44,9 @@ Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=ne
   in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
 - **The step that is due comes back into view after you scroll the list yourself**: thirty seconds after the last touch, or when the mouse leaves the list. It stayed away until the next step checked off. A step already in sight, a finished list and a list under a resting finger do not move.
 - **Three Mile Island: the last five steps read ~10 h 45 min and ~12 h** (were ~10 h 30 min and ~11 h 45 min). Three more rides on the list's own times close the valve at 10 h 34, 11 h 8 and 11 h 16 and press the last STOP at 11 h 46, 12 h 22 and 12 h 26; a play test had 11 h 38 and 12 h 53. Manual ch7 the same.
-- **Every line of the walkthrough bar fits two lines on a phone 320 px wide.** 18 sentences took three; each says the same press and keeps its reason. The full step is unchanged.
+- **Every line of the walkthrough bar fits two lines on a phone 320 px wide, in US and in SI units, with no tab open.** 18 sentences took three; each says the same press and keeps its reason. The full step is unchanged. With a tab or a card open the bar has less room and still cuts about 210 of the 1,142 lines, as before.
+- **The open list and a long step scroll under a finger on the phone** (new board). Three strokes moved nothing: the player could read one screen of the list.
+- **A line that needs a tab says which** where the step has none of its own: the three Cooldown rate lines of the cooldown's step 11, the lower power walkthrough's step 5 and the raise power walkthrough's step 3.
 - **Three Mile Island on a phone: the short line for opening the block valve gives both cues**, 7 h 30 min or Primary pressure over 2,000 psi (13.8 MPa). It named the first alone.
 - **The relief valve on the diagram reads Open or Shut**, the words beside its key on the panel (desktop, Readings on All). It read OPEN and CLOSED; the phone and the classic board still do.
 - **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.

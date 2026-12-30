@@ -569,7 +569,7 @@ The first four are on the **PRESSURIZER (PZR)** card. The valves are at the top 
 | Pressure under the relief tank | 3 psig (0.02 MPa), measured from the pressure of the air | It rises while a relief valve is passing |
 ===
 | **Heaters** | 9 to 14 % | How hard the heaters are working. They replace the heat the tank loses |
-| **Relief valve** | CLOSED | What the relief valve was told to do. The drawing shows what it did |
+| **Relief valve** | Shut (CLOSED on a phone) | What the relief valve was told to do. The drawing shows what it did |
 | **Safety valves** | SHUT | Whether the safety valves are lifting. They have no control |
 | **Relief pipe** | 122 °F (50 °C) | It rises when steam is passing the valve |
 | **Relief tank** | 3 psig (0.02 MPa), measured from the pressure in the containment | It rises while a relief valve is passing. It goes below zero when a break raises the pressure in the containment and the tank is still shut |
@@ -626,7 +626,7 @@ This happened in the Three Mile Island accident. The **PORV** reading shows **CL
 
 If you open the valve yourself, the opening is larger than in the failure. The reactor tripped after 38 seconds.
 ===
-This happened in the Three Mile Island accident. **Relief valve** reads **CLOSED** because the valve was told to close, while the drawing shows the steam leaving. Section 6.3.6 says how to tell and what to do.
+This happened in the Three Mile Island accident. **Relief valve** reads **Shut** (**CLOSED** on a phone) because the valve was told to close, while the drawing shows the steam leaving. Section 6.3.6 says how to tell and what to do.
 >>>
 <<<
 Pressure falls with the heaters at full power, and **PZR SPRAY** stays at 100 % after you press **OFF**.
@@ -1233,7 +1233,7 @@ The plant diagram always shows the real plant: the water, the steam and where ea
 - **PORV** shows what the pressurizer relief valve was told to do. It can read **CLOSED** while the valve is open.
 - **SUBCOOLING MARGIN** is worked out from the pressure gauge and the hotter of two temperature gauges. If one of these is wrong, the margin is wrong.
 ===
-- **Relief valve** shows what the pressurizer relief valve was told to do. It can read **CLOSED** while the valve is open.
+- **Relief valve** shows what the pressurizer relief valve was told to do. It can read **Shut** (**CLOSED** on a phone) while the valve is open.
 - **Subcooling** is worked out from the pressure gauge and the hotter of two temperature gauges. If one of these is wrong, the margin is wrong.
 >>>
 <<<
@@ -1769,7 +1769,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 <<<
 **What happened.** The reading beside the relief valve shows **CLOSED** whatever the valve does.
 ===
-**What happened.** **Relief valve** on the diagram reads **CLOSED** whatever the valve does. The drawing shows the real valve.
+**What happened.** **Relief valve** on the diagram reads **Shut** (**CLOSED** on a phone) whatever the valve does. The drawing shows the real valve.
 >>>
 <<<
 **What to do.** Use other readings: the temperature beside the valve, the relief tank pressure, and **SUBCOOLING MARGIN**. If they say the valve is open, shut the block valve.
@@ -1845,7 +1845,7 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 <<<
 **Close the block valve, 2 h 18 min.** The reading beside the relief valve (PORV) shows **CLOSED**. The temperature beside it reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 ===
-**Close the block valve, 2 h 18 min.** **Relief valve** on the diagram reads **CLOSED**. **Relief pipe** reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
+**Close the block valve, 2 h 18 min.** **Relief valve** on the diagram reads **Shut** (**CLOSED** on a phone). **Relief pipe** reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 >>>
 <<<
 **Press START on ECCS, 3 h 20 min.** Only this covers the core again. It takes 23 minutes.

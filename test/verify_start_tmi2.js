@@ -379,6 +379,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('...a finished list dragged to its top stands there', still[2][0].end && !still[2][0].seen && still[2][1].top === still[2][0].top, JSON.stringify(still[2]));
   ck('...and so does the list under a finger that rests on it', !still[3][0].seen && still[3][1].top === still[3][0].top, JSON.stringify(still[3]));
   await tc.close();
+  /* THE NEW BOARD'S PHONE: the pane scrolls there, not the log in it, and a finger moved neither (review of 1.13, 2026-12-30). INJECTED: the rule of board_phone_cards.css put back to `contain`. */
+  var pane = async function (css) { var c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await p.goto(URL + '&board=new&init=hot_full_power'); await p.waitForFunction('window.RD && RD.BoardCards && document.querySelector(".cc-slot")'); if (css) await p.addStyleTag({ content: css });
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); }); await p.waitForTimeout(1000);
+    await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; s._broadcast(s.assembleSnapshot()); document.querySelectorAll('.mission-overlay').forEach(function (o) { o.hidden = true; }); });
+    await p.waitForTimeout(500); await p.tap('.bp-line'); await p.waitForTimeout(1200); var a = await look(p), g = await p.evaluate(function () { var g = document.getElementById('instrLog').parentNode.getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 60 }; }); await swipe(await c.newCDPSession(p), g.x, g.y, 4); await p.waitForTimeout(300);
+    var m = await look(p); if (css) { await c.close(); return [a, m]; } await p.waitForTimeout(12000); var z = await look(p); await p.waitForTimeout(20500); var e = await look(p); await c.close(); return [a, m, z, e]; };
+  var pn = await Promise.all([pane(''), pane('.app.pv.bp .instr-body > #instrLog { overscroll-behavior: contain !important; }')]);
+  ck('on the new board\'s phone a finger scrolls the open list, it stands for twelve seconds and the due step is back after thirty', pn[0][0].seen && pn[0][1].top < pn[0][0].top - 100 && !pn[0][2].seen && pn[0][3].seen, JSON.stringify(pn[0]));
+  ck('INJECTED the finger kept from the pane: noticed', pn[1][0].top === pn[1][1].top, JSON.stringify(pn[1]));
   /* THE SAME UNDER A MOUSE, on a stopped clock: the list stands while the pointer is on it and the due step comes back when it leaves. INJECTIONS, by hand: the `startAway = true` out of startTouched, or the mouseout listener out -> red. */
   tc = await b.newContext({ viewport: { width: 1024, height: 600 } }); tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
   await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
