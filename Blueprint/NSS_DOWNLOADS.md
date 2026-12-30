@@ -102,8 +102,17 @@ Write to MARAD (marad.history@dot.gov) or the Savannah Association (https://www.
 
 In the same folder: BAW-1260 (o4741092), BAW-1249 Vol I (o4524567), BAW-1124 (o4212571), BAW-1203 Vol I (o4063851), AECU-4494 (o4080875), BMI-1269 (o4305338), ORNL-3261 and its supplement (o4818689, o4735242), ORNL-3476 (o4164274), ORNL-2867 (o4801494), the five ORNL annual reports (o4271766, o4196901, o4106795, o4785484, o4735241), TID-11250 (o4027498), the AEC booklet (o1143686), the bibliography (o4302454), maintenance experience (o4585219), patent 2,982,713 (o4013878), the HAER written report, and single pages of Safety Assessment I and IV. One folder up: BAW-1264 and the final safety report Rev VI.
 
-## Then: the database
+## The database
 
-1. Run list A, add list B, and run the script again. It adds hand-saved files to the manifest.
-2. Text recognition on the scans. Safety Assessment I, II and IV, maintenance experience and the patent have no text.
-3. One record per page: document, page, text, picture. One record per fact: value, unit, year, condition, document, page, and whether it was read from the picture or the text layer. `NS_SAVANNAH.md` already holds the first few hundred facts in tables.
+**Built 2026-12-30:** `savannah.db` in the archive folder, one SQLite file, not in git. Every document, every page's text, and every table row and bullet of `NS_SAVANNAH.md`.
+
+| To do | Command |
+|---|---|
+| Search | `python3 tools/nss_db.py find "surge line" -n 20` |
+| Read one page | `python3 tools/nss_db.py page UFSAR 124` |
+| What is in it | `python3 tools/nss_db.py stats` |
+| Add new files | run `nss_fetch_sources.js` (it records hand-saved files), then `nss_read_pages.swift` (Mac only; how to run it is at its top), then `nss_db.py build` |
+
+- Page numbers are PDF pages, not printed ones.
+- **Text read by machine has mistakes. Check a number on the page's picture before use.** That holds for the old scans' own text layer too.
+- **Next:** a table of facts with value, unit, year and condition in columns of their own. Today a fact is a row of the record as written.

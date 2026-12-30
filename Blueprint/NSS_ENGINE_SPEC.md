@@ -914,7 +914,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed | containment panorama, SOP 5100 |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
-| Alarm windows 1 to 39, 41 | all filled: 20 read, part read or from the ship's papers, 20 by best guess (panel spec 6.2a) | the full-size original of the strip photo |
+| Alarm windows 1 to 39, 41 | all filled: 38 of 40 are documented alarms, their places partly guessed (panel spec 6.2a) | the full-size original of the strip photo |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | not modeled | PS-09 Figures I to III |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |

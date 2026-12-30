@@ -21,7 +21,7 @@
 
 **Done by the Mac session 2026-12-30:** gauge scales of panels 1 to 3 read from Tim's photos and the Commons photos (record section 34, panel spec 5); the cold leg split checked: volumes and steel are right, pipe steel lag changed from 120 to 30 s.
 
-1. **Alarm windows 1 to 39 and 41:** the best photo in hand shows subjects and some tags, few words. Needs its full-size original (color, panels 1 to 3 with the strip).
+1. **Alarm windows 1 to 39 and 41:** **which alarms is now known for 38 of 40** (record section 35, found with the database). Their places are partly guessed; the best photo in hand shows few words. Needs its full-size original (color, panels 1 to 3 with the strip).
 2. **Blank plates:** ruled 2026-12-30, all inferred (panel spec 3.3a). Look for a photo of the control room at sea to check them.
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
 4. After that: open points in engine spec section 13 and panel spec section 10.

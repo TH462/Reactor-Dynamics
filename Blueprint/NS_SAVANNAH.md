@@ -3331,3 +3331,33 @@ Twelve of the console, most of them HAER DC-64-118 to 122 at about 1,200 to 1,60
 - **Panel 2 desk, others:** five heater bank switches and one with no handle; alarm acknowledge at the far left, test at the right.
 - **Panel 4:** a STEAM DUMP VALVE position meter with two lamps, right of the main steam gauge. The deaerator gauge has a plate, 34 gal/in (unsure).
 - **Panel 6:** Honeywell recorder with red and green pens, scale 0 to 10, a plate naming the pens (not readable); a reactor space exhaust fan selector.
+
+## 35. Alarms of the reactor systems, by instrument tag (added 2026-12-30)
+
+**Found with the database** (`tools/nss_db.py`). Tag letters before the slash: P pressure, T temperature, L level, F flow, C conductivity or control, I indicates, R records, **A has an alarm**. Pages are PDF pages of the final safety report Rev V unless named. "Low" or "high" only where the text says so.
+
+| Tag | Alarm | Page |
+|---|---|---|
+| LA/CW-1 | intermediate cooling surge tank level, two switches to the control room; "high and low", SA1 PDF p 339 | 124 |
+| PICA/CW-7; TIA/CW-5 | intermediate cooling pressure; temperature, after the coolers | 122 |
+| - | **low cooling flow, each primary pump: 23 gpm** in 1962 (Reactor Systems Tests PDF p 20, 21). A photo tag reads 20 | - |
+| PIA/PP-6; TICA/PP-4 | purification pressure; temperature, two detectors. Flow alarms tested too (Tests PDF p 29) | 111 |
+| TIA/SL-6; PIA/SL-7 | buffer seal surge tank temperature; pressure, normally 30 psig | 114 |
+| PIA/SL-3 | booster pump discharge, **low** header pressure. The standby pump starts at 50 psig (Tests PDF p 32) | 114 |
+| FIA/SL-9; PIA/SL-4 | seal supply flow; seal return flow (called a flow nozzle, so probably FIA) | 115, 116 |
+| PICA/SL-1 | seal supply to primary pressure difference; also shuts SL-8V when low | 116 |
+| TIA/SL-11 | seal water after its coolers | 123 |
+| PIA/PR-1; LIA/PR-2; TIA/PR-3 | effluent condensing tank pressure; level; temperature | 118 |
+| PA/SA-1 | sampling line pressure | 119 |
+| CIRA/SA-6; SA-7 | conductivity before and after the ion exchangers, **high** | 119, 120 |
+| PIA/CC-7 | containment pressure, low range. **High range PI/CC-6 has no alarm** | 126 |
+| TIA/CC-1 | containment dome temperature, **high**: 150 F (Tests PDF p 38) | 126 |
+| - | shutdown circulation, **low** flow; refueling only | 127 |
+| - | containment **air lock open**, either hatch, in the control room and at the lock (Tests PDF p 78) | - |
+| - | hydrogen in containment, secondary shield and reactor compartment air, checked with 1 % (Tests PDF p 36) | - |
+| - | **reactor compartment pressure less than 0.1 in of water under the ship's**; loss of the exhaust fan and filter in use (Technical Specifications 1964 PDF p 36) | - |
+
+- **The panel had "over 140 points"** in 1960 (SA1 PDF p 337). The strip has 154 windows today.
+- **A rod that stops following its position demand** lights an alarm, and rod control goes back to manual (SA1 PDF p 336).
+- **Primary instruments include "temperature of the water in the surge line"** (SA1 PDF p 337), with a thermocouple midway along it (SA2 PDF p 73). That is the PRESS OUT TEMP gauge (34.5).
+- Relief PR-3V in 1962: set 1915, opened 1910, reseated 1880 psig (Tests PDF p 28). The panel sign says 1930, which is later.
