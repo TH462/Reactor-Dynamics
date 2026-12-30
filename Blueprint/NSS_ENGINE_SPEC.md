@@ -289,20 +289,22 @@ No ship test of either path is in hand.
 
 | Zone | Contents | Pressure set by |
 |---|---|---|
-| Reactor side | vessel, the short pipe ends up to the four gate valves, pressurizer | the pressurizer |
+| Reactor side | vessel, a short cold leg end and **most of each hot leg**, up to the four gate valves; pressurizer | the pressurizer |
 | Port loop | boiler tubes, both pumps, pipe between PS-3V and PS-4V | shares the reactor side **unless both its gate valves are shut** |
 | Starboard loop | the same, between PS-5V and PS-6V | same rule |
 
 Letdown, surge line, makeup, spray supply and emergency cooling all join on the **reactor side** (§21.2). Shutting a loop never cuts them off.
 
-**Volumes, per loop** [estimate], of 155 ft³ in all:
+**Volumes, per loop** [derived], of 155 ft³ in all. Valve places from SA1 Figure 15 and HAER sheet 16 (§33), good to about 3 ft³:
 
 | Node | Reactor side | Beyond the gate valves |
 |---|---|---|
-| Hot leg, 41.2 | 8 | 33 |
+| Hot leg, 41.2 | **26**: the valve is out by the boiler, about 30 ft of pipe from the vessel | 15 |
 | Tubes and outlet head, 81.2 | 0 | 81 |
-| Pump leg and inlet, 32.8 | 7 | 26 |
-| **Total** | **15** | **140 (3.96 m³)** |
+| Pump leg and inlet, 32.8 | 5: the valve is beside the vessel | 28 |
+| **Total** | **31** | **124 (3.51 m³)** |
+
+With a loop shut, its 26 ft³ of hot leg is a **dead end full of reactor water**. It has no flow and cools slowly.
 
 **When both gate valves of a loop are shut**
 1. Move that loop's nodes, steel and mass into their own conservation system. Total mass and energy before and after must match exactly.
@@ -314,7 +316,7 @@ Letdown, surge line, makeup, spray supply and emergency cooling all join on the 
 **When a gate valve starts to open again**
 1. Let water flow through the opening from the higher side. **Do not snap the pressures together.**
 2. Merge the zones once they are within 5 psi.
-3. The refill comes out of the pressurizer. A loop cooled to the 75 °F start limit takes about 11 ft³, near **9 in of level**.
+3. The refill comes out of the pressurizer. A loop cooled to the 75 °F start limit takes about 9.4 ft³, near **8 in of level**.
 4. The cooler water reaches the core only when a pump runs. That is what the 75 °F rule and the rods-in rule guard against.
 
 CHECK, using the repo's own conservation core as a second system:
@@ -322,8 +324,8 @@ CHECK, using the repo's own conservation core as a second system:
 | Sealed loop, no bypass | Result |
 |---|---|
 | Stiffness near 500 °F | **about 107 psi per °F** |
-| 50 kW in for 10 minutes | 500 to 505 °F, 1,750 to 2,321 psia |
-| 50 kW out for 10 minutes | 500 to 495 °F, 1,750 to 1,152 psia |
+| 50 kW in for 10 minutes | 500 to 506 °F, 1,750 to 2,392 psia |
+| 50 kW out for 10 minutes | 500 to 494 °F, 1,750 to 1,073 psia |
 
 So without its own pressure the loop would be wrong within a minute, and without the bypass it would overpressure.
 **No gauge for a shut loop's own pressure was found in the record.** The player sees it through pressurizer level, and as a truth overlay.
@@ -875,7 +877,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 | Item | Now | What would settle it |
 |---|---|---|
-| Elevations | table in 4.2, good to 0.5 ft. Core to boiler is only 1 ft, so natural circulation in the loops is uncertain by about 20 % from this alone | dimensioned containment drawings, SA1 Figures 15 to 18 |
+| Elevations | table in 4.2, good to 0.5 ft. Core to boiler is only 1 ft, so natural circulation in the loops is uncertain by about 20 % from this alone | a dimensioned side view of the loops. SA1 Figures 15 to 18 were read 2026-12-30: **no heights in them** |
 | Stopped pump and check valve | pump resists as when running; valve opens on any forward head | pump and valve drawings |
 | Vessel paths: loss shared 56 to 44 between passes 2 and 3; rod channel volume 3.3 ft³ | from the flow split | core pressure drops; orifice sizes |
 | Boiler heat transfer: flow or load | flow | more steady points at four pumps and part load |
@@ -897,7 +899,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
 | Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
 | Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
-| Loop volume beyond the gate valves | 140 of 155 ft³ | valve positions on the containment drawings, HAER 15 and 16 |
+| Loop volume beyond the gate valves | 124 of 155 ft³, good to about 3 | a pipe drawing with lengths |
 | Boiler free surface | 56 ft² gross, 40 to 60 with baffles | an inside drawing of the drum; the site's Steam Drum page |
 | Level nozzles | the three nozzle pairs on the drum head, 30.6 in apart | a labeled drum drawing |
 | Level controller gains | none. Shape known: level error plus steam flow sets feed flow, and a second controller moves the valve | full text of Lawson and Turso 2012 |

@@ -141,9 +141,9 @@ console.log('\n\n=================== ISOLATED LOOP');
 (function(){
 require(path.resolve(repo,'engines/pwr2/pwr2_vtable.js'));require(path.resolve(repo,'engines/pwr2/pwr2_core.js'));
 const K=globalThis.RD.pwr2.core,Wt=globalThis.RD.pwr2.water,psi=6.894757e-3,c=f=>(f-32)/1.8,F=x=>x*1.8+32;
-const V=140*0.0283168,P0=1750*psi;
+const V=124*0.0283168,P0=1750*psi;
 function zone(TF){return K.createSystem({nodes:[{id:'loop',V:V,h:Wt.h_l(c(TF),P0)}],P:P0})}
-for(const kW of [50,-50]){const s=zone(500);const out=[];for(let t=0;t<=600;t+=1){if([0,60,120,300,600].includes(t))out.push(t+' s '+F(Wt.T_from_h(s.nodes[0].h,s.P)).toFixed(1)+' F '+(s.P/psi).toFixed(0)+' psia');K.step(s,1,{heats:{loop:kW}})}console.log('  sealed loop, 140 ft3 at 500 F, '+kW+' kW:  '+out.join(' | '))}
+for(const kW of [50,-50]){const s=zone(500);const out=[];for(let t=0;t<=600;t+=1){if([0,60,120,300,600].includes(t))out.push(t+' s '+F(Wt.T_from_h(s.nodes[0].h,s.P)).toFixed(1)+' F '+(s.P/psi).toFixed(0)+' psia');K.step(s,1,{heats:{loop:kW}})}console.log('  sealed loop, 124 ft3 at 500 F, '+kW+' kW:  '+out.join(' | '))}
 const r=T=>Wt.rho_l(c(T),P0);
 console.log('  stiffness near 500 F: 1 F of warming, sealed, adds about',(()=>{const s=zone(500),m=V*r(500);const dT=1/1.8;const h1=s.nodes[0].h;let t=0;while(F(Wt.T_from_h(s.nodes[0].h,s.P))<501){K.step(s,.1,{heats:{loop:200}});t++}return (s.P/psi-1750).toFixed(0)})(),'psi');
 for(const T of [480,450,433]){const dm=V*(r(T)-r(508));const ft3=dm/r(508)*35.3147;console.log('  loop cooled 508 to',T,'F: refill takes',ft3.toFixed(1),'ft3 of hot primary water, or',(ft3*48.7/41/1.33).toFixed(0),'in of pressurizer level if it all comes from there')}

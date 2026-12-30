@@ -3213,3 +3213,24 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 - **Differs from McCready's 1965 page** (section 27.3), which has DK-P2 on D2. The later page wins for the ship of 1965.
 - Other motors, hp: main circulating pump 150; condensate 40; port feed pump 100; intermediate cooling, fresh 40 and sea 25; instrument air compressors 20; booster pumps 10; take home motor 750; three rod hydraulic pumps 20 each.
 - Full speed load of one primary pump [derived]: (1,024 - 222.8) / 4 = **200 kW**.
+
+---
+
+## 33. Containment drawings, SA1 Figures 15 to 18 (added 2026-12-30)
+
+| Figure | Scan | Shows |
+|---|---|---|
+| 15 | 137 | containment from above: both loops, valves, pumps, pressurizer, tanks. No dimensions |
+| 16 | 138, 140, 142 | the containment shell and its welds |
+| 17 | 145 | containment pressure and temperature after the largest break |
+| 18 | 146, 148, 150, 152 | pipe and cable openings, with a list |
+
+**No heights of loop parts in any of them.** The heights still rest on HAER sheets 15 and 16.
+
+**Gate valves** (Figure 15, scaled by the shell length of 50 ft 8 1/2 in; HAER sheet 16 for the heights):
+- **Cold leg valve: beside the vessel,** level with the inlet nozzle. About 5 ft of pipe between them.
+- **Hot leg valve: out by the boiler.** The pipe leaves the vessel, drops 4.7 ft, runs around and only then meets the valve: about 30 ft of pipe.
+- With 12.56 in pipe (§14.5) that is about 5 and 26 ft³ on the reactor side of each loop.
+- The two loops are the same shape, turned half a turn. The pressurizer stands on the inlet side of one of them.
+
+**Largest break, Figure 17:** peak 173 psig at about 25 s, 366 °F at about 35 s; 50 psig at about 5,000 s; a second, lower peak near 67 psig at about 40,000 s. EOP 1 (§17.5) puts the pressure peak at about 1 min. Both agree on 173.
