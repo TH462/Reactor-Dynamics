@@ -9166,7 +9166,7 @@
    * Free Play on its area flag, Walkthroughs on walkthroughsOffered() (the same authority the NEW
    * badge has always used), Lessons on the `openers` area flag — its pane says "more coming" when
    * the flag is on and this plant has no opener yet. Campaign and Scenarios are not offered
-   * (#660 item 19) and appear only through the `?mmode=` door, as before. */
+   * (#660 item 19) and appear only through the `?mmode=` door, not at the two addresses the website links to. */
   function menuCategories() {
     var c = [];
     /* THE ORDER IS THE OWNER'S *(2026-12-11: "Put FreePlay first then scenarios, then walk-throughs
@@ -9176,7 +9176,8 @@
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short ones under Practice.' : 'Step-by-step guides, such as a full startup from cold.' });
     if (experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
-    if (/[?&]mmode=/.test(location.search || '')) {
+    /* Not for a visitor from the website, which links here with ?mmode=walkthroughs and ?mmode=accidents, and showed both entries to players (found 2026-12-29). */
+    if (/[?&]mmode=(?!walkthroughs|accidents)/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
     }

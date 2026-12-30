@@ -92,8 +92,9 @@ if (arg('visit')) {
 /* the built site as a host serves it: /physics is physics.html */
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
 function serve(SITE) {
-  const rel = (/RD_RELEASE = "([\d.]+)/.exec(fs.readFileSync(path.join(SITE, 'site', 'release.js'), 'utf8')) || [])[1];
+  const rel = (/RD_RELEASE\s*=\s*"([\d.]+)/.exec(fs.readFileSync(path.join(SITE, 'site', 'release.js'), 'utf8')) || [])[1];
   const stamped = { '/site/channel.js': 'window.RD_CHANNEL = "public";', '/site/version.js': 'window.RD_VERSION = "' + rel + '";', '/site/release.js': 'window.RD_RELEASE = "' + rel + '";' };
+  if (!rel) throw new Error('no version in site/release.js: the visitors would read "undefined"');
   return new Promise((ok) => { const s = http.createServer((q, a) => {
     let u = decodeURIComponent(q.url.split('?')[0]); if (stamped[u]) { a.writeHead(200, { 'content-type': MIME['.js'] }); return a.end(stamped[u]); }
     let f = path.join(SITE, path.normalize(u)); if (!f.startsWith(SITE)) { a.writeHead(403); return a.end(); }
