@@ -1692,6 +1692,11 @@
   /* NOT IN SAFARI (owner, 2026-12-28: "when hovering over a system, a smaller ghost of that system appears behind it"). Its engine draws the nested drawings of a <foreignObject> picture at another size
    * and place, and without the filter. There the filter itself stays. */
   var NO_BAKE = /^Apple/.test(navigator.vendor || '');
+  /* The light behind a part in Safari: the browser's own shadow, not the filter above, which it cuts off with a hard edge at a tall part (the pressurizer). focusMakeOutline() says what else Safari needs. */
+  function auraShadow(ink) {
+    var k = 1 / (focus.scale || 1), s = function (px) { return 'drop-shadow(0 0 ' + (px * k).toFixed(2) + 'px ' + ink + ')'; };
+    return s(AURA.near) + ' ' + s(AURA.wide);
+  }
   function auraBake(el) {
     if (NO_BAKE) return;
     var sil = el.querySelector('.bd-focus-sil'), m = sil && /#([^")]+)/.exec(sil.style.filter), f = m && document.getElementById(m[1]); if (!f) return;
@@ -1704,7 +1709,7 @@
       var pic = document.createElement('img'); pic.alt = ''; pic.className = cv.className; pic.style.cssText = cv.style.cssText; pic.onload = function () { if (sil.parentNode === el) el.replaceChild(pic, sil); }; pic.src = u; };
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="' + q.join(' ') + '">' + X.serializeToString(f) + '<g filter="url(#' + f.id + ')"><foreignObject x="' + q[0] + '" y="' + q[1] + '" width="' + q[2] + '" height="' + q[3] + '"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + q[2] + 'px;height:' + q[3] + 'px">' + X.serializeToString(c) + '</div></foreignObject></g></svg>');
   }
-  function auraShow(el) { el.classList.add('bd-aura'); void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
+  function auraShow(el) { el.classList.add('bd-aura'); if (NO_BAKE) el.classList.add('bd-aura-own');   /* the pipes' light too: no fade in Safari */ void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
   function auraDrop(el) { if (!el) return; el.classList.remove('lit', 'bd-step-ol', 'bd-step-press'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 180); }
   /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at. { item id: colour } */
   function setAuras(who, map) {
@@ -1778,6 +1783,11 @@
     var sil = h('div', { className: 'bd-focus-sil' });
     if (auraOn()) { ol.classList.add('bd-aura'); ol.setAttribute('data-ink', ink || '#8cc4ff'); if (tile.classList.contains('cc-flip')) sil.classList.add('cc-flip'); }
     sil.style.filter = 'url(#' + (auraOn() ? auraFilter(id, ink || '#8cc4ff') : focusFilter(id, ink)) + ')';
+    /* SAFARI (owner, 2026-12-29: "it flashes for a moment and then goes away"): its engine shows an SVG filter on a page element only while that element has a layer of its own, so the light went when
+     * its fade ended, and the walkthrough's outline never came. A layer that stays keeps it (measured round the reactor vessel: 723 lit pixels without, 11 903 with). */
+    /* On this board the light is UNDER the machines, and a layer there made Safari draw them blurred (owner, 2026-12-29: "the plant gets blurry now"): so the browser's own shadow, which needs no layer, and no fade and no pulse, which make one. */
+    if (NO_BAKE && auraOn()) { sil.style.filter = auraShadow(ink || '#8cc4ff'); ol.classList.add('bd-aura-own'); }
+    else if (NO_BAKE) sil.style.transform = 'translateZ(0)';
     sil.appendChild(clone);
     ol.appendChild(sil);
     return ol;
