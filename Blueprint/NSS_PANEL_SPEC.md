@@ -224,6 +224,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
 | **Scram** | push, red collar | `scram` | window 68; 21 Disengage lamps at once; In lamps as rods bottom; Disengage out as carriages arrive, about 4 min | 2 |
+| **Scram reset** | push; the ship had one [sourced] Reactor Systems Tests p 51, its place not found. Put it in cabinet A, by the console [estimate] | **new** `scram_reset` | window 68 can clear; refused while a trip is still in, and the panel log says which | 2 |
 | Bridge order to scram | red lamp | from the scenario | the bridge asks, the operator acts. Nothing moves by itself | 2 |
 | **Fast Insertion** | push, red collar | `fast_insert` | window 70; all rods drive in together, full travel about 4 min. The operator can stop it (§13.6), **new** `fast_insert_stop`; which control did it is not known | 2 |
 | **Start-Run** | pistol switch, red and blue lamps | `mode_switch` | with no pump at full speed, going to RUN scrams (E 6). The card beside it says, in short: to Start: switch to Start, then pumps to half; to Run: pumps to full, then switch to Run | 2 |
@@ -308,6 +309,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
 | Cross connect service air, NI-8V | repairs only, never with the reactor running | §20.4 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |
+| Emergency switchboard: preferred side | which main switchboard feeds the vital boards first | §43.2 |
 | Move radiation channels 10 and 11 between their three points | a leak at a point nobody samples goes unseen | §30.1 |
 | Run emergency cooling from the bridge deck panel: DK-20V, makeup pump DK-P3 | the console only starts it | §17.6 |
 | Boric acid injection | about 5 hours | §26.7 |
@@ -573,7 +575,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |

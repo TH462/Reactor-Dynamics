@@ -987,7 +987,7 @@ The NRC lists them all at https://www.nrc.gov/licensing-applications/new-reactor
 | Startup rate, below 5 MW | 3 decades per minute | 2.8 |
 | Low primary pressure | 1485 psig | 1505 psig |
 | High primary pressure | 2000 psig | - |
-| Reactor outlet temperature | 540 F | - |
+| Reactor outlet temperature | 540 F | 535 F, from PS-09 Figure II (§37.1) |
 | Low primary flow | under 3000 gpm (RST p 12: in **both** loops, per loop), or all pump current lost | - |
 | Drive hydraulic supply | below 2700 psig | - |
 | Power lost | 2-phase drive, solenoid scram valve or safety system power | - |
