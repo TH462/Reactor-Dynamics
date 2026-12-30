@@ -1,6 +1,6 @@
 # 3. The board: steam, turbine and simulator controls
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter covers the right side of the plant diagram and the simulator's own controls. Water boils in the steam generator. The steam turns the turbine, the turbine turns the generator, and the condenser turns the steam back into water.
 

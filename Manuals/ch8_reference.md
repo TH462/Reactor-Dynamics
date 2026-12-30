@@ -1,6 +1,6 @@
 # 8. Reference
 
-**Revision:** 37  
+**Revision:** 38  
 
 Tables to look things up in. Every pressure is absolute, as on the board. A real plant's gauges mostly read about 14.7 psi (0.101 MPa) lower and say psig. US units come first, with metric in parentheses.
 

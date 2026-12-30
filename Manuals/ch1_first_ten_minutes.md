@@ -1,6 +1,6 @@
 # 1. The first ten minutes
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter has three short exercises: look at a running plant, change its load, and shut the reactor down. Nothing you do here is permanent.
 
