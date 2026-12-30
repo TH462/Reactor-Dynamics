@@ -15,7 +15,7 @@ The control room console: what is on it, what each part shows or does, and which
 | # | Question | Recommendation | Why |
 |---|---|---|---|
 | P1 | How is the console shown? | **Drawn flat: six panels side by side**, in the order the operator sees them. A wide screen shows the two center panels together; a phone shows one. A strip along the top always shows all six | The real console is a U. A photo or 3D room cannot be read on a phone, and the photos are other people's work (§28) |
-| P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **Seven dials of 1960 stay blank plates,** since nobody knows what they showed or when they went | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
+| P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **Seven dials of 1960 stay blank plates,** since nobody knew what they showed or when they went. **New since the ruling (§34.2): they were the temperature meters.** Section 5 needs average temperature, so asked again | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
 | P5 | Alarm windows 1 to 39 and 41 could not be read | **Fill the gaps with our best guess:** 11 windows that the ship's papers prove, 15 guesses marked as guesses, 14 blank (6.2a) | Ruled. The first recommendation was to leave all forty blank. A sharp photo of panels 1 and 2 still settles it |
@@ -86,7 +86,8 @@ The blocks are [sourced], HAER sheet 18; the numbers on them are [derived] by co
 | **Row 4** | E | B | A | B | D |
 | **Row 5** | | D | C | E | |
 
-Each dial: 0 to 58 in withdrawn [the travel is sourced, the dial scale an estimate], amber **In** lamp, red **Disengage** lamp (§17.2).
+Each dial: **"Rod travel, inches", 0 to about 70, a number every 5** [sourced] §34. Travel is 58 in, so a full-out rod stops well short of the end. Three lamps: amber **In**, blue **Out**, red **Disengage** (§34, §17.2).
+**Red plates CH 1 to CH 10 around the pattern show where the neutron detectors sit** (§34.3): a real teaching aid. Draw them.
 
 ### 3.2 Panels and their names
 
@@ -111,7 +112,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | 1960 | 2010 | Build |
 |---|---|---|
 | Three round dials, stacked, at each side edge | two round dials, and a tall gauge on the loop line where the top one was | **2010.** Two pump currents for each loop, and the loop flow on its own line [derived]. This settles draft 2's guess |
-| Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | blank plates, until a label is read |
+| Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | blank plates. **They were temperature meters** [derived] §34.2: the pipes drawn to them tap the hot legs, or both legs, and small signs under three of them read STBD TAVG, PORT TAVG, PLANT TAVG |
 | One power meter and an empty square | three power meters, channels 8 to 10 | three |
 | Two holes, two open boxes | telegraph, shaft gauge and others fitted | 2010 |
 
@@ -123,14 +124,14 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Port boiler: tall gauge on its own steam pipe; tall gauge beside it | 45, 32; 48, 32 | steam flow; feed flow [estimate] |
 | Tall gauge on the main steam line, after the port boiler joins | 48, 23 | **total steam flow** |
 | Boilers, starboard and port; twin gauge in the top of each | 11, 42; 45, 42 | level and pressure |
-| Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure [estimate]; heater banks 1 to 5, a pair each |
-| Twin gauge left of the pressurizer | 23, 46 | not known. The shield tank gauge that §28.3 puts **right of the reactor** is not on this sheet: check on a photo |
-| Reactor, black block with a framed window in it | 27, 67 | the window is not known. It is **not** the data display, which is on the desk |
+| Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure (wide), pressure (narrow), temperature [sourced] §34; heater banks 5 to 1, left to right, a pressure printed at each lamp |
+| Twin gauge left of the pressurizer | 23, 46 | **reactor outlet pressure and outlet temperature** [sourced] §34. The shield tank gauge is right of the reactor, low down, as §28.3 says |
+| Reactor, red block with a framed window in it | 27, 67 | the window is a Westronics chart recorder (§28.3) |
 | Loop flow, starboard and port, tall | 6, 67; 50, 67 | |
 | Pump currents, starboard and port, round, 2 each | 2.5, 74 and 82; 53, 74 and 82 | |
 | Pumps, two for each loop, with three lamps each | 10 and 45, at 72 and 80 | |
 | Gate valves, four, three lamps or buttons each | 18, 60; 36, 60; 18, 78; 39, 78 | hot leg above, cold leg below |
-| Pistol switches, 2 | 5, 92; 8, 92 | not known |
+| Pistol switches, 2 | 5, 92; 8, 92 | **T average selector**, with the T average reset button under it; **channels 1 and 2 counting rate**, two lamps above (the high voltage switch [estimate]) |
 | Counting meters, 3; lamps above (2, 3, 4), buttons below | 13, 19, 24 at 93 | channels 1 and 2; 3 and 4; 5 to 7 |
 | **Scram**, then **Start-Run** | 28, 94; 31, 92 | numbered on the sheet |
 | Power meters, 3 | 46, 51, 55 at 94 | channels 8, 9, 10 |
@@ -149,10 +150,11 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Letdown coolers, 2 (round), four valves; three valves side by side below; flow gauge | 9 and 29, 32; 11 to 28, 46; 19, 59 |
 | Ion exchangers, 3 (domed), six valves | 49, 69, 89 at 32 |
 | Filters, 2 (square), with one gauge between them: pressure drop | 58 and 80, 50; 64, 54 |
-| Seal surge tank with a gauge of three pointers | 14, 80 |
+| Seal surge tank with a gauge of three pointers: level, pressure, temperature | 14, 80 |
 | Booster pumps, 2; charge pumps, 3, each with a pistol switch and seven lamps | 24 and 36, 81; 47, 58, 69 at 81 |
 | Tall gauges: on the lines, 7; a twin and a triple beside them | see the picture |
-| Bottom row: 1, 2, 4 and 4 pointers | 6, 18, 31, 85 at 94 |
+| Bottom row: seal strainer pressure drop; containment pressure, low and high range; intermediate cooling, four; effluent tank, three and one covered | 6, 18, 31, 85 at 94 |
+| Lamps, far left: **isolation system bypassed**, three; drain well sump pumps PD-P3 (forward) and PD-P4 (aft): power on, high level, motor running | left edge, 55 to 75 |
 
 **Desk, panel 2:** six pistol switches in a row at the back; **ten hand and automatic stations** of the Bailey kind in two rows of five; two single-strip stations; two large push buttons; about twenty small buttons. Six stations are named (section 4.2 and §23.3); **the other four are not;** one is likely the seal pressure valve SL-9V [estimate].
 
@@ -169,7 +171,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 
 **Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
 **Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
-**Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above. Two are known (In, Disengage); the third is not. Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
+**Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
 **Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates where the **data display** was. The rod handles, group and cut-out switches of 4.1 are probably among these eight switches [estimate]; which is which is not known.
 **Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
 
@@ -278,29 +280,45 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Channels 5 to 7, higher of | 1e-10 to 1e-4 A, logarithmic | E | 3 | 2 |
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
 | Reactor power recorder | 0 to 150 % [estimate] | E | 6 | 2 |
-| Average temperature | not read. Use 450 to 550 °F [estimate] | E | 3 | 2 |
-| Hot and cold leg, each loop | existence on the console not confirmed. Use 0 to 600 °F [estimate] | E | 3 | 2 |
-| Pressurizer pressure | not read. Use 0 to 2,500 psig [estimate] | P* | 3 | 2 |
-| Reactor outlet pressure | whether the console shows it is not known; it drives windows 61 and 62 | E [estimate] | 3 | 2 |
-| Pressurizer level | not read. Must pass 12 and 43 in. Use 0 to 60 in [estimate] | P* | 3 | 2 |
+| Average temperature: starboard, port, plant | meters gone by 2010, scale not known. Use 450 to 550 °F [estimate] | E | 3 | 2 |
+| Hot leg, each loop | meters gone, scale not known [derived] §34.2. Use 0 to 600 °F [estimate]. **No cold leg meter was found** | E | 3 | 2 |
+| Pressurizer pressure, two strips | wide 1,400 to 2,400; narrow 1,650 to 1,850 psig. The strips print 140 to 240 and 165 to 185 (§34) | P* | 3 | 2 |
+| Pressurizer temperature | 0 to a little over 600 °F, numbers 0, 200, 400, 600. Alarm 51 at 650 must fit [estimate] | E | 3 | 2 |
+| Reactor outlet pressure | 0 to 2,000 psig; prints 0 to 200. Drives windows 61 and 62 | E [estimate] | 3 | 2 |
+| Reactor outlet temperature | about 60 to 600 °F or a little over | E | 3 | 2 |
+| Pressurizer level | 0 to 75 in; a plate says **10 gallons per inch** | P* | 3 | 2 |
 | Loop flow, 2 | 0 to 125 % (unit inferred) | P* | 3 | 2 |
 | Pump current, 4 | 0 to 600 A, crowded at the top. Reads about 320 at full speed, 70 at half (6.3) | E | 3 | 2 |
 | Boiler level, 2 | -15 to +15 in, zero in the middle | P* | 3 | 2 |
 | Boiler pressure, 2 | 0 to 1,000 psig | P | 3 | 2 |
 | Steam flow and feed flow, each boiler | 0 to 160 thousand lb/hr (inferred) | P | 3 | 2 |
-| Total steam flow | not read. Must pass 307 thousand lb/hr; use 0 to 320 [estimate] | P* | 3 | 2 |
+| Total steam flow | not sharp enough. Must pass 307 thousand lb/hr; use 0 to 320 [estimate] | P* | 3 | 2 |
 | Main steam pressure, large round | 0 to 1,000 psig | P | 4 | 2 |
 | Shaft speed, with revolution counter | 120 astern to 120 ahead | E | 4 | 2 |
 | Condensate pump pressure | 0 to 200, unit not given | P | 4 | 2 |
 | Generators / diesels | 0 to 3,000 / 0 to 1,500 kW | E | 5 | 2 |
 | Bus voltage / shore feeder | 0 to 600 V / 0 to 1,000 A | E | 5 | 2 |
 | Filter pressure drop | 0 to 30 psi | P | 2 | 2 |
-| Shield tank temperature; shield surge tank level | 0 to 200 °F; inches | P | 3 | 2 |
-| Containment pressure, temperature, humidity | not read. Pressure must pass 5 psig | P | 2 | 2 |
-| Letdown flow; seal to reactor pressure difference; seal booster discharge; seal surge tank level; cooling water pressure | not read | P* | 2 | 2 |
+| Shield tank temperature; shield surge tank level | 0 to 200 °F; 0 to about 10 in of water | P | 3 | 2 |
+| Containment pressure, low and high | **0 to 15; 0 to 200 psig** | P | 2 | 2 |
+| Containment temperature, humidity | not found on the console | P | 2 [estimate] | 2 |
+| Purification: flow; filter effluent flow | 0 to 60 gpm each | P* | 2 | 2 |
+| Purification: pressure; temperature | 0 to 200 psig; 0 to 200 °F | P | 2 | 2 |
+| Water conductivity, in and out | 0 to 50; 0 to 5 micromho per cm (unit inferred) | E | 2 | 2 |
+| Flow from primary makeup pump PD-P2 | 0 to 50 gpm | P | 2 | 2 |
+| Seal surge tank: level; pressure; temperature | **0 to about 70 in; 0 to 200 psig; 0 to 200 °F.** Holds alarms 40 and 55 | P*; P; E | 2 | 2 |
+| Booster pump discharge | 0 to 150 psig | P* | 2 | 2 |
+| Charge pump discharge | 0 to 2,000 psig; prints 0 to 200 [derived]: they must pump into the reactor | P | 2 | 2 |
+| Seal water in | 0 to 75 gpm | P | 2 | 2 |
+| Seal return, twin gauge | 0 to 175 gpm; 0 to 200 °F (labels hard to read) | P; E | 2 | 2 |
+| Seal strainer pressure drop | 0 to 50 psi | P | 2 | 2 |
+| Seal to reactor pressure difference | not found; must exist, it has an alarm | P* | 2 | 2 |
+| Intermediate cooling: pressure; flow | 0 to 100 psig; 0 to 700 gpm (units inferred) | P*; P | 2 | 2 |
+| Intermediate cooling: inlet; outlet temperature | 0 to 400; 0 to 200 °F | E | 2 | 2 |
+| Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read) | P; P; E | 2 | 2 |
 | Deaerator level | not read | P* | 4 [estimate] | 2 |
 | Control air pressure | not read. Must pass 70 psig | E [estimate], or its own loss could not be seen | 5 | 2 |
-| Rod group dials, 5 | 0 to 58 in [estimate] | E | 3 | 2 |
+| Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
 | Tank levels, a row | not read | P, except diesel tanks and rod oil: E | 5 | 2 |
 
@@ -506,16 +524,17 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 
 | Item | Now | What would settle it |
 |---|---|---|
-| Windows 1 to 39 and 41 | 26 filled, 14 blank (6.2a) | control room panorama and photos (`NSS_DOWNLOADS.md`: `photos_control_room`, `tour/`) |
-| Scales of average, hot and cold temperature, primary pressure, pressurizer level | [estimate] | same photos, close up |
+| Windows 1 to 39 and 41 | 26 filled, 14 blank (6.2a). The Commons photos were tried 2026-12-30: too blurred | **a straight photo of the alarm strip over panels 1 and 2**, one panel to a picture |
+| Pressures printed at the ten heater lamps | banks 5 to 1, between about 1,675 and 1,760 psig, rising toward bank 1 (§34) | a close photo of the pressurizer on panel 3 |
+| Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
-| Which of the eight switches on the panel 3 desk does what; the framed window in the reactor; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
+| Which of the eight switches on the panel 3 desk does what; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
 | Pump card beside Start-Run | use the table in E 6 | sharper photo |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
-| Seven round dials removed after 1960 | places known (3.3), labels not | a sharper copy of the factory photo |
-| Third lamp of each rod dial; the other four stations on the panel 2 desk; which button is emergency cooling | not built, or [estimate] | photos of panels 1, 2 and 6 |
-| Which side of the reactor and pressurizer the shield tank gauge is on | either | a photo of panel 3 |
+| Scales of the seven round dials removed | what they showed is known (§34.2) | a sharper copy of the factory photo |
+| The other four stations on the panel 2 desk; which button is emergency cooling | not built, or [estimate] | photos of the panel 2 desk and panel 6 |
+| Seal to reactor pressure difference: where it is shown | not found | a photo of panels 2 and 3, desk included |
 | Which gauges were pneumatic | section 5 | instrument list; Operating Manual |
 | Alarm sequence, first out, horn | common practice | Operating Manual Volume 2 (alarm responses) |
 | 1965 alarm set points | the later tags | "Set point list standard" (`NSS_DOWNLOADS.md` list C) |

@@ -125,7 +125,7 @@ Read this before reusing any habit from the current PWR.
    - `WALL_FILM`, the steel to water heat transfer, is one fixed table with an open PWR number in it. Make it an input per system.
    - `drivers.ring`, which steadies a step when steam is swept by water, handles **one** ring. Two loops cannot use it, so flashing runs on the plain step. That step once swung an open break from 25.7 to 3.5 psia and then up 660 psi. Test B1 looks for this.
    - `P_JUMP_MAX`: the core **freezes the plant for good** if pressure moves more than 290 psi (2.0 MPa) in one step. That limit was set on the PWR with its pressurizer. In a rough trial at 0.02 s, a break the size of the 12.56 in pipe froze it at the first step; at 0.005 s it ran down cleanly. Make it an input, and split the step.
-3. **Time step** 0.02 s, protection every 0.1 s, as the simulation service has it. **Fast-forward uses 0.5 s**: one boiler tube cell holds 0.22 s of flow, so the loop must split its own steps. The PWR does this in `pwr2_loop.js`, which is not reused.
+3. **Time step** 0.02 s, protection every 0.1 s, as the simulation service has it. **Fast-forward uses 0.5 s**: one boiler tube cell holds 0.22 s of flow, and the 5 ft³ cold leg end 0.21 s, so the loop must split its own steps. The PWR does this in `pwr2_loop.js`, which is not reused.
 4. **Kinetics is solved analytically**, never by small steps: `PWR2_PHYSICS.md` §15 is the record of why. Prompt lifetime here is 27 microseconds, so the same trap applies.
 5. Every number in code carries its tag and its § reference.
 6. **Operator rules are not interlocks.** If the ship let a man do it and then scrammed, so does the sim.
@@ -278,7 +278,7 @@ No ship test of either path is in hand.
 | Thick, reactor: vessel, plenums | 40,000 Btu/°F | upper plenum | 120 s [estimate] |
 | Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg **beyond the gate valve** | 120 s [estimate] |
 
-- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in], both with the 120 s lag. Count both out of the 10,000, which leaves about 9,535 beyond the valves.
+- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in]. **Lag 30 s, not 120** [derived]: a 3/4 in wall follows the water in 13 s if carbon steel, 35 s if stainless. The 120 s is for thick parts. Count both out of the 10,000, which leaves about 9,535 beyond the valves.
 - **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
 - The boiler shells are inside the 105,000 if the source counted boilers, and really follow steam temperature. Left in the primary lumps until their weight is known: a lead for T1.
 - CHECK used two lumps, 45,000 and 60,000, both on the reactor side.
@@ -439,7 +439,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 |---|---|---|
 | Vessel | 4 ft 6 in inside; 154 ft³ (4.36 m³); normally 92 steam, 62 water | [sourced] §15.2 |
 | Vessel length | **134 in (3.40 m) inside**, round heads. HAER sheet 16 scales to 138 in long and 54 in across, which confirms it. The printed 18 ft 11 in cannot be the inside length: a vessel that long inside would hold 277 ft³ | [derived] from the volume |
-| Level | normal 27 in; 1 in = 1.33 ft³ in the cylinder | [sourced]; [derived] |
+| Level | normal 27 in; 1 in = 1.33 ft³ in the cylinder. The ship's own plate says 10 gal/in, 1.34 ft³ (§34) | [sourced]; [derived], **confirmed** |
 | Heaters | 222 kW in five banks: 12, 12, 24, 40, 72 rods of 160. Bank 1 varies smoothly, the rest are on or off | [sourced] §27.3 |
 | Heaters cut out | below 6 in | [sourced] |
 | Vessel steel | 23,000 lb (10,500 kg), wall 3 5/8 in, heads 2 7/8 in | [sourced] §22.4 sizes; [derived] weight |
@@ -887,7 +887,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
 | Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
 | Pressurizer steel | 23,000 lb | vessel drawing |
-| Steel per loop | 10,000 Btu/°F plus tubes; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end, both with the 120 s lag | pipe and pump weights |
+| Steel per loop | 10,000 Btu/°F plus tubes; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end, both with a 30 s lag | pipe and pump weights |
 | Pump seizure without cooling | at the time limits, §28.2 | not found |
 | Gate valve trips the pumps of its own loop only | yes | EOP 1; wiring diagram |
 | Water carried along by the ship | 8 % of her mass | V2, V2b |

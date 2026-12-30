@@ -3234,3 +3234,58 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 - The two loops are the same shape, turned half a turn. The pressurizer stands on the inlet side of the starboard one; its surge line joins that hot leg about 20 ft from the vessel, before the valve.
 
 **Largest break, Figure 17:** peak 173 psig at about 25 s, 366 °F at about 35 s; 50 psig at about 5,000 s; a second, lower peak near 67 psig at about 40,000 s. EOP 1 (§17.5) puts the pressure peak at about 1 min. Both agree on 173.
+
+## 34. Gauge scales and labels of panels 1, 2 and 3 (added 2026-12-30)
+
+**Sources:** three photos and one of a wall board, supplied by Tim 2026-12-30; "NS Savannah control room MD2", Acroterion, Wikimedia Commons, CC BY-SA 4.0. Panels as they are today. Files are on the Mac (`photos_from_tim`, `photos_control_room`), not in git.
+**A strip that prints 0 to 200 beside a 2,000 psi system is read as tens of psi** [derived]: normal pressure would not fit otherwise.
+
+### 34.1 Scales
+
+| Gauge | Printed scale |
+|---|---|
+| Pressurizer: level; pressure; pressure; temperature | 0 to 75; 140 to 240; 165 to 185; 0 to 600 and a little more |
+| Plate on the pressurizer | **10 gal/in.** That is 1.34 ft³ per inch. The 4 ft 6 in bore gives 1.33: **size confirmed** |
+| Reactor outlet pressure; temperature | 0 to 200; 60 to 600 and a little more |
+| Purification flow; filter effluent flow | 0 to 60 gpm each |
+| Purification conductivity; pressure; temperature | 0 to 50; 0 to 200 psi; 0 to 200 °F |
+| Conductivity after the filters | 0 to 5 |
+| Filter pressure drop; seal strainer pressure drop | 0 to 30 psi; 0 to 50 |
+| From primary makeup pump PD-P2 | 0 to 50 |
+| Seal surge tank level; pressure; temperature | 0 to about 70; 0 to 200; 0 to 200 °F. A plate gives gallons per inch, not readable |
+| Booster discharge; charge pump discharge | 0 to 150; 0 to 200 (tens) |
+| Seal flow in; twin gauge on the return | 0 to 75; 0 to 175 and 0 to 200 °F |
+| Containment pressure, low and high range | **0 to 15; 0 to 200** |
+| Intermediate cooling: pressure; flow; inlet; outlet temperature | 0 to 100; 0 to 700; 0 to 400; 0 to 200 |
+| A tank, probably effluent condensing: level; pressure; temperature | 0 to 40; 0 to 100; 0 to 400. A fourth strip is covered with paper |
+| Rod dials | "Rod travel, inches", 0 to about 70 |
+
+**Heaters:** each bank has a white lamp above and a colored one below, a pressure printed at each. Bank 5 is at the left. Upper row about 1,700 to 1,760, lower row about 1,675 (bank 5) to 1,740 (bank 1), rising toward bank 1. Single digits are not certain. Likely the off and on points: bank 1 works nearest normal pressure, bank 5 last.
+
+### 34.2 Labels that settle open questions
+
+- **Rod dial lamps:** In (amber), Out (blue), Disengage (red).
+- **Pistol switches, panel 3 left:** *Primary system T avg selector* with *T avg reset* under it; *Channels 1 & 2 counting rate*, two lamps.
+- **Blank plates on panel 3 were temperature meters** [derived]. The two large ones beside the reactor have drawn pipes from both legs of their loop, and signs under them: STBD TAVG / PLANT TAVG and PORT TAVG / PLANT TAVG. The one under the reactor has PLANT TAVG and a second word, not certain. The two upper ones tap the hot leg only.
+- **Start-Run card:** to go to Start, put to Start, pumps to half; to go to Run, pumps to full, put to Run.
+- **Cooling water card** at the reactor: time limits for the pumps on loss of cooling water, one row for each pump make.
+- **Seal pumps:** SL-P1 to P3 charge, SL-P4 and P5 booster. Panel 2 also has "isolation system bypassed" lamps, and drain well sump pumps PD-P3 (forward) and PD-P4 (aft).
+- Each loop has one pump of each make: Allis-Chalmers (marked A/C) and Westinghouse.
+
+### 34.3 Detector places
+
+Red plates around the rod dials, reading the wall as the operator sees it: CH 1 top left, CH 8 left above the middle, one unread plate left below the middle (3 or 5), CH 6 bottom left, CH 9 bottom center, CH 2 bottom right, CH 7 and CH 4 right side, CH 10 top right. One plate was not seen.
+
+### 34.4 Periodic tests board
+
+Wall board, "Periodic Tests Check Off", pencil dates of October 1970, the last months of operation. **Good material for routine jobs in the trainer.**
+
+| When | Tests required by the Technical Specifications |
+|---|---|
+| Weekly | emergency diesel and decay heat (DK) system; nuclear high flux trip check; emergency reserve system; take-home motor (within 24 h before port entry); fire, boat and radiation drill |
+| Monthly | containment cooling coil integrity; heat balance against the nuclear instruments; evacuation drill |
+| Quarterly | radio-iodine test; D.O.P. test (within a week before port entry); filter integrity |
+| Yearly | containment leak rate; containment isolation trip; **scram time test** |
+| Special | scrams and interlocks; containment drain and purge valves (after each use); drain strainer and air lock leak tests; rod drive check before startup |
+
+Other reactor tests: diesel 2 hour load test (monthly); DK heat removal, maximum letdown [unsure] (twice a year); hydraulic pressure scram check, accumulator alarms and nitrogen, rod drive oil levels, blower motor relays, exercise PR-2V and PR-25V, containment flooding alarm (yearly).
