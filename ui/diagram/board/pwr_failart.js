@@ -153,7 +153,7 @@
       r = recs[STREAM.key] = { at: at, a: streamArt(at), from: STREAM.at, k: -1, w: null };
       at.host.appendChild(r.a.root);
     }
-    var q = Math.sqrt(clamp01(f / STREAM.ref)), u = clamp01((I(s).rcs_flow || 0) / 100);
+    var q = Math.sqrt(clamp01(f / STREAM.ref)), u = clamp01(((s.true_state || {}).pump_flow_pct != null ? s.true_state.pump_flow_pct : I(s).rcs_flow || 0) / 100);   // the reactor side of the loop
     var len = Math.min(r.at.room - 4, 40 * Math.max(0.35, q) * Math.pow(u + 0.02, -0.33)), deep = r.at.d * Math.min(0.95, 0.35 + 0.3 * q + 0.3 * (1 - u));
     if (r.k < 0 || Math.abs(len - r.k) > 1.2) {
       r.k = len; r.a.root.setAttribute('data-size', len.toFixed(1));

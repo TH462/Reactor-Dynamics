@@ -31,11 +31,11 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
     const run = await p.evaluate(() => { const c = RD.__dev.service().instructor.checklist; return { id: c && c.procedure_id, step: c && c.idx + 1, intro: document.querySelectorAll('.ckl-intro').length, text: (document.getElementById('cklRun') || {}).textContent || '' }; });
     const r = { n: ids.length, first, bad, shut, key: k1.length === 1 && k1[0].id === 'pwr_raise_power' && at === 'pwr_raise_power' && next === 'pwr_raise_power', run, errs: p.errs, hit: p.hit, owner: k1[0] && k1[0].intro }; r.page = p; return r;
   }
-  const OLD = '', NEW = '&board=new', good = r => r.n === 9 && !r.first && !r.bad.length && !r.shut && r.key && !r.errs.length;
+  const OLD = '', NEW = '&board=new', good = r => r.n === 10 && !r.first && !r.bad.length && !r.shut && r.key && !r.errs.length;
   const OWNER = 'The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods.';
   const clean = r => { const x = Object.assign({}, r); delete x.page; return x; };
   for (const [w, h, q] of [[1863, 998, OLD], [1366, 768, OLD], [390, 844, OLD], [1863, 998, NEW], [390, 844, NEW]]) {
-    const r = await cards(w, h, null, q), at = ' (' + w + 'x' + h + (q ? ', the new board' : '') + ')'; ck('CARDS: nine walkthroughs, each opens its own card alone, with two to four sentences, the time and Start in sight; the keyboard too' + at, good(r), clean(r));
+    const r = await cards(w, h, null, q), at = ' (' + w + 'x' + h + (q ? ', the new board' : '') + ')'; ck('CARDS: ten walkthroughs, each opens its own card alone, with two to four sentences, the time and Start in sight; the keyboard too' + at, good(r), clean(r));
     if (w === 1863 && !q) ck('CARDS: Startup Part 3 has the owner\'s text word for word', r.owner === OWNER, r.owner);
     ck('STEP: Start opens step 1, and the step has no introduction and no "already done" line' + at, r.run.id === 'pwr_raise_power' && r.run.step === 1 && !r.run.intro && !/In this walkthrough|already done on this plant/.test(r.run.text), r.run);
     await r.page.context().close();

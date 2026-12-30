@@ -90,7 +90,12 @@ function runSuite(R, rec, quiet) {
    *           109.33 % (|d| 0.67 of a 2.0 bar, 66 % inside); the -10 % leg is 89.48 % / -5.6 pcm.
    */
   var SETTLE      = quiet ? 1500 : 15000; /* 30 s vs 300 s  -- where the mutations are visible */
-  var SETTLE_LONG = quiet ? 6000 : 15000; /* 120 s vs 300 s -- where the settling claims live */
+  /* 120 and 300 s -> 180 and 450 s (#976). The heat still arriving falls steadily, 6 kW at 140 s and 2.6 at 280, but
+   * when the pressurizer has brought the pressure back to 15.297 MPa and stops raising it, the balance is kicked by
+   * 30 kW for about 20 s. The hotter head moved that moment from 356 s to 297 s, onto the old reading at 300 s; the
+   * plant before reads the same 30 kW at 360. So one ride stops before it (4.4 kW), one well after (0.8). The 10 kW
+   * bar did not move. */
+  var SETTLE_LONG = quiet ? 9000 : 22500; /* 180 s vs 450 s -- where the settling claims live */
   var STEP        = quiet ? 3000 : 6000;  /* 60 s vs 120 s */
 
   /* A reactor critical AT ITS OWN CONDITION. rho_excess puts the plant critical at the HZP anchor
@@ -107,13 +112,13 @@ function runSuite(R, rec, quiet) {
     var pz = opts.rigid ? null : PZ.createPressurizer({});
     var sys = S.createPlant({ h: W.h_l(TREF, P0), P: P0,
                               extraMass: pz ? PZ.extraMassFn(pz) : undefined });
-    /* THE VESSEL HEAD OPENS AT THE COLD-LEG TEMPERATURE, where the pump-driven bypass holds it
-     * (#858) and where the engine seeds it. Left at TREF it starts 17 degC above its feed and
+    /* THE VESSEL HEAD OPENS WHERE THE PUMP HOLDS IT, cold bypass and hot guide tubes mixed (#858, #976),
+     * and where the engine seeds it. Left at TREF it starts 17 degC above its feed and
      * gives that back over ~88 s, through a coolant the moderator then follows -- so the fuel was
      * still cooling at 28 kW at 120 s and the steady-state claim below read a fixture settling.
      * The whole residual IS the fuel's stored energy, to 0.001 kW, with the head either way. */
     sys.nodes.forEach(function (n) {
-      if (n.id === 'vessel_heads') n.h = W.h_l(TREF - S.DESIGN.dt_c / 2, P0);
+      if (n.id === 'vessel_heads') n.h = RD.loop.headMix(W.h_l(TREF - S.DESIGN.dt_c / 2, P0), W.h_l(TREF + S.DESIGN.dt_c / 2, P0));
     });
     /* #514: trim at the temperature the ENGINE reads. stepReactor's coreTemp goes through
      * the vtable now, which differs from the analytic inverse by interpolation (~0.009 degC

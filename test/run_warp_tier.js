@@ -309,8 +309,10 @@ function runMechanics(RD, quiet) {
    * Measured clear by +360 s.
    * 420 -> 480 s (2026-12-18, #960): with the 3 s steam dump positioner lag the post-trip dumps close
    * slower and PZR PRESS LOW clears at +440 s (MEASURED, 10 s probe; at positioner_tau_s 0 it is clear
-   * by +360 s and WT-3j passes at 420 s). Fixture precondition only; the asserted drop is unchanged. */
-  runTo(pt, 480);
+   * by +360 s and WT-3j passes at 420 s). Fixture precondition only; the asserted drop is unchanged.
+   * 480 -> 720 s (2026-12-28, #976): the water in the top of the vessel starts at 601 degF and cools to 555 in 6 minutes after the scram; it shrinks, so pressure comes back later. PZR PRESS LOW
+   * clears at 515 / 532 / 530 s, seeds 42 / 7 / 123 (377 / 392 / 391 before). The same precondition, nothing else. */
+  runTo(pt, 720);
   var lit = pt.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && (x.priority === 'critical' || x.priority === 'warning'); })
     .map(function (x) { return x.id; }).sort().join(',');
   pt.handleCommand({ action: 'open_porv_manual' });

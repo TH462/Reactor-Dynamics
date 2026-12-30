@@ -36,7 +36,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // INJECTION: drop `act` from the steam-dump row -> red.
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
-    ck(T + 'the two steps the player takes are underlined, no event is', und === '5,6', und);
+    ck(T + 'the two steps the player takes are underlined, no event is', und === '4,6', und);
     ck(T + 'the list ends on the plain promise: follow the steps and the fuel stays covered', /^With these steps the fuel stays covered with water\.$/.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_ready.png') });
     // the press, on a running clock
@@ -49,13 +49,13 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(800);
     var cs = await text('#clock');
     ck(T + 'the clock counts T+ from the break, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
-    // ride on to 65 s (the boil ticks at 0:43 at 20 %, #946): the trip, ECCS, AFW and the boil have come; the RCPs are still on
+    // ride on to 95 s (the boil ticks at 1:21-1:25, 0:43 until #976): the trip, ECCS, AFW and the boil have come; the RCPs are still on
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
-      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 65) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 95) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
     await TABS.settled(p); await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
-    ck(T + 'at 65 seconds the five event rows are checked, and neither step', on === '0,1,2,3,4', on);
+    ck(T + 'at 95 seconds the five event rows are checked, and neither step', on === '0,1,2,3,5', on);
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });

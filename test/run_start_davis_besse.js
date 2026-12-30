@@ -133,7 +133,8 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart', r.minP0 > 1000 && r.minP0 < 1100, r.minP0.toFixed(0) + ' psig');
   ck('seed ' + seed + ': the SUBCOOLING MARGIN tile reads 0 or 1 from a minute after the block valve until START', r.subTile <= 1, r.subTile + ' degF');
   /* THE DIP COLD WATER MAKES. START is on the clock now, so this is the route's own low (from 2026-12-21 it was taken from a copy
-   * started at a fixed 2 h, because the level cue moved START). MEASURED 928-929 psig (6.50 MPa absolute), seeds 42 and 7 (932 before the vessel lost heat, #855); INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 922.6-923.4, INJECT=hot 933.8-934.4, both red. A regression pin on this plant's condensation,
+   * started at a fixed 2 h, because the level cue moved START). MEASURED 928-929 psig (6.50 MPa absolute), seeds 42 and 7 (932 before the vessel lost heat, #855); INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 922.6-923.4, INJECT=hot 933.8-934.4, both red.
+   * #976 (2026-12-28): 929.8 / 930.4 with the hot vessel head at its final 0.13 % and 0.65 %. A regression pin on this plant's condensation,
    * not a sourced limit. */
   ck('seed ' + seed + ': the restarted ECCS takes pressure down to 925.5-931.5 psig', r.minP > 925.5 && r.minP < 931.5, r.minP.toFixed(1) + ' psig');
   // MEASURED 12:59 at 60x, 13:04 at 1x and 10x, 2026-12-21 (13:02 on 12-18, was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates

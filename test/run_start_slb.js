@@ -180,8 +180,9 @@ Object.keys(oT).forEach(function (seed) { var r = oT[seed], T2 = INJ === 'o_num_
      Math.abs(r.flowMax * 1000 - T2) < 25 && r.pzrTileMin > 22 && r.pzrTileMin < 25.5 && r.al.sg_level_low >= 60 && r.al.sg_level_low <= 90 && r.at[1500].sg > 30 && /about 1,280 gpm/.test(RO[0][2]),
      (r.flowMax * 1000).toFixed(0) + ' gpm, level ' + r.pzrTileMin.toFixed(1) + ' %, alarm ' + mmss(r.al.sg_level_low), 'o_num_text'); });
 
-/* THE NUMBERS HOLD FOR A PLAYER WHO SHUTS IT BETWEEN 55 AND 75 s, not only at 60 (reviewer, 2026-12-27: "by 34 min" and "between 22 and 25 %" were wrong from 65 s on). INJECT=o_num_text: the old words */
-[55, 75].forEach(function (m) { var r = ride(OUT, 42, { end: 2640, msiv: m }), w = INJ === 'o_num_text' ? 'falls to 22–25 %' : DO.list.end, n = /falls to (\d+)–(\d+) %/.exec(w), by = RD.startRowTime(INJ === 'o_num_text' ? '28–34 min' : RO[ix(RO, 'stable')][0]), a = RD.startRowTime(RO[ix(RO, 'adv')][0]), st = r.chk[ix(RO, 'stable')], ad = r.chk[ix(RO, 'adv')];
+/* THE NUMBERS HOLD FOR A PLAYER WHO SHUTS IT BETWEEN 55 AND 75 s, not only at 60 (reviewer, 2026-12-27: "by 34 min" and "between 22 and 25 %" were wrong from 65 s on). INJECT=o_num_text: the old words.
+ * `ltdn` since #976 (2026-12-28): at 75 s level passes 17 % (17.2 on the tile) and letdown isolates; the player opens it at 20 %, as the letdown row says. Never opened: back at 49:06, past the printed time. */
+[55, 75].forEach(function (m) { var r = ride(OUT, 42, { end: 2640, msiv: m, ltdn: true }), w = INJ === 'o_num_text' ? 'falls to 22–25 %' : DO.list.end, n = /falls to (\d+)–(\d+) %/.exec(w), by = RD.startRowTime(INJ === 'o_num_text' ? '28–34 min' : RO[ix(RO, 'stable')][0]), a = RD.startRowTime(RO[ix(RO, 'adv')][0]), st = r.chk[ix(RO, 'stable')], ad = r.chk[ix(RO, 'adv')];
   ck('outside, SHUT at ' + m + ' s: PRESSURIZER LEVEL bottoms in the printed range, the atmospheric dump opens in its printed minutes, the pressure is back by the printed time', !!n && r.pzrTileMin >= +n[1] && r.pzrTileMin <= +n[2] && ad >= a.lo && ad <= a.t && st >= by.lo && st <= by.t,
      r.pzrTileMin.toFixed(1) + ' %, dump ' + mmss(ad) + ', back ' + mmss(st) + ', printed ' + mmss(by.lo) + ' to ' + mmss(by.t), 'o_num_text'); });
 
@@ -249,7 +250,7 @@ var iT = {};
      r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT) + ', clad ' + r.clad.toFixed(0) + ' degF', 'i_sev100');
   ck('inside seed ' + seed + ': CONTAINMENT PRESSURE HIGH-HIGH (30 psig) sounds first; spray flows at 90-140 s ("2 min"), CTMT 30-45 psig, after the MSIV row', r.al.ctmt_press_hihi != null && r.spray > r.al.ctmt_press_hihi && r.spray > r.chk[ix(RI, 'msiv')] && r.spray >= 90 && r.spray <= 140 /* 130 -> 140 MEASURED 2026-12-21: the #848 2.0 s high-high confirmation (#800 ruling) moved spray 2:10 -> 2:13-2:14 on seeds 42/7; 2:10 sat ON the old edge. The row the player reads says '2 min', still true. */ && r.ctmtAtSpray > 30 && r.ctmtAtSpray < 45,
      'hi-hi ' + mmss(r.al.ctmt_press_hihi) + ', spray ' + mmss(r.spray) + ' at ' + r.ctmtAtSpray.toFixed(1) + ' psig', 'i_sev100');
-  ck('inside seed ' + seed + ': (02 section 5.7) the pressurizer empties at 2:00-2:20 and injection has it full (99 %+) by 25 min, the relief valve lifting', r.pzrEmpty >= 120 && r.pzrEmpty <= 140 && r.at[1500].pzr >= 99 && r.porv !== null,
+  ck('inside seed ' + seed + ': (02 section 5.7) the pressurizer empties at 1:50-2:10 and injection has it full (99 %+) by 25 min, the relief valve lifting', r.pzrEmpty >= 110 && r.pzrEmpty <= 130 && r.at[1500].pzr >= 99 && r.porv !== null,
      'empty ' + mmss(r.pzrEmpty) + ', ' + r.at[1500].pzr.toFixed(1) + ' % at 25 min, PORV first open ' + mmss(r.porv), 'i_sev100');
   ck('inside seed ' + seed + ': the feed row: STEAM GENERATOR LEVEL CRITICAL LOW sounds near 5 min (4:15-5:45), and the tile bottoms at 5-7.5 % ("about 6 %") at 10:30-14:00', r.al.sg_level_lolo >= 255 && r.al.sg_level_lolo <= 345 && r.sgLvlMin > 5 && r.sgLvlMin < 7.5 && r.sgLvlMinT >= 630 && r.sgLvlMinT <= 840,
      'alarm ' + mmss(r.al.sg_level_lolo) + ', ' + (+r.sgLvlMin).toFixed(1) + ' % at ' + mmss(r.sgLvlMinT), 'i_sev100');

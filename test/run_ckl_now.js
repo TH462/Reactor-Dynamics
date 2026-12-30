@@ -12,7 +12,7 @@ function red(n, change, back, test) { change(); var b; try { b = test(); } final
 
 function table() { var b = []; each(function (id, i, st, e, k) { var w = N.of(id, i, e); if (w === null) return; var at = id + ' ' + (i + 1) + ' row ' + k + ' ' + (e.p || e.drop.p);
   if (w === undefined) b.push(at + ' is not in RD.CKL_NOW'); else if (typeof w === 'number' && !(/>/.test(e.op) ? w < e.v : w > e.v)) b.push(at + ' lets go at ' + w + ', on the wrong side of ' + e.v); }); return b; }
-ck('every one-sided reading of the nine walkthroughs says whether it must stay true', IDS.length === 9 && !table().length, table().join(' | '));
+ck('every one-sided reading of the ten walkthroughs says whether it must stay true', IDS.length === 10 && !table().length, table().join(' | '));
 var was = N.pwr_cooldown[1]; red('a reading that nobody decided about', function () { N.pwr_cooldown[1] = {}; }, function () { N.pwr_cooldown[1] = was; }, table);
 
 /* one row alone, on made-up readings */

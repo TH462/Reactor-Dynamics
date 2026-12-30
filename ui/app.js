@@ -171,6 +171,11 @@
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
   var smoothed = {};        // id -> display-damped instrument value
 
+  // Coolant flow past the flow meter, true state. An engine or a recording without the field has the loop's one flow.
+  function tapFlowPct(t) { return t.rcs_tap_flow_pct != null ? t.rcs_tap_flow_pct : t.pump_flow_pct; }
+  // Pump off and only the cooldown system moving water: in the reactor, not past the meter.
+  function cooldownOnly(t) { return !t.pump_running && tapFlowPct(t) <= 0.5 && t.pump_flow_pct - tapFlowPct(t) > 0.5; }
+
   // ----------------------------------------------------------- unit conversion
   // ONE RCS flow scale for the whole shell: gpm = frac/s × 7,500 gal × 60 s/min (#408
   // wave 1). Same number as `GPM_RCS_PER_FRAC`/`GPM_CHARGING` in pwr_board_wiring.js —
@@ -201,20 +206,21 @@
     return (ui.units === 'SI' ? si : us)[dim] || '';
   }
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
-   * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+   * (#840 F8). `psi` is absolute, as on the board. The rules, ranges, differences and typed numbers included: ui/unit_text.js. */
   function oldBoard() { return !!(RD.BoardChoice && RD.BoardChoice.classic); }
   /* a text in the names of the board drawn */
   function bw(text) { return text && RD.BoardWords ? RD.BoardWords.say(text) : text; }
   function unitText(text) {
     text = bw(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
-    return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
-      var v = +n.replace(/,/g, '');
-      if (u === 'gpm') return conv(v, 'flow').toFixed(v < 100 ? 1 : 0) + ' m³/h';
-      if (u === '°F/hr') return (v * 5 / 9).toFixed(0) + ' °C/hr';
-      if (u === '°F') return ((v - 32) * 5 / 9).toFixed(0) + ' °C';
-      return ((u === 'psig' ? v + 14.7 : v) / 145.038).toFixed(2) + ' MPa';
-    });
+    return RD.UnitText.si(text);
+  }
+  /* A WALKTHROUGH AS ITS CARD PRINTS IT: in SI its texts are turned once and kept, so the card names the figures the board shows and what its boxes take. The authored one is graded; this copy is only drawn. */
+  var cklSi = { of: null, pr: null };
+  function cklPr(pr) {
+    if (!pr || ui.units !== 'SI') return pr;
+    if (cklSi.of !== pr) cklSi = { of: pr, pr: RD.UnitText.copy(pr) };
+    return cklSi.pr;
   }
   function dispP(mpa) { return mpa == null ? '—' : conv(mpa, 'pressure').toFixed(0) + ' ' + unit('pressure'); }
   function dispT(c) { return c == null ? '—' : conv(c, 'temp').toFixed(0) + ' ' + unit('temp'); }
@@ -733,7 +739,7 @@
         // RCS loop flow (#247). The PWR was the only plant with no flow trend at all —
         // RBMK has Channel Flow and BWR has Recirc Flow — which is what an unbuilt
         // instrument looks like from the UI side. dLo marks the low-flow trip setpoint.
-        { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: function (t) { return t.pump_flow_pct; }, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: tapFlowPct, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'inventory',grp: 'Primary coolant', label: 'RCS Inventory', c: '#4a9a70', tru: function (t) { return t.core_inventory_pct; }, range: [0, 150], dLo: 90, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'loop_void',grp: 'Primary coolant', label: 'Loop Void', c: '#7090b8', tru: function (t) { return t.primary_void_fraction * 100; }, range: [0, 100], dHi: 1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         // Leak flow traces GPM, not the fraction-per-second the engine carries. The physics
@@ -1131,10 +1137,12 @@
             hint: 'coolant flow through the loop as a percentage of rated, and whether it is pumped or buoyancy-driven.',
             detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
             v: function (t) {
-              var mode = t.pump_running ? 'FORCED' : t.natural_circulation && t.pump_flow_pct > 0.5 ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
-              return t.pump_flow_pct.toFixed(0) + ' % · ' + mode;
+              var f = tapFlowPct(t);
+              var mode = t.pump_running ? 'FORCED' : f > 0.5 ? (t.natural_circulation ? 'NATURAL CIRC' : 'COASTING DOWN')
+                : cooldownOnly(t) ? 'PUMP OFF · the cooldown system moves water through the reactor only' : 'STAGNANT';
+              return f.toFixed(0) + ' % · ' + mode;
             },
-            cls: function (t) { return t.pump_running ? 'q-ok' : (t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },
+            cls: function (t) { return t.pump_running ? 'q-ok' : (tapFlowPct(t) > 0.5 ? 'q-caution' : cooldownOnly(t) ? '' : 'q-alarm'); } },
           // The pressurizer's OWN water mass (#385). Level is what the board shows and it is
           // a geometry function of three separate terms (mass, void credit, Tavg); this is
           // the mass term alone, which is the one an inventory loss actually moves.
@@ -1406,7 +1414,7 @@
       failGroups: [
         { title: 'Reactivity & rods',        ids: ['continuous_rod_withdrawal', 'stuck_rod_on_scram', 'failure_to_scram'] },
         { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip', 'cold_water_injection'] },
-        { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters'] },
+        { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters', 'stuck_pzr_heaters'] },
         { title: 'Steam & feedwater',        ids: ['loss_of_feedwater', 'sg_overfeed', 'steam_line_break', 'steam_line_break_upstream'] },
         { title: 'Turbine & condenser',      ids: ['turbine_trip', 'loss_of_condenser_vacuum', 'condenser_air_leak'] },
         { title: 'Electrical & safeguards',  ids: ['loss_of_offsite_power', 'station_blackout', 'degraded_hpi', 'afw_failure'] },
@@ -3009,21 +3017,27 @@
     chartBuf.push({ t: gridT, at: s.metadata.sim_time, v: sv, tv: stv });
     var cutoff = gridT - CHART_RECORD_SEC;   // retain the widest window on offer at this speed
     while (chartBuf.length > 2 && chartBuf[0].t < cutoff) chartBuf.shift();
-    // THIN THE OLD HALF rather than shortening the memory. Retention has to cover the widest
-    // window the current speed offers — 27 days of sim at 3600× — and at 0.2 s that is
-    // millions of rows. Recent history stays at full resolution and the older half is halved
-    // whenever the budget is exceeded, which is what a strip chart's paper does anyway: the
-    // part you are reading is fine, the part scrolling away is coarse. Cost is bounded at
-    // CHART_ROW_BUDGET rows at ANY acceleration or window.
-    while (chartBuf.length > CHART_ROW_BUDGET) {
-      var keep = [], half = chartBuf.length >> 1;
-      for (var ti = 0; ti < chartBuf.length; ti++) {
-        if (ti >= half || (ti & 1) === 0) keep.push(chartBuf[ti]);
-      }
-      if (keep.length === chartBuf.length) break;   // cannot thin further — bail rather than spin
-      chartBuf = keep;
-    }
+    // THIN THE OLD HALF rather than shortening the memory: the part being read is fine, the part scrolling away is coarse. Cost is bounded at CHART_ROW_BUDGET rows at ANY acceleration or window.
+    if (chartBuf.length > CHART_ROW_BUDGET) thinChart();
     drawChart();
+  }
+  function thinChart() { chartBuf = chartThin(chartBuf); }   // the one place it is thinned: the budget above, and __dev for the check of the CSV file
+
+  /* THE OLDER HALF IS THINNED BY AGE: 0.8 s apart in the last 30 minutes, further back as far apart as a small part of the row's own age, and never more than a small part of the whole run. So minutes at 1x stay fine after a day at speed,
+   * and the whole day stays on the chart. Until 2026-12-28 every second row went, again and again: at T+9 h of A Day on the Grid the chart had lost the first five and a half hours (#529). One even gap for the whole run came next, and it made
+   * 30 minutes at 1x after a day of warp one row every 77 s. What a dropped row reached (`lo`, `hi`) goes to the next kept one, in a new row: a stored row is never written into (run_chart_buckets) */
+  function chartThin(rows) {
+    var FINE = 1800, n = rows.length, half = n >> 1, end = rows[n - 1].t, span = end - rows[0].t, young = Math.max(1e-9, end - rows[half].t), room = half * 0.72 - Math.max(0, (FINE - young) / 0.8), from = Math.max(FINE, young);   // rows the older half may keep, and the age from which the gap grows
+    var near = room * 0.7 / Math.log(Math.max(1.001, span / from)), wide = room * 0.3 / span, keep = [], last = -Infinity, out = null;
+    function ext(lo, v) { var o = new Float64Array(v.length); for (var j = 0; j < o.length; j++) { var a = lo ? lo[j] : NaN; o[j] = a === a ? a : v[j]; } return o; }
+    function fold(o, r) {
+      ['lo', 'hi', 'tlo', 'thi'].forEach(function (k, i) { var v = i < 2 ? r.v : r.tv; if (!v) return; var x = ext(r[k], v); if (!o[k]) { o[k] = x; return; } for (var j = 0; j < x.length; j++) if (x[j] === x[j] && !(i & 1 ? o[k][j] >= x[j] : o[k][j] <= x[j])) o[k][j] = x[j]; }); return o;
+    }
+    for (var i = 0; i < n; i++) {
+      var r = rows[i]; if (i < half && r.t - last < (end - r.t <= FINE ? 0.8 : 1 / (near / (end - r.t) + wide)) - 1e-6) { out = fold(out || {}, r); continue; }
+      if (out) { fold(out, r); r = { t: r.t, at: r.at, v: r.v, tv: r.tv, lo: out.lo, hi: out.hi, tlo: out.tlo, thi: out.thi }; out = null; } keep.push(r); last = r.t;
+    }
+    return keep;
   }
 
   // ---- ONE chart sample -------------------------------------------------------------
@@ -3395,7 +3409,7 @@
     var msivC = (RD.PwrBoardDriver && RD.PwrBoardDriver.msivCause) ? RD.PwrBoardDriver.msivCause(s, ui.register) : null;
     tripCause += msivC ? '\u0003' + msivC.tile : '';
     var predA = cklPredictedAlarms(s);   /* #818: the "Expected" tags, keyed so they come and go */
-    var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
+    var key = active.length ? (ui.units + '\u0002' + clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
         (a.base_priority || '') + '\u0001' + times[a.id].a;
     }).join('\u0002')) : '';
@@ -3410,7 +3424,7 @@
       var unack = a.state === 'active_unacknowledged' ? ' unack' : '';
       // Reactor Trip is the one alarm whose cause the operator can't read off the
       // tile — append the first-out trip reason (why it scrammed) from the RPS state.
-      var label = a.tile_label;
+      var label = ui.units === 'SI' ? RD.UnitText.si(a.tile_label) : a.tile_label;   // "(>100 °F/hr)" beside a board in °C/hr
       if (a.id === 'reactor_trip') {
         var cause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason);
         if (cause) label += ' — ' + cause;
@@ -3459,6 +3473,7 @@
     // can stamp that reason and a string for it would be a dangling mechanism.
     // #619 item 13 — the plant is holding the clock down (the accumulator arming window).
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
+    feed_again: 'Main feed shut off again: more water came in than left as steam, so the steam generator level kept rising. Press AUTO under Main feed, which matches the feed to the steam, then RESTORE.',   // the alarm is still lit from the first shut-off; said at 1× too (syncSpeedUI)
     hold: 'Held at real time for the accumulator valve. This is planned.',
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
     watchdog: 'Dropped to real time: ',
@@ -3472,9 +3487,13 @@
   };
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'press' || reason === 'order'; }
+  /* the step still asks for the slower clock: SLOW is not lit, a line waits for the player's hand, a rod button is down, or a trip block is off */
+  function cklSlowStands(s) { var a = cklActiveStep(s), K = RD.CklShort; return !!a && (K.most10(a.st, a.ck) || K.blkAsked(a.st, a.ck) || cklRodsMoving(s)); }
   function speedSnapText(snap) {
+    var si = function (t) { return ui.units === 'SI' && RD.UnitText ? RD.UnitText.si(t) : t; };   // an alarm's own limit and a message's figures as the board shows them
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
-    return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
+    if (snap.reason === 'feed_again') base = bw(base);   // the one text here that names a control
+    return si(/(?:—|:) $/.test(base) ? base + ((snap.reason === 'watchdog' ? bw(snap.detail) : snap.detail) || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base);
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
    * recommended" ratifying option B — REPLACES the #655 four-state paragraph this comment
@@ -3552,6 +3571,7 @@
   }
   function warpLineShort(t, reason) {
     if (reason === 'watchdog') return 'Dropped to real time — see the instructor\'s message.';   // the card prints the watch's sentence in full
+    if (reason === 'feed_again') return bw('Main feed shut off again. Press AUTO under Main feed, then RESTORE.');   // what to press, not the reason: the line was cut before it (gauntlet, 2026-12-29)
     t = t.replace(/ right now( \(.*\))?$/, '');
     return t.length > WARP_LINE_MAX ? t.replace(/^.* — new alarm: /, 'New alarm: ') : t;
   }
@@ -3615,6 +3635,8 @@
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
       /* 4. the alarm it names has gone out: "new alarm: ..." stood in red under the clock with nothing left on the alarm list (gauntlet, 1.12.0-rc7). The clock stays where it is */
       else if (warpNote.alarm && !(s.alarms || []).some(function (a) { return a.id === warpNote.alarm && a.state !== 'clear'; })) warpNote = null;
+      /* "Do the line marked Now." goes when no line is marked: the rods are let go and the reading is back (newcomer, 2026-12-28, A Day on the Grid 7: it stood for a minute over a card that said "In range") */
+      else if (slowedByStep(warpNote.reason) && !cklSlowStands(s)) warpNote = null;
     }
     if (warpNote) {
       cls = slowedByStep(warpNote.reason) ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
@@ -3720,7 +3742,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0, _rate = { req: 0, t0: 0, t: 0, avg: 0 };
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3746,6 +3768,12 @@
     straining = _strainShown;
     var cls = '', text = '';
     if (req > 1 && ach != null) {
+      /* A DIP IS NOT A RATE (owner, 2026-12-28: "sometimes for a split second it says something much longer"): one late tick at 10x read
+       * "Running at 9x (10x asked)" on the tab. The figure is the average of the last seconds, and stands at the speed set for the first four. */
+      if (_rate.req !== req) _rate = { req: req, t0: nowW, t: nowW, avg: ach };
+      var w = nowW - _rate.t0 < 4000 ? (nowW - _rate.t) / Math.max(1, nowW - _rate.t0) : 1 - Math.exp((_rate.t - nowW) / 4000);
+      _rate.avg += (ach - _rate.avg) * w; _rate.t = nowW;
+      ach = nowW - _rate.t0 < 4000 ? req : _rate.avg;
       var ratio = ach / req;
       /* NO FLICKER (owner, 2026-12-11: "still some strobing ... time controls"). MEASURED headless, 10 s: at 600x
        * the ratio sat on 0.90 and the colour flapped green/amber 13 times; at 60x the figure flipped 58/59/60 23 times.
@@ -3753,7 +3781,7 @@
        * 60x, owner 2026-12-11), and the figure moves only when the rate leaves the shown one by more than 3 %
        * (review: at 600x it flipped 540/550 22 times in 10 s). */
       cls = straining ? 'bad' : (ratio < 0.9 || (ratio < 0.95 && el.classList.contains('warn'))) ? 'warn' : 'ok';
-      var shown = Math.abs(ratio - 1) <= 0.02 ? req
+      var shown = ratio >= (_shownReq === req && _shownRate < req ? 0.96 : 0.93) ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
       if (shown > req) shown = req;   // never faster than the speed set: the tab says the same number
@@ -3778,6 +3806,7 @@
   // command like everything else); the UI just mirrors what the snapshot reports.
   var attnStops = true;
   var lastSpeedSync = null;
+  var feedAgainWas = null, feedAgainAt = null;   // control_state.mfw_shut_again on the last broadcast, null before the first and after a load, a Rewind or a Reset; that broadcast's { epoch, t }
   var speedFlashT = null;   // #619 item 7 — the dropout flash timer
   function syncSpeedUI(s) {
     var v = s && s.metadata ? s.metadata.time_acceleration : null;
@@ -3789,6 +3818,9 @@
       /* not this plant's drop if a Rewind (the clock went back) or a Reset, plant change or load (a new epoch) came between */
       if (pend.epoch === s.metadata.timeline_epoch && pend.t <= (+s.metadata.sim_time || 0) + 1e-9) snap = pend.snap;
     }
+    /* the second shut-off of main feed is said at 1x and with the stops switched off too, where the service reports no drop */
+    if (s && s.control_state && s.metadata) { var ep = s.metadata.timeline_epoch, ft = +s.metadata.sim_time || 0; if (!feedAgainAt || feedAgainAt.epoch !== ep || ft < feedAgainAt.t - 1e-6) feedAgainWas = null; feedAgainAt = { epoch: ep, t: ft };   // another plant or an earlier moment: what it holds is not news
+      var fa = !!s.control_state.mfw_shut_again; if (fa && feedAgainWas === false && !(snap && snap.reason === 'feed_again')) showToast(speedSnapText({ reason: 'feed_again' }), 'error'); feedAgainWas = fa; }
     if (snap) {
       /* Severity by kind: a WARP refusal is a caution (#625); everything else is the plant
        * interrupting you. The 'info' case was the checklist-step drop and went with it
@@ -4500,6 +4532,7 @@
   function cklWatchHtml(wn, register) {
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
+    if (ui.units === 'SI') p = Object.keys(p).reduce(function (o, k) { o[k] = typeof p[k] === 'string' ? unitText(p[k]) : p[k]; return o; }, {});
     var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && !warpAsk && p.lead_fast) ? p.lead_fast : p.lead;
     if (wn.rule) return insRuleHtml(wn, p, lead);
     var h = '<b>' + mesc(lead) + '</b>';
@@ -5391,8 +5424,8 @@
   function cklActiveStep(s) {
     var ck = s && s.instructor && s.instructor.checklist;
     if (!ck || ck.complete) return null;
-    var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [])
-      .filter(function (x) { return x.id === ck.procedure_id; })[0];
+    var pr = cklPr(((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [])
+      .filter(function (x) { return x.id === ck.procedure_id; })[0]);
     var st = pr ? pr.steps[ck.step_index] : null;
     return st ? { ck: ck, pr: pr, st: st } : null;
   }
@@ -5583,7 +5616,7 @@
   /* an event of the plant took the clock down: not a half-second rate, not the walkthrough's own drop or its watch, which are put back */
   function cklStopped(sn) { return !!sn && (/^(failure|alarm|trip_limit)$/.test(sn.reason) || (sn.reason === 'transient' && !isRateSnap(sn))); }
   /* what the player chose, kept where a saved game picks it up (simulation_service.js `playerClock`) */
-  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep } : null; }
+  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep, look: cklAuto.look } : null; }
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
   var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
   function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
@@ -5720,6 +5753,7 @@
     if (cklAuto.epoch !== service.timelineEpoch) {   // another plant: what its saved game says the player had chosen, or nothing
       var pc = service.playerClock || {}; cklAuto.epoch = service.timelineEpoch; cklAuto.key = null; cklAuto.back = 0; cklAuto.look = 0; cklAuto.drop = null;
       cklCap = pc.cap || null; cklAuto.over = pc.over || null; cklHand = pc.hand || null; cklAuto.top = pc.top || 0; cklAuto.topStep = pc.topStep || null;
+      cklAuto.look = pc.look || 0; cklAuto.was = (s.metadata && s.metadata.time_acceleration) || 1;   // saved while a rule held the clock at 10×: the speed to go back to. Without it the clock stayed at 10× beside "Go to 600×"
     }
     cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
@@ -5794,6 +5828,7 @@
      * "Out of range": 10× through the whole wait, with no line marked */
     if (cklAuto.look > cur && (cklAuto.over === key || cklAuto.key === key) && want > cur && !cklRodsMoving(s)) {
       var up = Math.min(cklAuto.look, want); cklAuto.look = 0; cklAuto.was = up;
+      if (cklCap && cklCap.v === up) cklHand = { v: up, step: cklNoteStepKey(s) };   // the player's own speed again: the card does not offer another, as before the drop
       try { service.handleCommand({ action: 'set_speed', value: up }); } catch (e) { return; }
       if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       return;
@@ -6631,7 +6666,7 @@
     var H = C.alarmGroups(C.alarms(st)).map(function (g) {   // several alarms with one reason: the reason once, then the names
       var L = g.filter(function (e) { return on.indexOf('-' + e.id) < 0 && (!e.if_on || cklAlarmRows.ids[e.id]); }), many = L.length > 1; if (!L.length) return '';
       return '<div class="ckl-alarm-g">' + (many ? text(C.alarmText(g[0])) : '') + '<ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0, own = many ? e.own : [C.alarmText(g[0]), e.own].filter(Boolean).join(' ');
-        return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
+        return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(ui.units === 'SI' ? RD.UnitText.si(C.alarmName(e.id, ui.register)) : C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
           '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span>' + (own ? text(own) : '') + '</li>'; }).join('') + '</ul></div>'; }).join('');
     return H && '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b>' + H + '</div>';
   }
@@ -6656,7 +6691,7 @@
       '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>';
     if (open) {
       /* `learn` is the whole text of a short step (owner, 2026-12-26). A short step carries no notes; alarms stand in the step's own list */
-      h += '<div class="ckl-why-body"><p>' + mesc(st.learn) + '</p></div>';
+      h += '<div class="ckl-why-body">' + String(st.learn).split('\n\n').map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') + '</div>';
     }
     return h + '</div>';
   }
@@ -6665,7 +6700,7 @@
     cklSnap = s; if (ck && ck.do_look) setTimeout(cklWinSync, 0);
     var cur = $('cklRun');
     if (!cur) return;
-    var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
+    var pr = cklPr(((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0]);
     if (!pr) {
       /* mid plant-restore mismatch. This returns BEFORE applyCklStepGlow, so a glow from
        * the previous procedure would survive an engine swap or a save/restore mismatch
@@ -6793,7 +6828,7 @@
     var stepNo = (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) + (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '');   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
     /* upright on a phone the step's number stands beside this button (shell.css), where nothing scrolls: the panel scrolls its current action up, and "STEP 1 OF 5" was cut in half (gauntlet, 1.12.0-rc7) */
     h += '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs<span class="ckl-backstep">' + stepNo + '</span></button><div class="ckl-log" id="cklLog">';
-    h += '<div class="ckl-head"><b>' + mesc(legPart(ui.engineKey, pr.id) ? legName(ui.engineKey, pr) + ' — ' + pr.title : pr.title) + '</b>' +
+    h += '<div class="ckl-head"><b>' + mesc(legHead(ui.engineKey, pr)) + '</b>' +
       '<span class="ckl-stepno">' + stepNo + '</span></div>';
     /* THE WALKTHROUGH SAYS SO WHEN THE REACTOR TRIPS UNDER IT (#709, layman playthrough
      * 2026-09-07 finding S-15: "The checklist does not react to a reactor trip.")
@@ -6811,7 +6846,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1, !!(ck.trip_rewind && ck.trip_rewind.resumed)), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      var tnText = unitText(cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1, !!(ck.trip_rewind && ck.trip_rewind.resumed))), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
       h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
@@ -6827,7 +6862,7 @@
     }
     /* #968: the walkthrough's start moved the cooling water, or the player did and OUTPUT waits on it; the runtime's own words */
     if (ck.cw_reset_notice) {
-      h += '<div class="m-caution ckl-cwreset">' + mesc(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning) + '</div>';
+      h += '<div class="m-caution ckl-cwreset">' + mesc(unitText(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning)) + '</div>';
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from
@@ -7541,7 +7576,7 @@
         return '<div class="ckl-offer"><p><b>' + word + mesc(nm) + '</b>' + (pt ? ' <span>' + mesc(pt.desc) + '</span>' : '') + '</p><button class="btn ckl-next' + (main ? ' ckl-next-main' : '') +
           '" data-ckl-start="' + mesc(x.id) + '"' + (fresh ? ' data-ckl-fresh="1"' : '') + ' aria-label="Start ' + mesc(nm) + '">▶ Start</button></div>';
       };
-      var bh = (nextPr ? offer(nextPr, 'Next: ', true, pr.next_fresh) : '') + (altPr ? offer(altPr, nextPr ? 'Or: ' : 'Next: ', false, false) : '') +
+      var bh = (nextPr ? offer(nextPr, 'Next: ', true, pr.next_fresh) : '') + (altPr ? offer(altPr, nextPr ? 'Or: ' : 'Next: ', false, pr.next_alt_fresh) : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -7899,7 +7934,7 @@
   /* the rods are due, or their wait runs: which rules, and the speed the head line names */
   function cklDueKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, K = RD.CklShort;
-    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.standState(st, ck) + ((ck.stand || {}).side || '') : '') + (K.most10(st, ck) ? '/slow' : '');
+    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.standState(st, ck) + ((ck.stand || {}).side || '') + ((ck.stand || {}).close ? 'c' : '') : '') + (K.most10(st, ck) ? '/slow' : '');
   }
   /* plant time goes back (Rewind step, an earlier save), or it is another timeline (a later save): a cue seen before that has not come here. No snapshot: a save was loaded */
   function cklCueClock(s) {
@@ -8411,6 +8446,7 @@
       var last = ck.complete ? pr.steps.length - 1 : Math.min(ck.step_index, pr.steps.length - 1);
       for (var k = 0; k <= last; k++) { if (pr.steps[k].trend) tr = pr.steps[k].trend; if (pr.steps[k].window) win = pr.steps[k].window; }
     }
+    if (win === 'all') win = 43200;   // the whole run of the longest walkthrough, about 9½ plant-hours: the 12 h rung of the ladder (#529)
     /* THE ACTIVE STEP'S `pair: [a, b]` OWNS THE TOP TWO LANES (lower power 2 review, 2026-10-15): drawChart never
      * demotes a pair series to a numeric row while another can go, and stacks the pair first, in pair order. MEASURED,
      * Edge 1600x1000: two lanes fit, so lower power 2's Tavg and raise power 4's TAVG / TREF drew no trace. */
@@ -9130,7 +9166,7 @@
    * Free Play on its area flag, Walkthroughs on walkthroughsOffered() (the same authority the NEW
    * badge has always used), Lessons on the `openers` area flag — its pane says "more coming" when
    * the flag is on and this plant has no opener yet. Campaign and Scenarios are not offered
-   * (#660 item 19) and appear only through the `?mmode=` door, as before. */
+   * (#660 item 19) and appear only through the `?mmode=` door, not at the two addresses the website links to. */
   function menuCategories() {
     var c = [];
     /* THE ORDER IS THE OWNER'S *(2026-12-11: "Put FreePlay first then scenarios, then walk-throughs
@@ -9140,7 +9176,8 @@
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short ones under Practice.' : 'Step-by-step guides, such as a full startup from cold.' });
     if (experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
-    if (/[?&]mmode=/.test(location.search || '')) {
+    /* Not for a visitor from the website, which links here with ?mmode=walkthroughs and ?mmode=accidents, and showed both entries to players (found 2026-12-29). */
+    if (/[?&]mmode=(?!walkthroughs|accidents)/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
     }
@@ -9161,6 +9198,8 @@
                        desc: 'Take the plant from 10% to 100% power.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Keep the plant at 100% power while xenon, a gas that slows the reaction, builds up.' },
+    pwr_grid_day:    { group: 'Full Power', name: 'A Day on the Grid', modes: 'Starts and ends in Mode 1, At Power',   /* #529 */
+                       desc: 'Run at half load for a night, then go back to full power, and make up for xenon, a gas that slows the reaction, as it builds up and then disappears.' },
     pwr_pressure_control: { group: 'Practice', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the pressure by hand, then let AUTO do it.' },
     pwr_sg_level:    { group: 'Practice', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -9176,7 +9215,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_grid_day: 15, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
   function legMins(engKey, id) { return engKey === 'pwr2' ? WT_MINS[id] : 0; }
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
@@ -9184,6 +9223,14 @@
   function legName(engKey, pr) {
     var p = pr && legPart(engKey, pr.id);
     return p ? (p.name || p.group + ' Part ' + p.part) : (pr ? pr.title : '');
+  }
+  /* THE CARD'S HEAD: the name and the title, but not one thing said twice. Most titles end in the walkthrough's own words ("Hold Full Power — Mode 1, At Power — hold full power"); that last part goes when the name holds
+   * all its words, "a" and "the" aside (critic, 2026-12-28) */
+  function legHead(engKey, pr) {
+    if (!legPart(engKey, pr.id)) return pr.title;
+    var n = legName(engKey, pr), i = pr.title.lastIndexOf(' — '), k = function (t) { return t.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(a|the)$/.test(w); }); }, own = k(n);
+    var twice = i > 0 && own.every(function (w) { return k(pr.title.slice(i + 3)).indexOf(w) >= 0; });
+    return n + ' — ' + (twice ? pr.title.slice(0, i) : pr.title);
   }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
@@ -9287,8 +9334,8 @@
       { title: 'Practice', note: 'Two short walkthroughs, one control each.', ids: WT_WARM },
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
-      { title: 'At Power', note: 'Hold the plant steady at full power.',
-        ids: ['pwr_hold_power'] },
+      { title: 'At Power', note: 'Hold full power, then follow the grid through a night and a day.',
+        ids: ['pwr_hold_power', 'pwr_grid_day'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
@@ -11222,7 +11269,7 @@
     }
     RD.WarpFrame.set(rate);
     if (warpEnd && warpWhy) {   // "Dropped to real time — reactor trip" -> "Reactor trip. "
-      var y = warpWhy.replace(/^.* real time — /, '').replace(/\.$/, '');
+      var y = warpWhy.replace(/^.*? real time(?: —|:) /, '').replace(/\.$/, '');
       warpEnd.why = y.charAt(0).toUpperCase() + y.slice(1) + '. '; warpWhy = null;
     }
     if (warpEnd && nowW >= warpEnd.until) warpEnd = null;
@@ -13535,11 +13582,21 @@
      * One rule: from Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 s pass without a digit.
      * After a locked press the 2 s start at the first digit (`t` null until then), because the reason takes longer than that to read. */
     var boxKeys = null;
-    document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
+    /* the press elsewhere can itself bring the refusal: a wrong entry left by a click is refused after that press, and the next speed key was dead (2026-12-29). `pressOut`: the player's last act was a press outside every box */
+    var pressOut = false;
+    document.addEventListener('pointerdown', function (e) { boxKeys = null; pressOut = !(e.target && e.target.closest && e.target.closest('.bd-num-frame, input.num-input')); }, true);
+    document.addEventListener('keydown', function () { pressOut = false; }, true);
     document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
-    document.addEventListener('rd-box-note', function (e) { showToast(unitText(e.detail)); });   // the number went in, and something about it is worth saying
+    /* a good number answers the refusal: "Nothing was changed" stood for 6 s beside the number just taken (gauntlet, 2026-12-29) */
+    var boxSaid = null;
+    document.addEventListener('rd-box-taken', function () {
+      var t = $('appToast'); if (boxSaid && t && t.textContent === boxSaid) { if (toastTimer) clearTimeout(toastTimer); toastHide(t); }
+      if (boxSaid && inspectCur && inspectCur.key === 'flash:' + boxSaid.replace(/^⛔ /, '')) inspectClear();
+      boxSaid = null;
+    });
+    document.addEventListener('rd-box-note', function (e) { boxSaid = unitText(e.detail); showToast(boxSaid); });   // the number went in, and something about it is worth saying
     document.addEventListener('rd-box-locked', function (e) {
-      boxKeys = { t: null }; var why = unitText(e.detail); inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
+      boxKeys = pressOut ? null : { t: null }; var why = unitText(e.detail); boxSaid = '⛔ ' + why; inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
@@ -14767,6 +14824,7 @@
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the
      * same beat in the same page left the chart on the defaults under a line naming its traces. */
     if (instrTrend) instrTrend.rev = null;
+    cklChart.key = null;   // a walkthrough's lines and window too: a save loaded while it runs showed the defaults under a card that names Xenon (gauntlet, 2026-12-29)
     startChart = { id: null, saved: null, key: null };
     rebuildPlantUI();
   }
@@ -14984,13 +15042,21 @@
       var side = sideOf(s); if (!side) return;
       var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || csvPlainUnit(s)), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
-        cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
-        cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
-      } else cols.push({ ser: s, side: side, name: s.id + sfx, dim: dim });
+        cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim, id: s.id + '_ind', sfx: sfx });
+        cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim, id: s.id + '_phys', sfx: sfx });
+      } else cols.push({ ser: s, side: side, name: s.id + sfx, dim: dim, id: s.id, sfx: sfx });
     });
+    /* A row stands for a stretch of plant time: at high speed, and in old history, seconds or minutes. Its value is one instant, so a spike between two rows was not in the file. Two columns, `_low` and `_high`, hold the least and the
+     * greatest value of the stretch, for every trace that has one. They stand after all the others: a worksheet built on the older columns still works. */
+    var ext = [];
+    cols.forEach(function (c) {
+      if (chartBuf.some(function (b) { var v = seriesVal(c.ser, b, c.side), e = seriesExt(c.ser, b, v, c.side); return v == null ? e[0] != null || e[1] != null : e[0] < v || e[1] > v; }))
+        ext.push({ ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_low' + c.sfx, k: 0 }, { ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_high' + c.sfx, k: 1 });
+    });
+    cols = cols.concat(ext);
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (c.k != null) v = seriesExt(c.ser, b, v, c.side)[c.k]; if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -15501,7 +15567,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
+        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { thinChart(); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
@@ -15514,7 +15580,7 @@
         chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
         chartMeans: function () { return chartLastMeans; }, seriesNoise: function () { return prof().series.filter(function (s) { return s.get; }).map(function (s) { return { id: s.id, get: s.get, sd: seriesNoise(s), wander: s.wander || 0 }; }); }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
-        drawChart: function () { drawChart(); },
+        drawChart: function () { drawChart(); }, chartSpan: function () { return chartWindowEff(chartBuf[chartBuf.length - 1].t); },
         seriesText: function (id, v) { return prof().series.filter(function (s) { return s.id === id; })[0].fmt(v); },   /* verify_coach_ui: the unit a row prints (#840 F8) */
       };
     }

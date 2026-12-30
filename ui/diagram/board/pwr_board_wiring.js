@@ -400,7 +400,9 @@
   var DRAWN_FROM = {
     power_range: 'power_pct', thot: 'thot_c', tcold: 'tcold_c', tavg: 'tavg_c', subcooling_margin: 'subcooling_c',
     primary_pressure: 'pressure_mpa', pzr_level: 'pzr_level_pct', porv_tailpipe_temp: 'porv_tailpipe_temp_c',
-    rcs_flow: 'pump_flow_pct',                      // the water moving, not the elbow tap: in a voided loop the tap reads 38 %, the flow is 15 %
+    // the water moving past the meter, not the meter's density-affected reading (in a voided loop it reads 38 %, the flow is
+    // 15 %). The reactor's side of the loop adds what only the cooldown system moves (lineFrac `core`).
+    rcs_flow: function (t) { return t.rcs_tap_flow_pct != null ? t.rcs_tap_flow_pct : t.pump_flow_pct; },
     rcp_running: 'pump_running',
     steam_pressure: 'steam_pressure_mpa', steam_flow: 'steam_flow_normalized', sg_steam_flow: 'steam_out_total',
     steam_demand_low: function (t) { return typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized < 0.02 : null; },   // the turbine takes nothing the lines can show (FRAC_STEPS)
@@ -567,8 +569,8 @@
   function sealInjectionText(s) {
     var f = IN(s).seal_injection_flow;
     if (f == null || !isFinite(f)) return { text: '\u2014', unit: '', color: '#9fb3c4' };
-    var g = Math.max(0, f * GPM_CHARGING);
-    return { text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN };
+    var g = Math.max(0, f * GPM_CHARGING), F = fam('flow');
+    return { text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN };
   }
   // ---- core ΔT margin (#311 observability) -----------------------------------------
   // Reports the BINDING limit — whichever of OTΔT / OPΔT is closest to zero — and names it.
@@ -1005,8 +1007,8 @@
     imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) === 0; } },
     // --- Pressurizer heater: AUTO / MANUAL / OFF ---
     imro969lnex: { press: function () { cmd({ action: 'set_heater', auto: true }); }, active: function (s) { return CS(s).heater_auto; } },
-    imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: CS(s).heater_power_pct || 50 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) > 0; } },
-    imro96h8lip: { press: function () { cmd({ action: 'set_heater', power_pct: 0 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) === 0; } },
+    imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: heaterAskPct(s) || 50 }); }, active: function (s) { return !CS(s).heater_auto && (heaterAskPct(s) || 0) > 0; } },
+    imro96h8lip: { press: function () { cmd({ action: 'set_heater', power_pct: 0 }); }, active: function (s) { return !CS(s).heater_auto && (heaterAskPct(s) || 0) === 0; } },
     // --- Control rods: WITHDRAW / INSERT — momentary (tap-or-hold). A quick TAP
     // moves ONE step; HOLDING drives the bank at the selected speed until release
     // (rod_start / rod_stop). See the hold state machine in the driver API below. ---
@@ -1659,7 +1661,7 @@
      * publish a demand — the retired engine's `spray_valve_pct` IS its demand, so that path is
      * unchanged. */
     imro929i738: { set: function (v) { cmd({ action: 'set_spray', pct: v }); }, get: function (s) { return sprayDemandPct(s); } },  // spray % (DEMAND)
-    imro96mj15p: { set: function (v) { cmd({ action: 'set_heater', power_pct: v }); }, get: function (s) { return CS(s).heater_power_pct; } },             // heater %
+    imro96mj15p: { set: function (v) { cmd({ action: 'set_heater', power_pct: v }); }, get: function (s) { return heaterAskPct(s); } },             // heater %
     imrpq29jo7t: { set: function (v) { cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: v, engage: true }); }, get: function (s) { var c = chan(s, 'boron_conc'); return c && c.setpoint != null ? c.setpoint : null; } }, // boron target ppm (control-layer channel setpoint)
     imrpq48hn3t: { set: function (v) { cmd({ action: 'set_charging_flow', normalized: v / GPM_CHARGING }); }, get: function (s) { return (CS(s).charging_flow_normalized || 0) * GPM_CHARGING; } }, // charging, gpm base (clamped to NUM_BOUNDS_BASE)
     imrsg8b7b9o: { set: function (v) { cmd({ action: 'set_pressure_setpoint', mpa: v }); }, get: function (s) { return CS(s).pressure_setpoint || 0; } }, // plant pressure setpoint
@@ -2288,7 +2290,7 @@
         boil: Math.min(100, Math.max(voidFrac * 400, (sub != null && sub < 0) ? -sub * 3 : 0)),
         // coolant water color = live leg temperatures (fuel/glow stay power-driven)
         tcold: DR(s).tcold, thot: DR(s).thot,
-        glow: true, showFlow: LF(s).primary > 0,   // the loop's measured flow, not the pump's switch: natural circulation is drawn, slowly
+        glow: true, showFlow: LF(s).core > 0,   // the flow through the reactor, not the pump's switch: natural circulation is drawn, slowly
         /* CORE DAMAGE (OWNER, 2026-11-12): the four things the plant publishes about its fuel, passed
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
@@ -2304,7 +2306,7 @@
         lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,
         dcVoid: t.downcomer_void_fraction, coreVoid: voidFrac, headVoid: t.primary_void_fraction,
         hotVoid: loopFill(s).hot,
-        speed: sysSpeed(s, 'primary')   // the downcomer's dashes run with the loop they continue
+        speed: sysSpeed(s, 'core')   // the downcomer's dashes run with the loop they continue
       };
     },
     steamGenerator: function (s) {
@@ -2316,7 +2318,7 @@
         boil: Math.min(100, ((cutaway() ? DR(s).sg_steam_flow : IN(s).steam_flow) || 0) * 85),
         temp: satTempC(DR(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: true, glow: true,
+        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
         hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
@@ -2573,10 +2575,10 @@
       return coldLeg(s, { legC: (DR(s).letdown_flow || 0) > 1e-5 ? 'out' : 'off' });   // #408 real scale
     },
     ims3x2n4o2p: function (s) {                       // cold-leg header; branch C = accumulators
-      return coldLeg(s, { legC: DR(s).accumulators_discharging ? 'in' : 'off' });
+      return coldLeg(s, { legC: DR(s).accumulators_discharging ? 'in' : 'off' }, 'core');
     },
     // The ECCS pump discharge into the cold leg (a cross with the spray line until 2026-12-23): moving only while the pump injects.
-    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (DR(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
+    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (DR(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }, 'core'); },   // and the cooldown system's return
     // The pressurizer spray line's own tee on the cold leg: moving only while the spray valve is cracked.
     bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 && CS(s).spray_source !== 'charging' ? 'out' : 'off' }); },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
@@ -2584,8 +2586,8 @@
     ims2kt7fu64: function (s) {
       return { temp: DR(s).thot,
                contents: 'water', v: loopFill(s).hot,
-               flowing: LF(s).primary > 0,
-        speed: sysSpeed(s, 'primary') };
+               flowing: LF(s).core > 0,   // the cooldown system takes its water here
+        speed: sysSpeed(s, 'core') };
     },
     // Feedwater: feed-pump discharge + the AFW branch, into the SG. Tracks the FW-heater
     // train temperature (load-dependent), not steam saturation — see fwTemp(). AFW is a
@@ -2675,11 +2677,12 @@
   }
   var rcpBub = 0, cdBub = 0;   // rings of cavitation bubbles in the coolant and condensate pumps, held for their hysteresis
   var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
-  function coldLeg(s, legs) {
+  function coldLeg(s, legs, sys) {
+    sys = sys || 'primary';
     var p = { temp: DR(s).tcold,
               contents: 'water', v: loopFill(s).cold,
-              flowing: LF(s).primary > 0,
-              speed: sysSpeed(s, 'primary') };
+              flowing: LF(s)[sys] > 0,
+              speed: sysSpeed(s, sys) };
     if (legs) for (var k in legs) if (Object.prototype.hasOwnProperty.call(legs, k)) p[k] = legs[k];
     return p;
   }
@@ -3230,6 +3233,12 @@
     var d = CS(s).spray_demand_pct;
     return (d != null && isFinite(d)) ? d : CS(s).spray_valve_pct;
   }
+  /* What the heater controls ask for, not what the heaters draw: the two part when heaters are stuck on (#576). A plant that
+   * publishes no ask (the retired engine, an old recording) reads as before. */
+  function heaterAskPct(s) {
+    var d = CS(s).heater_ask_pct;
+    return (d != null && isFinite(d)) ? d : CS(s).heater_power_pct;
+  }
   function pressBandMpa(s) {
     var pb = CS(s).pressure_band_psi;
     if (pb && pb.length === 2 && isFinite(pb[0]) && isFinite(pb[1]))
@@ -3672,6 +3681,11 @@
     var msivOpen = i.msiv_open !== false;
     var chg = (i.charging_flow || 0) / CHG_RATED;
     var eccs = i.hpi_flow || 0;
+    /* The water only the cooldown system moves: from the hot leg to the cold leg, through the reactor and round the
+     * generator and the pump. It has no drawn pipe and no transmitter, so it is the plant's own two flows (the surge
+     * line's rule: a picture of a pipe, not a gauge). 0 where the cooldown system never ran. */
+    var t = (s && s.true_state) || {};
+    var round = typeof t.rcs_tap_flow_pct === 'number' ? Math.max(0, t.pump_flow_pct - t.rcs_tap_flow_pct) : 0;
     return {
       // The RCS elbow-tap channel, NOT `rcp_running`. This is what makes item 18 fall out:
       // with the pumps stopped `rcs_flow` still reads the buoyancy-driven flow (#325 —
@@ -3679,6 +3693,8 @@
       // instead of freezing solid, and it does it from an INDICATION rather than from
       // `true_state.natural_circulation`, which #325 deliberately declined to put on the board.
       primary:  (i.rcs_flow || 0) / 100,
+      // reactor vessel, hot leg to the cooldown take-off, cold leg from its return
+      core:     ((i.rcs_flow || 0) + round) / 100,
       surge:    surgeFrac(s),
       spray:    (c.spray_valve_pct || 0) / 100,
       relief:   porvFlowing ? 1 : 0,
@@ -3859,9 +3875,9 @@
   // its run is re-drawn in the builder, so selfTest asserts every key is still live.
   var PIPE_SYSTEM = {
     // RCS loop — hot leg, cold leg, and the spray tap off the cold leg
-    pms2ktktnan: 'primary', pms2ktjq4ma: 'primary',
+    pms2ktktnan: 'core', pms2ktjq4ma: 'primary',
     pms2kovvgnh: 'primary', pms2kozvu94: 'primary', pms2kp1148p: 'primary',
-    pms3yu50gqp: 'primary', pmColdSpray: 'primary', pms3yu3x86i: 'primary', pms3x37ze9p: 'primary',
+    pms3yu50gqp: 'primary', pmColdSpray: 'primary', pms3yu3x86i: 'core', pms3x37ze9p: 'core',
     pms3ytzwwqw: 'spray',
     pms2kupl3b2: 'surge',
     // main steam — SG outlet and the header carry the total; the TCV and dump branches
@@ -3930,7 +3946,8 @@
       active: frac > 0,
       phase: ph ? ph(s) : null,
       dir: dr ? dr(s) : 1,
-      sys: sys,
+      // one dash clock for the loop while both halves run at one speed, so the marks meet at the joints
+      sys: sys === 'core' && frac === bandOf('primary', LF(s).primary || 0) ? 'primary' : sys,
       // steam by volume and how far it has settled (std_pipe dress); null: this line's phase is one or the other
       v: leg ? loopFill(s)[leg] : null,
       strat: leg ? loopFill(s).strat : 0
@@ -6443,10 +6460,27 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
-    refuseOverPct: function (item, el) {
+    /* WHERE A NUMBER OUTSIDE THE RANGE STILL BECOMES THE NEAREST LIMIT: Load rate and Cooling water, whose limits move the plant slowly. Every other box refuses it: pressure, Dump setting, Boron target, Feed by hand, Charging,
+     * Load and the percent boxes, where the jump trips the reactor, drains or floods something (2026-12-29) */
+    nearestLimit: function (item) { return item.id === 'bdLoadRate' || item.id === 'ims3v42jghn'; },
+    numberTaken: function () { if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-taken')); },
+    /* THE BOX SAYS WHY (2026-12-28). Every number a box does not take as it was typed comes here: the red flash, and one sentence where a refused button puts its reason (ui/app.js listens). `q.k`, what was wrong:
+     *   unit  another unit behind the number (`got`)     text  no plain number (`raw`)     minus  a minus sign where the box has none     over  outside the range: nothing changed     enter  left without Enter: nothing changed
+     *   far   an arrow pressed on a typed number outside the range     limit  outside the range of a `nearestLimit` box: the nearest number went in (`set`)     arrow  an arrow at the end of the range: the flash alone */
+    refuseNumber: function (item, el, q) {
       flashRefused(el, 'bd-num-refused');
-      var why = 'Nothing was changed. This box takes 0 to 100 ' + (this.numberUnit(item) || '%') + '.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the pressure box.' : '');
-      if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
+      if (q.k === 'arrow' || typeof document === 'undefined' || !document.dispatchEvent) return;
+      var num = function (v) { return q.digits ? v.toFixed(q.digits) : trimNum(v); }, unit = q.unit === 'F' || q.unit === 'C' ? '\u00b0' + q.unit : q.unit;
+      var range = q.b ? num(q.b[0]) + ' to ' + num(q.b[1]) + ' ' + unit : '', type = range ? ' Type a number from ' + range : '';
+      var pct = (item.id === 'imro96mj15p' || item.id === 'imro929i738') && (q.k === 'over' || /psi|pa$/i.test(q.got || '')) ? ' To set a pressure, type it in Pressure setting.' : '';
+      var say = q.k === 'unit' ? 'Nothing was changed. This box takes ' + unit + ', not ' + q.got + '.' + (type && type + '.')
+        : q.k === 'text' ? 'Nothing was changed. "' + String(q.raw).slice(0, 20) + '" is not a number this box can read.' + (type && type + '.')
+        : q.k === 'minus' ? 'Nothing was changed. This box takes no minus sign.' + (type && type + '.')
+        : q.k === 'enter' ? 'Nothing was changed. Press Enter after typing the number.'
+        : q.k === 'far' ? 'The number you typed is outside ' + range + ', so the arrow started from the old number.'
+        : q.k === 'limit' ? 'This box takes ' + range + ', so it was set to ' + num(q.set) + ' ' + unit + '.'
+        : 'Nothing was changed. This box takes ' + range + '.';
+      document.dispatchEvent(new CustomEvent(q.k === 'limit' || q.k === 'far' ? 'rd-box-note' : 'rd-box-locked', { detail: say + pct }));
     },
     /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
     pressLocked: function (item, el, s) {
@@ -6478,11 +6512,10 @@
       return n ? uStr(n.fam, item.unit) : (item.unit == null ? null : item.unit);
     },
     // The box's range HINT (the small caption above it), which bakes in a unit on the two
-    // boxes that have one. In US the authored string stands verbatim — including the known
-    // off-by-one on the dump box, which reads "29-1350 psi" against a real 30 psi minimum;
-    // that is a board-data defect and correcting it here would put the fix somewhere nobody
-    // would look for it. In SI the hint is DERIVED from boundsFor(), so it cannot drift from
-    // the bounds it describes. A box with no authored hint stays without one in both modes.
+    // boxes that have one. In US the authored string stands, except for CHARGING and DUMP
+    // SETPOINT: their authored numbers are not the plant's. The dump box read "29-1350 psi" while it takes 30 to
+    // 1099, and since 1.12.2 a number outside the range is refused, so the caption stood against its own box. In SI
+    // the hint is DERIVED from boundsFor(), so it cannot drift from the bounds it describes. A box with no authored hint stays without one in both modes.
     numberHint: function (item) {
       if (numPct(item)) return item.id === 'bdAdvSp' ? 'POS 0-100 %' : '0-100 %';
       var lab = item.label == null ? '' : item.label;
@@ -6500,7 +6533,7 @@
         /* CHG: the box stands under the ECCS column, so its range line says whose it is */
         if (cb) return 'CHG ' + trimNum(cb[0]) + '-' + trimNum(cb[1]) + ' ' + uStr(n.fam, item.unit);
       }
-      if (!lab || !n || U() !== 'SI') return lab;
+      if (!lab || !n || (U() !== 'SI' && item.id !== 'ims31tq7mgc')) return lab;
       var b = RD.PwrBoardDriver.boundsFor(item);
       if (!b) return lab;
       return trimNum(b[0]) + '-' + trimNum(b[1]) + ' ' + uStr(n.fam, item.unit);

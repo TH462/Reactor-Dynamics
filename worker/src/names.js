@@ -8,6 +8,7 @@ export const WALKTHROUGHS = {
   pwr_startup: 'Start up the reactor',
   pwr_raise_power: 'Raise power',
   pwr_hold_power: 'Hold full power',
+  pwr_grid_day: 'A day on the grid',
   pwr_pressure_control: 'Pressure control',
   pwr_sg_level: 'Steam generator level',
   pwr_lower_power: 'Lower power',

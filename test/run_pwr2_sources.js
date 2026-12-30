@@ -83,19 +83,22 @@ function runSuite(S, rec, quiet, only) {
   if (grp('B')) {
     /* #858 — the head bypass runs on the PUMP. Same plant twice, head 40 kJ/kg over the ring: at
      * rated speed the head is swept to the downcomer; with the rotor at rest and buoyancy alone
-     * carrying the loop it keeps its own heat. Asserted on the effect, not on `drivers.forced`. */
+     * carrying the loop it keeps its own heat. Asserted on the effect, not on `drivers.forced`.
+     * #976: the pump-off ride is 400 s, not 60. The bypass is 0.13 % of the flow now, not 1 %, so in 60 s a head
+     * wrongly swept lost 0.4 kJ/kg and stayed inside the old bound of 1. The core side stands at 1298 kJ/kg, over
+     * the head, so what little water trades places WARMS it (-0.51 at 400 s); swept, it cools (+0.44). */
     var headMoved = [true, false].map(function (on) {
       var hmap = { vessel_heads: 1290 };
       L3RING.forEach(function (id) { hmap[id] = 1250; });
       var pH = S.createPlant(on ? { h: hmap, P: 15.41, dryWalls: true }
         : { h: hmap, P: 15.41, dryWalls: true, mdot: 100, omega: 0, pumpTripped: true });
-      for (var iH = 0; iH < 3000; iH++) S.stepPlant(pH, 0.02, on ? {} : { corePower: 6000, sgDuty: 6000 });
+      for (var iH = 0; iH < (on ? 3000 : 20000); iH++) S.stepPlant(pH, 0.02, on ? {} : { corePower: 6000, sgDuty: 6000 });
       return 1290 - pH.nodes.filter(function (n) { return n.id === 'vessel_heads'; })[0].h;
     });
     ckT('the pump sweeps the vessel head, and natural circulation does not (#858)',
-        headMoved[0] > 10 && Math.abs(headMoved[1]) < 1,
+        headMoved[0] > 10 && headMoved[1] < 0 && headMoved[1] > -1,
         'head fell ' + headMoved[0].toFixed(1) + ' kJ/kg in 60 s at rated speed, ' +
-        headMoved[1].toFixed(2) + ' with the pump stopped');
+        headMoved[1].toFixed(2) + ' in 400 s with the pump stopped');
   /* ---- 2. COASTDOWN: DERIVED, AND THE SHAPE PROVES IT -------------------------------- */
   if (!quiet) console.log('\nCOASTDOWN  [claim 1: derived from inertia, not a fitted exponential]');
   var s = S.createPlant({ h: 1250, P: 15.41 });
@@ -261,6 +264,24 @@ function runSuite(S, rec, quiet, only) {
   ckT('...and that head moves the loop flow off zero',
       (function () { for (var q = 0; q < 50; q++) S.stepPlant(man, 0.02, {}); return man.mdot_loop > 1; })(),
       man.mdot_loop.toFixed(1) + ' kg/s after 1 s from rest');
+  /* THE FLOW PAST THE METER (stepTapFlow, 2026-12-27) */
+  (function () {
+    var a = plantWith(15.41, { core: 1400 }, 1250), same = true, q, seen = 0;
+    a.mdot_loop = a.mdot_tap = 900;
+    for (q = 0; q < 1500; q++) { S.stepPlant(a, 0.02, { heats: { core: 9000, sg_primary: -9000 } }); if (a.mdot_tap !== a.mdot_loop) same = false; seen = Math.max(seen, a.mdot_loop); }
+    ckT('with no cooldown system the flow past the meter IS the loop flow, to the bit', same && a.mdot_loop > 5 && a.h_tap_credit === 0, a.mdot_loop.toFixed(2) + ' and ' + a.mdot_tap.toFixed(2) + ' kg/s after 30 s');
+    /* the engine's hold: the ring carries 63.1 kg/s whatever the loop does. The generator node loses 1000 kW, to the cooldown
+     * system in one ride and to the generator in the other. */
+    function held(byCooldown) {
+      var y = plantWith(2.5, {}, 510), cool = { sg_primary: -1000 };
+      for (var i = 0; i < 9000; i++) { if (y.mdot_loop < 63.1) y.mdot_loop = 63.1;
+        S.stepPlant(y, 0.1, { heats: { core: 1000, sg_primary: -1000 }, cooldownHeats: byCooldown ? cool : undefined }); }
+      return y; }
+    var cd = held(true), sg = held(false);
+    ckT('...the cooldown system\'s cooling drives no flow past the meter, the same cooling by the generator does',
+        cd.mdot_tap < 7 && sg.mdot_tap > 15 && cd.mdot_loop > 62 && sg.mdot_loop > 62,
+        cd.mdot_tap.toFixed(2) + ' against ' + sg.mdot_tap.toFixed(2) + ' kg/s, the ring held at ' + cd.mdot_loop.toFixed(1));
+  })();
   /* the active height is pwr2_fuel's own derived figure, mirrored: tie the two */
   if (!RD.fuel) require(path.join(E, 'pwr2_fuel.js'));
   ck('the manometer height is the active fuel height pwr2_fuel derives', S.VESSEL.H_core_m,
@@ -606,6 +627,8 @@ var MUTATIONS = [
   ['the rotor loses its mechanical loss (hydraulic-only: it never comes to rest)',
    'sys.omega = Math.max(0, sys.omega - dt * (hyd + fric) / PUMP.inertia);',
    'sys.omega = Math.max(0, sys.omega - dt * hyd / PUMP.inertia);', { grp: 'B' }],
+  ['the flow past the meter forgets its driving head', 'var Q = 0, M = 0, sgN = null, head = dPb, z = elevations();', 'var Q = 0, M = 0, sgN = null, head = 0, z = elevations();', { grp: 'C' }],
+  ['the cooldown system\'s cooling drives a flow past the meter again', 'sys.h_tap_credit = x > 1e-6 ? x : 0;', 'sys.h_tap_credit = 0;', { grp: 'C' }],
   ['the siphon factor is dropped (a loop of steam thermosiphons through the generator again)',
    '    dP *= sys.siphon;', '', { grp: 'C' }],
   ['the vessel manometer is deleted (water in the downcomer never reaches a dry core)',

@@ -1537,6 +1537,10 @@
     var wtRose = wt.length > 0 && !this._prevWouldTrip;
     this._prevWouldTrip = wt.length > 0;
 
+    /* main feed shut off a second time after a RESTORE: its alarm is still lit from the first, so no alarm edge comes (2026-12-28) */
+    var fa = !!(snap && snap.control_state && snap.control_state.mfw_shut_again), faRose = fa && this._prevFeedAgain === false;
+    this._prevFeedAgain = fa;
+
     /* THE PLANT-DECLARED HOLD IGNORES THE DROPOUT TOGGLE, and this is above that return on
      * purpose (#619 item 13). It is not an attention stop — those are the plant INTERRUPTING
      * you, and a player may reasonably switch them off. This is the plant REFUSING to be
@@ -1554,6 +1558,7 @@
     if (this._snapScrammed(snap) && !this._prevScrammed) return 'scram';
     if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';   // not once tripped (critic L4)
     if (this._anyNewFailure(snap.active_failures)) return 'failure';
+    if (faRose) return 'feed_again';
     // …and the arrival has to be one that ASKS for something. A status-class tile
     // arrives already acknowledged (#240 follow-up ruling) because it reports a
     // lineup, not a casualty — yanking the clock out of fast-forward and toasting

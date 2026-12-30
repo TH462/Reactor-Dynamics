@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Roadmap: Reactor Dynamics</title>
-    <meta name="description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
+    <meta name="description" content="What you can play now in Reactor Dynamics, what I am testing, and what I plan to add next.">
     <link rel="canonical" href="https://reactordynamics.com/roadmap.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/roadmap.html">
     <meta property="og:title" content="Roadmap: Reactor Dynamics">
-    <meta property="og:description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
+    <meta property="og:description" content="What you can play now in Reactor Dynamics, what I am testing, and what I plan to add next.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
@@ -17,7 +17,7 @@
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Roadmap: Reactor Dynamics">
-    <meta name="twitter:description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
+    <meta name="twitter:description" content="What you can play now in Reactor Dynamics, what I am testing, and what I plan to add next.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
     <link rel="stylesheet" href="site/site.css">
@@ -56,57 +56,68 @@
 <main class="doc has-toc">
   <div class="doc-head">
     <h1>Roadmap</h1>
-    <p>One person builds this, so there are no dates. This is the order of work.</p>
+    <p>I&rsquo;m a solo developer, so there are no release dates, but I&rsquo;m always making progress and I put out regular updates. Here&rsquo;s what I&rsquo;m planning, in the order I expect to get to it.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
       <summary>On this page</summary>
       <nav aria-label="On this page">
-        <a href="#open-now">Open now</a>
-        <a href="#in-testing">In testing</a>
-        <a href="#being-worked-on">Being worked on</a>
+        <a href="#available-now">Available now</a>
+        <a href="#v1-13">1.13</a>
+        <a href="#v1-14">1.14</a>
+        <a href="#v1-15">1.15</a>
         <a href="#later">Later</a>
       </nav>
     </details>
   </div>
   <div class="body">
-  <!-- TIERED 2026-08-06, ordered by nearness, each tier anchored to something checkable.
-       "In testing" is what site/flags.js holds at stage:'preview' on the released site
-       (owner decision #241); "Being worked on" is the open issues with recent activity
-       (#613, #818, #819 as of 2026-10-06); "Later" is open PWR feature issues (#529, #530,
-       #316). Move an item between tiers when its evidence moves, re-check flags.js after
-       every flag flip (#748), and keep the no-dates line. -->
-  <p>What ships is in the <a href="changelog.html">changelog</a>.</p>
+  <!-- BY VERSION since 2026-12-29 (owner: "Yes make free play 1.15. We should put this roadmap on the
+       roadmap page on the website."). "Available now" is what the released site has; each version section is
+       the owner's plan for it, not a promise. When a version ships, move its items to "Available now" in the
+       release change. Re-check site/flags.js after every flag flip (#748), and keep the no-dates line. -->
+  <p>Everything I&rsquo;ve already released is in the <a href="changelog.html">changelog</a>. I also put out smaller releases in between to fix problems that players report.</p>
 
-  <h2 id="open-now">Open now</h2>
+  <h2 id="available-now">Available now</h2>
   <ul>
     <li>Free play on the SLS-100 pressurized water reactor, cold shutdown to full power</li>
-    <li>Nine walkthroughs: pressure control, steam generator level, startup in three parts, holding full power and shutdown in three parts</li>
+    <li>Ten walkthroughs, from startup to shutdown, and five accident scenarios, including Three Mile Island</li>
+    <li>Failures you cause yourself, like pipe breaks and stuck valves</li>
     <li>A plant diagram made for phones, in free play</li>
-    <li>Five accident scenarios: Three Mile Island, Davis-Besse 1977, a small pipe break, and a steam pipe break inside and outside containment</li>
-    <li>Failures you inject yourself, including pipe breaks, steam pipe breaks, stuck valves and loss of condenser vacuum</li>
     <li><a href="manuals/index.html">Operator&rsquo;s manual</a> and <a href="download.html">offline download</a></li>
   </ul>
 
-  <h2 id="in-testing">In testing</h2>
-  <p>Built and playable on the test site, not yet open here.</p>
+  <h2 id="v1-13">1.13: a new board</h2>
+  <p>I&rsquo;m testing this one now.</p>
   <ul>
-    <li>Arcade PWR: a simpler, faster plant with its own board</li>
+    <li>A new plant diagram, with all controls in one panel beside it</li>
+    <li>The same board on a phone, arranged to fit</li>
+    <li>Leaks and breaks drawn where they happen, and drawn larger when they are worse</li>
+    <li>The size of a failure as a number you type, from a trickle to a pipe broken in two</li>
+    <li>A Procedures tab: the steps for running the plant, beside the board in free play</li>
+    <li>An Instructor in the walkthroughs that says what went wrong and how to fix it</li>
   </ul>
 
-  <h2 id="being-worked-on">Being worked on</h2>
+  <h2 id="v1-14">1.14: a more realistic plant</h2>
   <ul>
-    <li>Speed on long sessions and older computers</li>
-    <li>An Instructor that says what went wrong in a walkthrough and how to fix it</li>
-    <li>A new phone layout: a simple main screen, and a screen for each component</li>
-    <li>Control-room fixes from player reports</li>
+    <li>Plant conditions you choose before you start: the age of the fuel, the time since the last shutdown, the weather and how much power the grid needs</li>
+    <li>An estimate, before a startup, of how far the control rods must come out before the chain reaction keeps going on its own</li>
+    <li>Cold water without boron as a failure, with a choice of where it enters. Boron absorbs neutrons, so water without it raises the power.</li>
+    <li>Radiation monitors, and steam generator tube leaks small enough that you need the monitors to find them</li>
+  </ul>
+
+  <h2 id="v1-15">1.15: the Instructor in free play</h2>
+  <ul>
+    <li>Pick what you want to do, like raising power, and the Instructor will tell you what to do next. If something goes wrong, it works out new steps from there. You can ignore it or turn it off.</li>
   </ul>
 
   <h2 id="later">Later</h2>
   <ul>
-    <li>Turbine load following</li>
+    <li>A second board in the style of a modern control room. It shows only what the plant&rsquo;s instruments measure, not what happens inside the pipes and tanks.</li>
+    <li>Lessons set up as experiments, where you say what you expect, try it, and then see what happened and why</li>
     <li>A single stuck control rod</li>
-    <li>Response checklists for the main casualties</li>
+    <li>Response checklists for the main accidents</li>
+    <li>Arcade PWR: a simpler, faster plant with its own board, in early development</li>
+    <li>A second plant, after this one is finished: the reactor of the NS <i>Savannah</i>, the first nuclear-powered merchant ship</li>
   </ul>
   </div>
 </main>
@@ -123,7 +134,7 @@
     <a href="legal.html">Legal</a>
     <span id="ver" class="mono"></span>
   </div>
-  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
 </footer>
 
 <script src="site/version.js"></script>

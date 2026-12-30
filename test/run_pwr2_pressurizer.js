@@ -432,6 +432,21 @@ function runSuite(RD, rec, quiet) {
       rHF.heater_kW === 0 && rHF.heater_frac > 0.9 && rHF.heaters_shed === false,
       'demand ' + rHF.heater_frac.toFixed(2) + ' with dead elements — clearing the failure ' +
       'restores output with no re-lineup (#200)');
+  /* STUCK ON (#576): a share of the bank is energized whatever the switch or the controller asks. The level cut and the shed trip
+   * the breakers upstream of the stuck control, a dead bus has no power, a dead element makes no heat: each of the four wins. */
+  var TOT = PZ.HEATERS.prop_kW + PZ.HEATERS.backup_kW, sOff = once(40, { heaters_stuck_on: 1, heaters_manual: 0 }),
+      sAuto = once(40, { heaters_stuck_on: 1 }), sPart = once(0, { heaters_stuck_on: 0.5, heaters_manual: 0.3 });
+  ckT('heaters STUCK ON heat at full power with the switch OFF, and with the controller calling for none 40 psi high',
+      sOff.heater_kW === TOT && sAuto.heater_kW === TOT, sOff.heater_kW.toFixed(1) + ' and ' + sAuto.heater_kW.toFixed(1) + ' kW');
+  ckT('...the demand is reported as it was asked, 0, beside the power they draw', sOff.heater_ask_kW === 0 && sAuto.heater_ask_kW === 0 &&
+      sOff.heaters_stuck_frac === 1, sOff.heater_ask_kW + ' / ' + sOff.heater_energized_kW.toFixed(1) + ' kW');
+  ckT('...with half of them stuck, the other half still follows the demand (30 % asked: 65 %)',
+      Math.abs(sPart.heater_energized_kW / TOT - 0.65) < 1e-9, (100 * sPart.heater_energized_kW / TOT).toFixed(1) + ' %');
+  var wins = [['safety injection', { si_active: true }], ['a dead bus', { ac_available: false }], ['a dead element', { heaters_failed: true }], ['the 17 % level cut', {}]].map(function (w) {
+    var p = PZ.createPressurizer(w[0] === 'the 17 % level cut' ? { level_frac: 0.12 } : {});   /* 12 %: the bank is still 70 % under water */
+    return [w[0], PZ.stepPressurizer(p, stub(15.41), DT, Object.assign({ heaters_stuck_on: 1 }, w[1])).heater_energized_kW]; });
+  ckT('...and safety injection, a dead bus, a dead element and the 17 % level cut each still end the heat',
+      wins.every(function (w) { return w[1] === 0; }), wins.map(function (w) { return w[0] + ' ' + w[1].toFixed(0); }).join(', '));
   var rSS = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41), DT,
                                { spray_stick: true, spray_manual: 0 });
   ckT('a STUCK-OPEN spray valve sprays FULL against a manual-zero demand (the porv_stick twin)',
@@ -1623,8 +1638,13 @@ var MUTATIONS = [
   ['the heater FAILURE seat is severed (a failed bank keeps heating) -- #507 wave 6',
    /* RE-ANCHORED at #573: the variable split into energized/delivered, so this anchor moved
     * with it. The mutation is the same one — the failure seat severed. */
-   'var Q_energized_kW = (pz.heatersShed || drivers.heaters_failed) ? 0',
-   'var Q_energized_kW = pz.heatersShed ? 0'],
+   'var Q_ask_kW = (pz.heatersShed || drivers.heaters_failed) ? 0',
+   'var Q_ask_kW = pz.heatersShed ? 0'],
+  ['heaters stuck on follow the demand again (#576)', '? Q_ask_kW + stuckOn * (HEATERS.prop_kW + HEATERS.backup_kW - Q_ask_kW) : Q_ask_kW;', '? Q_ask_kW : Q_ask_kW;'],
+  ['any stuck share is the whole bank (#576)', '? Q_ask_kW + stuckOn * (', '? Q_ask_kW + 1 * ('],
+  ['stuck heaters beat the breakers: the level cut and the shed do nothing (#576)', '(stuckOn > 0 && !pz.heatersShed && !drivers.heaters_failed)', '(stuckOn > 0 && !drivers.heaters_failed)'],
+  ['a dead element heats when its control sticks (#576)', '(stuckOn > 0 && !pz.heatersShed && !drivers.heaters_failed)', '(stuckOn > 0 && !pz.heatersShed)'],
+  ['the demand is reported as the stuck power (#576)', 'heater_ask_kW: Q_ask_kW,', 'heater_ask_kW: Q_energized_kW,'],
   /* ---- HEATER ELEVATION (#573) ---- */
   ['the elevation derate is deleted (the 0-or-full cliff is the physics again)',
    '    var Q_heat_kW = Q_energized_kW * wetted;', '    var Q_heat_kW = Q_energized_kW;'],

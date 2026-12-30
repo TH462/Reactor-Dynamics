@@ -265,7 +265,7 @@ function boot() {
   var okLow = function (r) { return Math.abs(r.low.drawn - r.low.plant) < 0.01 && r.low.plant > 60 && r.low.gauge < 21 && r.low.at < r.level0.at && /20/.test(r.low.tile) && r.solid.join() === 'water,water'; };
   var okBoil = function (r) { return r.dump.turbine < 0.01 && r.dump.out > 0.1 && r.dump.boil > 8 && r.dump.bubbles > 0 && r.dump.bubbles < r.bubFull && r.dump.cond > 10 && r.dump.fails === 0; };
   var okDrift = function (r) { return r.drift.gauge < -5 && r.drift.plant > 40 && r.drift.boil === 0; };
-  var okLoop = function (r) { return r.loop.gauge > 30 && r.loop.plant < 20 && r.loop.drawn <= 0.15; };
+  var okLoop = function (r) { return r.loop.gauge - r.loop.plant > 15 && r.loop.drawn > 0 && r.loop.drawn <= r.loop.plant / 100 + 0.02 && r.loop.plant / 100 - r.loop.drawn < 0.12; };   // held to the plant's flow of this run (15 % until #970, 24 % since); the drawing goes in steps: 0.15, 0.25, 0.40 (FRAC_STEPS)
   var okBlind = function (r) { return Object.keys(r.moved).length === 0; };
   r = await p.evaluate(plant);
   ck('PLANT level sensor stuck: the water falls with the plant, the figure stands', okLevel(r), [r.level0, r.stuck]);

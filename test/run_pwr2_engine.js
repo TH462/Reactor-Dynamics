@@ -109,7 +109,7 @@ var GROUPS = (function () {
  * time greedy over the table above, with I taken out first because nothing balances it.
  * The rule for moving one: re-measure with --groups=, do not guess. */
 var PART_B = ['B', 'C', 'D', 'H', 'K', 'Q', 'R'];
-var PART_C = ['I', 'S'];   /* S: the governor valves (#873), ~1000 s of engine-direct plant time */
+var PART_C = ['I', 'S', 'T'];   /* S: the governor valves (#873), ~1000 s of engine-direct plant time */
 /* PART_D: group J, the IR rod stop block, cut out of group I (CI 38700124714: part C alone ran
  * 1754 s and set the shard wall). I and J are one section 8 and were ONE group until 2026-10-15. */
 var PART_D = ['J'];
@@ -3791,6 +3791,36 @@ function runSuite(RD, rec, quiet, only) {
    * group, so the untagged entries in this file were each paying for both rides: measured, the
    * gate went 478 s -> 983 s when this group landed. No mutation targets group E (see the note
    * in MUTATIONS), so in replay it can only cost. `only === 'E'` keeps the door open for one. */
+  if (grp('T')) {
+  /* ---- THE FLOW METER BESIDE THE COOLDOWN SYSTEM (2026-12-27) ----
+   * The taps stand between steam generator and pump (WTSM 3.2, ML11223A213); the cooldown system's water goes from the hot
+   * leg to the cold leg and round them. Before, the meter read the ring's hold: 3.37 % in cold shutdown. */
+  if (!quiet) console.log('\nTHE FLOW METER AND THE COOLDOWN SYSTEM');
+  var pT = function (t) { return t.rcs_flow_dp_pct.toFixed(2) + ' %, loop ' + t.pump_flow_pct.toFixed(2) + ' %'; };
+  var eT = EN.createEngine({ initial_state: 'cold_shutdown' }), T1 = run(eT, 300), rT = eT.ins.reading.loop_flow;
+  ckT('cold shutdown, cooldown running, pump off: the meter reads about 0 while the ring still carries the cooldown flow',
+      T1.rcs_flow_dp_pct < 0.4 && T1.pump_flow_pct > 3.8 && rT < 2.4, pT(T1) + ', instrument ' + rT.toFixed(2));
+  EN.command(eT, 'rhr_align', false); var T2 = run(eT, 600);
+  ckT('...cooldown stopped: the loop circulates by itself and the meter follows it', T2.rcs_flow_dp_pct > 0.9 &&
+      Math.abs(T2.rcs_flow_dp_pct - T2.pump_flow_pct / Math.sqrt(RD.sources.densityRatio(eT.sys))) < 0.05, pT(T2));
+  EN.command(eT, 'rhr_align', true); run(eT, 60); EN.command(eT, 'rcp_start'); var T3 = run(eT, 60);
+  ckT('...the pump started with cooldown running: the whole loop flow, and no cooling credited while the pump makes the flow',
+      T3.rcs_flow_dp_pct > 110 && Math.abs(T3.rcs_flow_dp_pct - T3.pump_flow_pct / Math.sqrt(RD.sources.densityRatio(eT.sys))) < 0.05 &&
+      eT.sys.h_tap_credit < 0.02, pT(T3) + ', credit ' + eT.sys.h_tap_credit.toFixed(3) + ' kJ/kg');
+  EN.command(eT, 'pump_trip', true);
+  var lastT = T3.rcs_flow_dp_pct, jumpT = 0, upT = 0, T4 = null;
+  for (var iT = 0; iT < 400 / DT; iT++) { T4 = EN.step(eT, DT); jumpT = Math.max(jumpT, lastT - T4.rcs_flow_dp_pct); upT = Math.max(upT, T4.rcs_flow_dp_pct - lastT); lastT = T4.rcs_flow_dp_pct; }
+  ckT('...the pump stopped with cooldown running: down to about 0 with no step', T4.rcs_flow_dp_pct < 0.5 && jumpT < 0.5 && upT < 0.05,
+      pT(T4) + ', largest fall in one step ' + jumpT.toFixed(3) + ', largest rise ' + upT.toFixed(4));
+  /* natural circulation AND the cooldown system: decay heat of 48 h, the cooler at 0, so the generator takes the heat */
+  var wasT = EN.ICS.hot_shutdown.shutdown_h; EN.ICS.hot_shutdown.shutdown_h = 48;
+  var eN2 = EN.createEngine({ initial_state: 'hot_shutdown' }); EN.ICS.hot_shutdown.shutdown_h = wasT;
+  EN.command(eN2, 'rhr_align', false); var N1 = run(eN2, 600);
+  EN.command(eN2, 'rhr_hx', 0); EN.command(eN2, 'rhr_align', true); var N2 = run(eN2, 300);
+  ckT('a loop that really circulates still reads with the cooldown system running', N1.rcs_flow_dp_pct > 2.2 && N2.rcs_flow_dp_pct > 1.8 && N2.rcs_flow_dp_pct < 3,
+      N1.rcs_flow_dp_pct.toFixed(2) + ' % alone, ' + pT(N2) + ' with it');
+  }
+
   if (grp('E') && (!quiet || only === 'E')) {
   /* ---- STEADY STATE: THE PLANT MUST SIT STILL WHEN NOTHING IS HAPPENING (#590) -------------
    * NOTHING IN THIS TREE ASSERTED THIS, on any variable, which is why the feed loop shipped
@@ -4376,6 +4406,10 @@ var MUTATIONS = [
   ['the cut never isolates anything (the 17 % protection reports into a void)',
    '    if (pzr.letdown_isolated) eng.cv.letdownIsolated = true;',
    '', { grp: 'Q' }],
+  ['the flow meter reads the water the cooldown system moves again', '100 * sys.mdot_tap / 1630 / Math.sqrt', '100 * sys.mdot_loop / 1630 / Math.sqrt', { grp: 'T' }],
+  ['the flow meter is stuck at 0 (natural circulation no longer reads)', '100 * sys.mdot_tap / 1630 / Math.sqrt', '0 * sys.mdot_tap / 1630 / Math.sqrt', { grp: 'T' }],
+  ['the cooldown system\'s cooling is not told to the meter\'s flow', 'cooldownHeats: loopHeld && rhrR.duty_kW > 0 ? rhrR.heats : undefined });', 'cooldownHeats: undefined });', { grp: 'T' }],
+  ['...or it is told while the pump makes the flow', 'cooldownHeats: loopHeld && rhrR.duty_kW > 0', 'cooldownHeats: rhrR.duty_kW > 0', { grp: 'T' }],
   ['the operator\'s re-line no longer clears the isolate (letdown can never come back)',
    '        if (eng.pz.lowLevelCut !== true) eng.cv.letdownIsolated = false;',
    '', { grp: 'Q' }],

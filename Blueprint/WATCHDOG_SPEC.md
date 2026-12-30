@@ -33,10 +33,11 @@ A step may carry `watch: [ ... ]`. Each entry:
 |---|---|---|
 | `id` | yes | stable id, e.g. `heatup.heater_auto`; used by saves, tests and later by the tree |
 | `p`, `op`, `v` | yes | the condition that must stay TRUE, in the existing predicate grammar (the same `p`/`op`/`v` the rows use, including the `heater_auto`-style lamp channels) |
-| `from` | no | when the watch starts: `'step'` (default) = when this step completes, or a row index = when that row first ticks |
+| `from` | no | when the watch starts: `'step'` (default) = when this step completes, a row index = when that row first ticks, or `'open'` = when this step begins (#529) |
 | `until` | no | step number after which the watch retires; default = end of the walkthrough |
 | `grace_s` | no | plant-seconds the condition may read false before it counts as broken (default 30; a debounce against noise and normal swings) |
 | `kind` | yes | `'fixable'`: a control fixes it now. `'rewind'`: only going back fixes it. |
+| `lead` | no | the first sentence, in place of "Something from step N has come undone", where a reading went out and no setting was lost (#529) |
 | `fix` | for `fixable` | the action in the board's words, carrying its own verb, e.g. `Press AUTO under HEATER` or `Type 75 in LOAD and press Enter`. `hl` (the step's pulse label for that control) pulses it. |
 | `say` | yes | `{learning, industry}`: what is wrong and why it matters, at most 2 sentences each, no units beyond US board units |
 | `expect` | no | alarm ids this break will light, measured on the gating route at or after the break (never an alarm the event does not light); the message names them so the player knows the alarm is explained |
@@ -98,6 +99,10 @@ This is separate from #965's change to the rule for critical alarms (any new cri
 | `cooldown.accum_inventory` | cooldown 7 | accumulator level ≥ 99.5 % | rewind | #965 sweep 1 (strand at 13c); 133 plant-min silent until the step 13 notice today |
 | `cooldown.spray_until_rhr` | cooldown 6, row 6b, until step 10 | spray flow > 1 % | fixable | #965 sweep 3; the "unless RHR is aligned" exemption excluded the strand (RHR aligned at 401 psi in step 9); the 47 °F half stays with step 11b's notice |
 | `lower.load_target` | lower power 2 | LOAD ≥ 73 | fixable | #965 sweep 5; matches step 2's notice (`< 73`) |
+| `grid_day.hot_5`, `grid_day.cold_5` | a day on the grid 2, row 0, until step 5 | ΔREF under +10 °F, over −10 °F | fixable (INSERT, WITHDRAW) | #529: rods left alone in step 2, message 7 plant-minutes after the load, trip 69 later; in step 4, trip 99 later; in step 5, 25 °F too cool and no trip |
+| `grid_day.hot_8`, `grid_day.cold_8` | a day on the grid 6, row 0, until step 8 | the same | fixable | #529: rods left alone in step 7, message 69 plant-minutes before the trip; in step 6, 100 MW only after 165 plant-minutes |
+| `grid_day.boron_up` | a day on the grid 4 | Boron target under 618 ppm | fixable (type 533) | #529: 693 typed in place of 533, never put right: 67 °F too cool after 6 plant-hours, rods near the top |
+| `grid_day.boron_down` | a day on the grid 7 | Boron target over 528 ppm | fixable (type 573) | #529: 493 typed in place of 573 |
 
 **Corrected 2026-12-20 from the Opus text pass (`inbox/watch_catalogue_draft.md`, measured on seed 42):** a watch condition is ONE `p/op/v` test, so compound conditions were rewritten as one; `any.subcooled_at_power` was dropped (no measured strand, and its 20 °F duplicates the Low Subcooling Margin alarm).
 

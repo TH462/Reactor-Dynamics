@@ -18,7 +18,7 @@ function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 function list(d) {
   if (!d.issues.length) return '  <p>No known problems at the moment.</p>\n';
   return '  <ul>\n' + d.issues.map(function (i) {
-    return '    <li>' + esc([i.text, i.meanwhile, i.fixed_in ? 'Fixed in the next version.' : ''].filter(Boolean).join(' ')) +
+    return '    <li>' + esc([i.text, i.meanwhile, i.fixed_in ? 'This is fixed in the next version.' : ''].filter(Boolean).join(' ')) +
       ' <a class="iss" href="https://github.com/' + REPO + '/issues/' + i.issue + '" rel="noopener">#' + i.issue + '</a></li>\n';
   }).join('') + '  </ul>\n';
 }

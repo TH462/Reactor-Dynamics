@@ -267,6 +267,8 @@ var INJECTIONS = {
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
+  'tel-report-no-release': ['site/telemetry.js',
+    "      release: (typeof G.RD_RELEASE === 'string') ? G.RD_RELEASE : null,   // the version", "      // the version"],
   'wk-throttle-line-not-warn': ['worker/src/health.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
     "  return '<p><b>' + throttled + '</b> request'"],
@@ -1665,6 +1667,8 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
       var b = JSON.parse(a.sent[0].body);
       ck('the bundle carries the typed note', b.note === 'the rods did nothing', b.note);
       ck('the bundle carries the recording', b.bundle && b.bundle.kind === 'reactor_dynamics_diagnosis');
+      ck('the report carries the version of the simulator it was sent from', b.release === 'Alpha 1.3.0', String(b.release));
+      ck('...and the size it is trimmed by is that of the whole report, the version included', res.bytes === Buffer.byteLength(a.sent[0].body), res.bytes + ' vs ' + Buffer.byteLength(a.sent[0].body));
       ck('an over-long note is capped at 4000 chars', true);
       return a.T.sendBundle({ kind: 'x' }, 'y'.repeat(9999)).then(function () {
         var b2 = JSON.parse(a.sent[1].body);
