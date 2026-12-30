@@ -87,7 +87,27 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 **Close-ups** open on a second click on the reactor, a boiler, the pressurizer or a turbine: the same part, large, with its names. They have no controls.
 **Animation** follows true flow and speed, slows to a stop with the clock, and never flickers. Direction matters more than speed: a reversed loop or shaft must be seen at a glance.
 
-### 4.1 What the engine must publish
+### 4.1 Rod groups
+
+*(OWNER, 2026-12-30: "How do we handle the different rod groups with the diagram?")*
+
+21 rods: A to E of four each, X alone in the center (§27.1). **A straight cut crosses only C, A and X,** so the picture bends the rule in one place, and says so in its hover text.
+
+| Where | Shows | Reads |
+|---|---|---|
+| **Reactor, cut open** | nine rods, **D C B A X A B C E**, in order of their real distance from the center, each with its letter. Drive, rod and follower move as one. The group being moved is lit | truth. Four rods stand behind one: it draws the group's average height, and **a rod off its group is drawn at its own height beside it**, with its number |
+| **Rods from above** | all 21 in the ship's pattern, the picked group lit; one rod off its group is marked | rod dials |
+| **Rod block in the panel** | six keys in the ship's pull order, **A E D C B X**, each with its inches out; then IN, OUT, One rod, Speed | group dials for A to E, the single rod dial for X |
+
+- **Pick, then move.** A key picks the group; IN or OUT moves it while held. The map picks nothing (rule 5); it opens the Reactor tab.
+- **One rod** changes the six keys to the 21, for START only; in RUN it is refused, with the reason (P 4).
+- **Letters tell groups apart, not colors.** Color here means temperature or state.
+- **Normal at power: A does the work** (§14.1, "Group S1"), about 25.5 in at base load and further out at sea. E and D are out, C part way; B and X stay in until xenon and fuel use call for them, X last. The hover text of each key gives its place in the pull order and, in Learning, its job.
+- **The core glows evenly within each pass.** The engine has one power for the whole core and no flux shape (E 13), so the drawing must not suggest one: no bright spot under a half-pulled rod.
+- **Scram:** all drop at once in the drawing. The carriages then run in for about 4 min, drawn apart from their rods: that is why nothing can be pulled yet (E 5.3).
+- **Phone:** the six keys in two rows of three; the map in the Reactor tab.
+
+### 4.2 What the engine must publish
 
 Mostly carried already (E 8). To check at engine step 2, as `true_state` fields with units and side in the name: temperature of every node of E 4.2; flow of each loop, each pump and each of the four vessel paths; riser void and true drum level per boiler; pressurizer level, spray and each heater bank; true position of every valve drawn; rod height of each rod; containment steam and water; shaft and ship speed with sign; hotwell, deaerator and surge tank level; flow in relief, letdown, makeup, seal and emergency cooling lines; place and size of every leak.
 
@@ -95,7 +115,7 @@ Mostly carried already (E 8). To check at engine step 2, as `true_state` fields 
 
 ## 5. The control panel
 
-**Always there:** SCRAM, trip state and START or RUN; **rods** (in, out, group, speed, position); **throttle** (one slider, astern to ahead, that must pass shut) with the bridge's order and ANSWER BELL.
+**Always there:** SCRAM, trip state and START or RUN; **rods** (4.1); **throttle** (one slider, astern to ahead, that must pass shut) with the bridge's order and ANSWER BELL.
 
 | Operator | Tab | Holds (all of P 4) |
 |---|---|---|
@@ -141,6 +161,7 @@ Mostly carried already (E 8). To check at engine step 2, as `true_state` fields 
 - Every control of P 4 is here once, or has a line saying why not; both boards send the same command.
 - Every figure names a published reading: fail the instrument, and the figure moves while the drawing does not.
 - Every drawn level, valve and flow follows true state: change it, and the drawing moves while the figures wait for their instruments.
+- Move each group alone: its rods, its map squares and its key change, and no others do. Stick one rod: it shows in the drawing and, from its dial, on the map.
 - Swap a loop's fields on purpose: a check must turn red (port and starboard are easy to cross).
 - No two words overlap, and no word lies on a pipe, at 1366 by 768, 1600 by 900 and 360 wide.
 - Frame rate within 10 % of the SLS-100 board on the same computer [estimate of what is fair].
