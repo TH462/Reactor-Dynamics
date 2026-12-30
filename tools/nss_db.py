@@ -3,9 +3,12 @@
   python3 tools/nss_db.py build               makes savannah.db again from scratch (about a minute)
   python3 tools/nss_db.py find WORDS [-n 20]  searches pages and facts;  "exact phrase"  WORD*  A OR B  all work
   python3 tools/nss_db.py page DOC N          prints one page;  DOC is part of a file name
+  python3 tools/nss_db.py value UNIT LOW HIGH [WORD]   record values in a range, e.g.  value psig 1700 1800 heater
   python3 tools/nss_db.py stats               what is in it, and which pages read badly
 Tables: documents (file, what, url, bytes, sha256, got, license, author, pages), pages (doc, page, how, confidence, text),
-        facts (section, title, head, row, line) = every table row and bullet of NS_SAVANNAH.md, search (full text over both).
+        facts (section, title, head, row, line) = every table row and bullet of NS_SAVANNAH.md, search (full text over both),
+        quantities (fact, item, low, high, unit, year) = every number with a unit in a fact; low = high unless it is a range. Taken by
+        pattern, so it can miss one or name the item badly: the fact's own line is the authority.
 Page text comes from tools/nss_read_pages.swift. 'ocr' text was read by machine: CHECK A NUMBER ON THE PICTURE BEFORE USE."""
 import glob, json, os, re, sqlite3, sys
 A = os.path.expanduser(os.environ.get('NSS_ARCHIVE', '~/dev/Reactor_Dynamics/inbox/sources/savannah'))
@@ -37,6 +40,23 @@ def facts():
         if not l.startswith('|'): head = None
         prev = l
 
+UNITS = ['psig', 'psia', 'psi', 'MPa', 'MWt', 'MW', 'kW', 'hp', 'shp', 'lb/hr', 'gpm', 'gal', 'cfm', 'rpm', 'ft³', 'ft2', 'ft²', 'ft', 'in', 'lb', '°F', 'F', '°C', 'C', '%', 'ppm', 'micromho', 'knots', 'kn', 'V', 'A', 's', 'sec', 'min', 'h', 'hr', 'hours']
+NUM = r'[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[-+]?\d+(?:\.\d+)?'
+QTY = re.compile(r'(?<![\w.§-])(%s)(?:\s*(?:to|-|–)\s*(%s))?\s*(%s)(?![\w³²/])' % (NUM, NUM, '|'.join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))))
+SAME = {'F': '°F', 'C': '°C', 'sec': 's', 'hr': 'h', 'hours': 'h', 'kn': 'knots', 'ft2': 'ft²', 'MWt': 'MW', 'shp': 'hp'}
+
+def quantities(head, row):
+    """(item, low, high, unit, year) of each number with a unit. The item is the row's first cell and the column's head."""
+    cells = [x.strip(' *') for x in row.strip('|').split('|')] if row.startswith('|') else [row]
+    heads = [x.strip(' *') for x in head.strip('|').split('|')] if head else ['']
+    for i, x in enumerate(cells):
+        h = heads[i] if i < len(heads) else ''; item = row[:90] if len(cells) == 1 else (cells[0] + ' / ' + h if i else cells[0])
+        year = re.search(r'\b(19[56]\d)\b', x) or re.search(r'\b(19[56]\d)\b', h)
+        for m in QTY.finditer(x.replace('**', '')):
+            a, b = (float(v.replace(',', '')) if v else None for v in m.group(1, 2))
+            if b is not None and b < a: a = b if b < 0 else a; b = max(a, b)
+            yield item, a, a if b is None else b, SAME.get(m[3], m[3]), int(year[1]) if year else None
+
 def build():
     man = json.load(open(os.path.join(A, 'MANIFEST.json'))); best, broken = pages()
     if not best: sys.exit('No page text in ' + os.path.join(A, 'text') + '. Run nss_read_pages first.')
@@ -46,6 +66,7 @@ def build():
     c.executescript('''CREATE TABLE documents(id INTEGER PRIMARY KEY, file TEXT UNIQUE, what TEXT, url TEXT, bytes INT, sha256 TEXT, got TEXT, license TEXT, author TEXT, pages INT);
       CREATE TABLE pages(doc INT REFERENCES documents, page INT, how TEXT, confidence REAL, text TEXT, PRIMARY KEY(doc, page));
       CREATE TABLE facts(id INTEGER PRIMARY KEY, section TEXT, title TEXT, head TEXT, row TEXT, line INT);
+      CREATE TABLE quantities(fact INT REFERENCES facts, item TEXT, low REAL, high REAL, unit TEXT, year INT);
       CREATE VIRTUAL TABLE search USING fts5(body, kind UNINDEXED, ref UNINDEXED, page UNINDEXED, tokenize="porter unicode61");''')
     ids, count = {}, {}
     for (f, _), r in best.items(): count[f] = r['pages']
@@ -60,6 +81,7 @@ def build():
     for s, t, h, row, n in facts():
         i = c.execute('INSERT INTO facts(section,title,head,row,line) VALUES(?,?,?,?,?)', (s, t, h, row, n)).lastrowid
         c.execute('INSERT INTO search VALUES(?,?,?,?)', (f'{t} {h} {row}', 'fact', i, n))
+        c.executemany('INSERT INTO quantities VALUES(?,?,?,?,?,?)', [(i, *q) for q in quantities(h, row)])
     c.commit(); c.close(); os.replace(tmp, DB)
     if broken: print(f'{broken} broken lines of page text skipped: run nss_read_pages again')
     stats()
@@ -70,7 +92,7 @@ def opened():
 
 def stats():
     c = opened(); one = lambda q: c.execute(q).fetchone()[0]
-    print(f"{one('SELECT count(*) FROM documents')} documents, {one('SELECT count(*) FROM pages')} pages ({one('SELECT count(*) FROM pages WHERE how=' + chr(39) + 'ocr' + chr(39))} read by machine), {one('SELECT count(*) FROM facts')} facts from the record")
+    print(f"{one('SELECT count(*) FROM documents')} documents, {one('SELECT count(*) FROM pages')} pages ({one('SELECT count(*) FROM pages WHERE how=' + chr(39) + 'ocr' + chr(39))} read by machine), {one('SELECT count(*) FROM facts')} facts from the record, {one('SELECT count(*) FROM quantities')} values with a unit")
     short = c.execute('SELECT file, pages, (SELECT count(*) FROM pages p WHERE p.doc=d.id) n FROM documents d WHERE pages > n').fetchall()
     for f, a, b in short: print(f'  NOT COMPLETE {f}: {b} of {a} pages')
     print(f"  {one('SELECT count(*) FROM documents WHERE pages IS NULL')} documents without page text; {one('SELECT count(*) FROM pages WHERE length(text)<20')} pages all but empty (drawings, photos, blanks); {one('SELECT count(*) FROM pages WHERE how=' + chr(39) + 'ocr' + chr(39) + ' AND length(text)>=20 AND confidence<0.6')} read badly (confidence under 0.6)")
@@ -92,9 +114,16 @@ def page(doc, n):
     if not rows: print('no such page'); sys.exit(1)
     for f, h, k, t in rows: print(f'--- {f} p {n} ({h}, confidence {k})\n{t}')
 
+def value(unit, lo, hi, word=''):
+    q = opened().execute("SELECT section, line, item, low, high, unit, year, row FROM quantities JOIN facts ON id=fact WHERE unit=? AND high>=? AND low<=? AND (item||' '||title||' '||row) LIKE ? ORDER BY low, line",
+        (SAME.get(unit, unit), float(lo), float(hi), f'%{word}%')).fetchall()
+    for s, n, item, a, b, u, y, row in q: print(f"§{s} line {n}: {a:g}{'' if a == b else f' to {b:g}'} {u}{f' ({y})' if y else ''} | {item} | {row[:140]}")
+    if not q: print('nothing found'); sys.exit(1)
+
 a = sys.argv[1:]
 if a == ['build']: build()
 elif a == ['stats']: stats()
+elif len(a) in (4, 5) and a[0] == 'value': value(*a[1:])
 elif len(a) == 3 and a[0] == 'page' and a[2].isdigit(): page(a[1], a[2])
 elif len(a) > 1 and a[0] == 'find':
     n = 12

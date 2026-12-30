@@ -110,9 +110,10 @@ In the same folder: BAW-1260 (o4741092), BAW-1249 Vol I (o4524567), BAW-1124 (o4
 |---|---|
 | Search | `python3 tools/nss_db.py find "surge line" -n 20` |
 | Read one page | `python3 tools/nss_db.py page UFSAR 124` |
+| Record values in a range | `python3 tools/nss_db.py value psig 1700 1800 heater` |
 | What is in it | `python3 tools/nss_db.py stats` |
 | Add new files | run `nss_fetch_sources.js` (it records hand-saved files), then `nss_read_pages.swift` (Mac only; how to run it is at its top), then `nss_db.py build` |
 
 - Page numbers are PDF pages, not printed ones.
 - **Text read by machine has mistakes. Check a number on the page's picture before use.** That holds for the old scans' own text layer too.
-- **Next:** a table of facts with value, unit, year and condition in columns of their own. Today a fact is a row of the record as written.
+- **Values** are taken from the record by pattern, with unit and, where the cell or column names one, year. Conditions are not split out: read the row. It is for finding conflicts, not for quoting.
