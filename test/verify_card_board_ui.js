@@ -245,7 +245,7 @@ function table() {
   /* each of these goes red on a board that lacks its line: the file is changed on its way to the page */
   for (var m of [["plot", "panels/one_over_m.js", "r.left < c.left", "false", "the 1/M window stands over the rod keys"],
     ["lentring", "board_cards.js", "return; want[g] = (c === 'ckl-step-glow'", "return; want.startup = (c === 'ckl-step-glow'", "the ring ignores where the key stands"],
-    ["same", "board_col.js", "el.slot.appendChild(b); b.classList", "if (IN.emergency.indexOf(n) < 0 || page === 'emergency') el.slot.appendChild(b); b.classList", "the boxes of Emergency stay there"],
+    ["same", "board_col.js", "put(el.slot, IN[page]);", "put(el.slot, IN[page].filter(function (n) { return IN.emergency.indexOf(n) < 0 || page === 'emergency'; }));", "the boxes of Emergency stay there"],
     ["lights", "board_cards.js", "(off && p === 3)", "false", "a critical alarm after a trip does not call"],
     ["lights", "board_cards.js", "trip: ['subcooling_low',", "trip: ['pzr_pressure_low',", "what any trip brings calls"],
     ["lights", "board_cards.js", "dry ? 'y' : ''", "''", "no feedwater does not call"],
