@@ -3480,3 +3480,72 @@ Found by the daily sample. Letdown to 45 gpm above 350 F; second demineralizer a
 ### 37.6 EOP 10, loss of the control room (5/1/63)
 
 **Trip breaker 2-CB-10, the "F" bus, in the rod electrical cubicle, and reclose it: that scrams the reactor.** Check the rod bottom lights. The engine room shuts the bulkhead steam stops. Man the emergency cooling station, start the emergency diesel by hand, open P400 and P401, feed D1 and D2 from the emergency board.
+
+## 38. Equipment failure procedures, all 19 read (added 2026-12-30)
+
+All dated 22 October 1962. The pattern: **one failed unit, switch to its spare and carry on; the second one failed, shut down.** A summary; the pages are in the database.
+
+### 38.1 What makes them shut down
+
+| Failure | First one | Second one, or no spare |
+|---|---|---|
+| Primary pump | cut power to the pump limit, go on | shut down |
+| Loop check valve | stuck shut: stop its pump. Stuck open: one loop power, other pump in the loop off, this one to half; then shut the reactor inlet gate valve and stop it | - |
+| Boiler tube leak | **shut down**, close that loop's gate valves, steam stop, blowdown and feed | - |
+| Pressurizer heaters | banks 1 and 2 alone hold pressure at power; about 80 % can be lost | all lost: shut down and cool down |
+| Spray valve PE-1V or 3V | use the other | stuck open: shut PE-2V, work it by hand, shut down |
+| Level controller LICA-PE1 | other transmitter | level, makeup **and heater** control lost: shut down at once |
+| Letdown cooler; letdown valve | other one | shut down |
+| Resin bed; effluent filter | other one, letdown at most 30 gpm | mechanical: open bypass, shut down. Spent resin: keep running |
+| Charge pump | standby starts itself | last one lost: shut down, emergency cooling |
+| Booster pump | other starts itself | go on while the surge tank holds 10 psig |
+| Seal cooler | other one | shut down when seal water passes 120 F |
+| Cooling water pump, fresh or sea; its cooler | other one | shut down, emergency cooling |
+| Cooling surge tank low | open all makeup | level not rising: shut down, emergency cooling, stop the pumps |
+| Containment fan | other one | shut down; cool until the air is under 167 F |
+| Containment coil | other one takes it all | shut down, emergency cooling |
+| Control air compressor | standby starts itself | shut down, open the tie NI-8V to ship's air. Same if one runs loaded without stopping at 80 psig or less |
+| Turbine generator | both diesels on and sharing | under 1,500 kW: shut down, cut load |
+| Auxiliary diesel | test the other | go on with two turbine generators, few load changes |
+| DC to AC set | repair | **vital bus lost: reactor scrams, emergency cooling starts** |
+| AC to DC set | check the battery | shut down with one hour of battery left |
+| Nuclear channel | go on; set the logic to SINGLE | shut down |
+| Emergency cooling or soluble poison, any part | **shut down** and repair | - |
+| Shield tank coil | open CW-47V | shut down; hold the water under 140 F |
+| Upper void supply fan | air from the passageways | shut down above 150 F |
+
+### 38.2 Control rods (CRD-86)
+
+- **Stuck rod:** it lets go again and again on OUT, or does not move on IN. A stalled motor gives the high motor temperature alarm, and burns out if IN is held. No movement either way: relay fuses. Repeated letting go: balance pressure too high.
+- A rod blocked on the way in is taken out of scram by shutting its own hydraulic channel, and logged as unavailable.
+- **Three hydraulic pumps:** running, standby, reserve. Standby starts itself. **When the third fails the reactor scrams.**
+- **Oil leak in the containment:** the tank level falls, perhaps with low oil and gas pressure alarms on one channel; shut that channel. A large leak trips the pumps on low level, then scrams. Weeping: 2 in a day is the guide.
+- **Position indication:** one transmitter on each drive feeds three places: the left wing panel, the 21 place selector, and the group dial. Only the rod plugged into the **first place** of its group (A-1, B-1, C-1, D-1, E-1) on the Bailey patch panel drives the group dial. A failed receiver blanks only its own dial. One lost position in a banked group is allowed, two are not.
+- Balance pressure valve: the spare takes over by itself on pressure, by hand on a mechanical fault. With both failed the rods move slightly slower.
+
+### 38.3 Pressure, level and temperature instruments (PS-09 / PE-15, PR-18)
+
+- **The pressure controller PIRCA-PE2 also sets the relief valve PR-3V.** If it fails, PR-3V may open: shut PR-2V and work that by hand.
+- PR-3V out of service: rely on spray, use steam dump on load changes, cut power above 1930 psig.
+- **Outlet temperature, two elements. In SINGLE, an open circuit scrams the reactor; in COINCIDENT one failure is tolerated.**
+- Either of the two primary pressure switches failing scrams it.
+- A failed loop temperature: rods to manual, other element.
+- **A pitch and roll compensator corrects the pressurizer and boiler levels.** Without it at sea the levels must be watched; if they cannot be held, shut down.
+
+### 38.4 Water, air and waste
+
+- **Lasting normal makeup is about 4 gpm, at 270 F,** through two block orifices in the makeup line. A primary leak bigger than that means shutdown. Hot makeup can push the resin temperature over 110 F; the cure is more letdown.
+- Seal pressure is held at least 10 to 15 psi over the primary by hand on SL-60V if SL-9V is lost altogether.
+- **Pressurizer vent WL-1V stuck open:** if pressure cannot be held, cut letdown **under 25 gpm**; to get vent flow, raise it over 25. So the vent needs more than 25 gpm of letdown to flow.
+- Hydrogen to the seal surge tank comes from bottles; with the last one empty, shut down on low tank pressure.
+- Soluble poison tank below 175 F or empty at the daily check: shut down. The mix must stay over 150 F.
+- Steam from the Besler boilers can drive the turbine generators with the reactor at zero power, if both diesels are on.
+
+### 38.5 Emergency plan 1, nuclear incident
+
+On top of EOP 1: steam stops **left open** and steam used as long as it lasts; gate valves shut; charge pumps kept injecting through the seals at up to 2000 psi over the primary, with the 50 psi controller bypassed; every tank of water used; the lower void flooded so the sea takes the containment's heat; the take home motor for steerage. Plans 2 (fire) and 3 (abandon ship) are crew stations only.
+
+### 38.6 Does not agree
+
+- Containment fans lost: "up to 50 F per hour"; PS-09 allows 45 on the primary. Use 45.
+- The seal controller is "50 psi" in Emergency Plan 1; the engine uses 60 over primary (§19.1). Leave it.

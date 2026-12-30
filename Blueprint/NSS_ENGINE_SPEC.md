@@ -576,12 +576,14 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 |---|---|
 | Letdown (PP) | 20 gpm normal, 45 hot ceiling. Takes 1.2 MW out of the primary at 20. From the **port hot leg** (disputed, §28.5; make the connection data) |
 | Buffer seals (SL) | two of three charge pumps at half speed; seal pressure 60 psi over primary; about 1 gpm per rod, half into the primary. **Net of letdown and seal inflow sets the makeup** |
-| Makeup | SL-121V, on pressurizer level, set 27 in |
+| Makeup | SL-121V, on pressurizer level, set 27 in. **Fresh water into the system: about 4 gpm lasting, at 270 °F** [sourced] §38.4, from the deaerator to the seal surge tank. A bigger leak drains the surge tank |
 | Surge tank SL-T1 | the first tank to tell on a leak. Normal level 47 in [estimate], between its alarms at 40 and 55 |
 | Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank |
 | Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, on loss of all main power, or by button. Then run from the bridge deck panel. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
 | Control air (CA) | 90 to 100 psig, alarm 70. Loss: air valves close: **feed regulators**, letdown, makeup, seal return. Resin and filter bypasses, CW-29V and feed pump speed go open or high instead (§14.4, §20.4). Pneumatic **gauges fall to zero**; electric ones stay true (§20.4) |
 | Rod hydraulics | 3,075 psig normal; alarm 2,900; scram 2,700; each rod keeps one stroke in its accumulator, **gas pressure for each rod** (alarm 2,300 psig, unsure) |
+| Rod hydraulic pumps | three: running, standby (starts itself on low pressure), reserve. All three lost, or oil tank low from a leak: pressure falls and the reactor scrams [sourced] §38.2 |
+| Spares that start themselves | charge, booster, control air and rod oil pumps [sourced] §38.1. **All other spares are started by hand** |
 | Reactor space fans | boards B-109-1 (from D2) and B-109-2, the second moved over by hand (§27.3). With fan A-105-1 stopped, the rod oil motors heat up and trip after about an hour (§27.4) |
 | Lubricating oil | one pressure for each of: main turbine, two turbine generators, two feed pumps, two diesels; one gravity tank level. Low pressure alarms at 4 to 6 psig (§23.2) |
 | Soluble poison (SP) | hand only, about 5 h |
@@ -696,6 +698,10 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - Lags [sourced] 1260: temperature for indication and control **20 s**. **Compare every ship temperature trace with the lagged reading, never with truth. One exception: T1's true average**, which the ship worked out from pressurizer level, not thermometers; for the safety channel **2 s**; steam flow 3 s. Primary flow gauge **1.6 s, on the pressure difference, before the square root** [estimate], 4.4.
 - **Tag every channel, not every quantity, `pneumatic` or `electric`.** One quantity can have two channels. One flag then makes loss of air come out right, false alarms and all.
 - **Losing air must not scram the reactor by itself.** In EOP 4 the crew confirms it is air and then scrams by hand (§20.4); with no action the plant runs about 7 minutes to a blackout (§14.4). So the **scram and cutout channels are separate from the gauge and alarm channels, and electric** [estimate; the ship's transmitters are not known]: low flow, low and high pressure, outlet temperature, rod oil pressure, heater cutout at 6 in. **Reactor outlet pressure is electric too:** its alarm, window 62, is not among the ship's thirteen false ones (§20.4).
+- **One controller does pressure:** heaters, spray and the set point of PR-3V (§38.3). Failed high it opens spray and PR-3V together; the way out is PR-2V shut and heaters and spray by hand. PR-3V needs no separate signal.
+- **Outlet temperature input failed open:** scram in SINGLE, no scram in COINCIDENT [sourced] §38.3.
+- **Level gauges are corrected for roll** by a compensator (§38.3). Working, a storm does not move them; failed, they swing with the ship.
+- **Rod position:** one transmitter for each rod feeds the wing dial, the selector dial and, for the first rod of a group only, the group dial (§38.2). So a failed transmitter on A-1 blanks group A.
 - **The pressure controller stays pneumatic** [estimate]: it works from the pressurizer gauge. Without air it reads zero: heaters come on if in automatic, spray stays shut, and PR-3V stays shut because it is an air diaphragm valve (§19.2). With letdown shut as well, **true pressure can really climb** to the spring safety and the high pressure scram, both 2,000 psig. By hand, with no condensing, 10 in of level rise is enough. That is the plant, not a false signal.
 
 | Kind | Gauge and alarm channels |
@@ -716,16 +722,16 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 | Group | Failures |
 |---|---|
-| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, heaters lost |
-| Reactor | stuck rod, slow rod, rod off carriage, hydraulic pressure lost (all or one rod), power channel failed |
+| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, **pressurizer vent WL-1V stuck open** (flows only with letdown over 25 gpm), heaters lost, by bank |
+| Reactor | stuck rod (OUT: lets go repeatedly; IN: no movement, then high motor temperature), slow rod, rod off carriage, hydraulic pressure lost (all or one rod), **hydraulic pump, oil leak**, rod position transmitter, power channel failed |
 | Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
 | Air and seals | control air lost, seal line rupture, charge or booster pump lost; **cooling water rupture (EOP 5) and false containment isolation (EOP 7)**, record §37. After seal flow is lost, rods may not be withdrawn for 15 min plus the time off, 4 h at most: a warning in the log, not an interlock. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2] |
-| Electrical | one or both generators, either diesel, either main bus section, board D1 or D2, all AC, battery sets |
+| Electrical | one or both generators, either diesel, either main bus section, board D1 or D2, all AC, **"F" bus (rods drop)**, **DC to AC sets: one, nothing; both, vital bus lost, scram and emergency cooling**, AC to DC sets: battery, one hour at most |
 | Ship | throttle fails, scoop blocked, storm roll |
 | Containment | **false isolation signal** |
-| Instruments | any channel: stuck, high, low, drift. **Includes the 1962 false pressure signal** (§24.6) |
+| Instruments | any channel: stuck, high, low, drift. **Includes the 1962 false pressure signal** (§24.6), the pressure controller, the roll compensator |
 
-Real events to script later: §24.6. The hidden fan failure: §27.4.
+**The right answer to each failure is in record §38.1:** one lost, use the spare; two lost, shut down. Use it as the scoring key for scenarios. Real events to script later: §24.6. The hidden fan failure: §27.4.
 
 ---
 
