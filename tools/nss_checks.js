@@ -208,7 +208,7 @@ const base={ad:-1.14e-5,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
  for(let t=0;t<=300;t+=dt){const n=sm(P,t,1),n2=sm(P,t+dt,1);let S=0;for(let i=0;i<6;i++)S+=lam[i]*c[i];const rho=B+L*((n2-n)/dt-S)/n;for(let i=0;i<6;i++)c[i]+=dt*(bet[i]/L*n-lam[i]*c[i]);
   const T=sm(Tg,t)+20*(sm(Tg,t+5)-sm(Tg,Math.max(0,t-5)))/(t<5?5+t:10),fb=-3.43*(T-508)+.85*(45-n);
   for(const z of [60,120,180,240])if(Math.abs(t-z)<dt/2)console.log('  ',z/60,'min  needed',f1(rho/cent),' given',f1(fb),' gap',f1(rho/cent-fb),'cents =',f1((rho/cent-fb)/-3.43),'F')}}
-{const r=run(Object.assign({q0:5.5},base),1500,{steam:(t,s0)=>s0*(t<30?1:.625)},[0,120,240,480,720,900,1500]);show('T15 8 to 5 % of 69 MW, rods still (ship settled in about 8 min)',r)}
+{const r=run(Object.assign({q0:5.5},base),1500,{steam:(t,s0)=>s0*(t<30?1:.625)},[0,120,240,480,600,720,900,1500]);show('T15 8 to 5 % of 69 MW, rods still (ship settled in about 8 min)',r)}
 console.log('\nT3, T4 dump valve fails open at 69 MW');
 for(const [am,lo,st] of [[-3.2e-4,496,413],[-1.6e-4,472,398]])for(const [nm,x,fl] of [['ship boiler, constant steam flow',{},0],['study boiler and fuel (UA 4.83, -1.5e-5), constant flow',{UA:4.83e6,ad:-1.5e-5},0],['ship boiler, flow falls with pressure',{},1]]){
  let p0;const r=run(Object.assign({q0:69},base,x,{am}),900,{steam:(t,s0,s)=>{const p=Psat(s.Ts);p0=p0||p;return s0*1.73*(fl?p/p0:1)}},[]);console.log('  ',am,nm.padEnd(56),'lowest',f1(r.mn),'steam',Math.round(r.s.Ts),'F  peak',Math.round(r.pk/69*100)+' %   (study '+lo+', '+st+', 168)')}
