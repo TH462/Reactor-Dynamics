@@ -55,6 +55,7 @@
      * and the Toledo Edison chronology in ML19322D924; BWT-1589 p. 3-4. Row shape as start_tmi2.js. */
     list: {
       title: 'Davis-Besse, 1977',
+      rev: 2, renumber: { 1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },   // rev 2 (2026-12-30): the heater row at the end; no row moved
       button: 'Start the incident',
       show: 'Show the Davis-Besse list',
       parts: [
@@ -109,18 +110,24 @@
           // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). STOP is right once BOTH gauges the step names are there, so both light the card (`cue`: the tiles draw 100 % and 30 degF)
           // and both are graded, with an allowance for the gauges' noise: 27 degF, and 95 %, not the 98.5 % of the first fix. MEASURED, 38 seeds, STOP pressed on each of the first four samples at which the card is lit, at 1x, 10x and 60x:
           // the next reading of the level gauge goes down to 97.9 % with 98.9 % in the tank, and seeds 12, 16 and 46 got no tick (seeds 17 and 71 in the review). A STOP at 33 min reads 72 %. Until the review of 1.12.3-rc1 the row asked for 10 degF of true margin at any level: MEASURED seed 42, a STOP at 33 min (72 %, 19 degF)
-          // ticked it, "the loop was full again" came up, and the margin was 0 again by 60 min. A STOP too soon now leaves the row open and opens the START row again.
+          // ticked it at a loop not yet full. (That the margin was 0 again by 60 min was not that STOP's fault alone: after the right one it was 0 too, for want of the heaters; next row.) A STOP too soon now leaves the row open and opens the START row again.
           // "over 30 °F" in the step (writing review 2026-12-29): MEASURED full stack, 8 seeds, block valve and START at 20/25, 17/22, 25/30 and 20/40 min: 31.2 to 42.2 degF as the level tile is back at 100 %, about 70 two minutes on.
           ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The water never fell below the top of the fuel.',
             { act: true, cue: [{ p: 'pzr_level', ch: 'instr', min: 99.5 }, { p: 'subcooling_margin', ch: 'instr', min: 29.5 / 1.8 }],
-              done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: [{ p: 'pzr_level', ch: 'instr', min: 95 }, { p: 'subcooling_margin', ch: 'instr', min: 27 / 1.8 }] }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }]] }],
+              done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: [{ p: 'pzr_level', ch: 'instr', min: 95 }, { p: 'subcooling_margin', ch: 'instr', min: 27 / 1.8 }] }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }],
+          /* THE HEATERS (review of 1.12.3, 2026-12-30). Safety injection sheds them and nothing brings them back (NUREG-0737 II.E.3.1, as in start_tmi2.js). MEASURED full stack, last STOP at 36 min 38 s: without them the margin is 0 again and the coolant
+           * pump cavitates 39 min later, and pressure stays at 1,058 psi. AUTO a minute after the STOP, seeds 42 / 7 / 1 / 2 / 3 / 5 / 17 / 71, ridden 3½ h: the pressurizer is full of cold water, so pressure first falls (1,320 psi 45 min on, margin 24 degF at the
+           * lowest), then rises to 2,200 psi in 2½ h and holds 2,229-2,233; no cavitation, no safety lift, core covered. `keep`: the plant's own low-level cut does not un-check it, as in start_tmi2.js. */
+          ['~38 min', 'Primary tab: press AUTO under Heaters.', 'Safety injection switched the heaters off, and they do not come back by themselves. They heat the water in the pressurizer, and that raises Primary pressure. The pressurizer is full of cold water, so the pressure falls for about 45 min before it rises, and it needs about 2½ hours to reach 2,200 psi. Without the heaters, the water boils again after about 40 min.',
+            { act: true, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'stop2', and: { p: 'heater_auto', ch: 'ctl', v: true } },
+              hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }]] }],
       /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
        * (ML12167A050) prints the same memo as "quite possible ... would have occurred". TATF sets it off as a block quotation, so its wording stands here.
        * Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
       end: 'The plant ran at only 9.5 % power, and that kept the core covered. An engineer at the company that built the reactor wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." Uncovery means the water falls below the top of the fuel. The warning reached operators a week after Three Mile Island.',
       /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
-      verdict: { after: 'stop2', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold safety injection water turned the steam back into water, and the loop was full again.' }] }
+      verdict: { after: 'heat', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold safety injection water turned the steam back into water, and the loop was full again. The heaters now bring the pressure back, so the water stays below boiling.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

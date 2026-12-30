@@ -34,10 +34,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### The accident lists, after a playtest (2026-12-29)
 
-- **The steps of the five accident scenarios are written out in full.** They had been cut short to fit their tab: "press STOP again", "Hydrogen alarm or pump on". Each step the player does now names its card, its button and the reading to wait for; each step gives its reason, says what the crew of 1977 or 1979 believed where they went wrong, and explains a term where it is first needed. Order and numbers of the steps are unchanged.
+- **The steps of the five accident scenarios are written out in full.** They had been cut short to fit their tab: "press STOP again", "Hydrogen alarm or pump on". Each step the player does now names its card, its button and the reading to wait for; each step gives its reason, says what the crew of 1977 or 1979 believed where they went wrong, and explains a term where it is first needed. Order and numbers of the steps are unchanged, but for one new step at the end of Davis-Besse.
 - **Three Mile Island, opening the block valve again:** the step says what the plant does. Measured on 8 seeds: 1,337 to 1,402 psi (9.22 to 9.67 MPa) at the press, about 1,100 psi (7.6 MPa) within 15 minutes, injection from under 20 to about 60 gpm (14 m³/h), later 26 to 28; the hydrogen leaves after 1 to 3 hours. The cue is "over 1,300 psi"; "1,400" was a reading most rides never show.
 - **Davis-Besse, the last STOP asks for Subcooling over 30 °F (17 °C)** beside the pressurizer level. It reads 31 to 42 °F (17 to 23 °C) at that moment, on 32 rides. The step counts, and its card lights, only at
-  both readings. Before, a STOP at 33 min (72 %, 19 °F or 11 °C) ended the list, and the water boiled again within the hour.
+  both readings. Before, a STOP at 33 min (72 %, 19 °F or 11 °C) ended the list with the loop not yet full.
+- **Davis-Besse has a last step: AUTO under Heaters.** Safety injection switches the pressurizer heaters off, and no step switched them on again: 39 min after the right STOP the water boiled and the coolant pump cavitated, at 1,058 psi (7.29 MPa).
+  With AUTO, on 8 seeds, Subcooling stays at 24 °F (13 °C) or more, and pressure is back at 2,200 psi (15.2 MPa) after 2½ hours and holds. A saved game keeps its checked steps.
 - **Three Mile Island, closing the block valve at the hydrogen alarm, always checks off.** The step also asked for 6.6 kg or less of hydrogen in the loop; the alarm comes with 6.5 to 6.8 kg left, or with 8.2 when the valve was
   first closed 32 min late, and then the step stayed open and the opening step came undone. The limit is 9 kg: closed at 7 to 10 kg, the plant stays at 2,226 to 2,233 psi (15.3 to 15.4 MPa) for ten hours with no safety valve lift.
 - **A restarted list opens at its Start button, and on a touch screen a check-off does not move the list** until ten seconds after the last touch.

@@ -99,6 +99,7 @@ function ride(seed, o) {
     if (o.start && restart === null && t >= o.start) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
     if (o.until && restart !== null && t > restart + 60 && o.until(q.assembleSnapshot())) break;
     if (!o.noStop && restart !== null && stop2 === null && tile >= 100 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
+    if (stop2 !== null && !r.heat && t >= stop2 + 20) { r.heat = t; if (process.env.INJECT !== 'no_heat') q.handleCommand({ action: 'set_heater', auto: true }); }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (msiv === null && !ts.msiv_open) msiv = t;
     if (porv === null && ts.porv_open) porv = t;
@@ -150,12 +151,20 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
    * _checkStartRows `reversed`). This check asserted the opposite before. INJECTION, by hand 2026-12-15: `reversed` made
    * to return false -> done is 0-9,11 and this goes red. */
   ck('seed ' + seed + ': at the end every row is checked, the restart row too: the second STOP does not un-check it',
-     (r.q.assembleSnapshot().metadata.start_script.done || []).slice().sort(function (a, b) { return a - b; }).join() === '0,1,2,3,4,5,6,7,8,9,10,11', (r.q.assembleSnapshot().metadata.start_script.done || []).join());
+     (r.q.assembleSnapshot().metadata.start_script.done || []).slice().sort(function (a, b) { return a - b; }).join() === '0,1,2,3,4,5,6,7,8,9,10,11,12', (r.q.assembleSnapshot().metadata.start_script.done || []).join());
   /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on the list's own route no row is
    * still unchecked at its due time (RD.startRowDue: the printed time plus 1 min or 10 %), so a player on pace sees no amber.
    * INJECTION, by hand: grace cut to 0 -> rows that check after their printed time (row 0 at 0:25) go red. */
   var lateRows = ROWS.map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(r.chk[i] <= due) ? 'row ' + i + ' at ' + mmss(r.chk[i]) + ' due ' + mmss(due) : null; }).filter(Boolean);
   ck('seed ' + seed + ': on the list\'s route every row checks off before its due time', !lateRows.length, lateRows.join('; ') || 'dues ' + ROWS.map(function (x) { return mmss(RD.startRowDue(x)); }).join(' '));
+  /* THE END IS AN END (review of 1.12.3, 2026-12-30): the list ended at the STOP, and 39 min later the loop boiled and the coolant pump cavitated, for the heaters stayed shed. Ridden three hours past the last step. INJECTION: INJECT=no_heat, AUTO not pressed -> red. */
+  if (seed === 42) (function () {
+    var q = r.q, t1 = q.simTime, low = 1e9, cav = false, unc = 0, z, L0 = q.assembleSnapshot().instruments.safety_lift_count;
+    for (var u = 30; u <= 10800; u += 30) { z = to(q, t1 + u); low = Math.min(low, z.instruments.subcooling_margin * 1.8); cav = cav || !!z.true_state.rcp_cavitating; unc = Math.max(unc, z.true_state.core_uncovered_frac); }
+    var p = z.true_state.pressure_mpa * 145.038, v = RD.startVerdict(DEF.list, z.true_state, z.instruments, z.metadata.start_script.done) || '';
+    ck('three hours past the last step the plant is as the closing line says: never at boiling, the pump runs smoothly, pressure back at 2,200-2,300 psi', low > 15 && !cav && z.true_state.pump_running && unc === 0 && z.instruments.safety_lift_count === L0 && p > 2200 && p < 2300 && /heaters now bring the pressure back/.test(v),
+       'lowest margin ' + low.toFixed(1) + ' degF, ' + p.toFixed(0) + ' psi' + (cav ? ', CAVITATED' : ''));
+  })();
   if (seed === 42) ck('decay heat 10 min after the trip is under 0.3 % of rated', r.heat10 < 0.3, r.heat10.toFixed(3) + ' %');
 });
 
@@ -181,7 +190,7 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   var r = ride(42, { end: c[0] + 2400, block: c[0], start: c[0] + 300, stopAt: 30, loss: c[1] });
   var d = (r.q.assembleSnapshot().metadata.start_script.done || []).length;
   ck('block valve at ' + c[0] / 60 + ' min, ' + c[1] + ' times the heat loss: the margin reads 0 or 1 until START, and every row checks',
-     r.subTile <= 1 && r.chk[9] != null && r.chk[9] - c[0] <= 90 && r.stop2 !== null && r.dip < 60 && r.lifts === 0 && r.unc === 0 && d === 12,
+     r.subTile <= 1 && r.chk[9] != null && r.chk[9] - c[0] <= 90 && r.stop2 !== null && r.dip < 60 && r.lifts === 0 && r.unc === 0 && d === 13,
      'margin ' + r.subTile + ' degF, row 9 at ' + mmss(r.chk[9]) + ', dip ' + r.dip.toFixed(0) + ' %, STOP at ' + mmss(r.stop2) + ', ' + d + ' rows');
 });
 
@@ -198,6 +207,7 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
  * 100 %, ticks on eight seeds and finds the card lit. INJECTION: INJECT=old_stop -> red. */
 function lit2(z) { return [].concat(ROWS[11][3].cue || []).every(function (c) { return RD.startCondMet(c, z.true_state, z.instruments); }); }
 (function () {
+  /* The rows after a STOP by hand: 12, the heater row is still the player's. */
   var r = ride(42, { end: 1980, block: 1200, start: 1500 }), q = r.q, z = q.assembleSnapshot(), l = tileLevel(z), u = tileSub(z), on = lit2(z);
   q.handleCommand({ action: 'set_hpi', active: false });
   var d = to(q, q.simTime + 60).metadata.start_script.done || [];
@@ -205,11 +215,11 @@ function lit2(z) { return [].concat(ROWS[11][3].cue || []).every(function (c) { 
   q.handleCommand({ action: 'set_hpi', active: true }); var t0 = q.simTime, took = null; z = to(q, t0 + 60);
   while (took === null && q.simTime < t0 + 2400) { z = to(q, q.simTime + 5); if (lit2(z) && tileLevel(z) >= 100) { q.handleCommand({ action: 'set_hpi', active: false }); took = q.simTime - t0; } }
   d = to(q, q.simTime + 30).metadata.start_script.done || [];
-  ck('...and START, then STOP at the two readings, ends the list all the same', took !== null && d.length === 12, took + ' s after START, ' + d.length + ' rows');
+  ck('...and START, then STOP at the two readings, checks it all the same', took !== null && d.length === 12, took + ' s after START, ' + d.length + ' rows');
 })();
 (function () {
   var out = [1, 2, 3, 5, 13, 42, 7, 4660].map(function (seed) {
-    var r = ride(seed, { end: 3000, block: 1200, start: 1500, stopAt: 0 }), z = r.q.assembleSnapshot(), on = lit2(z), d = to(r.q, r.q.simTime + 30).metadata.start_script.done || [];
+    var r = ride(seed, { end: 3000, block: 1200, start: 1500, stopAt: 1 }), z = r.q.assembleSnapshot(), on = lit2(z), d = to(r.q, r.q.simTime + 30).metadata.start_script.done || [];
     return { ok: r.stop2 !== null && on && d.length === 12, t: seed + ': ' + mmss(r.stop2) + ' ' + tileLevel(z) + ' % ' + tileSub(z) + ' degF' + (on ? '' : ' DARK') + ' ' + d.length };
   });
   ck('the listed route on eight seeds: at the STOP the card is lit and the row ticks', out.every(function (x) { return x.ok; }), out.map(function (x) { return x.t; }).join('; '));

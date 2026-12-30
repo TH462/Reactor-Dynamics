@@ -197,6 +197,7 @@ export const GUIDED_STARTS = {
     "Subcooling stays near 0: the water still boils.",
     "SUBCOOLING MARGIN still reads near 0, so press START on the ECCS card.",
     "After the dip, when PRESSURIZER LEVEL is back at 100 % and SUBCOOLING MARGIN reads over 30 °F, press STOP on the ECCS card.",
+    "Press AUTO under HEATER.",
   ] },
   small_break_loca: { title: "Small-break LOCA", rows: [
     "A small coolant pipe breaks.",
