@@ -373,3 +373,40 @@ matches until they reach zero.
 **When it is worth it:** two or more agents whose work touches the same file, or any agent whose
 task will run a browser gate while another is working. **When it is not:** a single agent, or
 tasks in genuinely separate files — the primary tree is simpler and the merge step is real work.
+
+---
+
+## 10. Cloud sessions: working without permission prompts
+
+*(OWNER, 2026-12-30: "they stop your work and I can't always give permission right away when I'm
+away from the phone.")* A prompt in a cloud session waits until he answers it on the phone.
+
+**What he can do, once per session:** pick **Auto** in the mode dropdown beside the prompt box, if it
+is offered. It runs most commands without asking. An agent cannot turn it on. Cloud sessions have no
+"bypass permissions" mode and ignore it in a settings file.
+
+**What the agent does, in every cloud session**
+
+| Do | Instead of |
+|---|---|
+| change files with the Edit and Write tools; they never ask | Python, `sed -i` or a heredoc |
+| read with Read, Grep, Glob, or plain `ls`, `cat`, `grep`, `git log`, `git diff`; they never ask | a script that reads files |
+| **one command per call,** spelled as in `permissions.allow` | chains with `cd`, `for`, `$(...)`, variables: one part that is not allowed makes the whole line ask |
+| write the commit message to a file, then `git commit -aq -F <file>` | a heredoc in the commit command |
+| tell every subagent: Read, Grep and Glob only; the coordinator runs the commands | a reviewer that writes its own test scripts. Two such prompts stopped the 2026-12-30 review |
+| do everything else first when a prompt cannot be avoided, then group what needs it | a prompt in the middle of the work |
+
+**The two places that decide**
+1. `permissions.allow` in `.claude/settings.json`: exact commands, or a fixed start with ` *`. Never
+   `node *`, `python3 *`, `bash *` or `curl *`: each one allows anything at all.
+2. `tools/hook_guard_push_merge.js`. **It overrides the list.** On 2026-12-30 the push was on the list
+   and still asked, because the guard asks for every branch but `develop`.
+
+**A new cloud branch** (`claude/<name>`) needs both, and his word for it: the two push spellings in
+the list, and the branch name in the guard's exception. The exception must match the **whole**
+command: the first version compared only the words after `push`, and a `-c` setting could have sent
+the branch to `main`. Test it by piping commands into the guard, as its header shows: the plain push
+passes; force, tags, `:main`, `-c` and a chained push to `main` still ask.
+
+**A cloud session reads these files from the branch it starts on,** normally `main`. A change here
+reaches new sessions only after it is merged and released.

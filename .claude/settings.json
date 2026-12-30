@@ -91,6 +91,11 @@
       "Bash(node test/run_session_labels.js)",
       "Bash(node test/run_style.js)",
       "Bash(node tools/nss_checks.js)",
+      "Bash(node tools/nss_checks.js *)",
+      "Bash(node tools/precritic.js)",
+      "Bash(node tools/precritic.js *)",
+      "Bash(node tools/find_source.js *)",
+      "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push origin claude/nice-newton-n90msw)",
       "Bash(git push -u origin claude/nice-newton-n90msw)"

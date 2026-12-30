@@ -91,6 +91,9 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   branch. A permanent lane junctions `node_modules` from the primary and is never removed; a
   SCRATCH worktree uses `NODE_PATH` instead, because `worktree remove` follows a junction and
   empties the primary's (`LANES.md` §9).
+- **In a cloud session, avoid permission prompts** (owner, 2026-12-30: they stop the work while he is
+  away): edit with Edit/Write, never a script; one allowed command per call, no chains; subagents get
+  Read, Grep and Glob only. What decides, and how to add a branch: `LANES.md` §10.
 - Two subagents at once get a scratch worktree each (`LANES.md` §9); brief step 1 is
   `git reset --hard <develop tip>`, and remove the worktree when it merges (owner, 2026-09-29).
 

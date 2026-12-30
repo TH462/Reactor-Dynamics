@@ -89,6 +89,11 @@ and a quote.
   day, git run against it reported 542 of 542 tracked files deleted (cloud placeholders), and the
   sync drops every dotfile (`.claude/`, `.github/`, `.gitignore`). `tools/lane_root.js` keeps
   `C:/grok_build` on Windows so the old box still works.
+- **Cloud sessions must not keep stopping at permission prompts.** *(OWNER DIRECTIVE, 2026-12-30: "We need to
+  set you up so you don't keep asking for permission. Then we need to document how we did that so future sessions
+  don't have to figure it out again."; the same day: "they stop your work and I can't always give permission right
+  away when I'm away from the phone.")* The how is `LANES.md` §10. Allowed by name that day: the document checks,
+  `git commit`, and pushes to `claude/nice-newton-n90msw`.
 
 ## Design criteria, curriculum and the premise
 
