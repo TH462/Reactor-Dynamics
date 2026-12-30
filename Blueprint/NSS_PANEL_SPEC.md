@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for a full review against the sources, then Tim's approval. Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47); waits for Tim's approval. Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
@@ -226,14 +226,14 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
 | **Scram** | push, red collar | `scram` | window 68; 21 Disengage lamps at once; In lamps as rods bottom; Disengage out as carriages arrive, about 4 min | 2 |
-| **Scram reset** | push; the ship had one [sourced] Reactor Systems Tests PDF p 51, its place not found. Put it in cabinet A, by the console [estimate] | **new** `scram_reset` | window 68 can clear; refused while a trip is still in, and the panel log says which | 2 |
+| **Scram reset** | push; the ship had one [sourced] Reactor Systems Tests PDF p 51, on the nuclear instrumentation; which cabinet is not said. Put it in the instrument and safety cabinets, port side [estimate] | **new** `scram_reset` | window 68 can clear; refused while a trip is still in, and the panel log says which | 2 |
 | Bridge order to scram | red lamp | from the scenario | the bridge asks, the operator acts. Nothing moves by itself | 2 |
 | **Fast Insertion** | push, red collar | `fast_insert` | window 70; all rods drive in together, full travel about 4 min. The operator can stop it (§13.6), **new** `fast_insert_stop`; which control did it is not known | 2 |
 | **Start-Run** | pistol switch, red and blue lamps | `mode_switch` | with no pump at full speed, going to RUN scrams (E 6). The card beside it says, in short: to Start: switch to Start, then pumps to half; to Run: pumps to full, then switch to Run | 2 |
-| **Rod control**, two handles, both labeled ROD CONTROL, a pair of lamps above each | right handle: **IN at the left, OUT at the right** [sourced §36]; springs to center [estimate]. Left handle: its plate has worn lettering that is not IN or OUT, probably the speed or mode choice [estimate] | `set_rod_group`; `rod_speed` for the left one [estimate] | dials move at the chosen speed | 2 |
+| **Rod control**, two handles, both labeled ROD CONTROL, a pair of lamps above each | right handle: **IN at the left, OUT at the right** [sourced §36]; springs to center [estimate]. Left handle: **one rod at a time**, the rod picked on the 22-place selector [estimate]: the licence says the desk could move single rods in START and not in RUN (Table 2). Its worn plate is not read | `set_rod_group`; `set_rod` for the left one [estimate] | dials move at the chosen speed. In RUN the left handle does nothing, and the panel log says why | 2 |
 | **Group selection** | third pistol switch, right of the two; positions not read | `set_rod_group` | which group the handle moves | 2 |
 | Single / group; group sequence; group cut-out | single, group; order of groups; in, out | `set_rod_group`, `set_rod`, **new** `rod_sequence`, `rod_lockout` | five group dials with lamps, A to E, on the desk | 2 |
-| Rod speed | 5 to 15 in/min; positions not known. Best candidate: the left ROD CONTROL handle | `rod_speed` | | 2 |
+| Rod speed | 5 to 15 in/min; positions and place not known. Draw a small knob between the two handles [estimate] | `rod_speed` | | 2 |
 | Rod switches, 21 | in / off / out [estimate]; can lock a rod out | `set_rod`, `rod_lockout` | a rod more than 1/2 in off its group shows on the dial | 2 |
 | **Rod dial selector** | round knob, 22 places: OFF, A1 to A4, B1 to B4, C1 to C4, D1 to D4, E1 to E4, X | **new** `rod_dial_select` | the single dial above it, 0 to 70 in with one lamp, shows the chosen rod [derived] | 2 |
 | Manual / Auto | amber, green (inferred, §28.3) | **new** `rod_mode` | Auto is the "design intent" option, off at start (E 1) | 3 |
@@ -347,7 +347,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Reactor power recorder, in the reactor block | 0 to 150 MW, two pens | E | 3 | 2 |
 | Pressurizer level | 0 to 75 in; a plate says **10 gallons per inch** | P* | 3 | 2 |
 | Loop flow, 2 | 0 to 125 % (unit inferred) | P* | 3 | 2 |
-| Pump current, 4 | 0 to 600 A, crowded at the top. Reads about 320 at full speed, 70 at half (6.3) | E | 3 | 2 |
+| Pump current, 4 | **two scales on one dial** [sourced] HAER photo 138: black 0 to 600 A for full speed, red 0 to 150 A for half. Reads about 320 on the black at full, 40 on the red at half (6.3) | E | 3 | 2 |
 | Boiler level, 2 | -15 to +15 in, zero in the middle | P* | 3 | 2 |
 | Boiler pressure, 2 | 0 to 1,000 psig | P | 3 | 2 |
 | Steam flow and feed flow, each boiler | **0 to 160 thousand lb/hr** [sourced] §34 | P | 3 | 2 |
@@ -488,7 +488,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 | 39 | flow **into** rod seals high | normal + 10 gpm | 2 |
 | 40 | flow **out of** rod seals high | normal + 5 gpm | 2 |
 | 147 | carbon filter at critical temperature | 150 °F | lamp test |
-| 148 | no words | 0.27 in of water | lamp test |
+| 148 | no words. Perhaps reactor compartment vacuum: the licence asks for that alarm at 0.1 in of water (PDF p 36) [estimate] | 0.27 in of water | lamp test |
 | 149 | high chloride, secondary system | 0.1 ppm | lamp test |
 | 150 | reactor space filters, pressure difference high | 8.5 in of water | lamp test |
 | 151 | control system power supply bypass | status | 2 |
@@ -510,7 +510,7 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 | Finding | Numbers |
 |---|---|
 | **Three windows are lit whenever she runs at full power**: 48, 64, 81 | 80 MW needs 307,400 lb/hr: 153,700 per boiler against alarms at 142,000 (48, 64), and 307,400 against 275,000 (81). Even the 1962 trial at 76 MW, 141 and 148 thousand, lights one side |
-| The likely reason | the tags fit the lower rating: total steam was about 284,000 lb/hr before it was raised to 307,400 (§3), and half of 284,000 is 142,000 [derived] |
+| The likely reason | **the alarms sit at the highest power she could use.** The first year report calls that 74 MW (PDF p 43); 74/80 of 307,400 is 284,000 lb/hr, 142,000 per boiler, exactly the tags [derived] |
 | **So normal sea power is 70 MW** (E 1.1, ruled) | about 269,000 lb/hr, 134,500 per boiler: **all three dark**. They light on the way to 80, as a warning that she is past her usual power. Use the tags as they are |
 | Hot shutdown is close to the boiler pressure alarm | 731 psia is 716 psig, 34 under the 750 alarm |
 | **Window 51 can hardly light** | 650 °F needs about 2,190 psig, and the safeties open at 2,000 (637 °F). It is the ship's tag: keep it |
@@ -531,7 +531,7 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 - So with four pumps running, a high alarm at 250 A would be lit all the time. The window says "abnormal", not "high". **Read it as: a pump that should be at full speed is not drawing its load.** The ship's own alarm may have had a high side too; only one number is on the tag.
 - If the heaters are not part of the 1,024 kW, each pump takes 256 kW and 411 A: the same answer, more strongly.
 - **The margin is thin with two pumps.** Stopping two takes 460 kW off the generators (§14.4). If all of that is pumps, 340 kW is left for the other two: 170 kW each, 273 A, only 9 % over the alarm. Check it when the engine runs with one pump in each loop.
-- **At half speed** the motor is 50 hp (§32.2): about 70 A [estimate]. A plain low alarm would then be lit for every half speed pump, in port and all through startup. Block it unless Full is selected [estimate]. The ship's own logic is not known.
+- **At half speed** a pump takes an eighth of the power, 25 kW: about 40 A [derived], read on the red scale. (The 50 hp of §32.2 is the motor's rating.) A plain low alarm would then be lit for every half speed pump, in port and all through startup. Block it unless Full is selected [estimate]. The ship's own logic is not known.
 - Cold water is heavier: expect up to about a quarter more current during heatup. The gauge, 0 to 600 A, has room.
 
 ### 6.4 Radiation cabinets
@@ -600,7 +600,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 |---|---|---|
 | Numbers of windows 10, 73, 108, 153; words of 148 | the rest are read (6.2a) | Operating Manual Volume 2; a photo from the 1960s |
 | Scales of the temperature meters put back in 3.3a | [estimate]; names are settled (§41.1) | a photo from the 1960s |
-| Left ROD CONTROL handle and rod speed positions; temperature reset button | left handle taken as speed; 5 to 15; reset not built | CRD-86; Operating Manual |
+| Left ROD CONTROL handle; place and positions of the rod speed control; temperature reset button | left handle taken as single rod control; a knob, 5 to 15; reset not built | CRD-86; Operating Manual |
 | Scales of four gauges on panel 4, and the right one in the condenser | names mostly settled (§45) | a photo taken square on |
 | Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
 | Panel 6 desk: the acknowledge, test and waste gas pairs are known (§41.4, §44.3); two or three pairs are not | the rest not built | a photo of the panel 6 desk |

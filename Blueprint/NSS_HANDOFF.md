@@ -24,8 +24,8 @@
 1. **Alarm windows: done.** All 154 read from full-size photos on the procedures site (record section 23.2). Left open: the numbers of 10, 73, 108, 153 and the words of 148. **The procedures site now loads and is archived** (record sections 36 and 37); the 19 EFP pages are in section 38; the 20 POS pages are done (section 39); instrument diagrams and RM-83 figures in section 40 (the SC-48 drawings are these, **not** rod drives); the ship's staff drawings and console sketches in section 41; first year of service in 42; makeup path and emergency switchboard in 43; panels 2, 5 and 6 at full size in 44. The site's drawings and documents are now all read.
 2. **Blank plates:** ruled 2026-12-30, all inferred (panel spec 3.3a). Look for a photo of the control room at sea to check them.
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
-4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. Panel 4 is in record section 45, the 1965 pump change in 46.
-5. **Waiting on Tim:** approval of both specs, after the full review against the sources that Tim asked for on 2026-12-30 ("a fable agent do a full review using the downloaded source material"). Pump make and P7 are ruled.
+4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. **Then one full review against the source pages:** one serious error (steam stops do not shut on isolation), four medium, fixed; record section 47. Panel 4 is in record section 45, the 1965 pump change in 46.
+5. **Waiting on Tim:** approval of both specs. The full review Tim asked for is done. Pump make and P7 are ruled.
 6. **Waiting on the release:** this work is on local branch `lane/nss-spec`. It goes into `develop` after pull request 980 is in `main` and the cloud session has merged its branch.
 7. Then: open points in engine spec section 13 and panel spec section 10.
 

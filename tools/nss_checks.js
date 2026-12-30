@@ -76,6 +76,7 @@ const I=T=>{let s=0;for(let i=1;i<iso.length;i++){const a=iso[i-1],b=iso[i];cons
 console.log('\nCRITICAL POSITIONS (A, B, X in). Rods out must rise by the temperature defect');
 const crit=[[85,58,16.5,0],[178,58,20.75,0],[346,58,40.25,0],[423,58,58,13.5],[505,58,58,28]];let base=null;
 for(const [T,e,d,c] of crit){const w=at(E,e)+at(D,d)+at(Cc,c);if(base===null)base=w-I(T);console.log('  ',T,'F  rods',w.toFixed(0),'cents; needed',(base+I(T)).toFixed(0),' difference',(w-base-I(T)).toFixed(0))}
+{const w=at(A0,30.5)+at(E,58)+at(D,58)+at(Cc,9.9);console.log('   508 F, A 30.5, C 9.9, D and E 58 (RST Table III-D1, PDF p 148; not fitted): rods',w.toFixed(0),'cents; needed',(base+I(508)).toFixed(0),' difference',(w-base-I(508)).toFixed(0))}
 console.log('  so all rods in: cold subcritical by',(at(E,58)+at(D,16.5)).toFixed(0),'cents =',((at(E,58)+at(D,16.5))*.007509).toFixed(2),'% dk (ORNL: something over 2 %)');
 console.log('\nA GROUP from its calibration (E out): what C and D gave back');const Ac=[[0,30,58],[8,27,58],[18,16.6,58],[27,10.7,58],[36,0,46.7],[46,0,32.5],[50,0,31]];const ref=at(Cc,30)+at(D,58);
 for(const [a,c,d] of Ac)console.log('   A',a,'in ->',(ref-at(Cc,c)-at(D,d)).toFixed(0),'cents   pull table',a<=25.5?at(Apull,a).toFixed(0):'-','  used',at(A0,a).toFixed(0));console.log('   ship measured A total 435');
@@ -116,7 +117,7 @@ for(const dV of [21,26]){let p=1750,h=hg(p),V=92;const m=V*rhog(p);const goal=92
  // heater-off loss: constant volume mass approx
  const drop=(p1,p2,Vw)=>{const m1=(154-Vw)*rhog(p1)+Vw*rf(p1);const h=(p)=>{const vf=1/rf(p),vg=1/rhog(p),x=(154/m1-vf)/(vg-vf);return m1*(hf(p)+x*(hg(p)-hf(p)))-154*p*144/778.17};return h(p1)-h(p2)};
  const Q=drop(1720,1555,62),steel=MS*.12*(Tsat(1720)-Tsat(1555));console.log('  heaters off 1720 to 1555 psi in 4 h: fluid gives up',Math.round(Q),'Btu ->',(Q/4/3412).toFixed(1),'kW loss (steel, all following, adds',(steel/4/3412).toFixed(1),'kW)');
- const Q2=drop(1700,1535,62);const dh=hf(1620)-hl(496,1750);console.log('  spray 1700 to 1535 in 5 min: about',Math.round(Q2/dh),'lb of 496 F water ->',(Q2/dh/rho(496,1750)*7.4805/5).toFixed(1),'gpm average (steel ignored; ',((Q2+MS*.12*(Tsat(1700)-Tsat(1535)))/dh/rho(496,1750)*7.4805/5).toFixed(1),'if all of it follows)')}
+ const Qf=drop(1700,1535,62),QH=(222-Q/4/3412)*3412/12,Q2=Qf+QH;const dh=hf(1620)-hl(496,1750);console.log('  spray 1700 to 1535 in 5 min, ALL HEATERS ON (RST PDF p 24): fluid gives up',Math.round(Qf),'Btu, heaters less loss add',Math.round(QH));console.log('  spray needed: about',Math.round(Q2/dh),'lb of 496 F water ->',(Q2/dh/rho(496,1750)*7.4805/5).toFixed(1),'gpm average (steel ignored; ',((Q2+MS*.12*(Tsat(1700)-Tsat(1535)))/dh/rho(496,1750)*7.4805/5).toFixed(1),'if all of it follows)')}
 {const r0=rho(508,1750);for(const T of [517.5,520,528])console.log('  primary 1070 ft3 from 508 to',T,'F: surge',(1070*(r0-rho(T,1750))/r0).toFixed(1),'ft3')}
 {const A=Math.PI/4*4.5*4.5;console.log('  level: 1 in =',(A/12).toFixed(2),'ft3 in the 4.5 ft cylinder; 27 in to 43 in =',(A/12*16).toFixed(1),'ft3; 27 to 12 in =',(A/12*15).toFixed(1),'ft3')}
 {const m=20/7.4805*62*60;console.log('  letdown, 20 gpm cooled 508 to 110 F, removes',(m*(hl(508,1750)-hl(110,100))/3.412142e6).toFixed(1),'MW')}
@@ -180,7 +181,7 @@ const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 function ua(s){return 1e6/((1/(s.o.UA/1e6))*(1-.357+.357*Math.pow(Math.max(s.fl,.02),-.8)))}
 function step(s,dt,steam){const o=s.o;const w=FULL*s.fl/3600; // lb/s
  const T=s.T;const m2=(T.p1[5]+T.c2[1])/2,m3=(T.turn[1]+T.c3[1])/2;/* pass mean = mean of inlet and outlet, whatever the cell count */const f=1;
- const Rm=T=>o.am!==null?o.am*(T-508):Riso(T)+1.14e-5*(T-508),ad2=o.ad*.29,ad3=o.ad*.71;
+ const Rm=T=>o.am!==null?o.am*(T-508):Riso(T)-o.ad*(T-508),ad2=o.ad*.29,ad3=o.ad*.71;
  const rho_=.442*(Rm(m2)-Rm(s.ref.m2))+.558*(Rm(m3)-Rm(s.ref.m3))+ad2*(s.Tf2+m2-s.ref.f2)+ad3*(s.Tf3+m3-s.ref.f3)+s.rod;s.rho=rho_;
  // prompt jump implicit
  let S=0;for(let i=0;i<6;i++){s.c[i]=(s.c[i]+dt*bet[i]/L*s.n)/(1+dt*lam[i]);S+=lam[i]*s.c[i]}
@@ -205,14 +206,14 @@ function run(o,T,fn,log){o.scaleMass=1;const s=make(o);s.o.scaleMass=1;const s0=
 const show=(t,r)=>{console.log('\n'+t);console.log('    t s   power MW  Tavg F  steam psig');for(const z of r.out)console.log('  '+[z[0].toFixed(0).padStart(5),z[1].toFixed(1).padStart(9),z[3].toFixed(1).padStart(8),z[4].toFixed(0).padStart(9)].join(' '))};
 const lerp=(a,b,x)=>a+(b-a)*Math.max(0,Math.min(1,x));
 
-/* Kf, fuel rise in F per MW: 5.0 by hand gives -0.85 cents/MW. 7.3 is set so the total is -1.2, the 1260 model fitted to the ship; the ship's own test, NSS 110, gave -1.3 (both 1260 p 82).
- * 5.0 with Doppler about 46 % stronger gets there too (41 % gives -1.17), with less heat stored in the fuel. */
-const base={ad:-1.14e-5,Kf:7.3,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
-{const c=MW/(FULL*cp),e=c/.88,m2=-c/2+e*.218,m3=-c/2+e*.718,d=1e-3,k=T=>(Riso(T+d)-Riso(T-d))/(2*d)/cent+.1518;
- const M=k(508)*(.442*m2+.558*m3),dop=(Kf,x)=>-1.14e-5*x/cent*(.29*(Kf*.7586+m2)+.71*(Kf*1.128+m3)),D=dop(base.Kf,1);
- console.log('  fuel rise 5.0 instead: total',[1,1.41,1.46].map(x=>(M+dop(5,x)).toFixed(2)+' with Doppler x'+x).join(', '));
+/* Kf, fuel rise in F per MW: 5.0, by hand from the 1260 pin data. With Doppler as printed that gives only -0.85 cents/MW. Doppler x1.46 brings it to -1.2, the 1260 model fitted to the ship
+ * (its p 82 says that model's Doppler is the more powerful one); the ship's own test, NSS 110, gave -1.3. The other way, 7.3 with Doppler as printed, stores 46 % more heat in the fuel. */
+const base={ad:-1.14e-5*1.46,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
+{const c=MW/(FULL*cp),e=c/.88,m2=-c/2+e*.218,m3=-c/2+e*.718,d=1e-3,k=T=>(Riso(T+d)-Riso(T-d))/(2*d)/cent-base.ad/cent;
+ const M=k(508)*(.442*m2+.558*m3),dop=(Kf,x)=>-1.14e-5*x/cent*(.29*(Kf*.7586+m2)+.71*(Kf*1.128+m3)),D=dop(base.Kf,1.46);
+ console.log('  other ways: fuel rise 5.0, Doppler as printed',(M+dop(5,1)).toFixed(2)+'; fuel rise 7.3, Doppler as printed',(M+dop(7.3,1)).toFixed(2),'; MODERATOR ALONE at 508 F',k(508).toFixed(2));
  console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship: -1.0 to -1.5 in tests, -1.3 in NSS 110; 1260 fitted model -1.2, both 1260 p 82; RC-04 implies -0.74)');
- console.log('ISOTHERMAL at 508 F, A banked:',(k(508)-.1518).toFixed(2),'cents/F; fuel time constant',(1080*base.Kf*3600/MW).toFixed(1),'s')}
+ console.log('ISOTHERMAL at 508 F, A banked:',(k(508)+base.ad/cent).toFixed(2),'cents/F; fuel time constant',(1080*base.Kf*3600/MW).toFixed(1),'s')}
 /* T1, Yorktown run 3D. Ship values read from BAW-1260 Figures 82 and 83 at 300 dpi. Input is the 1260 analog's: 175,000 to 50,000 lb/hr in 23 s.
  * Two temperature records: the ship's true average, from pressurizer level (the test), and (Th+Tc)/2 by thermometer (report only: p 81 could not explain it). */
 const T1={t:[0,60,120,180,240,300,360],MW:[45,29.7,18.5,13.5,11.7,11.1,11.4],dT:[0,6.6,11.6,13,13,11.9,10.4],tg:[508,510,514.6,516.7,517.6,517.6,516.7],ps:[540,660,700,718,724,726,725],lim:{MW:[2,2,2,1,1,1,1],dT:[1,1,1,1,1,1,1],ps:[10,10,10,10,10,10,10]}};
@@ -224,7 +225,7 @@ const mean=s=>VOL.reduce((a,v)=>a+v[1]*avg(s.T[v[0]]),0)/VOL.reduce((a,v)=>a+v[1
   const y=rho+3.43*sm(D,t);if(t>=60){a+=y*(45-n);b+=(45-n)**2}for(const z of [60,120,180,240,300,360])if(Math.abs(t-z)<dt/2)o.push((y/(45-n)).toFixed(2))}
  console.log('\nT1 BY THE SHIP\'S OWN NUMBERS, no plant model: her power and true average temperature, rods still, need a power coefficient of -'+(a/b).toFixed(2),'cents/MW (minutes 1 to 6:',o.join(' ')+')')}
 {const hfe=1203-45*MW/175000;console.log('\nT1 Yorktown 3D, four pumps, rods still. Feed enthalpy so that 175,000 lb/hr is 45 MW:',Math.round(hfe),'Btu/lb; 50,000 lb/hr is then',(50000*(1200-hfe)/MW).toFixed(1),'MW');
- for(const [nm,x] of [['as specified',{}],['no steel',{Cfast:0,Cslow:0}],['fuel rise 5.0, power coefficient -0.85',{Kf:5}],['fuel rise 5.0, Doppler 41 % stronger',{Kf:5,ad:-1.14e-5*1.41}],['fuel rise 5.0, Doppler 46 % stronger',{Kf:5,ad:-1.14e-5*1.46}],['feed at 270 F',{hf:hl(270,600)}],['two pumps, one per loop',{flow:4.6/7.62}]]){let ind=508,b0=null,q=[],mx=0;
+ for(const [nm,x] of [['as specified',{}],['no steel',{Cfast:0,Cslow:0}],['Doppler as printed, power coefficient -0.85',{ad:-1.14e-5}],['fuel rise 7.3, Doppler as printed',{Kf:7.3,ad:-1.14e-5}],['feed at 270 F',{hf:hl(270,600)}],['two pumps, one per loop',{flow:4.6/7.62}]]){let ind=508,b0=null,q=[],mx=0;
  run(Object.assign({q0:45,hf:hfe},base,x),361,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);const m=mean(s);if(b0===null)b0=m;mx=Math.max(mx,m-b0);for(const z of T1.t)if(Math.abs(t-z)<.01)q.push({MW:s.n,dT:m-b0,tg:ind,ps:Psat(s.Ts)-14.7})},steam:t=>lerp(175000,50000,t/23)},[]);
  console.log('  '+nm+' (highest true rise '+f1(mx)+' F); * misses its limit');
  for(const [k,l] of [['MW','power MW'],['dT','true average rise F'],['tg','(Th+Tc)/2 by gauge'],['ps','steam psig']])console.log('    '+l.padEnd(20),q.map((v,i)=>((k==='ps'?Math.round(v[k]):f1(v[k]))+'/'+T1[k][i]+(T1.lim[k]&&Math.abs(v[k]-T1[k][i])>T1.lim[k][i]?'*':'')).padStart(13)).join(''))}}

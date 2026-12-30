@@ -3197,7 +3197,7 @@ The build choices now live in `NSS_ENGINE_SPEC.md`. **Where that file and this o
 | **Rod pull table is a worth curve, E, D and C only** | for A use the ship's calibration (section 12.4): the table is an upper limit. Counted at 8 cents a step, it matches the critical rod positions at 85 and 505 F within 1 cent, and is up to 66 cents off between |
 | **Rod margin** | all rods in: about 364 cents (2.7 % dk) below critical at 85 F, about 904 at 505 F |
 | **Pump law** | H = 346 - 5.78 q^2 with loop loss 0.661 and vessel loss 0.097 (feet, thousands of gpm) fits all five pump combinations within 0.2 %. Pumps alone in a loop run near 7,100 to 7,300 gpm, which explains the 7,000 gpm rule in section 18.3 |
-| **Spray flow** | 14 to 23 gpm, from the 1700 to 1535 psi test; the range is how much of the 23,000 lb of vessel steel follows. (18 ft 11 in must be outside height: 154 ft3 needs only 134 in inside.) It was missing |
+| **Spray flow** | ~~14 to 23 gpm~~ **27 to 35 gpm**: every heater was on (§47). From the 1700 to 1535 psi test; the range is how much of the 23,000 lb of vessel steel follows. (18 ft 11 in must be outside height: 154 ft3 needs only 134 in inside.) It was missing |
 | **Swell** | the level program holds mass constant from 20 to 80 % power, so its 11.5 in rise is the swell: about 0.19 in per %. With the drum's real size (section 22.3) the surface is about 56 ft2 before baffles, and 8,500 lb of water leaves believable room for steam; 9,700 lb leaves almost none |
 | **Surge** | the 21 cu ft design surge is exactly 16 in of level, from the normal 27 in to the 43 in alarm |
 | **START and Full** | Full at 60 rpm needs about 21 MW; START trips at 16. So maneuvering on Full needs RUN |
@@ -3631,7 +3631,7 @@ Limited power history beforehand, set for each port; take home motor tried ahead
 - **Letdown is trimmed by the seals:** the difference between seal supply and seal return flow goes to the letdown flow controller, so letdown follows the inleakage.
 - **Seal surge tank level** works its own makeup valve PP-43V and drain valve PD-32V, both with open, auto and closed.
 - **Low seal pressure difference shuts the return valve SL-8V.** So does containment isolation.
-- **Containment isolation acts on the steam stops SS-1V and SS-4V** as well (§30.2 agrees). Feed is not on the drawing.
+- **Containment isolation acts on the steam stops SS-1V and SS-4V** as well (§30.2 agrees). Feed is not on the drawing. **Not so by 1964: §47.**
 - **Condenser leak:** seven conductivity points in the tube sheet drains; high salt turns the drains from the feed tank to the bilge by itself.
 
 ### 40.3 Does not agree
@@ -3864,3 +3864,27 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 `savannah_decom.mkv`, procedures site, 8.4 GB, 54 min, color, with sound; date not read. Archived in `films/`. **Looked at as one still every 15 to 20 s; the sound was not heard.**
 - Shows: ship under tow; shield ring and containment hatch lifted off; rod drive structure with its accumulators; vessel studs and head; the open vessel with its grid of holes; fuel moved in a cask to the pool; fuel elements in the pool; the ship towed away.
 - **No control room, console or engine room in any still.** A primary pump was not recognized. Useful for drawing the reactor top and the fuel, not for the panel.
+
+## 47. Full review against the sources (added 2026-12-30)
+
+An independent reviewer checked both specs against the archived pages. What it added or corrected, each read again before use:
+
+| Point | Source |
+|---|---|
+| **Steam stops do not shut on containment isolation.** Other lines close by themselves or have check valves; the main steam stops shut "by remote-manual closure" | Technical Specifications 1964, p 25 (PDF p 30) |
+| Why: "because of the possible desire to continue operating the ship's service turbine generators for a brief period after the accident" | UFSAR Rev V, PDF p 51; Table 4-1, PDF p 58, push button from the control room |
+| Against it: the 1960 diagram (§40.2), the 1961 accident study (§14.4) and CC-CI-49, undated (§30.2) | older, or no date |
+| **Spray test had all heaters on:** 1700 to 1535 psi in 5 min | Reactor Systems Tests, PDF p 24 |
+| Level reference leg boiled dry, level read high, pressurizer drained twice | same page |
+| START lets the desk move single rods; RUN does not, "from rod control panel only" | Technical Specifications, Table 2, PDF p 35 |
+| Startup rate scram is cut out above 5 MW | same |
+| Scram: 0.5 s delay at most, then two-thirds in within 1.0 s | Technical Specifications, PDF p 30 |
+| Highest usable power 74 MW, which is 142,000 lb/hr per boiler: the steam flow alarms | First year report, PDF p 43 |
+| Feed water 325 °F at 69.5 MW, 340 at 75.7 | Sea Trials, PDF p 151 |
+| Critical at 508 °F: X 0, A 30.5, B 0, C 9.9, D and E 58 | Reactor Systems Tests, PDF p 148 |
+| 76 MW: temperature rise 18.5 °F starboard, 27 port; steam 141,000 and 148,000 lb/hr | same, PDF p 160 |
+| Primary pump ammeters have two scales, 0 to 600 black and 0 to 150 red | HAER photo 138 |
+| Reactor compartment vacuum alarm at 0.1 in of water | Technical Specifications, PDF p 36 |
+
+**Looked at and not changed:** steam stop closing time (0.5 s is the ship's test, PDF p 74; 1 s is the study's assumption) and pressure coefficient (0.03 cents/psi is measured; the licence's 0.02 is "approximately").
+**The reviewer did not check:** most alarm window tags and gauge scales, the accident studies of Safety Assessment IV, xenon, the electrical one-line, purification and seal numbers, emergency cooling rates.
