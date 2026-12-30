@@ -127,3 +127,8 @@ html.bp-on .pv-set-old { display: none !important; }   /* the older layout's flo
 .cc-small .bp .cc-slot .cc-tile:is([data-item="bdVlvAfw"], [data-item="bdVlvMsiv"]) .bd-btn { min-width: 76px; } .cc-small .bp .cc-slot .cc-tile[data-item="imrldz0wqds"] { min-width: 67px; } .cc-small .bp .cc-slot .cc-tile[data-item="bdVlvMsiv"].bd-msiv-confirm { width: auto !important; margin-left: 0; }
 /* ISOLATE stood 2 px over the Cooler flow box: 8 px now, taken from the foot of the same card */
 .cc-small .bp .cc-row:has(> .cc-cells > [data-item="ims3xu86zm5"]) { margin-top: 6px; } .cc.cc-small .bp .cc-sec:has([data-item="ims3xu86zm5"]) { padding-bottom: 2px; } .cc.cc-small .bp .cc-row:has(> .cc-cells > [data-item="bdRhrCooldownRate"]), .cc.cc-small .bp .cc-sec:has([data-item="ims3xu86zm5"]) > .cc-row:last-child { min-height: 18px; }
+
+/* a card that covers the plant (upright: the steps, the menu) has the place from the gauges to the tabs, and says that the plant stands still */
+.app.pv.bp.bp-cover { --pv-panel-top: calc(134px + var(--sat)); }
+.bp-head .bp-why { display: none; flex: 1 1 0; min-width: 0; margin: 0 8px; font: 500 12.5px/15px var(--cc-font, sans-serif); color: #ffd166; } .bp-cover .bp-head .bp-why { display: block; }
+.app.bp.bp-cover #cklRun .ckl-head { display: flex !important; }   /* the step's number: the line that says it is under the card */

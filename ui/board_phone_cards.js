@@ -5,6 +5,9 @@
  * phone needs otherwise: the arrangement (the desktop's own layout function with shorter pipes), the places of the names, one column from the top of the screen to the thumbs, and touch.
  * Everything stands inside the board's stage, the panel at true pixels (scaled back by 1/--bd-s), so the board's own handlers reach all of it.
  *
+ * A card that is read (COVER: the steps, the menu) covers the plant on an upright phone and has its height, and the plant stands still while it does (owner, 2026-12-29: "When the diagram isn't visible ... pause the
+ * sim. Unpause when the diagram is visible again. This allows us to cover the diagram without consequence."). What pauses it is not the card's name but look(): most of the plant's rectangle is not in sight.
+ *
  * Top: play, clock, speed, SCRAM, menu; six gauges; the plant, always whole; the walkthrough's line; the open tab's controls (they scroll if they must); the tabs. */
 (function () {
   'use strict';
@@ -39,7 +42,7 @@
   function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }
 
   function prepare(main) {
-    var was = on; shut(); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
+    var was = on; shut(); if (was) cover(false); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
     document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on); if (!on) document.documentElement.classList.remove('bp-wide');
     var a = app(); a.classList.toggle('pv', on); a.classList.toggle('bp', on); if (!on) return;
     var q = safe(a); document.documentElement.classList.toggle('bp-wide', q[0] > q[1]); geo = place(q[0], q[1], false);
@@ -65,7 +68,7 @@
   }
   /* the plant at the size it has now: no part is made again, the drawing is only scaled and the panel stays where it is */
   function fit(tab) {
-    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!sheet; geo = place(geo.W, geo.H, t, !!sheet);
+    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var up = !!sheet && !covers(sheet), t = tabOpen || up; geo = place(geo.W, geo.H, t, up);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
     z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 290); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 80); st.classList.toggle('bp-beside', g.beside);
     room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 46) / 16)); lines(); RD.PwrBoard.layout();
@@ -95,7 +98,7 @@
     /* an eighth key in the tabs' second row */
     el.alarms = key('bp-alarms', 'Alarms 0', function () { toggle('alarms'); }, null); el.alarms.setAttribute('data-alarms-key', ''); A.el.tabs.emergency.parentNode.appendChild(el.alarms); A.el.tabs.emergency.parentNode.addEventListener('click', function (e) { var b = e.target.closest('.cc-tab'); if (!b) return; if (RD.OneOverM) RD.OneOverM.close(); if (!sheet) return; close(); if (b.classList.contains('cc-open')) e.stopPropagation(); }, true);   // a card over the open tab: its key brings the tab back
     fixed(); tanks(); touch(st, pn); boxes(pn);
-    el.head = mk('div', 'pv-phead bp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(key('bp-key', 'Close', close, null)); app().appendChild(el.head);
+    el.head = mk('div', 'pv-phead bp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(mk('span', 'bp-why', 'Plant paused while this is open')); el.head.appendChild(key('bp-key', 'Close', close, null)); app().appendChild(el.head);
     state();
   }
   /* control rods, boron and load, on the desktop always under SCRAM: here at the top of the tab they belong to */
@@ -149,14 +152,27 @@
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function title(p) { return p === 'instructor' && RD.SideWord ? RD.SideWord() : TITLE[p]; }   // the first tab's name: Walkthrough, Scenario or Instructor
   function toggle(p) { if (sheet === p) close(); else open(p); }
-  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
+  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead', 'bp-cover'); } }
+  /* ---- the plant out of sight, the plant stands still ---- */
+  var COVER = { instructor: 1, menu: 1 }, covered = false;
+  function covers(p) { return !!COVER[p] && !!geo && !geo.side; }   // held sideways the plant stands beside every card
+  /* the part of the plant's rectangle in sight, 0 to 1. A notice that lies over the plant for some seconds does not count, and a window over the whole page has a hold of its own (openModal, ui/app.js): null */
+  function look() {
+    if (!on || !A || !geo) return 1; var q = A.el.panel.getBoundingClientRect(), n = 0, ok = 0, i, j, e;
+    for (i = 0; i < 8; i++) for (j = 0; j < 6; j++) { e = document.elementFromPoint(q.left + geo.dx + (i + 0.5) * geo.dw / 8, q.top + geo.dy + (j + 0.5) * geo.dh / 6); if (e && e.closest('.mission-overlay, .manual-overlay')) continue; n++; if (e && e.closest('.bp-stage, .app-toast')) ok++; }
+    return n ? ok / n : null;
+  }
+  function cover(c) { if (c === covered) return; covered = c; var h = RD.PhoneView.hook && RD.PhoneView.hook(); if (h && h.cover) h.cover(c); if (on) state(); }
+  function sight() { var v = look(); if (v !== null) cover(v < 0.5); }
+  function uncover() { if (covered) close(); }
   /* a card closed again leaves the tab where it was (critic 2026-12-26: it went to its top); a step's key is brought into sight anew */
   var kept = null;
-  function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
+  function close() { if (!sheet) return; shut(); fit(); sight(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
-    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
+    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); a.classList.toggle('bp-cover', covers(p)); fit(); var low = geo.side || geo.H < 600 && !covers(p); el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
     if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    sight();
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
   var told = '', fresh = false;
@@ -238,5 +254,5 @@
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); allUp(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); allUp(); } });
   }
   else { fingers(); var away = function () { if (old()) allUp(); }; ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, away); }); document.addEventListener('visibilitychange', function () { if (document.hidden) away(); }); }
-  RD.BoardPhone = { asked: asked, active: function () { return on; }, folds: function () { return on || old(); }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
+  RD.BoardPhone = { asked: asked, active: function () { return on; }, folds: function () { return on || old(); }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, uncover: uncover, covered: function () { return covered; }, look: look, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();
