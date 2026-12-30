@@ -258,6 +258,7 @@
     this.lagged = {}; this.reading = {}; this.failed = {}; this._noiseState = {};
     for (var id in SOURCE) {
       var v = trueState[SOURCE[id]];
+      if (id === 'rcs_flow' && trueState.rcs_flow_dp_pct != null) v = trueState.rcs_flow_dp_pct;   // as step() reads it: a cold start opened on 4 % with no flow at the taps
       var spec = this.specs[id];
       this.lagged[id] = (spec && spec.log) ? Math.log10(Math.max(v, spec.range[0])) : v;
       this.reading[id] = (spec && spec.log) ? clip(v, spec.range[0], spec.range[1]) : v;

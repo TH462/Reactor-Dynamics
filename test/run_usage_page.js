@@ -773,20 +773,13 @@ async function breaks() {
   await walk(ck);
 
   head('4. the names copied from the simulator');
-  /* THE BEAT-NAME COPY vs THE AUTHORED OPENER. usage.js cannot load scenarios/, so it keeps a
-   * copy; a reordered or renamed beat would silently relabel every historical row. */
+  /* THE OLD OPENER'S PARTS: the lesson left the simulator in 1.12.1, its rows stay. The names are now the only copy, so their number and order are pinned here. */
   globalThis.RD = globalThis.RD || {};
-  require(path.join(__dirname, '..', 'scenarios', 'opener_pwr2_hfp.js'));
   globalThis.__RD_FAKE_SQL = function () { return Promise.resolve([]); };
   var umod = await loadEsm(path.join(__dirname, '..'), 'usage.js',
     { 'cfapi.js': fakeCfapi('// names ' + (++nonce) + '\n') });
-  var authored = Object.keys(RD.OPENERS || {}).sort();
-  ck('OPENER_BEATS covers every authored opener', authored.length > 0
-    && JSON.stringify(Object.keys(umod.OPENER_BEATS).sort()) === JSON.stringify(authored),
-    authored.join(','));
-  ck('...and each copy matches the authored beat list exactly', authored.every(function (id) {
-    return JSON.stringify(umod.OPENER_BEATS[id]) === JSON.stringify(RD.OPENERS[id].beats.map(function (x) { return x.id; }));
-  }));
+  var ob = umod.OPENER_BEATS.opener_pwr2_hfp || [];
+  ck('OPENER_BEATS still names the 26 parts of the old opener, in the order its rows were filed', Object.keys(umod.OPENER_BEATS).join() === 'opener_pwr2_hfp' && ob.length === 26 && ob[0] === 'o0_hello' && ob[18] === 'o10_scram' && ob[22] === 'o13_end' && ob[25] === 'o4_help_more', ob.length + ': ' + ob.join(' '));
 
   /* THE COPIES vs THE AUTHORED CONTENT. usage.js cannot load scenarios/ or layers/. */
   ['start_tmi2', 'start_davis_besse', 'start_sbloca', 'start_slb_outside', 'start_slb_inside'].forEach(function (f) {

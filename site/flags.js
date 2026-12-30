@@ -87,16 +87,14 @@
       desc: 'Follow-in-Instructor: a real procedure, step-gated off the instruments.',
       soon: 'Guided procedure walkthroughs are in final review. The procedures themselves are readable now in the operator\'s manual.',
     },
-    /* The idle Instructor tab's guided opener for a starting condition (#811, prototype
-     * 2026-09-28). PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and unlock the
-     * walkthroughs (except the TMI2 one) and the hot full power preview."). PREVIEW again 2026-12-23 (coordinator default, reversible): Lesson 1 is new and no beginner has
-     * tried it. Going public also means putting Lessons back into the texts a public reader sees: the manual (ch1 §1.4, ch3 §3.6, ch7 §7.2),
-     *  the Main Menu tooltip and quick tour, about.html, README.md, changelog.html. */
+    /* The Main Menu's Lessons. The two older kinds (a chat opener, a lesson on the classic board) went out of the code in 1.12.1; what is
+     * left are the experiments of the new board. Going public also means putting Lessons back into the texts a public reader sees: the
+     * manual (ch1 §1.4, ch3 §3.6, ch7 §7.2), the Main Menu tooltip and quick tour, about.html, README.md, changelog.html. */
     openers: {
       /* OFF since 2026-12-25 (owner: "Hide the lessons in 1.12 until we perfect them in the new diagram."): also on the test site. */
       label: 'Lessons',
       stage: 'off',
-      desc: 'Main Menu, Lessons: short lessons answered by clicking the plant (scenarios/lesson_*.js; new design 2026-12-23).',
+      desc: 'Main Menu, Lessons: short lessons answered by clicking the plant (scenarios/experiment_*.js).',
       soon: 'The first lesson is being tried out. The walkthroughs and Free Play are open now.',
     },
     checklists: {
@@ -189,6 +187,7 @@
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
     'procedure:pwr_hold_power': 'public',          // #932 *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*; preview from 2026-12-10
+    'procedure:pwr_grid_day': 'public',            // #529 *(OWNER, 2026-12-28: "Let's build that a day on the grid scenario")*; ships with 1.12.2
     'procedure:pwr_pressure_control': 'public',    // the two warm-ups open with the short steps (owner, 2026-12-24: "Offer the two short ones first"), after three newcomer rounds
     'procedure:pwr_sg_level': 'public',            // the same
     'procedure:pwr_lower_power': 'public',

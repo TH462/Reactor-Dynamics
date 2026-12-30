@@ -1,6 +1,6 @@
 # 6. When things go wrong
 
-**Revision:** 36  
+**Revision:** 38  
 
 This chapter is for the moment an alarm sounds or a reading starts to move and you do not know why. It lists every alarm and every failure in the menu. The times are for a plant at full power that nobody touched.
 
@@ -16,7 +16,7 @@ Do the same things whatever happened.
 6. Check that the coolant is staying in. If **SUBCOOLING MARGIN** is falling toward zero, find the leak.
 7. Leave safety injection running if it started by itself. Section 6.3 says when it matters most.
 
-After any trip from full power, pressure falls to about 2050 psi (14.134 MPa), pressurizer level falls to about 40 % and then drifts to 25 % over 20 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarms Pressurizer Pressure Low and Cooldown Rate High come on for a few minutes. They need no action if the numbers settle.
+After any trip from full power, pressure falls to about 2075 psi (14.31 MPa), pressurizer level falls to about 40 % and then drifts to 25 % in 15 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarm Cooldown Rate High comes on for about 3 minutes and Pressurizer Pressure Low for about 9. They need no action if the numbers settle.
 
 ## 6.2 Every alarm
 <!-- was 06 §3.0 -->
@@ -91,7 +91,7 @@ When the plant is cold, the alarms for low temperature, low pressure and turbine
 
 ## 6.3 Every failure
 
-You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. Ten of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 
 A few failures wait. The menu says **Armed** until the part they affect is needed.
 
@@ -127,16 +127,16 @@ A few failures wait. The menu says **Armed** until the part they affect is neede
 
 **What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu starts at 40 %. The largest hole, 100 %, is 3.1 in² (20 cm²).
 
-**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 22 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
+**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 36 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
 
 **What to do.**
 
 1. Check that the reactor has tripped and that **ECCS** is running. Nothing on the board can close this hole.
 2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
-3. Leave the coolant pump running. While it runs, the core stays covered at every size on the slider. Stopped at 1 minute, it uncovered the core at 7 minutes, and with a hole above about 70 % it damaged the fuel.
-4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 30.
+3. Leave the coolant pump running. While it runs, the fuel stays cool at every size on the slider. When the pump was stopped at 1 minute, the core was uncovered at 7 minutes, and with a hole of about 70 % or more the fuel was damaged.
+4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 33.
 
-**How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and a half and was 46 °F (25.6 °C) after two hours, with the fuel undamaged.
+**How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and was 52 °F (28.9 °C) after two hours, with the fuel undamaged.
 
 The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follow, which stops the coolant pump. At that size the core stays covered either way.
 
@@ -145,7 +145,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** A tube breaks, and high-pressure coolant runs into the steam side. The menu offers 40 % of a full rupture.
 
-**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at 3 min 39 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
+**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at about 3 min 45 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
 
 **What to do.**
 
@@ -171,11 +171,11 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The relief valve on top of the pressurizer opens as it should and does not close. The failure waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
 
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 43 s, injection at 2 min 25 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 34 % to 59 %, and to 100 % later. The level rises because the coolant is boiling.
 
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
 
-**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 25 °F (13.9 °C) five minutes later.
+**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 22 °F (12.2 °C) five minutes later.
 
 ### 6.3.7 RCP Trip
 <!-- check:failure rcp_trip -->
@@ -281,11 +281,11 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The cooling water pumps for the condenser stop. The turbine trips at once, and the steam dump to the condenser is blocked.
 
-**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
+**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1065 psi (7.34 MPa) instead of 1040 psi (7.17 MPa).
 
 **What to do.** Check that **ATMOS DUMP** is in **AUTO**. It opens and blows the steam outside. Watch the water supply, because this steam does not come back.
 
-**How you know it worked.** Temperature holds near 555 °F (290.6 °C).
+**How you know it worked.** Temperature holds near 554 °F (290 °C).
 
 ### 6.3.17 Condenser Air Leak
 <!-- check:failure condenser_air_leak -->
@@ -296,7 +296,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What to do.** You have about 5 minutes from the first alarm. Press **SCRAM** before the turbine trips. With a **SCRAM** at 5 minutes the relief valve did not open, and the steam dump to the condenser kept working. If you wait for the turbine, the dump is blocked. Then check that **ATMOS DUMP** is in **AUTO**.
 
-**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 555 °F (290.6 °C) on **ATMOS DUMP**.
+**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 554 °F (290 °C) on **ATMOS DUMP**.
 
 ### 6.3.18 Loss of Offsite Power
 <!-- check:failure loss_of_offsite_power -->
@@ -365,7 +365,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The gauge for average coolant temperature climbs 7 °F (3.9 °C) a minute. The water does not.
 
-**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 26 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 541 °F (282.8 °C) at 5 minutes with the gauge at 578 °F (303.3 °C). The subcooling reading goes wrong too, and shows boiling at 14½ minutes when there is none.
+**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 25 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 537 °F (280.6 °C) at 5 minutes with the gauge at 574 °F (301.1 °C). The subcooling reading goes wrong too, and shows boiling at about 14 minutes when there is none.
 
 **What to do.** Press **CLOSE** on the **STEAM DUMP** and let **ATMOS DUMP** hold the steam pressure. Use the hot and cold leg temperatures.
 
@@ -376,7 +376,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The level reading freezes. Charging in **AUTO** keeps using it.
 
-**What you see.** A level that does not move at all, although a working gauge always moves a little. The real level falls slowly: from 62 % to 48 % in 20 minutes and to 3 % in an hour. Pressurizer Pressure Low comes at 58 minutes, then the heaters switch off, and the reactor trips at 1 h 31 min.
+**What you see.** A level that does not move at all, although a working gauge always moves a little. The real level falls slowly: from 62 % to 50 % in 20 minutes and to 4 % in an hour. Pressurizer Pressure Low comes at 59 minutes, then the heaters switch off, and the reactor trips at 1 h 29 min.
 
 **What to do.** Set **CHARGING** to **MANUAL**. The coolant level holds when charging plus **SEAL INJ** equals **LETDOWN**. In this plant that is about 6.7 gpm (0.42 kg/s) of charging.
 
@@ -393,6 +393,21 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **How you know it worked.** Pressure returns to 2235 psi (15.41 MPa) and stays there. With charging reduced at 1 minute, the real level stayed near 64 %.
 
+### 6.3.26 Pressurizer Heaters Stuck On
+<!-- check:failure stuck_pzr_heaters -->
+
+**What happened.** The switches that turn the pressurizer heaters on and off have stuck on. The heaters stay on and boil water whatever you press.
+
+**What you see.** **HTR PWR** reads 100 % whatever button is lit: with **OFF**, and with **AUTO** when the pressure is above its setting. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+
+**What to do.** Set **SPRAY** to **AUTO**. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.
+
+**How you know it worked.** The high alarm goes out within 15 seconds and the relief valve stays shut. Pressure settles near 2236 psi (15.42 MPa).
+
+If only a small share sticks, about 10 % or less, the pressure does not rise: the tank loses more heat than those heaters give.
+
+Three things still take the power away: a level below 17 %, safety injection, and a loss of outside power. After the last two the heaters stay off until you press **AUTO** or **MANUAL** under **HEATER**. Then they come back at full power.
+
 ## 6.4 Which failure is it?
 
 Start with the row that matches the first thing that moved.
@@ -404,6 +419,7 @@ Start with the row that matches the first thing that moved.
 | Pressure falls, pressurizer level rises, subcooling falls | 6.3.6 | The relief valve is stuck open |
 | Pressure falls, level steady, **PZR SPRAY** at 100 % | 6.3.9 | The spray is stuck open |
 | Pressure falls slowly, **HTR PWR** at 0 % | 6.3.10 | The heaters failed |
+| Pressure rises or stands high, **HTR PWR** at 100 % | 6.3.26 | The heaters are stuck on |
 | Temperature and steam pressure fall fast, containment steady | 6.3.13 | A steam pipe broke outside |
 | Temperature and steam pressure fall fast, containment pressure rises | 6.3.14 | A steam pipe broke inside |
 | Pressure jumps up, turbine stopped, steam generator level fine | 6.3.15, 6.3.16 | The turbine tripped. If the steam dump stays shut, the condenser is lost |

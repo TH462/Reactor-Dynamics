@@ -90,7 +90,7 @@ var CASES = [
   { id: 'too_hot_low_boron', rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 810 }], within_s: 130, ref: true, good: [g('TAVG', '<', 588.5)] },   /* 90 -> 130 (2026-12-24, five-step card with ticks that must stay true): the water crosses 588.5 °F slowly and the reading's noise restarts the 10 s hold. MEASURED 108 s seed 42, 84 s seed 123; no trip. The limit still bites: the rule's hold 10 -> 45 s spoke after 143 s, 90 after 188 */
   /* the player who stops after typing BORON 900, and the one who types 860 and forgets the LOAD row (2026-12-24). Row 1 -> 2 (2026-12-26): SLOW is step 2's first check now, and at row 1 no boron
    * had been typed. LOAD 90 is the number step 3 asks for */
-  { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 2, slip: [], within_s: 120, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
+  { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 2, slip: [], within_s: 150, ref: true, /* 120 -> 150 (#976, 2026-12-28): 97 s before, 123 now, on seed 123; 81 / 122 / 109 / 84 on 42 / 7 / 11 / 5 */ idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   { id: 'load_late_at_860', rule: 'raise.load_late', leg: 'pwr_raise_power', at: 3, row: 0, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], within_s: 60, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   /* Load left at 90 in step 4 with the water warming (owner, 2026-12-27) */
   { rule: 'raise.load_late_100', leg: 'pwr_raise_power', at: 4, row: 1, slip: [{ action: 'rod_stop', group_id: 'control' }, ROD(10)], within_s: 300, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 99.5)] },
@@ -188,7 +188,7 @@ var BREAKS = [
   { id: 'old_steps', job: 'tavg_stuck_full_power', why: 'the gauge rule stops before the last step of Raise Power', f: function (R) { R('raise.average_gauge_wrong').steps = [1, 4]; } },
   { id: 'no_rewind', job: 'cooldown.tanks_emptying', why: 'the advice only closes the valve', f: function (R) { R('cooldown.tanks_emptying').next[1].press = [{ action: 'close_accumulator_valve' }]; } },
   { id: 'rewind_wrong_step', job: 'tanks_open_at_3', why: 'back to step 8 for a valve opened in step 3', f: function (R) { R('heatup.tanks_emptying').next[0].press[0].step = 8; } },
-  { id: 'load_late_deaf', job: 'raise.load_late', why: 'nobody says that LOAD was forgotten: the water stays 18 degF too warm', f: function (R) { R('raise.load_late').steps = [99, 99]; } },
+  { id: 'load_late_deaf', job: 'raise.load_late', why: 'nobody says that LOAD was forgotten: the water stays 15 degF too warm', f: function (R) { R('raise.load_late').steps = [99, 99]; } },
   { id: 'load_late_100_deaf', job: 'raise.load_late_100', why: 'Load stays at 90 and nobody says so', f: function (R) { R('raise.load_late_100').steps = [99, 99]; } },
   { id: 'load_late_860_deaf', job: 'load_late_at_860', why: 'the same with BORON 860 typed: the reactor trips', f: function (R) { R('raise.load_late').steps = [2, 2]; } },
   { id: 'boron_high_deaf', job: 'raise.boron_too_high', why: 'nobody says that the BORON number is wrong', f: function (R) { R('raise.boron_too_high').steps = [99, 99]; } },
@@ -211,7 +211,8 @@ var BREAKS = [
   { id: 'limit_too_low', job: 'spray_off_level_70', why: 'the level limit silences advice that still works', f: function (R) { R('cooldown.spray_off_step_8').when.slice(-1)[0].v = 60; } },
   /* critic round 3 */
   { id: 'slow_player', job: 'pwr_startup', wait: true, why: 'power 9.6 to 10 % in step 15 is called too high once the turbine has its load (H1)', f: function (R) { delete R('startup.power_too_high_early').row_unmet_at; } },
-  { id: 'blocks_unsaid', job: 'raise.turbine_tripped', seed: 123, why: 'nobody says that the two blocks have released: the reactor trips on the way up', f: function (R) { R('raise.blocks_released').steps = [99, 99]; } },
+  /* the job was raise.turbine_tripped until 2026-12-27: with the 9 % atmospheric dump valve power dips less and an at-once LATCH keeps the blocks; after 5 minutes they release (7.1 %, seeds 7, 42, 123) */
+  { id: 'blocks_unsaid', job: 'latch_after_5_min', seed: 123, why: 'nobody says that the two blocks have released: the reactor trips on the way up', f: function (R) { R('raise.blocks_released').steps = [99, 99]; } },
   { id: 'no_restore', job: 'startup.feed_isolated', why: 'AUTO without RESTORE (H2)', f: function (R) { R('startup.feed_isolated').next[0].press.shift(); } },
   { id: 'restore_and_type', job: 'startup.feed_isolated', why: 'RESTORE, then 100 gpm by hand: the level climbs to the isolation again', f: function (R) { R('startup.feed_isolated').next[0].press[1] = { action: 'set_feed_pump_speed', pct: 10 }; R('startup.feed_isolated').clear.pop(); R('startup.feed_left_in_man').when[0].v = 200; } },
   { id: 'withdraw_at_627', job: 'rods_all_out', why: 'WITHDRAW is asked for with the rods all the way out', f: function (R) { var r = R('lower.still_cooling'); r.next.pop(); r.next[0].done = []; } },

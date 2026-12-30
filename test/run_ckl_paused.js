@@ -2,7 +2,7 @@
  * opens the game is saved, and for every numbered action that types a number or presses a button a copy does that action before the clock has moved once, then plays on by the line. It fails when the
  * step comes to stand on a check that only a press can meet, with no action marked that asks for a press, no count running and Continue dark, for a plant-minute.
  *   node test/run_ckl_paused.js [--only=<procedure id>]      nine rides, then Raise Power with the fix taken out, which must fail */
-var cp = require('child_process'), IDS = 'pwr_heatup pwr_startup pwr_raise_power pwr_hold_power pwr_lower_power pwr_shutdown pwr_cooldown pwr_pressure_control pwr_sg_level'.split(' ');
+var cp = require('child_process'), IDS = 'pwr_heatup pwr_startup pwr_raise_power pwr_hold_power pwr_grid_day pwr_lower_power pwr_shutdown pwr_cooldown pwr_pressure_control pwr_sg_level'.split(' ');
 var one = (process.argv.filter(function (a) { return /^--ride=/.test(a); })[0] || '').slice(7), only = (process.argv.filter(function (a) { return /^--only=/.test(a); })[0] || '').slice(7);
 if (one) {
   var P = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, id = one.replace(/!$/, ''), broken = one !== id, pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0];

@@ -261,7 +261,9 @@
       'Reactor Coolant Pump (RCP) run lamps: those show the breaker, this shows flow. Stop the pumps ' +
       'and flow does not fall to zero — it settles at a few percent on natural circulation, driven by ' +
       'the density difference between the hot and cold legs, which is enough to carry decay heat but ' +
-      'nothing like enough for power operation.', RX, '2.3'),
+      'nothing like enough for power operation. With the cooldown system cooling the plant and the pump ' +
+      'off, it reads about 0: that water goes from the hot leg to the cold leg and does not pass this ' +
+      'meter.', RX, '2.3'),
     imsgt6qmdgx: e('Spray — flow',
       'Spray water actually reaching the pressurizer, as a percentage of maximum spray flow.',
       'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +
@@ -369,7 +371,8 @@
       'are winning. FOUR things can put this at zero while the selector stays where you left it — ' +
       'you chose OFF, the heaters were SHED by a safety injection or a loss of offsite power ' +
       '(PZR HTRS SHED), level fell below the 17 % cutoff, or a blackout took the bus. Only the ' +
-      'shed is undone with one button, and securing injection does not undo it.', RX, '2.4.1'),
+      'shed is undone with one button, and securing injection does not undo it. One failure does the ' +
+      'reverse: heaters stuck on keep this above zero with OFF lit, and the spray has to hold the pressure.', RX, '2.4.1'),
 
     // ------------------------------------------------------------ relief valves
     porv: e('Relief valve (PORV)',
@@ -788,10 +791,11 @@
       'There is no speed that is safe at every power — matching flow is about 1000 gpm (227 m³/h) at full load ' +
       'and 50 gpm (11 m³/h) at 6 %.', ST, '3.1'),
     ims89lnqmip: e('Main feed — status',
-      'What the feedwater controller is doing: HOLDING, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
+      'What the feedwater controller is doing: HOLDING, TO 65 %, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
       'The AUTO and MAN lamps tell you WHICH mode the controller is in; this tells you whether it is ' +
-      'actually regulating. HOLDING (green) is the only state where level is being looked after for ' +
-      'you. NO FLOW means the controller is commanding real pump speed and the plant is delivering ' +
+      'actually regulating. HOLDING (green) means it keeps the level at 65 %. TO 65 % (green) means it is ' +
+      'bringing the level there. It goes up slowly, so that the cold feedwater does not cool the reactor coolant. In every other state nobody ' +
+      'looks after the level for you. NO FLOW means the controller is commanding real pump speed and the plant is delivering ' +
       'none of it — a dead feed train, not a control problem; the demand number above goes amber on ' +
       'the same fact. ISOLATED means the controller stood itself down because main feedwater shut — ' +
       'auxiliary feedwater has the generators and nobody is trimming level. SAT HI / SAT LO is the ' +
@@ -1163,7 +1167,7 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
     bdLoadRate: e('Load rate',
-      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
+      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedures use 5 MWe/min or less.',
       'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
       'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +

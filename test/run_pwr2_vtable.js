@@ -244,8 +244,8 @@ var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length -
 
 var MUTATIONS = [
   ['tabulate rho instead of v (the ruling\'s named error)',
-   'return vf + x * (vg - vf);                       /* EXACT in x */',
-   'return 1 / ((1 - x) / vf + x / vg);'],
+   "return EDGE.vf + x * (EDGE.vg - EDGE.vf);        /* EXACT in x */",
+   'return 1 / ((1 - x) / EDGE.vf + x / EDGE.vg);'],
   ['dome no longer spanned by its edges',
    'if (x >= 0 && x <= 1) {', 'if (false) {'],
   ['the x = 1 normalisation boundary broken again',

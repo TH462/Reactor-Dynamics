@@ -1001,6 +1001,8 @@
    *   drivers.heaters_manual   0..1 override — the operator's, not the controller's
    *   drivers.heaters_failed   true = the bank elements are DEAD (#507 wave 6) — a failure
    *                            seat, distinct from the manual override and the shed latch
+   *   drivers.heaters_stuck_on 0..1 = the share of the bank whose control has stuck ON (#576); the
+   *                            shed, the level cut and a dead bus still take its power away
    *   drivers.spray_manual     0..1 override
    *   drivers.spray_stick      true = the spray valve is latched OPEN (#507 wave 6) — the
    *                            porv_stick twin; the demand keeps moving and stays ineffective
@@ -1267,10 +1269,26 @@
      * pressure/level signals (Ginna UFSAR ch7). */
     /* THE ENERGIZED BANK — the bus load, after the shed latch and the failure seat. This is
      * what the heater kW INDICATION reads, because a real heater indication is electrical. */
-    var Q_energized_kW = (pz.heatersShed || drivers.heaters_failed) ? 0
+    var Q_ask_kW = (pz.heatersShed || drivers.heaters_failed) ? 0
                        : drivers.heaters_manual !== undefined
                          ? heatFrac * (HEATERS.prop_kW + HEATERS.backup_kW)
                          : prop * HEATERS.prop_kW + (pz.backupOn ? HEATERS.backup_kW : 0);
+    /* STUCK ON (#576): a share of the heaters stays energized whatever the controller or the switch
+     * asks; the rest still follows the demand. [sourced] the event: Ginna TS Bases B 3.4.12
+     * (ML20339A221), first heat-input transient, "Inadvertent actuation of pressurizer heaters".
+     * WHAT STILL TURNS THEM OFF. The switch and the pressure controller act through the control that
+     * has stuck. The level cut and the shed act on the BREAKERS, upstream of it, so they win:
+     *   the cut   WTSM 10.3 (ML11223A290, 10.3.4.1): at 17 % it "turns off all pressurizer heaters";
+     *             that it is a breaker trip at Ginna, exam ML102320408, ER-INST.1: "IF PRZR low level
+     *             heater cut out has occurred" ... "Reset PRZR heaters breakers as necessary".
+     *   the shed  TS Bases B 3.4.9: both groups are fed from the 480 V safeguards buses and "are shed
+     *             following a loss of offsite power or safety injection signal".
+     *   [UNVERIFIED] no document in the corpus describes the heater contactor itself.
+     * A dead element makes no heat however its control stands, so heaters_failed wins as well.
+     * The demand is untouched (the #200 rule): clearing the failure gives back what was asked. */
+    var stuckOn = clip(+drivers.heaters_stuck_on || 0, 0, 1);
+    var Q_energized_kW = (stuckOn > 0 && !pz.heatersShed && !drivers.heaters_failed)
+                       ? Q_ask_kW + stuckOn * (HEATERS.prop_kW + HEATERS.backup_kW - Q_ask_kW) : Q_ask_kW;
 
     /* ---- THE WETTED FRACTION (#573) — PHYSICS, ON TRUE LEVEL ------------------------------
      * A rod in steam cannot heat water. `level_pct` is the plant's own liquid volume; the 17 %
@@ -1606,6 +1624,8 @@
       /* THE BUS LOAD, un-derated — what an electrical kW indication reads, and what the shell
        * publishes so #538's readback round trip stays an identity on an uncovered bank. */
       heater_energized_kW: Q_energized_kW,
+      heater_ask_kW: Q_ask_kW,            /* what the switch or the controller asks for (#576) */
+      heaters_stuck_frac: stuckOn,
       /* the fraction of the bank under water, for the gate and for the board's drawing (#473) */
       heater_wetted_frac: wetted,
       heater_frac: heatFrac,

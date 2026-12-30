@@ -62,7 +62,7 @@
           // MEASURED: feed flow under 1 % at 25 s; SG FEED reads NO FLOW from 0:20 to 3:55, then ISOLATED (seeds 42 / 7, text review 2026-12-15); MSIV shut at 59 s; the valve open at 67 s (the start opens it, see the header).
           ['0 s', 'The feed is lost: Main feed reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
-          // MEASURED 2026-12-27, seeds 42 / 7: no steam leaves from 1:04 to 1:15; the atmospheric dump is 40-42 % open at 1:20, full at 1:30; coolant 551.9 degF at 1:00, 558.5 at 1:30.
+          // MEASURED 2026-12-27 with the 9 % dump valve, seeds 42 / 7: no steam leaves from 1:03 to 1:16; the atmospheric dump opens at 1:17, is 39-40 % open at 1:20, 88-89 % at 1:30 and 96-97 % at most, never full to 2:40; coolant 551.9 degF at 1:00, 558.0 at 1:30.
           ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (the valve to the open air) opens and lets some steam out.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
           ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Relief valve reads CLOSED. The 1977 board had no lamp for this valve.',

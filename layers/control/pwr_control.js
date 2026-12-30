@@ -538,7 +538,15 @@
   var PWR_ALARMS_A = [
     { id: 'reactor_trip',      instrument: 'rps_scrammed',     direction: 'is_true', setpoint: null,  priority: 'critical', panel: 'A', category: 'safety_system', label_learning: 'Reactor Trip',                     label_industry: 'REACTOR TRIP' },
     { id: 'high_flux',         instrument: 'power_range',      direction: 'high',    setpoint: 108.0, priority: 'critical', panel: 'A', category: 'reactivity', label_learning: 'High Neutron Flux',                label_industry: 'HI FLUX' },
-    { id: 'high_tavg',         instrument: 'tavg',             direction: 'high',    setpoint: 312.2, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'High Coolant Temperature',        label_industry: 'HI TAVG' },
+    /* RESET BANDS (2026-12-27, play test of 1.12.0-rc6): an alarm that wavered out and in with its gauge. `clears_above` / `clears_below` on the temperature, subcooling and level rows below; the
+     * arrival is the bare limit, as before. MEASURED over 28 rides (the five accident starts left alone and played as listed, a scram and a turbine trip from full power, seeds 42 and 7), the gauge's
+     * noise (one sigma) and how far a reading went back past the limit while the plant under it stood still:
+     *   Coolant temp       0.15 degC         0.68 degC   -> 1 degF (0.56 degC), as low_tavg
+     *   Subcooling         0.10-0.32 degC    0.79 degC   -> 2 degF (1.11 degC)
+     *   Pressurizer level  0.3 points (0.5 against its program)   0.9-2.5 points, the plant's own drift in it   -> 1.5 points
+     *   SG level           0.25-0.3 points   0.3-1.4 points   -> 1.5 points
+     * An alarm that still returns with the band is the plant crossing back: the small break's level surges 2 to 11 points at 91-110 min. Counts before and after: TUNING_LOG 2026-12-27-develop-g. */
+    { id: 'high_tavg',         instrument: 'tavg',             direction: 'high',    setpoint: 312.2, clears_below: 312.2 - 5 / 9, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'High Coolant Temperature',        label_industry: 'HI TAVG' },
     // LOW Tavg (#233 playtest): the board had a high alarm and a high scram and NOTHING on
     // the cold side, so the tile's low region ran unbounded to the bottom of the meter and
     // an overcooling transient annunciated nothing. 278 °C is
@@ -672,7 +680,7 @@
     // disarmed; measured on a dilution from cold shutdown it arrives only after criticality
     // (Diagnostic/TUNING_LOG.md, 2026-12-13-develop-a). This one is relative, and arrives first.
     { id: 'hi_flux_shutdown',  instrument: 'source_range',     direction: 'rise',    setpoint: null,  factor: 10, arm_delay_s: 10, priority: 'warning',  panel: 'A', category: 'reactivity', condition: ['sr_energized', 'control_bank_in'], label_learning: 'Source Counts Rising at Shutdown', label_industry: 'HI FLUX AT SHUTDOWN' },
-    { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
+    { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1, clears_above: 11.1 + 10 / 9,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
     // RESET DIFFERENTIAL (owner's TMI-2 playtest 2026-12-15: "lots of things flashing ... pressing ack all ... stopped it
     // but it came back later ... and the ack all didn't help"). MEASURED, his bundle replayed (seed 4660, the commands at
     // their plant times): with the coolant saturated (true margin 0.00 for 59 samples, 11,083-11,385 s) the meter reads
@@ -681,7 +689,7 @@
     // bridge a 21 s cycle. Clears only above +5 degF (2.8 degC), past that band; arrival is untouched. UNSOURCED: a
     // simulator margin set past the measured meter swing; no source gives a plant reset differential (find_source: none).
     { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   clears_above: 2.8, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
-    { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
+    { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0, clears_below: 75.0 - 1.5,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
     // PROGRAM-RELATIVE SINCE 2026-08-29 (#500) *(OWNER RULING, 2026-08-28: "go with as
     // recommended for all")*. It was a FIXED 25 % and that number IS this plant's own sourced
     // no-load level program point (WTSM 10.3), so a healthy Mode 3, Hot Standby plant rode its
@@ -705,7 +713,7 @@
     // `lowLevelCut`), which #577 raised to `caution` in the same change. A deviation alarm
     // cannot express "17 % absolute" at both ends of a program that runs 25 -> 61.5 %, and it
     // no longer has to.
-    { id: 'pzr_level_low',     instrument: 'pzr_level_dev',    direction: 'low',     setpoint: -20.0, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Far Below Program — make-up has lost it', label_industry: 'PZR LVL LO' },
+    { id: 'pzr_level_low',     instrument: 'pzr_level_dev',    direction: 'low',     setpoint: -20.0, clears_above: -20.0 + 1.5, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Far Below Program — make-up has lost it', label_industry: 'PZR LVL LO' },
     // THE 17 % CUTOFF GETS A LAMP (#500 fallout, 2026-08-29) — and it should have had one long
     // before this. `PWR_ACTUATIONS` already isolates BOTH letdown orifices at 17 % indicated
     // level (latched, reset_below 20, no reset_action — the operator re-opens an orifice by
@@ -727,8 +735,8 @@
     // the HEATERS are off; this one says LETDOWN is isolated — different action, different
     // recovery (a button versus re-opening an orifice), and on the retired engine the shed lamp
     // is a safety-injection/blackout signal that does not fire here at all.
-    { id: 'pzr_level_cutoff',  instrument: 'pzr_level',        direction: 'low',     setpoint: 17.0,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Low — Letdown Isolated, Heaters Cut', label_industry: 'PZR LTDN ISOL' },
-    { id: 'pzr_level_lolo',    instrument: 'pzr_level',        direction: 'low',     setpoint: 12.0,  priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Very Low',      label_industry: 'PZR LVL LO LO' },
+    { id: 'pzr_level_cutoff',  instrument: 'pzr_level',        direction: 'low',     setpoint: 17.0, clears_above: 17.0 + 1.5,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Low — Letdown Isolated, Heaters Cut', label_industry: 'PZR LTDN ISOL' },
+    { id: 'pzr_level_lolo',    instrument: 'pzr_level',        direction: 'low',     setpoint: 12.0, clears_above: 12.0 + 1.5,  priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Very Low',      label_industry: 'PZR LVL LO LO' },
     // ---- the insertion-limit PAIR (#306) ---------------------------------------------
     // A real board carries two, and we shipped only the second, so the first thing a player
     // learned about the limit was hitting it. WTSM 8.4 (ML11223A256): *"Rod Limit Low
@@ -828,7 +836,7 @@
     // Together they are a diagnosis and not just a cue: charging high ALONE is a leak inside
     // make-up authority; both together mean make-up has lost it. Both `caution` — find-it-and-
     // fix-it conditions, not casualties. [tune]
-    { id: 'pzr_level_dev_low', instrument: 'pzr_level_dev',    direction: 'low',     setpoint: -10.0, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Below Program — make-up is not holding', label_industry: 'PZR LVL DEV LO' },
+    { id: 'pzr_level_dev_low', instrument: 'pzr_level_dev',    direction: 'low',     setpoint: -10.0, clears_above: -10.0 + 1.5, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Below Program — make-up is not holding', label_industry: 'PZR LVL DEV LO' },
     // ---- the HIGH half of that pair (#706, 2026-09-11) --------------------------------
     // THE DEFECT WAS A SHAPE, NOT A MISSING ALARM. `pzr_level_high` twenty lines up IS live on
     // PWR2 — proved by injection, not by reading: forcing the `pzr_level` channel to 76 %
@@ -868,7 +876,7 @@
     // +5 the plant acts, +10 it tells you, 75 % absolute it tells you again, 97 % it trips. And
     // it is the mirror of `pzr_level_dev_low` above: one number, ten points, either way, which
     // is one thing for the player to learn rather than two (DESIGN_CRITERIA Q4).
-    { id: 'pzr_level_dev_high', instrument: 'pzr_level_dev',   direction: 'high',    setpoint: 10.0, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Above Program', label_industry: 'PZR LVL DEV HI' },
+    { id: 'pzr_level_dev_high', instrument: 'pzr_level_dev',   direction: 'high',    setpoint: 10.0, clears_below: 10.0 - 1.5, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Above Program', label_industry: 'PZR LVL DEV HI' },
     // ---- Tavg against its PROGRAM, both directions (#754) -------------------------------
     // THE DEFECT. LO TAVG above is ABSOLUTE (278 degC / 532.4 degF). Trimming rods only as xenon
     // builds, the plant settles 24.1-24.9 degF (13.4-13.8 degC) below its own programme at 100 MWe,
@@ -908,10 +916,10 @@
     { id: 'charging_high',     instrument: 'charging_flow',    direction: 'high',    setpoint: 8.0e-5, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Charging Flow High — make-up is working hard',            label_industry: 'CHG FLOW HI' },   // #408 real currency: 36 gpm, nominal letdown 30 + a sev-0.2 seal leak — keeps the documented "from about severity 0.2 up" cue; was 0.036, unreachable once max charging became 1.333e-4
   ];
   var PWR_ALARMS_B = [
-    { id: 'sg_level_hihi',  instrument: 'sg_level',         direction: 'high',     setpoint: 88.0, priority: 'critical', panel: 'B', category: 'power', label_learning: 'Steam Generator Level High-High (P-14)', label_industry: 'SG LVL HI HI' },
-    { id: 'sg_level_high',  instrument: 'sg_level',         direction: 'high',     setpoint: 75.0, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Level High',     label_industry: 'SG LVL HI' },
-    { id: 'sg_level_low',   instrument: 'sg_level',         direction: 'low',      setpoint: 30.0, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Steam Generator Level Low',      label_industry: 'SG LVL LO' },
-    { id: 'sg_level_lolo',  instrument: 'sg_level',         direction: 'low',      setpoint: 17.0, priority: 'critical', panel: 'B', category: 'power', label_learning: 'Steam Generator Level Critical Low', label_industry: 'SG LVL LO LO' },
+    { id: 'sg_level_hihi',  instrument: 'sg_level',         direction: 'high',     setpoint: 88.0, clears_below: 88.0 - 1.5, priority: 'critical', panel: 'B', category: 'power', label_learning: 'Steam Generator Level High-High (P-14)', label_industry: 'SG LVL HI HI' },
+    { id: 'sg_level_high',  instrument: 'sg_level',         direction: 'high',     setpoint: 75.0, clears_below: 75.0 - 1.5, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Level High',     label_industry: 'SG LVL HI' },
+    { id: 'sg_level_low',   instrument: 'sg_level',         direction: 'low',      setpoint: 30.0, clears_above: 30.0 + 1.5, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Steam Generator Level Low',      label_industry: 'SG LVL LO' },
+    { id: 'sg_level_lolo',  instrument: 'sg_level',         direction: 'low',      setpoint: 17.0, clears_above: 17.0 + 1.5, priority: 'critical', panel: 'B', category: 'power', label_learning: 'Steam Generator Level Critical Low', label_industry: 'SG LVL LO LO' },
     // RCP annunciator. Keyed on `rcp_running is_false`, so it comes in whenever the
     // pumps are stopped — but stopped BY COMMAND is a lineup, not a casualty, and
     // that distinction is not a mode question: securing the pumps in Mode 3 for
@@ -1246,6 +1254,12 @@
     condensate_polisher_trip:    { type: 'indicator_only', category: 'power', pwr2_only: true, scripted_only: true, display: 'Condensate Polisher Failure' },
     stuck_open_spray:            { type: 'command_override', category: 'coolant', intercepts: ['set_spray'], override_value: true, display: 'Pressurizer Spray Stuck Open' },
     failed_pzr_heaters:          { type: 'command_override', category: 'coolant', intercepts: ['set_heater'], override_value: 0.0, display: 'Pressurizer Heaters Failed' },
+    // STUCK ON (#576): a share of the heaters stays energized whatever the switch or the pressure controller
+    // asks. Ginna TS Bases B 3.4.12 (ML20339A221): "Inadvertent actuation of pressurizer heaters". What still
+    // takes their power, and why, is at pwr2_pressurizer's stuck-on block. NEW PHYSICS ENGINE ONLY.
+    stuck_pzr_heaters:           { type: 'physics_parameter', category: 'coolant', effect: 'stuck_pzr_heaters', severity_scales: 'heater_share' /* a load shows the slider where it was */, pwr2_only: true,
+                                   severity_meta: { label: 'Heaters That Stick On', unit: '% of all heaters', min: 0, max: 100, default: 100 },
+                                   display: 'Pressurizer Heaters Stuck On' },
     sg_overfeed:                 { type: 'command_override', category: 'power', intercepts: ['set_feedwater_flow', 'set_feed_pump_speed'], override_value: 120, display: 'SG Overfeed / Overcooling' },   // 120 % pump speed (was 1.2 — a pct-units slip)
     // #408 wave 1: the slider spans the full design-basis break in PLAIN LANGUAGE
     // *(OWNER RULING, 2026-08-06: "Yes. But can we name it something a non nuc engineer
@@ -1336,6 +1350,7 @@
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
+    stuck_pzr_heaters: { blurb: 'The pressurizer heaters stay on when switched off, and the pressure rises. The slider sets how many.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
@@ -2029,7 +2044,7 @@
       engage: function () { return [{ action: 'set_heater', auto: true }, { action: 'set_spray', auto: true }]; },
       disengage: function (s) {
         var cs = s.control_state;
-        return [{ action: 'set_heater', power_pct: cs.heater_power_pct }, { action: 'set_spray', pct: cs.spray_valve_pct }];
+        return [{ action: 'set_heater', power_pct: cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct }, { action: 'set_spray', pct: cs.spray_valve_pct }];
       } },
 
     { id: 'cvcs_makeup', kind: 'mode', group: 'Primary',

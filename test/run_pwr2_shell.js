@@ -328,7 +328,7 @@ function runSuite(SH, rec, quiet, only) {
      /* 23 menu rows (cold_water_injection joined 2026-12-09, condenser_air_leak #530) + the TMI-2 polisher (2026-10-10), which is
       * scripted-only: in the table so the walkthrough can inject it, not on the menu */
      /* + the steam line break's two locations (owner ruling 2026-12-14) */
-     Object.keys(pc.failures).length === 26 && !!pc.failures.condenser_air_leak &&
+     Object.keys(pc.failures).length === 27 && !!pc.failures.condenser_air_leak && !!pc.failures.stuck_pzr_heaters /* #576 */ &&
      !!pc.failures.steam_line_break && !!pc.failures.steam_line_break_upstream &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
@@ -1596,6 +1596,50 @@ function runSuite(SH, rec, quiet, only) {
        eH.getActiveFailures().indexOf('failed_pzr_heaters') !== -1,
        kw0.toFixed(0) + ' kW -> 0');
 
+    /* stuck_pzr_heaters (#576) — the menu door, the controls, the breakers, the saves */
+    var eK = new SH.PWR2Engine({}), kwOf = function (e) { return e.getTrueState().pzr_heater_kw; }, kwT = 157.8;
+    run(eK, 2); eK.applyCommand({ action: 'set_heater', power_pct: 0 });
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters', severity: 0.5 }); run(eK, 0.4);
+    var kwH = kwOf(eK); eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters', severity: 1 }); run(eK, 0.4);
+    var kc = eK.getControlState();
+    ck('#576: heaters stuck on by the size asked (half, all), with OFF selected; the controls read the 0 % asked, the indication 100 %',
+       Math.abs(kwH - kwT / 2) < 0.1 && Math.abs(kwOf(eK) - kwT) < 0.1 && kc.heater_ask_pct === 0 && kc.heater_demand_pct === 0 && Math.abs(kc.heater_power_pct - 100) < 0.1 &&
+       eK.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0 && eK.getTrueState().pzr_heaters_stuck_frac === 1, kwH.toFixed(1) + ' then ' + kwOf(eK).toFixed(1) + ' kW');
+    var svK = JSON.parse(JSON.stringify(eK.saveState())), eKl = new SH.PWR2Engine({});
+    eKl.loadState(svK); run(eKl, 0.4);
+    ck('#576: a save carries it', Math.abs(kwOf(eKl) - kwT) < 0.1 && eKl.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0, kwOf(eKl).toFixed(1) + ' kW');
+    /* a save from before has none of the three fields. Read BEFORE any step: loaded and paused, the controls had nothing but a 0 to show */
+    var oldK = [40, null].map(function (pct) {
+      var e = new SH.PWR2Engine({}), l = new SH.PWR2Engine({}); run(e, 2); if (pct !== null) e.applyCommand({ action: 'set_heater', power_pct: pct }); run(e, 0.4);
+      var o = JSON.parse(JSON.stringify(e.saveState())), cut = 0, was = e.getControlState().heater_power_pct;
+      (function strip(q) { if (q && typeof q === 'object') Object.keys(q).forEach(function (k) { if (/^(heaters_stuck_on|pzr_heater_ask_kw|pzr_heaters_stuck_frac)$/.test(k)) { delete q[k]; cut++; } else strip(q[k]); }); })(o);
+      l.loadState(o); var a = l.getControlState().heater_ask_pct; run(l, 0.4);
+      return { was: was, cut: cut, paused: a, then: l.getControlState().heater_ask_pct, now: l.getControlState().heater_power_pct, f: l.getActiveFailures().length }; });
+    ck('#576: a save from before, loaded and still paused, shows the heaters at what was asked: 40 % by hand, and in AUTO its own share',
+       oldK[0].was > 39.9 && oldK[1].was > 5 && oldK.every(function (r) { return r.cut >= 2 && Math.abs(r.paused - r.was) < 1e-6 && Math.abs(r.then - r.now) < 1e-6 && r.f === 0; }),
+       oldK.map(function (r) { return r.was.toFixed(1) + ' -> ' + r.paused.toFixed(1); }).join(', ') + ' %');
+    eK.applyCommand({ action: 'clear_failure', failure_id: 'stuck_pzr_heaters' }); run(eK, 0.4);
+    ck('#576: cleared, the heaters go back to what was asked, 0', kwOf(eK) === 0 && eK.getActiveFailures().length === 0, kwOf(eK).toFixed(1) + ' kW');
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters' });
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'loss_of_offsite_power' }); run(eK, 0.4); var kwL = kwOf(eK);
+    eK.applyCommand({ action: 'set_heater', power_pct: 0 }); run(eK, 0.4); var kwO = kwOf(eK);
+    eK.applyCommand({ action: 'set_heater', auto: true }); run(eK, 0.4);
+    ck('#576: a loss of outside power opens their breakers, OFF does not close them again, AUTO does',
+       kwL === 0 && kwO === 0 && Math.abs(kwOf(eK) - kwT) < 0.1, [kwL, kwO, kwOf(eK)].map(function (v) { return v.toFixed(1); }).join(' -> ') + ' kW');
+    /* the plant's answer, by hand first. MEASURED full stack 2026-12-28, three seeds: spray off, the relief valve lifts at 353 to 371 s and
+     * holds 2317-2331 psia; in AUTO 2266 psia with the spray at 11 % on the average */
+    if (!quiet) {
+      var ride = function (byHand, secs) { var e = new SH.PWR2Engine({}), lift = null, ts, t; run(e, 2);
+        if (byHand) { e.applyCommand({ action: 'set_spray', pct: 0 }); e.applyCommand({ action: 'set_heater', power_pct: 0 }); }
+        e.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters' });
+        for (t = 0; t < secs && lift === null; t += DT) { ts = e.step(DT); if (ts.porv_open) lift = t; }
+        return { p: ts.pressure_mpa * 145.0377, lift: lift, spray: e.getControlState().spray_valve_pct }; };
+      var rM = ride(true, 480), rA = ride(false, 480);
+      ck('#576: by hand with the spray off, stuck heaters lift the relief valve in 5 to 7 minutes', rM.lift > 300 && rM.lift < 420, (rM.lift || 0).toFixed(0) + ' s');
+      ck('#576: with spray in AUTO they do not: the spray holds the pressure 25 to 40 psi high, open 5 to 20 %',
+         rA.lift === null && rA.p > 2260 && rA.p < 2276 && rA.spray > 5 && rA.spray < 20, rA.p.toFixed(0) + ' psia, spray ' + rA.spray.toFixed(1) + ' %');
+    }
+
     /* A TURBINE TRIP DOES NOT TRIP THE REACTOR (#933, owner 2026-12-10) — by hand, by the menu
      * row and by losing both feed pumps, at 100 %. What does trip it is PRESSURE, some seconds
      * later, after the relief valve has opened. The wiring the other way stays: a reactor trip
@@ -1853,6 +1897,7 @@ function runSuite(SH, rec, quiet, only) {
        '(an accepted-then-ignored preset is a menu that lies)', thrIC === true, '');
     (function () {
       var e5 = new SH.PWR2Engine({ initial_state: 'cold_shutdown' });
+      ck('...and its flow gauge opens on the flow at the taps, 0, not on the ring\'s 4 % (2026-12-27)', e5.instruments.reading.rcs_flow < 0.5, e5.instruments.reading.rcs_flow);
       var t5 = e5.step(DT);            /* the class step returns the true state directly */
       ck('cold_shutdown boots THROUGH THE CLASS at Mode 5 (#524) — the picker\'s fifth row ' +
          'is a state the plant actually loads',
@@ -2959,7 +3004,11 @@ function runSuite(SH, rec, quiet, only) {
     if (!f929.eng.sys.ringPaid || !f929.eng.sys.halfEmpty || i < 3000 * (n929 + 1)) continue;
     n929++;
     var b929 = new SH.PWR2Engine({}); b929.loadState(JSON.parse(JSON.stringify(f929.saveState())));
+    /* #970 solves every step below half inventory, so no plain step follows a save by itself any more. Both plants are called over
+     * half full for the first 50 steps (their rated inventory halved), which is what a refill does: those steps are plain ones. */
+    var M929 = f929.eng.sys.M_rated;
     for (var j929 = 0; j929 < 100; j929++, i++) {
+      if (j929 === 0 || j929 === 50) f929.eng.sys.M_rated = b929.eng.sys.M_rated = j929 ? M929 : 0.5 * M929;
       f929.step(DT); b929.step(DT);
       if (!f929.eng.sys.ringPaid) plain929++;
       f929.eng.sys.nodes.forEach(function (n, q) { worst929 = Math.max(worst929, Math.abs(n.h - b929.eng.sys.nodes[q].h)); });
@@ -2973,6 +3022,17 @@ function runSuite(SH, rec, quiet, only) {
   var m864 = new SH.PWR2Engine({}), ua864 = new SH.PWR2Engine({}).eng.rh.UA; m864.loadState(old864);
   ck('...and an old save does not bring its own RHR exchanger back (#864)', m864.eng.rh.UA === ua864 && ua864 < 160,
      'UA ' + m864.eng.rh.UA + ' kW/K, fresh plant ' + ua864);
+  /* #810 MIGRATION: a 1.12.0 save has no `fw.lvlSp`. Saved with main feed off at Hot Standby and AUTO pressed before one step has run,
+   * it takes over like a fresh plant (it asked for 55 % flow at once); saved in AUTO it is on the program */
+  var a810 = new SH.PWR2Engine({ initial_state: 'hot_zero_power' }); a810.step(DT);
+  var o810 = JSON.parse(JSON.stringify(a810.saveState())); delete o810.state.fw.lvlSp;
+  var m810 = new SH.PWR2Engine({}), pk810 = 0; m810.loadState(o810); m810.applyCommand({ action: 'set_feed_coupled', active: true });
+  for (i = 0; i < Math.round(30 / DT); i++) { m810.step(DT); pk810 = Math.max(pk810, m810.eng.fw.feed_frac); }
+  var p810 = new SH.PWR2Engine({}); p810.step(DT); var q810 = JSON.parse(JSON.stringify(p810.saveState())); delete q810.state.fw.lvlSp;
+  var r810 = new SH.PWR2Engine({}); r810.loadState(q810);
+  ck('...and a 1.12.0 save with main feed off takes AUTO without a shock, pressed before any step; one saved in AUTO is on the program (#810)',
+     o810.state.fw.auto === false && m810.eng.fw.auto === true && pk810 < 0.06 && q810.state.fw.auto === true && r810.eng.fw.lvlSp === 65,
+     'most feed in 30 s ' + (100 * pk810).toFixed(1) + ' %, set point ' + m810.eng.fw.lvlSp + '; saved in AUTO ' + r810.eng.fw.lvlSp);
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve
    * position is IN the sample because it is what the two defects above actually moved. */
@@ -3197,6 +3257,16 @@ function runSuite(SH, rec, quiet, only) {
   });
   ck('a pre-#907 save migrates the runback cycle: _rbT 10 resumes it, _rbT 0 lands idle (#907)',
      rbMig[0] === true && rbMig[1] === false, '_rbT 10 -> ' + rbMig[0] + ', _rbT 0 -> ' + rbMig[1]);
+
+  /* 2026-12-27: a save from before the flow past the taps was its own state. Cooldown running, pump off: the ring's 4 % is
+   * the cooldown system's water, so 0. At power: the loop's own flow. The gauge is a number on the first step. */
+  var tapMig = ['cold_shutdown', 'hot_full_power'].map(function (ic) {
+    var e1 = new SH.PWR2Engine({ initial_state: ic }); for (var i = 0; i < 100; i++) e1.step(0.02);
+    var sv = JSON.parse(JSON.stringify(e1.saveState())); delete sv.state.sys.mdot_tap; delete sv.state.sys.h_tap_credit;
+    var e2 = new SH.PWR2Engine({}); e2.loadState(sv); return e2.step(0.02).rcs_flow_dp_pct;
+  });
+  ck('a save without the flow at the taps loads: 0 beside the cooldown system, the loop flow at power (2026-12-27)',
+     tapMig[0] < 0.1 && tapMig[1] > 98 && tapMig[1] < 102, tapMig.join(' / '));
 
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
@@ -3780,6 +3850,11 @@ var MUTATIONS = [
   ['the mapped stuck_porv_open command drops its fraction (the second call site)',
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', stickFrac(c)); },",
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', true); },", { grp: 'G' }],
+  ['the share of the heaters that sticks never reaches them (#576)',
+   "EN.command(e, 'pzr_heaters_stuck_on', c.severity !== undefined ? c.severity : 1);\n", "EN.command(e, 'pzr_heaters_stuck_on', 1);\n", { grp: 'G' }],
+  ['the heater controls read the stuck power as the demand (#576)', '(ts.pzr_heater_ask_kw !== undefined ? ts.pzr_heater_ask_kw : ts.pzr_heater_kw || 0)', '(ts.pzr_heater_kw || 0)', { grp: 'G' }],
+  ['an older save loads with the heater controls at 0 until the first step (#576)', ': ts.pzr_heater_kw || 0)', ': 0)', { grp: 'G' }],
+  ['clearing leaves the heaters stuck on (#576)', "EN.command(e, 'pzr_heaters_stuck_on', 0);", ';', { grp: 'G' }],
   ['the menu\'s stuck fraction never reaches the valve (every stick is a whole valve)',
    "    return (typeof s === 'number' && isFinite(s)) ? Math.max(0, Math.min(1, s)) : true;",
    '    return true;', { grp: 'G' }],
@@ -3859,6 +3934,7 @@ var MUTATIONS = [
    '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
   ['the fan realign falls out of the save (#910)',
    ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
+  ['an older save loads without a flow at the taps (the gauge is not a number)', '    if (e.sys.mdot_tap === undefined) {', '    if (false) {', { grp: 'S' }],
   ['a pre-#907 save drops a mid-window runback cycle (no _rbOn migration, #907)',
    '    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;\n', '', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
@@ -3907,6 +3983,8 @@ var MUTATIONS = [
    '        _icScalesNotSaved: 0\n', { grp: 'S' }],
   ['an old save brings its own inventory denominator back (#862 re-armed through the load path)',
    '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
+  ['a 1.12.0 save with main feed off goes straight to the program when AUTO is pressed (#810)',
+   "? RD.feedwater.FW.program_pct : null;\n", "? RD.feedwater.FW.program_pct : undefined;\n", { grp: 'S' }],
   ['an old save brings its own RHR exchanger back (#864 through the load path)',
    '    if (e.rh) e.rh.UA = root.RD.pwr2.rhr.designUA();', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped

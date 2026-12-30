@@ -26,7 +26,7 @@ function tapped(leg, ic, step, at, react) {
   o.end = r.end; o.min = r.min; o.circle = r.circ.bad || null; o.good = r.end === 'complete' && !r.unknown.length && !r.circ.bad && tapT != null && o.back != null && !o.lit && !o.left && !o.fast && !o.other.length && o.lines.join() === 'going in,going back'; return o;
 }
 /* where the lines are: from the step the rods have to be out in, last in `do`, for every row, and nowhere else */
-var WHERE = { pwr_heatup: [3, 14], pwr_startup: [1, 17], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
+var WHERE = { pwr_heatup: [3, 14], pwr_startup: [1, 17], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_grid_day: [1, 8], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
 function where() { var b = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st, i) { var w = WHERE[p.id], want = w && i + 1 >= w[0] && i + 1 <= w[1] ? 3 : 0, sd = (st.do || []).filter(function (d) { return d.sd; });
   if (sd.length !== want || sd.some(function (d) { return d.rows.length !== st.accs.length; }) || (want && !st.do.slice(-3).every(function (d) { return d.sd; }))) b.push(p.id + '-' + (i + 1)); }); }); return b; }
 var w = where(); ck('the shutdown rods have their lines in every step that needs them out, and in no other', !w.length, w);
@@ -53,8 +53,8 @@ function late(min, back, watch) { var v = PL.boot('low_power'), real = v.handleC
     if (!o.typed) { o.top = Math.max(o.top, D); if (D > 8 && !c.awaiting_ack) { var q = S.standState(st, c); o[S.standWord(st, c, q) === 'Out of range' ? 'out' : 'green']++; var l = S.lineAct(st, S.nextRow(st, c.accs), c); if (at != null && !/in Load/.test(l)) o.line = l; } } } } });
   o.end = r.end; o.min = r.min; o.bank = r.bank; o.ins = r.ins || 0; o.top = +o.top.toFixed(1); o.unknown = r.unknown; return o; }
 var L = late(15); ck('Load 100 typed 15 plant-minutes late in step 4: the line asks for the Load all the while, and the walkthrough is finished with no trip', L.end === 'complete' && !L.line && !L.unknown.length && L.top > 8, L);
-ck('...and the word beside the Continuous action is "Out of range" over +8.0', L.out > 20 && !L.green, L);
-var sn = IP._standNow; IP._standNow = function (st, s, w2, t) { sn.call(this, st, s, w2, t); if (w2.stand && w2.stand.s === 'out' && !w2.out) w2.stand = { s: 'in' }; }; L = late(15); IP._standNow = sn; ck('   red when broken: the upper limit has no word before Load is typed', L.green > 0, L);
+ck('...and the word beside the Continuous action is "Out of range" over +8.0, but for the seconds the reading takes to cross it (the word waits 2 s, WHEN_HOLD_S)', L.out > 1000 && L.green <= 20, L);
+var sn = IP._standNow; IP._standNow = function (st, s, w2, t) { sn.call(this, st, s, w2, t); if (w2.stand && w2.stand.s === 'out' && !w2.out) w2.stand = { s: 'in' }; }; L = late(15); IP._standNow = sn; ck('   red when broken: the upper limit has no word before Load is typed', L.green > 1000, L);
 
 /* the player puts Load back from 100 to 90 in step 4, with ΔREF over +7 made by hand; then the same cut by the plant */
 function cutBy(who, broken) { var v = PL.boot('low_power'), il = v.instructor, s; v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); v.running = true; v.tick(); il.checklist.idx = 3; il.checklist.accsState = null; var run = function (n) { while (n--) s = v.tick() || s; };

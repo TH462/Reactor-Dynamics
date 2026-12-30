@@ -12,6 +12,7 @@
  *
  * Read from Analytics Engine (3-month retention, the page's 90-day preset); blob5 carries the same
  * keys into the rollup for later. Dev rows and bot sessions are excluded like Returning players. */
+import { CHANNEL_OF } from './report_site.js';
 import { sql, DATASET } from './cfapi.js';
 import { botFilter, botNote } from './filters.js';
 import { etDayStartMs, esc, table, pctBar } from './render.js';
@@ -112,15 +113,16 @@ export async function bundlesInWindow(env, from, to) {
 }
 
 /* `received`: null when the caller lists the stored reports itself and prints their count; left out, they are counted here. */
-export async function feedbackSection(apiToken, env, from, to, received) {
+export async function feedbackSection(apiToken, env, from, to, received, site) {
   const since = windowClause(from, to);
   const bots = await botFilter(apiToken, since);
-  const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev' AND ${since}${bots.where}`;
+  const only = site ? ` AND blob2 = '${CHANNEL_OF[site]}'` : '';       // the page's site picker
+  const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev'${only} AND ${since}${bots.where}`;
   /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps then. */
   /* ONE VISIT COUNTS ONCE per answer: added up over the keys, a visit that sent with and without a recording counted twice
    * and more reports were accepted than sent. */
   const sentBy = (ok) => sql(apiToken, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
-      WHERE blob1 = 'feedback_send' AND blob5 LIKE '%:${ok}' AND blob2 <> 'dev' AND ${since}${bots.where}`).then((r) => Number((r[0] || {}).n || 0));
+      WHERE blob1 = 'feedback_send' AND blob5 LIKE '%:${ok}' AND blob2 <> 'dev'${only} AND ${since}${bots.where}`).then((r) => Number((r[0] || {}).n || 0));
   const [byKey, byEv, bundles, sent, failed] = await Promise.all([
     sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`),

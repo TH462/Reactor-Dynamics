@@ -231,7 +231,7 @@ function runSuite(G, rec, quiet) {
              coreHeatPct: r.core_heat_pct, coolTemp_c: r.coolTemp_c,
              sgP: sr.P_sec, duty: sr.duty_kW, fuel: r.T_fuel_c, rho: r.rho_pcm,
              mwe: tr.mwe_output, deficit: tr.deficit_mwe, steam: tr.steam_kgs,
-             dumpFrac: rr.dump_kgs / pl.rated_steam, safetyOpen: rr.safety_open,
+             dumpFrac: rr.dump_kgs / pl.rated_steam, safetyOpen: rr.safety_open, advFrac: rr.adv_frac,
              backpressure: cr.backpressure_in_hg, condAvail: cr.available,
              pzrLevel: pzr ? pzr.level_pct : null, pzrErr: pzr ? pzr.err_psi : null,
              dumpC7: dcr.c7, dumpArmed: dcr.armed, safetyFrac: rr.safety_kgs / pl.rated_steam,
@@ -488,18 +488,22 @@ function runSuite(G, rec, quiet) {
    * nothing, and both measured behaviours clear it by at least 4.4 degF. Asserting the OFF ride
    * LIFTS them is deliberate — an absence check that can pin a non-event is the other half of
    * this trap, and this one proves the control actually stresses the plant. */
+  /* #876 (2026-12-27): with the atmospheric dump valve at 9 % of rated steam the OFF ride no longer lifts the safeties; that
+   * valve carries what the condenser dump does not. The OFF ride must still open it past half, so the check cannot pin a
+   * non-event. At the old 4.98 % both this check and the loss of circulating water below are red. */
   var plND = plant(); plND.dc.mode = 'off';    /* ride() never sends `mode`, so it stays off */
   ride(plND, BASE, null, dumpLaw);
   var cutND = ride(plND, AFTER, function () { return MWE_CUT; }, dumpLaw);
   var dTF = cut.tavg_f - (cut.trefC * 1.8 + 32);
   ckT('the ARMED dump holds the excursion — the SAME cut with the dump OFF runs hotter, ' +
-      'onto the safeties',
-      cut.tavg_f < cutND.tavg_f - 5 && cut.safetyOpen === false && cutND.safetyOpen === true,
+      'onto the atmospheric dump valve, which keeps it off the safeties',
+      cut.tavg_f < cutND.tavg_f - 5 && cut.advFrac === 0 && cut.safetyOpen === false && cutND.advFrac > 0.5 && cutND.safetyOpen === false,
       'Tavg-Tref ' + dTF.toFixed(2) + ' degF armed (controller output ' +
       cut.dumpOut.toFixed(4) + (cut.dumpOut >= 0.9999 ? ', SATURATED — past this point the ' +
       'residual offset is set by dump CAPACITY, not by gain' : '') + ') against ' +
       (cutND.tavg_f - (cutND.trefC * 1.8 + 32)).toFixed(2) + ' degF with the dump OFF; Tavg ' +
-      cut.tavg_f.toFixed(2) + ' vs ' + cutND.tavg_f.toFixed(2) + ' degF, safeties ' +
+      cut.tavg_f.toFixed(2) + ' vs ' + cutND.tavg_f.toFixed(2) + ' degF, atmospheric dump ' + (100 * cut.advFrac).toFixed(0) + ' vs ' +
+      (100 * cutND.advFrac).toFixed(0) + ' % open, safeties ' +
       (cut.safetyOpen ? 'LIFTED' : 'shut') + ' vs ' +
       (cutND.safetyOpen ? 'LIFTED' : 'shut'));
   ckT('...C-7 is ARMED, which a 40 % rejection must do',
@@ -595,10 +599,10 @@ function runSuite(G, rec, quiet) {
       withCw.backpressure.toFixed(2) + ' -> ' + noCw.backpressure.toFixed(1) + ' in Hg');
   ckT('...which SHUTS THE DUMP, with nobody commanding it shut', noCw.dumpFrac < 1e-9,
       'the controller is still armed and asking; C-9 (the condenser) is what stops it');
-  ckT('...and the secondary climbs onto the SAFETY VALVES instead',
-      noCw.safetyOpen === true && noCw.sgP > withCw.sgP,
-      withCw.sgP.toFixed(3) + ' -> ' + noCw.sgP.toFixed(3) + ' MPa, safeties LIFTED — dump to ADV ' +
-      'to safeties is the ladder #484 measured on the current engine, now reachable here');
+  ckT('...and the secondary climbs onto the ATMOSPHERIC DUMP VALVE instead, which holds it off the safeties (#876)',
+      noCw.advFrac > 0.5 && noCw.safetyOpen === false && noCw.sgP > withCw.sgP,
+      withCw.sgP.toFixed(3) + ' -> ' + noCw.sgP.toFixed(3) + ' MPa, ' + (100 * noCw.advFrac).toFixed(0) + ' % open, safeties ' +
+      (noCw.safetyOpen ? 'LIFTED' : 'shut') + ' — the next rung, the safeties, is A5 below');
 
   /* ---- §42 CRITERION A — THE RULED ACCEPTANCE (OWNER RULING, 2026-08-19: "Defer. A.") ------
    * "Load-following is continuous with rods in MANUAL — reactor power is monotone in load

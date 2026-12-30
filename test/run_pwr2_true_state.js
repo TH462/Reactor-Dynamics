@@ -69,7 +69,7 @@ function contractFields() {
 /* Published by the engine facade (pwr2_engine.js) on top of this module, so not this shim's to
  * supply; run_contract.js holds the whole plant to the whole contract, these included. */
 var FACADE = ['adv_flow_kgs', 'dump_armed', 'dump_c7', 'dump_c9', 'dump_c9_cause', 'dump_controller', 'oxidation_frac',
-  'pzr_heater_kw', 'pzr_surge_kgs', 'rcs_flow_dp_pct', 'rod_steps', 'rod_stop', 'runback_active',
+  'pzr_heater_kw', 'pzr_heater_ask_kw', 'pzr_surge_kgs', 'rcs_flow_dp_pct', 'rcs_tap_flow_pct', 'rod_steps', 'rod_stop', 'runback_active',
   'runback_signal', 'sg_safety_kgs', 'sim_time_s', 'speed_hold', 'tref_c'];
 var CONTRACT = contractFields().filter(function (f) { return FACADE.indexOf(f) < 0; });
 

@@ -76,6 +76,7 @@ require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'board_h.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'std_pipe.js'));   /* the real colours and the real easer */
 var WIRING_PATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_wiring.js');
 require(WIRING_PATH);
+require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_simple_board.js'));   /* its start lineup only (#576) */
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_steam_generator.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_pump.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_reactor_vessel.js'));
@@ -126,7 +127,7 @@ function bindWorld(world) {
    * mount. Without it the board falls back on RD.PWR_CONTROL.protection, the retired plant's
    * table captured at script load, and the pressurizer tile's alarm edges are 8 points out. */
   RD.PwrBoardDriver.onMount(global.document, {
-    cmd: world.cmd, units: function (u) { return u; },
+    cmd: world.cmd, units: function (u) { return u === undefined ? bindWorld.units : u; },
     protection: function () { return world.svc.layer && world.svc.layer.config; }
   }, {});
 }
@@ -631,6 +632,8 @@ function runSuite(quietRec) {
   /* The CAPTION is the half the owner actually read. Its authored label is the literal string
    * "0-60 gpm" in generated board data, so a bound fixed without the caption leaves the lie on
    * the screen. */
+  var dspB = D.boundsFor({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' }), dspH = D.numberHint({ id: 'ims31tq7mgc', unit: 'psi', label: '29-1350 psi' });
+  q('the range over DUMP SETPOINT is what the box takes, not the authored 29-1350', !!dspB && dspH === Math.round(dspB[0]) + '-' + Math.round(dspB[1]) + ' psi', dspH + ' for ' + dspB);
   var chgHint = D.numberHint({ id: 'imrpq48hn3t', unit: 'gpm', label: '0-60 gpm' });
   q('the range caption is DERIVED, so it cannot still read the authored "0-60 gpm"',
     typeof chgHint === 'string' && chgHint.indexOf('60') === -1 &&
@@ -742,6 +745,20 @@ function runSuite(quietRec) {
     svStuck.read && svStuck.read.color === '#5aad7c',
     'demand 0 %, delivery 100 % -> box ' + svStuck.box + ', readout ' +
     (svStuck.read && svStuck.read.color));
+
+  /* THE SAME FOR THE HEATERS (#576): stuck on, they draw 100 % with OFF pressed. The buttons and the box read what was asked. */
+  function heatView(ask, power) { return { true_state: {}, instruments: {}, rod_groups: [], control_state: { heater_auto: false, heater_ask_pct: ask, heater_power_pct: power } }; }
+  var hvS = heatView(0, 100), hvO = heatView(undefined, 40), hLit = function (id, s) { return !!D.buttonActive({ id: id }, s); };
+  q('heaters stuck on: OFF stays lit, MANUAL dark, the box reads the 0 % asked, and the reading 100',
+    hLit('imro96h8lip', hvS) && !hLit('imro96ei9hd', hvS) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvS) === 0 && +D.valueFor({ id: 'ims5gprvl7n' }, hvS).text === 100, '');
+  q('...a plant that publishes no ask reads its power as before', !hLit('imro96h8lip', hvO) && hLit('imro96ei9hd', hvO) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvO) === 40, '');
+
+  /* ...the walkthrough's "OFF is lit" row reads the same lamp, and the Simplified board's start lineup sends the same number */
+  var offRow = function (s) { return RD.InstructorLayer.paramValue(s, 'heater_off_lit'); };
+  q('...a step that grades the OFF lamp says lit too, and dark at 40 %', offRow(hvS) === 1 && offRow(hvO) === 0, offRow(hvS) + ' / ' + offRow(hvO));
+  var lineHeat = function (s) { var o = null, had = window.RD_PWR_SIMPLE_BOARD_DOC; window.RD_PWR_SIMPLE_BOARD_DOC = {};
+    try { RD.PwrSimpleBoard.lineup(function (c) { if (c.action === 'set_heater') o = c.power_pct; }, s); } finally { window.RD_PWR_SIMPLE_BOARD_DOC = had; } return o; };
+  q('...the Simplified board sets its heaters by hand to what was asked, not to the stuck power', lineHeat(hvS) === 0 && lineHeat(hvO) === 40, lineHeat(hvS) + ' / ' + lineHeat(hvO));
 
   /* WHY NOTHING FLOWS (#973): the reason stands in place of the 0; with water flowing from the charging pumps a small number is right, not amber. */
   [['charging', 'NO CHARGING'], ['auto', 'MANUAL ONLY'], ['solid', 'PZR FULL'], [null, '12']].forEach(function (w) {
@@ -1087,6 +1104,17 @@ function runSuite(quietRec) {
     var got = [legs(0, 0), legs(40, 0), legs(0, 0.02), legs(40, 0.02)].join(' ');
     q('cold leg: the spray tee\'s branch moves with the spray valve, the ECCS tee\'s with injection, neither with the other', got === 'off,off out,off off,in out,in', got);
   })();
+  /* THE COOLDOWN SYSTEM ALONE (#876): it moves 3.9 % of the flow through the reactor and none through the generator, and the flow meter reads 0.3 %.
+   * So the reactor's side of the loop moves, and the generator's pipes stand still, on this board and in the cutaway drawing. */
+  (function () {
+    var bc = RD.BoardChoice, got = [true, false].map(function (classic) {
+      RD.BoardChoice = Object.assign({}, bc, { classic: classic });
+      var o = Object.assign({}, legBase), T = function (ring, tap) { o.true_state = Object.assign({}, legBase.true_state, { pump_flow_pct: ring, rcs_tap_flow_pct: tap }); o.instruments = Object.assign({}, legBase.instruments, { rcs_flow: tap }); o = Object.assign({}, o);
+        return ['pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p', 'pms2ktjq4ma', 'pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p'].map(function (id) { return D.pipeFlow(id, o).active ? 1 : 0; }).join(''); };
+      return [T(3.87, 0.34), T(3.24, 3.24), T(100, 100)].join();
+    }); RD.BoardChoice = bc;
+    q('cooldown system alone: the reactor\'s side of the loop moves, the steam generator\'s pipes stand still; natural circulation and full flow move all of it', got[0] === '1110000,1111111,1111111' && got[1] === got[0], got.join(' | '));
+  })();
   var HOT_PIPES = ['pms2ktktnan', 'pms2ktjq4ma', 'pms2kupl3b2'];
   var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
   function phases(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).phase; }); }
@@ -1108,7 +1136,7 @@ function runSuite(quietRec) {
     paintAt(1, 257) === paintAt(1, 441) && paintAt(0, 257) !== paintAt(0, 441) && paintAt(1, 257) !== paintAt(0, 257),
     'steam ' + paintAt(1, 257) + '/' + paintAt(1, 441) + ', water ' + paintAt(0, 257) + '/' + paintAt(0, 441));
   /* settling follows the flow (15 % and 5 %: a drawing choice, wiring settled) */
-  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.true_state.pump_flow_pct = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
+  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.true_state.pump_flow_pct = sn.true_state.rcs_tap_flow_pct = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
   var strs = [1, 0.15, 0.1, 0.05, 0].map(stratAt).join();
   q('steam and water ride mixed at 15 % flow and above, half settled at 10 %, settled at 5 % and below', strs === '0,0,0.5,1,1', strs);
 
@@ -1766,6 +1794,17 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
+    /* MAIN FEED'S WORD WHILE AUTO BRINGS THE LEVEL TO 65 % (#810), from below and from above, and after */
+    var wG = mkWorld('hot_zero_power'), FWD = { id: 'ims89lnqmip' }, fwd = function () { var r; try { r = D.valueFor(FWD, wG.snap()); } catch (e) { r = e.message; } return r && r.text !== undefined ? String(r.text) : String(r); };
+    wG.cmd({ action: 'set_feed_coupled', active: false }); wG.tick(3); var fMan = fwd();
+    wG.cmd({ action: 'set_feed_coupled', active: true }); wG.tick(3); var spG = CS0(wG.snap()).feed_level_sp_pct, fUp = fwd(), fwE = wG.svc.engine.eng.fw;
+    /* read as the page reads it: no RD.feedwater there (MEASURED: the word threw at every paint in the browser, and every node check was green) */
+    function at(sp) { var sn = JSON.parse(JSON.stringify(wG.snap())), keep = RD.feedwater, r; sn.control_state.feed_level_sp_pct = sp; RD.feedwater = undefined;
+      try { r = D.valueFor(FWD, sn); } catch (e) { r = e.message; } finally { RD.feedwater = keep; } return r && r.text !== undefined ? String(r.text) : String(r); }
+    var fDown = at(72), fHold = at(65);
+    q('main feed reads TO 65 % while AUTO brings the level there, from below and above, then HOLDING; by hand it reads neither (#810)',
+      spG > 30 && spG < 60 && spG === fwE.lvlSp && fUp === 'TO 65 %' && fDown === 'TO 65 %' && fHold === 'HOLDING' && fMan !== 'HOLDING' && fMan !== 'TO 65 %',
+      'set point ' + spG + ': ' + [fMan, fUp, fDown, fHold].join(' / '));
     /* THE TURBINE TRIP: Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO stays green
      * (amber until 2026-12-22, row 2); the press selects STM PRESS, still green. Then the
      * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
@@ -1823,6 +1862,8 @@ function runSuite(quietRec) {
   q('the CHARGING card reads the 5 gpm of seal injection at zero charging demand, and 0 with CVCS isolated',
     !!sealOn && sealOn.text === '5' && sealOn.unit === 'gpm' && !!sealOff && sealOff.text === '0',
     'demand 0: "' + (sealOn && sealOn.text) + '"; CVCS isolated: "' + (sealOff && sealOff.text) + '"');
+  bindWorld.units = 'SI'; var sealSI = D.valueFor({ id: 'bdSealInjection' }, w.snap()); bindWorld.units = undefined;
+  q('with SI units the seal injection reads in m³/h, as charging and letdown do (5 gpm is 1.1)', sealSI && sealSI.text === '1' && sealSI.unit === 'm³/h', JSON.stringify(sealSI));
   /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
    * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
   w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
@@ -2645,6 +2686,8 @@ var KPATH = path.join(__dirname, '..', 'layers', 'control', 'control_kernel.js')
 var KSRC = fs.readFileSync(KPATH, 'utf8').replace(/\r\n/g, '\n');
 var PTPATH = path.join(SRC, 'pwr2_protection.js');
 var PTSRC = fs.readFileSync(PTPATH, 'utf8').replace(/\r\n/g, '\n');
+var SBPATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_simple_board.js');
+var SBSRC = fs.readFileSync(SBPATH, 'utf8').replace(/\r\n/g, '\n');
 var IPATH = path.join(__dirname, '..', 'layers', 'instructor_layer.js');
 var ISRC = fs.readFileSync(IPATH, 'utf8').replace(/\r\n/g, '\n');
 var SVCPATH = path.join(__dirname, '..', 'layers', 'simulation_service.js');
@@ -3142,6 +3185,12 @@ var MUTS = [
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
    "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
    "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],
+  ['main feed reads HOLDING while AUTO is still bringing the level up (#810)', WIRING_PATH, WSRC,
+   "Math.abs(sp - to) > 0.5", "false"],
+  ['main feed\'s word reads the engine module, which the page has not got (#810)', WIRING_PATH, WSRC,
+   "to = cs.feed_level_program_pct;", "to = RD.feedwater.FW.program_pct;"],
+  ['main feed reads TO 65 % only on the way up (#810)', WIRING_PATH, WSRC,
+   "Math.abs(sp - to) > 0.5", "to - sp > 0.5"],
   ['AFW HOLDING stops asking whether the level hold is engaged (critic round 1)', WIRING_PATH, WSRC,
    "      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&",
    "      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&"],
@@ -3196,7 +3245,19 @@ var MUTS = [
   ['an injection called for with no power reads ARMED (2026-12-27)', TSPATH, TSSRC,
    "      else if (due && ec.powered === false) mode = 'no power';\n", "", [ENGSRC, SHSRC]],
   ['the board smoothing reads noise as movement above 1x (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
-   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"]
+   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"],
+  ['the heater buttons and box read the power drawn, not what was asked (#576)', WIRING_PATH, WSRC,
+   "    var d = CS(s).heater_ask_pct;\n    return (d != null && isFinite(d)) ? d : CS(s).heater_power_pct;", '    return CS(s).heater_power_pct;'],
+  ['the graded OFF lamp reads the power drawn (#576)', IPATH, ISRC,
+   'cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct', 'cs.heater_power_pct'],
+  ['the Simplified start lineup sends the power drawn (#576)', SBPATH, SBSRC,
+   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)'],
+  ['the seal-injection readout stays in gpm with SI units', WIRING_PATH, WSRC,
+   "{ text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN }", "{ text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN }"],
+  ['the generator\'s pipes creep on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "primary:  (i.rcs_flow || 0) / 100,", "primary:  ((i.rcs_flow || 0) + round) / 100,"],
+  ['the reactor stands still on the cooldown system alone (#876)', WIRING_PATH, WSRC,
+   "core:     ((i.rcs_flow || 0) + round) / 100,", "core:     (i.rcs_flow || 0) / 100,"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

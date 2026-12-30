@@ -132,6 +132,14 @@
    * A WARNING arriving on a lit board still rides (#655's reason stands for those). A step that causes a critical on
    * purpose lists it in `alarms` with `keeps_speed` and is not interrupted (`_stepExpectsAlarm`). */
   var ANY_BOARD_PRIORITIES = { critical: true };
+  /* ...BUT NOT THE SAME ONE COMING BACK (2026-12-27). A critical alarm that arrives again within CRITICAL_AGAIN_S plant-seconds of its last arrival has had its stop and leaves the clock alone,
+   * fast-forward and WARP alike. MEASURED, small break at 10x, seed 42: Pressurizer Level Very Low and Subcooling Lost came back 12 times between 100 and 111 min, each time a stop. The alarm itself, its sound and its
+   * flashing do not change. A first arrival, another critical alarm, a warning and a scram stop the clock as before. An arrival the step expects (`_stepExpectsAlarm`) stopped nothing and is not remembered. */
+  var CRITICAL_AGAIN_S = 300;
+  /* ...BUT ONE THAT COMES BACK AND STAYS IS NOT A WAVER (2026-12-28, review of 1.12.1-rc1). MEASURED, main and auxiliary feed lost at full power, 60x: Steam Generator Level Critical Low came back
+   * within the 5 minutes, rode, and the generator boiled dry with the clock still at 60x. So a return that has stayed lit for CRITICAL_STAYS_S plant-seconds stops the clock once, as a first arrival
+   * does. The surges the 5-minute rule is for last 25 to 30 s. Out for one evaluation starts the time again; acknowledged by the player, or declared by the step, it needs no stop. */
+  var CRITICAL_STAYS_S = 60;
   /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
    * tile cannot silently take safety injection's drop away. */
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
@@ -398,9 +406,9 @@
     var ctorOpts = { initial_state: initialState, design_version: designVersion || null, seed: this.seed };
     // The Simplified PWR profile (#950): an engine create option, passed through only when true,
     // so every other plant's constructor sees exactly the options it always did. THE PROFILE IS
-    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario, start_opener,
+    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario,
     // start_follow) keeps the current profile unless the caller sets `simplified` explicitly
-    // (coordinator decision, 2026-12-16: scenarios, openers and follows keep it).
+    // (coordinator decision, 2026-12-16: scenarios and follows keep it).
     // ...but only for the SAME plant: a switch to another plant_id never carries the profile over
     // (critic L5, #950 Phase 1b) — the profile is a PWR2 option and means nothing to another engine.
     var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified
@@ -426,6 +434,8 @@
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
     this.playerClock = null;
     this.alarmTimes = {};
+    this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
+    this._critBack = {};   // the returns that rode and are still judged: since when each is lit, null while it is out (CRITICAL_STAYS_S)
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -454,10 +464,8 @@
       var lineup = this.engine.getStartupLineup() || [];
       for (var li = 0; li < lineup.length; li++) this.handleCommand(lineup[li]);
     }
-    /* A FRESH PLANT (#811 follow-up): a free-play load nobody has touched yet. The opener offer
-     * resets the plant in one click, so it is only offered while that costs the player nothing —
-     * cleared by the first plant command (the default branch of handleCommand), by starting an
-     * opener, and by a restore or rewind; set only here, AFTER the lineup above, whose own
+    /* A FRESH PLANT (#811 follow-up): a free-play load nobody has touched yet (the quick tour asks). Cleared by the first plant
+     * command (the default branch of handleCommand) and by a restore or rewind; set only here, AFTER the lineup above, whose own
      * commands would otherwise clear it. Instructed content (noDefaults) is never fresh. */
     this.plantFresh = !(opts && opts.noDefaults);
     if (!(opts && opts.noDefaults)) this._beginStartScript();
@@ -772,6 +780,8 @@
          * evaluation, so a transient is caught within WARP_DT of sim. The loop STOPS here —
          * the rest of this broadcast would have been stepped at a dt the plant has just
          * shown it cannot take. `stepped` already holds the count credited below. */
+        this._watchAt = this.simTime + stepped * dt;
+        this._critLook(null, this._watchAt);
         if (this._tier === 'warp') {
           var why = this._warpWatch(covered);
           if (why) { this._dropWarp(why); break; }
@@ -805,7 +815,9 @@
       this.layer.evaluate(this.engine.getInstruments(), sinceEval);   // trips/actuations/alarms on the new readings (HR1)
       var coveredLast = sinceEval;
       sinceEval = 0;
+      this._critLook(null, this.simTime + stepped * dt);
       if (this._tier === 'warp' && !this._warpDrop) {
+        this._watchAt = this.simTime + stepped * dt;
         var whyLast = this._warpWatch(coveredLast);
         if (whyLast) this._dropWarp(whyLast);
       }
@@ -814,6 +826,7 @@
     /* CREDIT WHAT WAS STEPPED, never the request (#625). `steps * PHYSICS_DT` unconditional
      * is how a clock runs ahead of its physics silently (pwr2_kinetics.js:38). */
     this.simTime += stepped * dt;
+    this._watchAt = null;   // plant time inside the loop, for the alarm memory only: at 3600x a broadcast is six plant-minutes
     this._lastSpanS = stepped * dt;
 
     // Stop the clock BEFORE broadcasting: subscribers run synchronously inside _broadcast,
@@ -1052,7 +1065,7 @@
     // casualty's warnings stays lit, so the consequences that follow do not drop the tier one
     // by one. Safety injection drops it on either board (ANY_BOARD_ALARMS).
     var na = this._droppingAlarm(alarms, prev.alarms);
-    if (na) return 'new alarm: ' + alarmBoardName(na);
+    if (na) { this._warpAlarmId = na.id; return 'new alarm: ' + alarmBoardName(na); }
     /* SAY WHICH WINDOW THE RATE IS OVER (#670 operator pass 2, S-6). `spanS` is PLANT seconds,
      * not warped ones — but on WARP one evaluation is one WARP_DT step, so this is an
      * instantaneous half-second rate, and the threshold is 0.28 MPa/s, which is why every
@@ -1118,6 +1131,7 @@
     // so a genuine trip/failure wins over a beat that asked for FF — and stamped
     // BEFORE time_acceleration below so THIS snapshot (the one carrying the SCRAM)
     // already reads 1×, with no one-broadcast lag.
+    this._attnAlarmId = null;
     var stop = this._attentionStop(snap);
     // A newly-firing alarm normally snaps FF back so the operator can react — but a
     // scenario that AUTHORED this fast-forward (beat.speed) is deliberately running
@@ -1138,9 +1152,11 @@
       // the reason travels with the snap (#655): the UI prints it under the speed buttons
       // and keeps it there, where a toast alone was missed three times in one playthrough
       snap.metadata.speed_snap = stopDetail ? { reason: stop, detail: stopDetail } : { reason: stop };
+      if (stop === 'alarm' && this._attnAlarmId) snap.metadata.speed_snap.alarm = this._attnAlarmId;   // the page takes its line away once this alarm is out
     } else if (this._warpDrop) {
       // The in-loop watch dropped WARP this tick (#625): 60x, with the plant's reason.
       snap.metadata.speed_snap = { reason: 'transient', detail: this._warpDrop };
+      if (this._warpAlarmId && /^new alarm: /.test(this._warpDrop)) snap.metadata.speed_snap.alarm = this._warpAlarmId;
     } else if (this._speedNote) {
       snap.metadata.speed_snap = this._speedNote;   // a WARP request that was refused
     }
@@ -1424,6 +1440,7 @@
     var transient = this._isActiveTransient(snap);
     this.broadcastMs = transient ? TRANSIENT_MS : NORMAL_MS;
     this._prevTrueState = snap.true_state;
+    this._noteCriticals(snap.alarms, this._prevAlarms);
     this._prevAlarms = snap.alarms;
     this._prevScrammed = this._snapScrammed(snap);
     this._prevFailureIds = this._failureIdSet(snap.active_failures);
@@ -1520,6 +1537,10 @@
     var wtRose = wt.length > 0 && !this._prevWouldTrip;
     this._prevWouldTrip = wt.length > 0;
 
+    /* main feed shut off a second time after a RESTORE: its alarm is still lit from the first, so no alarm edge comes (2026-12-28) */
+    var fa = !!(snap && snap.control_state && snap.control_state.mfw_shut_again), faRose = fa && this._prevFeedAgain === false;
+    this._prevFeedAgain = fa;
+
     /* THE PLANT-DECLARED HOLD IGNORES THE DROPOUT TOGGLE, and this is above that return on
      * purpose (#619 item 13). It is not an attention stop — those are the plant INTERRUPTING
      * you, and a player may reasonably switch them off. This is the plant REFUSING to be
@@ -1537,6 +1558,7 @@
     if (this._snapScrammed(snap) && !this._prevScrammed) return 'scram';
     if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';   // not once tripped (critic L4)
     if (this._anyNewFailure(snap.active_failures)) return 'failure';
+    if (faRose) return 'feed_again';
     // …and the arrival has to be one that ASKS for something. A status-class tile
     // arrives already acknowledged (#240 follow-up ruling) because it reports a
     // lineup, not a casualty — yanking the clock out of fast-forward and toasting
@@ -1550,7 +1572,7 @@
      * filter lives inside `_newAlarmOfPriority` so the WARP drop inherits it unchanged — see
      * `_stepExpectsAlarm` below for the ruling, the measurement and why it is a declaration. */
     var newAlarm = this._droppingAlarm(snap.alarms, this._prevAlarms);
-    if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); return 'alarm'; }
+    if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); this._attnAlarmId = newAlarm.id; return 'alarm'; }
     /* The checklist step index is deliberately NOT consulted here — see the ruling at the top
      * of this function. The reasons above are the plant interrupting you; a step advancing is
      * not, and the walkthrough's own pacing cue (the `.ckl-wait` line and the speed rung it
@@ -1626,13 +1648,45 @@
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
       if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
+      if (this._critAgain(a)) continue;             // it stopped the clock a moment ago
       return a;
     }
     return null;
   };
-  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one.
+  SimulationService.prototype._critAgain = function (a) {
+    if (a.priority !== 'critical') return false;
+    var noted = this._critNoted || (this._critNoted = {}), loop = this._watchAt != null;
+    if (!loop && noted[a.id] != null) return noted[a.id];   // the watch in the loop has judged this very arrival; the end of a 3600x broadcast is up to six plant-minutes later
+    var at = loop ? this._watchAt : this.simTime, back = at - (this._critAt || {})[a.id] <= CRITICAL_AGAIN_S;
+    if (loop) { noted[a.id] = back; (this._critAt || (this._critAt = {}))[a.id] = at; }   // its true time, and also when it drops the clock: lit at the last broadcast, out and in again, `_noteCriticals` does not see it arrive
+    if (back) (this._critBack || (this._critBack = {}))[a.id] = at;
+    return back;
+  };
+  /* Every evaluation, at any speed: a broadcast is 6 plant-seconds at 60x and up to 360 at 3600x, and an alarm out and in again inside one would read as lit throughout. Costs nothing while no return is judged. */
+  SimulationService.prototype._critLook = function (now, at) {
+    var B = this._critBack, id, on = null; for (id in B) { on = {}; break; } if (!on) return;
+    (now || (this.layer.getAlarms ? this.layer.getAlarms() : [])).forEach(function (a) { if (a.priority === 'critical' && a.state !== 'clear') on[a.id] = true; });
+    for (id in B) if (!on[id]) B[id] = null; else if (B[id] == null) B[id] = at;
+  };
+  // The return that has stayed (CRITICAL_STAYS_S), or null. It is forgotten in `_noteCriticals`, not here: at 3600x the watch in the loop and then the broadcast both read it, as they do a first arrival.
+  SimulationService.prototype._critStayed = function (now) {
+    var B = this._critBack || {}, at = this._watchAt != null ? this._watchAt : this.simTime;
+    this._critLook(now, at);
+    for (var i = 0; i < now.length; i++) { var a = now[i], t = B[a.id]; if (t != null && at - t >= CRITICAL_STAYS_S - 1e-9 && a.state === 'active_unacknowledged' && !this._stepExpectsAlarm(a)) return a; }
+    return null;
+  };
+  /* Written once a broadcast, after both readers (`_attentionStop`, and `_warpBlocked` inside the step loop) have judged the arrival. */
+  SimulationService.prototype._noteCriticals = function (now, prev) {
+    var noted = this._critNoted || {}, was = {}, self = this; this._critNoted = null;
+    if (!prev || !now) return;
+    var B = this._critBack || {}, st = {}; now.forEach(function (a) { st[a.id] = a.state; });
+    Object.keys(B).forEach(function (id) { if (B[id] == null || st[id] !== 'active_unacknowledged' || self.simTime - B[id] >= CRITICAL_STAYS_S - 1e-9) delete B[id]; });   // out, seen by the player, or its one stop was given
+    prev.forEach(function (a) { was[a.id] = a.state; });
+    now.forEach(function (a) { if (a.priority === 'critical' && a.state === 'active_unacknowledged' && (!was[a.id] || was[a.id] === 'clear') && !noted[a.id] && !self._stepExpectsAlarm(a)) (self._critAt || (self._critAt = {}))[a.id] = self.simTime; });
+  };
+  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one; else a critical return that stayed.
   SimulationService.prototype._droppingAlarm = function (now, prev) {
-    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev));
+    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev)) || (now && prev ? this._critStayed(now) : null);
   };
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,
@@ -1788,20 +1842,6 @@
         var snap = this._assembleWithInstructor();
         this._broadcast(snap);
         return snap;
-      }
-      /* ---- OPENERS (#811): a short instructor chat offered on the idle Instructor tab. Runs on
-       * the Instructor's scenario machinery, but resets to the opener's IC WITH the free-play
-       * lineup (no `noDefaults`) — it teaches the plant the player gets, not a clean board. */
-      case 'start_opener': {
-        var op = RD.OPENERS ? RD.OPENERS[command.opener_id] : null;
-        if (!op) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown opener_id', received: command };
-        var reset3 = this.selectPlant(op.plant_id, op.initial_state, op.design_version || null);
-        if (reset3 && reset3.type === 'error') return reset3;
-        if (this.instructor.load) this.instructor.load(op);
-        this.plantFresh = false;          // an opener ran on this load: never offer it again here
-        var osnap = this._assembleWithInstructor();
-        this._broadcast(osnap);
-        return osnap;
       }
       // ---- Path 2 walkthroughs: the Instructor runs a manual procedure from
       // RD.MANUAL_PROCEDURES (the single validated artifact — CONTEXT §12).
@@ -2028,6 +2068,8 @@
         start_script: this._startScriptSave(),   // #934; absent in an old save
         player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
         alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
+        crit_at: Object.keys(this._critAt || {}).length ? JSON.parse(JSON.stringify(this._critAt)) : undefined,   // when each critical alarm last arrived (CRITICAL_AGAIN_S); absent in an old save
+        crit_back: Object.keys(this._critBack || {}).length ? JSON.parse(JSON.stringify(this._critBack)) : undefined,   // the returns still judged (CRITICAL_STAYS_S); absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2114,6 +2156,8 @@
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
     this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
+    this._critAt = m.crit_at ? JSON.parse(JSON.stringify(m.crit_at)) : {};   // the saved moment's own memory; an old save has none, so its first return stops the clock
+    this._critBack = m.crit_back ? JSON.parse(JSON.stringify(m.crit_back)) : {};   // a return that stays through a save, a load or a rewind keeps its time
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN

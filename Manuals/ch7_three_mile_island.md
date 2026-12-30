@@ -1,6 +1,6 @@
 # 7. Three Mile Island and the other scenarios
 
-**Revision:** 36  
+**Revision:** 38  
 
 On 28 March 1979 the second reactor at Three Mile Island, in Pennsylvania, lost its cooling water through a valve that had stuck open. The crew did not know. They cut back the pumps that were replacing the water, and the core was badly damaged. You can play that night here, make the same choices, and then make better ones.
 
@@ -62,9 +62,9 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the auxiliary feedwater (AFW) valve, 8 min.** Click the yellow tag to lift it, then click the valve. The steam generator is where the core's heat goes. If you never open the valve, the fuel is damaged at 1 h 30 min, 40 minutes sooner.
 
-**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1166 psi (8.04 MPa) and falling, **SUBCOOLING MARGIN** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
+**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1150 psi (7.93 MPa) and falling, **SUBCOOLING MARGIN** is 12 °F (6.7 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
-**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
+**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 
 **Close the block valve, 2 h 18 min.** The reading beside the relief valve (PORV) shows **CLOSED**. The temperature beside it reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 
@@ -80,7 +80,7 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
-**Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
+**Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 104 °F (57.8 °C).
 
 ### 7.2.2 Now save the core
 

@@ -1,0 +1,26 @@
+{
+  "_note": "The list on known-issues.html, most likely to be met first. After an edit: node tools/check_known_issues.js --write. `issue`: number on GitHub. `text`: what the player sees, one plain sentence. `meanwhile`: optional, what to do until it is fixed. `fixed_in`: optional, only once the fix is built; the page then says 'This is fixed in the next version', and run_known_issues is red when that version is the released one: take the entry out. `not_listed`: open bugs a player does not see, each with the reason, so the tool stops asking.",
+  "issues": [
+    {
+      "issue": 922,
+      "text": "On a small laptop screen, about 1366 by 768, some labels on the plant diagram are too small to read.",
+      "meanwhile": "Use full screen (F11, or the button at the top right), then drag the bars beside and below the diagram to make it larger."
+    },
+    {
+      "issue": 876,
+      "text": "The atmospheric dump valve, which lets steam out to the open air, is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C).",
+      "meanwhile": "Stop the coolant pump there and the plant keeps cooling, slowly.",
+      "fixed_in": "1.12.2"
+    },
+    {
+      "issue": 976,
+      "text": "The water at the top of the reactor vessel is cooler than in a real plant, so in some accidents steam forms there too late or not at all.",
+      "meanwhile": "There is no way around this yet.",
+      "fixed_in": "1.12.2"
+    }
+  ],
+  "not_listed": {
+    "576": "What was left is a failure that could not be injected (heaters stuck on); it is built for 1.12.2. Not a fault a player sees.",
+    "792": "A second set of wording that no player can reach; the owner ruled to delete it."
+  }
+}

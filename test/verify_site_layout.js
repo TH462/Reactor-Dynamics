@@ -55,7 +55,7 @@ var MUTATIONS = {
   h1: function () { edit('about.html', function (s) { return s.replace('</main>', '<h1>x</h1></main>'); }); },
   alt: function () { edit('index.html', function (s) { return s.replace(/ alt="[^"]*"/, ' alt=""'); }); },
   missing: function () { fs.rmSync(path.join(OUT, 'site', 'shots', 'board_860.webp')); },   // srcset only
-  weight: function () { fs.appendFileSync(path.join(OUT, 'site', 'shots', 'step.webp'), Buffer.alloc(1300000)); },
+  weight: function () { fs.appendFileSync(path.join(OUT, 'site', 'shots', 'loca.webp'), Buffer.alloc(1300000)); },
   wip: function () { edit('index.html', function (s) { return s.replace('id="wip" hidden', 'id="wip"'); }); },   // NOJS
   banner: css('\nhtml[data-channel] .dev-bar{display:none !important}'),   // TESTSITE
   email: function () { edit('index.html', function (s) { return s.replace(/href="mailto:\?[^"]*"/, 'href="#"'); }); },

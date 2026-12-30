@@ -203,6 +203,10 @@ html[data-channel="dev"] .brand-test {
 .body.phys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 24px; }
 .phys h2 { border: 0; margin: 0 0 14px; padding: 0; }
 .phys h3 { margin: 0 0 6px; color: var(--dim); font: 500 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.cut { margin: 0; max-width: 560px; } .cut svg { display: block; width: 100%; height: auto; }
+.cut text { font: 13px var(--mono); fill: var(--text-2); } .cut .h { fill: var(--text); } .cut .g { stroke: var(--border); }
+.cut .a, .cut .b { fill: none; stroke: #3987e5; stroke-width: 2; stroke-linejoin: round; } .cut .b { stroke: #d95926; }
+.cut figcaption { font: 12px/1.5 var(--mono); color: var(--muted); margin: 8px 0; } .cut p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .feats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 24px; }
 .feats ul { margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.7; }
 .body .feats li { margin: 0; padding: 0; border: 0; color: var(--text-2); }
@@ -211,7 +215,7 @@ html[data-channel="dev"] .brand-test {
 .dyn dt { color: var(--text); font-weight: 500; }
 .dyn dd { margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
 @media (min-width: 640px) { .feats, .dyn { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .body.phys { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; } }
+@media (min-width: 1100px) { .body.phys { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px 56px; } .phys .all { grid-column: 1 / -1; } .feats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0 20px; }
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
@@ -323,3 +327,7 @@ summary.log-head:focus-visible { outline: 2px solid var(--normal); outline-offse
 .site-footer .note { margin: 8px 0 0; color: var(--muted); }
 .site-footer .links #ver { color: var(--muted); font-size: 12px; line-height: 44px; }
 @media (min-width: 821px) { .site-footer .links #ver { margin-left: auto; } }
+
+/* known-issues.html: the issue number after each line */
+.iss { font: 400 12px/1 var(--mono); white-space: nowrap; }
+.log-older { border-top: 1px solid var(--border); padding-top: 20px; }

@@ -240,6 +240,20 @@ if (buildErr) {
   check('BUNDLE', 'dist', 'every inlined script has the source-offer banner and no comments (' +
     noBanner + ' unbannered, ' + unstripped.length + ' comments' + (unstripped[0] ? ': ' + unstripped[0] : '') + ')',
     noBanner === 0 && unstripped.length === 0 ? 'stripped' : null);
+  /* The stylesheets too (2026-12-28). The same question is put to the bundle with one sheet as the repo has it (INJECTED) */
+  var CSST = require('../tools/strip_css.js'), sheetFaults = function (html) {
+    var L = html.match(/<style>\n\/\* ===== [^\n]* ===== \*\/\n[\s\S]*?\n<\/style>/g) || [], bad = [];
+    L.forEach(function (blk) {
+      var b = blk.replace(/^<style>\n\/\* ===== ([^\n]*) ===== \*\/\n/, '').replace(/\n<\/style>$/, ''), name = /===== (\S+)/.exec(blk)[1];
+      if (b.indexOf(CSST.BANNER) !== 0) bad.push(name + ' has no banner');
+      var c = CSST.lexCss(b.slice(CSST.BANNER.length)).filter(function (t) { return t.t === 'c' && t.s.replace(/\s/g, '') !== '/**/' && !CSST.NOTICE.test(t.s); }); if (c.length) bad.push(name + ' has ' + c.length + ' comments');
+    });
+    return { n: L.length, bad: bad };
+  };
+  var sf = sheetFaults(built.html), si = sheetFaults(built.html.replace(CSST.stripCss(fs.readFileSync(path.join(SHELL_DIR, 'shell.css'), 'utf8'), 'shell.css'), function () { return fs.readFileSync(path.join(SHELL_DIR, 'shell.css'), 'utf8'); }));
+  check('BUNDLE', 'dist', 'every inlined stylesheet has the banner and no comments (' + sf.n + ' of ' + sheets.length + ', ' + (sf.bad.join('; ') || 'none bad') + ')',
+    sf.n === sheets.length && !sf.bad.length ? 'stripped' : null);
+  check('BUNDLE', 'dist', 'INJECTED: shell.css as the repo has it (' + si.bad.join('; ') + ')', si.bad.length === 2 ? 'seen' : null);
   check('BUNDLE', 'dist', 'file head names the public source repository',
     /full source: https:\/\/github\.com\/TH462\/Reactor-Dynamics/.test(built.html.slice(0, 800)) ? 'source offer' : null);
 
