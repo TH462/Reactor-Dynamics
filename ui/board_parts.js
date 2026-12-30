@@ -38,7 +38,7 @@
   function unask() { var D = RD.PwrBoardDriver; if (D && D.dropAsk) D.dropAsk(); }   // CONFIRM? ends with its panel, never by the click that closes it
   /* what this file put into the column goes; the boxes go back when the page is filled (board_cards.js fill(), which calls this first) */
   function drop() {
-    if (!open) return; tidy(); unask(); open = null; var s = h.slot; [].forEach.call(h.col.querySelectorAll('.pp-parth, .pp-away'), function (e) { e.remove(); }); s.classList.remove('pp-partin'); h.col.classList.remove('pp-parton'); h.pops(s); if (pop) { Object.keys(C1.boxes()).forEach(function (n) { if (pop.contains(C1.boxes()[n])) h.store.appendChild(C1.boxes()[n]); }); pop.remove(); pop = null; } light();
+    if (!open) return; tidy(); unask(); open = null; var s = h.slot; [].forEach.call(h.col.querySelectorAll('.pp-parth, .pp-away'), function (e) { e.remove(); }); s.classList.remove('pp-partin'); h.col.classList.remove('pp-parton'); h.pops(s); if (pop) { Object.keys(C1.boxes()).forEach(function (n) { if (pop.contains(C1.boxes()[n])) h.store.appendChild(C1.boxes()[n]); }); pop.remove(); pop = null; h.col.classList.remove('pp-popon'); } light();
   }
   function close() { if (!open) return; var y = at0; drop(); h.refill(); h.slot.scrollTop = y || 0; }
   function show(k) {
@@ -46,7 +46,7 @@
     if (form === 'tab') { Object.keys(B).forEach(function (n) { if (B[n].parentNode === s) h.store.appendChild(B[n]); }); s.classList.add('pp-partin'); h.col.classList.add('pp-parton'); s.appendChild(head(k)); C1.put(s, L); s.scrollTop = 0; s.setAttribute('aria-labelledby', 'ppPartName'); Object.keys(h.tabs).forEach(function (t) { h.tabs[t].setAttribute('aria-selected', 'false'); h.tabs[t].tabIndex = 0; }); }
     else {
       pop = document.createElement('div'); pop.className = 'cc-panel pp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-labelledby', 'ppPartName'); pop.appendChild(head(k)); var b = pop.appendChild(document.createElement('div')); b.className = 'cc-slot';
-      L.forEach(function (n) { if (B[n].parentNode !== s) return; var a = document.createElement('div'); a.className = B[n].className + ' pp-away'; a.style.height = B[n].style.height; s.insertBefore(a, B[n]); }); C1.put(b, L); h.col.appendChild(pop); h.pops(b); place();
+      L.forEach(function (n) { if (B[n].parentNode !== s) return; var a = document.createElement('div'); a.className = B[n].className + ' pp-away'; a.style.height = B[n].style.height; s.insertBefore(a, B[n]); }); C1.put(b, L); h.col.appendChild(pop); h.col.classList.add('pp-popon'); h.pops(b); place();
     }
     [].forEach.call(h.col.querySelectorAll('.pp-mark'), function (e) { e.classList.remove('pp-mark'); }); if (RD.PwrBoard.cutZones) RD.PwrBoard.cutZones(); h.after(); light();
   }
