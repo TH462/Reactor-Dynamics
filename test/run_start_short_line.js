@@ -14,7 +14,7 @@ function board(z) { var i = z.instruments, c = z.control_state, t = z.true_state
 /* one part of "when x is y": true, false, or null for words that are not understood */
 function holds(q, b) {
   var m, n = function (x) { return +x.replace(/,/g, ''); }; q = q.trim();
-  if ((m = /^(Primary pressure|Pressurizer level|Subcooling)(?: is)? over ([\d,]+) (?:psi|%|\u00b0F)$/.exec(q))) return b[m[1]] > n(m[2]);
+  if ((m = /^(?:with )?(Primary pressure|Pressurizer level|Subcooling)(?: is)? over ([\d,]+) (?:psi|%|\u00b0F)$/.exec(q))) return b[m[1]] > n(m[2]);
   if ((m = /^(Pressurizer level)(?: is)? ([\d,]+) %$/.exec(q))) return b[m[1]] >= n(m[2]);
   if ((m = /^with (Primary pressure) about ([\d,]+) psi or more$/.exec(q))) return b[m[1]] >= n(m[2]) * 0.95;   // "about": within a twentieth
   if ((m = /^(Subcooling) falls to 0$/.exec(q))) return b[m[1]] === 0;
