@@ -36,7 +36,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The steps of the five accident scenarios are written out in full.** They had been cut short to fit their tab: "press STOP again", "Hydrogen alarm or pump on". Each step the player does now names its card, its button and the reading to wait for; each step gives its reason, says what the crew of 1977 or 1979 believed where they went wrong, and explains a term where it is first needed. Order and numbers of the steps are unchanged.
 - **Three Mile Island, opening the block valve again:** the step says what the plant does. Measured on 8 seeds: 1,337 to 1,402 psi (9.22 to 9.67 MPa) at the press, about 1,100 psi (7.6 MPa) within 15 minutes, injection from under 20 to about 60 gpm (14 m³/h), later 26 to 28; the hydrogen leaves after 1 to 3 hours. The cue is "over 1,300 psi"; "1,400" was a reading most rides never show.
-- **Davis-Besse, the last STOP asks for Subcooling over 30 °F (17 °C)** beside the pressurizer level. It reads 31 to 39 °F (17 to 21 °C) at that moment.
+- **Davis-Besse, the last STOP asks for Subcooling over 30 °F (17 °C)** beside the pressurizer level. It reads 31 to 42 °F (17 to 23 °C) at that moment, on 32 rides.
 - **The list keeps one type size.** It shrank until the whole list fitted, and again when the accident started: 11.5, 11, 11.5 px. Now it is 12 px and the list scrolls; the step that is due, and at the end the result, stays in view, but not while the pointer is on the list.
 - **The step that waits for the hydrogen alarm lights that alarm** while it stands in the alarm list.
 
