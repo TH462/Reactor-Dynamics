@@ -6292,7 +6292,8 @@
     decay_heat_pct:         { label: 'Decay heat', u: '%' },
     sg_level_pct:           { label: 'Steam gen. level', u: '%' },
     pzr_level_pct:          { label: 'Pressurizer level', u: '%' },
-    pump_flow_pct:          { label: 'Coolant flow', u: '%' }, coolant_flow_pct: { label: 'Coolant flow', u: '%' },
+    pump_flow_pct:          { label: 'Coolant flow', u: '%' },
+    coolant_flow_pct:       { label: 'Coolant flow', u: '%' },
     rcp_running:            { bool: 'ON is lit under Reactor coolant pump' },   // pwr_heatup 1c grades its OFF lamp (2026-09-25)
     /* ROD POSITION (#605). Resolved out of `control_state.rod_groups` by the instructor layer,
      * not out of `true_state` — see ROD_PARAMS there. The `_pct` forms are what a step should
