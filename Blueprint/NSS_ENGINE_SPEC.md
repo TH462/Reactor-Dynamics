@@ -955,6 +955,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Flow gauge lag | 1.6 s, fitted to the ship's coastdown trace | the flow transmitter's data; a second recorded pump trip |
 | Pump head at half speed | a quarter of full speed; the ship's flow says about 9 % more flow | half speed pump curve |
 | High pressure trip votes | single | same |
+| Ship speed reading for the cutaway | a speed log on the bridge, assumed | a bridge photo or equipment list |
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed. The staff's combined drawing also shows it on the **port hot leg, reactor side** (T/SML-J-407) | containment panorama |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |

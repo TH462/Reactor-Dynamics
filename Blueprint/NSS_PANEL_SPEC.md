@@ -355,7 +355,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Raise steam: warm the lines, air ejector and vacuum, reducing stations, heat the deaerator | from cold to in port | SOP 1101, Reactor Start-up 6 |
 | Start or stop turbine generator 1 or 2 | needs vacuum, 250 psig and a warm deaerator | SOP 1101; 1961 chapter |
 | Warm the main engine | before the first bell | §13.2; SOP 1101 step 9 |
-| **Move a single rod in RUN**, from the rod control panel | the desk is blocked in RUN; the left handle and the 21 switches refuse it | licence Table 2; by phone is [estimate], E 6 |
+| **Move a single rod in RUN**, from the rod control panel | the desk is blocked in RUN; the left handle refuses it, and so do the 21 switches [estimate]. **Other reading:** the licence's "rod control panel" is the left wing itself; then the 21 switches work in RUN and this job is not needed | licence Table 2; by phone is [estimate], E 6 |
 | Rod drive jobs: open a rod's motor breaker, isolate its oil channel | a stuck or drifting rod | EFP CRD A, F |
 | Inert the containment | before 400 °F; he reports oxygen % | SOP 1101 step 25 |
 | Technician sets a test signal | the checks before startup: loop cold leg 75 °F off, level under 6 in | SOP 1101, 8f and warmup 1b |

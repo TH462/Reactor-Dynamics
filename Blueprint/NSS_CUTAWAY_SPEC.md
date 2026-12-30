@@ -40,7 +40,7 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 
 | Place | Holds |
 |---|---|
-| Top row, six readings | reactor power; average coolant temperature; primary pressure; pressurizer level; boiler level, starboard and port; ship speed and shaft speed. Channels: the reactor power recorder; the chosen average temperature; the narrow pressure strip, or the wide one when it is off scale; the bridge's speed log for knots, a reading to add (E 9) [estimate] |
+| Top row, six readings | reactor power; average coolant temperature; primary pressure; pressurizer level; boiler level, starboard and port; ship speed and shaft speed. Channels: the reactor power recorder, pen 1 (what each pen carries is [estimate], P 5); the chosen average temperature; the narrow pressure strip, or the wide one when it is off scale; the bridge's speed log for knots, a reading to add (E 9) [estimate] |
 | Left, 40 % | **containment**, cut open: reactor in the middle, a loop on each side |
 | Center, 35 % | **engine room:** steam in at the top, turbines, gear, propeller; condenser and feed below; electrical box |
 | Under them | seals and purification; emergency cooling; **the ship, small,** with the plant in its real place, speed and direction |
@@ -68,7 +68,7 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 | Astern steam | guard valve, astern throttle, astern wheels in the low pressure casing | E 5.7, §28.5 |
 | Feed | condenser, condensate pump, air ejector, first heater, deaerator, feed pumps, high pressure heater, regulators, boilers | §28.5 |
 
-**Where sketch and table differ, the table wins.** The sketch leaves out letdown, seal water to the rods, normal makeup (the line it shows is the other route), the quench tank, the dump, the astern guard valve, the generators' steam, the air ejector and the first heater. All are to be drawn.
+**Where sketch and table differ, the table wins.** The sketch leaves out letdown, the purification and seal returns, the emergency cooling line, seal water to the rods, normal makeup (the line it shows is the other route), the quench tank, the dump, the astern guard valve, the generators' steam, the air ejector and the first heater. All are to be drawn.
 
 ---
 
@@ -86,7 +86,7 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 | **Turbines, gear, shaft, propeller** | turn at true speed, **ahead or astern**; the take-home motor and its clutch | §22.5 |
 | **Condenser** | hotwell level, sea water by scoop or by pump, vacuum | outside sourced, **inside typical, marked** |
 | **Deaerator, heaters, generators** | level; running or not | same |
-| **Seals and purification** | three charge pumps, two boosters, surge tank level, three resin beds | §22.6 |
+| **Seals and purification** | three charge pumps, two boosters, surge tank level, three resin beds | §21.4, §21.5 |
 | **Emergency cooling** | its one path, dark until it runs | E 5.10 |
 | **Electrical** | two turbine generators, two diesels, the emergency diesel, two main buses, emergency switchboard, battery, shore; what is dead | E 5.9 |
 
@@ -112,11 +112,11 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 - **Normal at power: A does the work** (§14.1, "Group S1"), about 25.5 in at base load and further out at sea. With a clean core E stands at 50 in, D at 58, C about 12; B and X are in. Xenon pulls C, then B, X last. (Fuel use does too, on the real ship; version 1 has none.) The hover text of each key gives its place in the pull order and, in Learning, its job.
 - **The core glows evenly within each pass.** The engine has one power for the whole core and no flux shape (E 13), so the drawing must not suggest one: no bright spot under a half-pulled rod.
 - **Scram:** all drop at once in the drawing. The carriages then run in for about 4 min, drawn apart from their rods: that is why nothing can be pulled yet (E 5.3).
-- **Phone:** the picked group stands in the fixed strip; a tap on it opens the six keys, two rows of three. The map is in the Reactor tab.
+- **Phone:** the picked group stands in the fixed strip; a tap on it opens the whole fixed block: Start-Run, trip state, the six keys in two rows of three, One rod, Speed, and the two bridge and throttle lamps. The map is in the Reactor tab.
 
 ### 4.2 What the engine must publish
 
-Mostly carried already (E 8). To check at engine step 2, as `true_state` fields with units and side in the name: temperature of every node of E 4.2; flow of each loop, each pump and each of the four vessel paths; riser void and true drum level per boiler; pressurizer level, spray and each heater bank; true position of every valve drawn; rod height of each rod; containment steam and water; shaft and ship speed with sign; hotwell, deaerator and surge tank level; flow in every line of 3.1; place and size of every leak; carriage height apart from the rod; water level and boiling in the core; speed of every pump, turbine and generator; temperature of condensate, feed and drum; condenser vacuum; fans; take-home clutch; each bus live or dead. Containment has pressure, temperature, oxygen and water only (E 5.11).
+Mostly carried already (E 8). To check at engine step 2, as `true_state` fields with units and side in the name: temperature of every node of E 4.2; flow of each loop, each pump and each of the four vessel paths; riser void and true drum level per boiler; pressurizer level, spray and each heater bank; true position of every valve drawn; rod height of each rod; containment pressure, temperature and water; shaft and ship speed with sign; hotwell, deaerator and surge tank level; flow in every line of 3.1; place and size of every leak; carriage height apart from the rod; water level and boiling in the core; speed of every pump, turbine and generator; temperature of condensate, feed and drum; condenser vacuum; fans; take-home clutch; each bus live or dead. Containment has pressure, temperature, oxygen and water only (E 5.11).
 
 ---
 
@@ -128,7 +128,7 @@ Mostly carried already (E 8). To check at engine step 2, as `true_state` fields 
 |---|---|---|
 | Reactor | **Reactor** | Fast Insertion **and its stop**; group sequence, group cut-out, rod lock-out; Manual / Auto (step 3); channel choice, high voltage of channels 1 and 2; average temperature choice; outlet temperature COINCIDENCE / SINGLE; scram reset; the 21 rod dials |
 | | **Loops** | four pumps STOP, HALF, FULL; four gate valves; loop temperatures, flow, pump current. Starboard block above port block |
-| | **Pressurizer** | five heater banks, spray and its stops, relief stop, level choice, reactor pressure choice, vent; relief line temperature; quench tank |
+| | **Pressurizer** | five heater banks, spray and its stops, relief stop PR-2V, relief valve PR-3V hand / auto, safety valve transfer PR-25V, level choice, pressure choice, reactor pressure choice, vent; relief line temperature; quench tank |
 | | **Seals** | charge and booster pumps, seal pressure, seal return SL-8V; letdown and its isolation, resin beds and filters, sampling; makeup by every route, surge tank drain; cooling water, CW-39V |
 | Watch officer | **Boilers** | **feed by hand:** level, steam flow and feed flow of each boiler beside its regulator; feed stops, feed pumps, steam stops, blowdown, chemical feed, drum level transfer |
 | | **Engine** | station choice, astern guard, fast close and throttle reset, steam dump, circulating pump, scoop and overboard valves, condensate pumps, evaporators, take-home motor |
@@ -140,7 +140,7 @@ Mostly carried already (E 8). To check at engine step 2, as `true_state` fields 
 
 - **SCRAM** is pressed twice, *arm* then *scram*, as on the SLS-100; the console's is one push, as on the ship.
 - **ANSWER BELL** sends back the order the bridge has given. A wrong answer can be given only on the console.
-- **Throttle slider:** it stops at shut. Going past needs the astern guard valve open; after a scram it stays shut until *throttle reset*. Either way it says why.
+- **Throttle slider:** it stops at shut. Going past needs the astern guard valve open; after a scram or fast insertion it stays shut until *throttle reset*. Either way it says why.
 - A tab, or a click on a part, opens it. The part and its tab light together.
 - **Phone key, "Call the Outside Man",** and **"Go to the console"** stand at the foot of every tab.
 - **A refused command says why,** in Learning words, from the reason code the engine gives.
