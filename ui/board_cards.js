@@ -343,6 +343,7 @@
     if (id.slice(0, 3) === '=v:') return { n: drv().valveSays(id.slice(3), s), u: '', c: '', odd: false };   // the state of a valve beside its key (V in ui/board_col.js)
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     if (id === FLOW) return flow(plain(id), s);
+    if (id === 'ims2jf7fv7m' && pp()) { var rv = plain(id); rv.n = { OPEN: 'Open', CLOSED: 'Shut' }[rv.n] || rv.n; return rv; }   // the word beside its key on the panel (valveSays); the phone and the classic board print OPEN and CLOSED
     if (id === 'imro6qsncb9' && pp()) { var sv0 = F.startup_rate, sq = plain(id), low = !(F.power_range > 5), k0 = !low || sv0 == null ? '' : RD.BoardGauges.colors.num[sv0 > 1 ? 'trip' : sv0 > 0.7 ? 'alarm' : 'best']; return { n: sq.n, u: sq.u, c: k0, odd: sq.odd || low && sv0 > 0.7 }; }   // green to 0.7, yellow to 1, red above 1 DPM; at power it says nothing
     return plain(id);
   }

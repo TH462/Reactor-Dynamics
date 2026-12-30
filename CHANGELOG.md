@@ -43,6 +43,9 @@ Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=ne
 - **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
   in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
 - **The step that is due comes back into view after you scroll the list yourself**: ten seconds after the last touch, or when the mouse leaves the list. It stayed away until the next step checked off.
+- **Every line of the walkthrough bar fits two lines on a phone 320 px wide.** 18 sentences took three; each says the same press and keeps its reason. The full step is unchanged.
+- **Three Mile Island on a phone: the short line for opening the block valve gives both cues**, 7 h 30 min or Primary pressure over 2,000 psi (13.8 MPa). It named the first alone.
+- **The relief valve on the diagram reads Open or Shut**, the words beside its key on the panel (desktop, Readings on All). It read OPEN and CLOSED; the phone and the classic board still do.
 - **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
 - **The core is damaged in stages** (new board, owner's playtest of 2026-12-29, item 9). The part of the fuel in steam glows; past
   2,200 °F (1,204 °C) the rods split over the length that stood dry; then the cladding melts and sets lower down; then the fuel melts.

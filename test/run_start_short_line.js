@@ -27,8 +27,8 @@ var KEY = [[/^STOP under Safety injection/, { action: 'set_hpi', active: false }
 /* the line read: { say: null or what is not understood, now: press it now, cmd } */
 function read(t, b, clock) {
   if (/^Watch /.test(t)) return { now: false }; var m = /^(.*?)[,:] (?:tap the yellow tag, then )?press (.*)$/.exec(t); if (!m) return { say: t };
-  var cmd = KEY.filter(function (k) { return k[0].test(m[2]); })[0]; if (!cmd) return { say: m[2] }; var w = m[1].replace(/^When /, ''), at = /^At ([^,]+?)(?:, (.*))?$/.exec(w), now = true;
-  if (at) { var c = RD.startRowTime(at[1]); if (!c) return { say: at[1] }; now = clock >= c.t; w = at[2] || ''; }
+  var cmd = KEY.filter(function (k) { return k[0].test(m[2]); })[0]; if (!cmd) return { say: m[2] }; var w = m[1].replace(/^When /, ''), at = /^At ([^,]+?)(?:, (.*))?$/.exec(w), soon = /^or as soon as (.*)$/.exec(at && at[2] || ''), now = true;
+  if (at) { var c = RD.startRowTime(at[1]); if (!c) return { say: at[1] }; now = clock >= c.t; w = at[2] || ''; if (soon) { var e = holds(soon[1], b); if (e === null) return { say: soon[1] }; now = now || e; w = ''; } }
   var bad = null; if (w) w.split(/, | and /).forEach(function (q) { var h = holds(q, b); if (h === null) bad = q; else now = now && h; }); return bad ? { say: bad } : { now: now, cmd: cmd[1] };
 }
 function ride(seed, lines, max) {

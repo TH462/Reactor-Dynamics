@@ -14,5 +14,5 @@ module.exports = function (h) { return {
     { name: 'another feed to type', check: 'numbers', step: 2, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('450', '400'); } },
     { name: 'another feed to type, read off its row', check: 'numbers', step: 1, run: function (x) { x.s.do[1].t = x.s.do[1].t.replace('Type 500', 'Type 550'); } },
     { name: 'a tick at another level', check: 'numbers', step: 4, run: function (x) { x.s.accs[2].tick = x.s.accs[2].tick.replace('60', '65'); } },
-    { name: 'the hurry taken off the face', check: 'hidden', step: 4, run: function (x) { x.s.do[3].t = 'Wait for Steam gen. level to read 60 % or lower.'; } }]
+    { name: 'the hurry taken off the face', check: 'hidden', step: 4, run: function (x) { x.s.do[3].t = x.s.do[3].line = 'Wait for Steam gen. level to read 60 % or lower.'; } }]
 }; };
