@@ -31,7 +31,7 @@
 - **A shut loop is smaller:** 124 ft³ (3.51 m³) beyond the gate valves, 31 on the reactor side. It was 140 and 15. A reviewer measured the valve places independently and got the same.
 - **Hot and cold legs are two nodes each,** split at the gate valve: 26 and 15 ft³, 5 and 28 ft³ (4.2, 4.5, 4.6, 12). The reactor side has its own small steel, 400 and 65 Btu/°F. Checked by the Mac session: the lag is now 30 s.
 - **Channels are tagged pneumatic or electric** (section 9), so loss of control air gives false alarms and does not scram the reactor. Window 58 is open.
-- **Alarm windows:** all forty unread ones are filled; 29 are guesses, marked in the hover text.
+- **Alarm windows:** all forty unread ones are filled; 38 are alarms the ship is known to have had, 2 are guesses. Many places are guessed (panel spec 6.2a).
 
 ## Good to know
 

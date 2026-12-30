@@ -3182,13 +3182,27 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 | Level left to itself in that run | peaks about +11 in at 35 s; -13.5 in on the way down |
 | Feed valve | flow goes as valve curve times root of pressure drop |
 | Steam pressure at rated load | 472 psia |
+| Controller at start | level controller output 50, feed valve 53 (percent) |
+
+**Their test run with the controller working** (read off two plots, about +/- 1 of the last figure). Steam demand is stepped; the reactor follows by itself.
+
+| Time, s | Steam power, MW | Steam flow, lb/s | Feed flow, lb/s | Level wanted, in | Level, in |
+|---|---|---|---|---|---|
+| 0 | 60.5 | 65 | 65 | +2.3 | +2.3 |
+| 25 to 120 | 36.5 | 40 | dips to 5, back to steam flow in about 50 s | -6.2 | -5 at 45 s, lowest -6.9 at 75 s |
+| 125 to 270 | 70, then 68 | 75 | jumps to 133, back in about 75 s | +5.5 | +4.5 at 150 s, highest +6 at 200 s |
+| 275 on | 60.5 | 65 | dips to 45 | +2.3 | settled by 310 s |
+
+- Reactor power reaches the new load in about 30 s going down and 25 s going up, and passes it by 1 to 2 MW.
+- **Use it as a check on the shape of our automatic level control (engine step 3), not as ship data:** level moves the right way without a visible reverse swing, and feed overshoots hard. Their level program differs from the ship's, so the inches will not match.
+- Files: `lawson_turso_2012/` in the archive.
 
 ## 32. Console drawing and electrical one-line diagram, read at full size (added 2026-12-30)
 
 ### 32.1 HAER sheet 18, the console
 **Source:** HAER DC-64 sheet 18 of 31, https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/sheet/00018a.tif (1.5 MB, 17,628 x 13,590). Places and sizes: `NSS_PANEL_SPEC.md` 3.3; flat picture: `nss_console_flat.png`.
 
-- **Alarm windows, counted:** 18, 30, 50, 30, 18 from left to right, **146 in all**. The highest number read on the photos is 146 (section 23.2).
+- **Alarm windows, counted:** 18, 30, 50, 30, 18 from left to right, **146 in all. The drawing is wrong here:** the photos show 154, with center blocks of 22, 14 and 22 (panel spec section 3, 2026-12-30).
 - Blocks on the center: 18, 14, 18. The middle one, counted from the left, is 67 to 80: the rod windows.
 - The sheet numbers six controls: Start-Run, Fast Insertion, Scram; telegraph, throttles, shaft speed.
 - **The sheet's words are loose about the reactor.** It says the left wing sets rods "prior to starting the reactor", and that Fast Insertion "partially inserted" rods for "fine operating adjustments". Section 13.6 and EOP papers say otherwise. Use it for shapes and places only.
