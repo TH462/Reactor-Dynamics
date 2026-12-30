@@ -90,7 +90,7 @@
           ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop (the pipes between the reactor and the steam generator) and pushes water up into the pressurizer. (1977: 8 min.)',
             { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
-          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the same pipe, before the stuck relief valve, so shutting it stops the leak. (1977: about 21 min.)',
+          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the same pipe as the stuck relief valve, so shutting it stops the leak. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // THE RESTART CUE IS THE SUBCOOLING MARGIN, NOT THE LEVEL (2026-12-23). In 1977 a makeup pump was started because level was falling:
           // on scale at 31 min, at the low interlock by 43 (BWT-1589 p. 4). Here the level's fall hangs on how much heat the
@@ -110,7 +110,7 @@
           // and both are graded, with an allowance of 1 % and 3 degF for the gauges' noise. Until the review of 1.12.3-rc1 the row asked for 10 degF of true margin at any level: MEASURED seed 42, a STOP at 33 min (72 %, 19 degF)
           // ticked it, "the loop was full again" came up, and the margin was 0 again by 60 min. A STOP too soon now leaves the row open and opens the START row again.
           // "over 30 °F" in the step (writing review 2026-12-29): MEASURED full stack, 8 seeds, block valve and START at 20/25, 17/22, 25/30 and 20/40 min: 31.2 to 42.2 degF as the level tile is back at 100 %, about 70 two minutes on.
-          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The core never uncovered.',
+          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The water never fell below the top of the fuel.',
             { act: true, cue: [{ p: 'pzr_level', ch: 'instr', min: 99.5 }, { p: 'subcooling_margin', ch: 'instr', min: 29.5 / 1.8 }],
               done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: [{ p: 'pzr_level', ch: 'instr', min: 98.5 }, { p: 'subcooling_margin', ch: 'instr', min: 27 / 1.8 }] }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }]] }],
       /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
