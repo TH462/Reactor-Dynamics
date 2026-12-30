@@ -91,7 +91,11 @@
     [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3) w += x.nodeValue; }); w = boronWord((w || (t.firstElementChild && t.firstElementChild !== e ? t.firstElementChild.textContent : '')).trim(), now, typed);
     if (!e) e = t.appendChild(mk('span', 'pp-does')); if (e.textContent !== w) e.textContent = w; t.classList.toggle('pp-says', !!w); if (w) fit(e); t.classList.toggle('pp-plans', /^WILL/.test(w)); t.classList.toggle('pp-stuck', w === STUCK || w === INJECTS);
   }
+  function put(host, names) {   // the boxes of a page, or of one part (ui/board_parts.js), in their order
+    var half = null; names.forEach(function (n) { var b = boxes[n], h = b.classList.contains('pp-half'); host.appendChild(b); b.classList.remove('pp-solo'); b.style.height = TIGHT[n][0] + 'px'; if (h && half) { var tall = Math.max(parseFloat(half.style.height), TIGHT[n][0]) + 'px'; half.style.height = b.style.height = tall; half = null; } else { if (half) half.classList.add('pp-solo'); half = h ? b : null; } }); if (half) half.classList.add('pp-solo');   // a half box without a neighbour takes the row; two neighbours are as high as each other
+  }
   RD.BoardCol = {
+    put: put,
     boron: boron, fitWord: fit, SAYS: { more: MORE, less: LESS, stuck: STUCK, injects: INJECTS },
     /* off: this panel is gone (the window is a phone now), so the texts go back to the way they are written, which is the phone's (2026-12-29: a window made narrow kept "At power tab: press AUTO under SG FEED") */
     words: function (off) {
@@ -109,7 +113,7 @@
     /* Settings, Control tabs: at once, with the texts that name a tab */
     arrange: function (k) { if (OLD || !ARR.hasOwnProperty(k) || k === by) return; try { localStorage.setItem(BY, k); } catch (e) {} use(k); RD.BoardCol.words(); if (RD.BoardCards && RD.BoardCards.arrange) RD.BoardCards.arrange(); if (RD.ProcView && RD.ProcView.units) RD.ProcView.units(); },
     fill: function (el, page, box) {
-      page0 = page; try { localStorage.setItem(KEY + (by === 'system' ? '_SYS' : ''), page); } catch (e) {} Object.keys(boxes).forEach(function (n) { if (TOP.indexOf(n) < 0) el.store.appendChild(boxes[n]); boxes[n].classList.remove('pp-mark'); }); var half = null; IN[page].forEach(function (n) { var b = boxes[n], h = b.classList.contains('pp-half'); el.slot.appendChild(b); b.classList.remove('pp-solo'); b.style.height = TIGHT[n][0] + 'px'; if (h && half) { var tall = Math.max(parseFloat(half.style.height), TIGHT[n][0]) + 'px'; half.style.height = b.style.height = tall; half = null; } else { if (half) half.classList.add('pp-solo'); half = h ? b : null; } }); if (half) half.classList.add('pp-solo');   // a half box without a neighbour takes the row; two neighbours are as high as each other
+      page0 = page; try { localStorage.setItem(KEY + (by === 'system' ? '_SYS' : ''), page); } catch (e) {} Object.keys(boxes).forEach(function (n) { if (TOP.indexOf(n) < 0) el.store.appendChild(boxes[n]); boxes[n].classList.remove('pp-mark'); }); put(el.slot, IN[page]);
       if (box && boxes[box]) { void boxes[box].offsetWidth; boxes[box].classList.add('pp-mark'); } if (RD.PwrBoard && RD.PwrBoard.cutZones) RD.PwrBoard.cutZones();   // the boxes have other neighbours now
     },
     first: function () { try { var t = localStorage.getItem(KEY + (by === 'system' ? '_SYS' : '')); if (TABS[t]) return t; } catch (e) {} return page0; },

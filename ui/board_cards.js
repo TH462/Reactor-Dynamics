@@ -382,7 +382,7 @@
   function naming(q) { var x = ''; if (q.b.tagName !== 'INPUT') [].forEach.call(q.b.childNodes, function (c) { if (!(c.classList && c.classList.contains('bd-badge'))) x += ' ' + c.textContent; }); x = x.trim(); put(q.n, q.w + (x ? ', ' + x : '')); }
 
   function mounted() {
-    if (!on) return;
+    if (!on) return; if (RD.BoardParts) RD.BoardParts.leave();
     var stage = document.querySelector('.pwr-board-stage'), doc = ctx.doc, keep = {};
     stage.classList.add('cc'); stage.classList.toggle('cc-small', small); wide = !!pp();
     by = {}; homeOf = {}; doc.items.forEach(function (i) { by[i.id] = i; if (i.kind === 'component') keep[i.id] = 1; });
@@ -455,6 +455,7 @@
     /* today's board writes this box's unit in its caption, which the panel does not show: a pressure, or by hand the valve's opening */
     el.advU = mk('span', 'bd-num-unit'); var fr = tile('bdAdvSp').querySelector('.bd-num-frame'); fr.insertBefore(el.advU, fr.querySelector('.bd-num-steps'));
     split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, guide: guide, src: src, tabs: TABS, word: nm, ctx: ctx }); if (pp()) PP.size(); show(k0);
+    if (pp() && RD.BoardParts) RD.BoardParts.mounted({ stage: stage, col: el.col, slot: el.slot, store: el.store, panel: el.panel, tabs: el.tabs, tile: tile, vessel: vessel, lay: function () { return LAY; }, pops: function (e) { ctx.popHost = e; }, refill: function () { mark = null; fill(); PP.more(el); }, after: function () { PP.more(el); guide(); } });
   }
   /* the desktop's column: the old board's boxes, ui/board_col.js */
   function boxed(doc) {
@@ -558,6 +559,7 @@
   function parts(k) { return [el.tabs[k], el.sg[k], el.rv[k]].filter(Boolean); }
   /* what stands under the pointer: k the tab that controls it, m its machine. A free place: nothing */
   function sysAt(e) {
+    if (RD.BoardParts && RD.BoardParts.on()) return null;   // a click on a machine shows its own controls: ui/board_parts.js
     if (e.target.closest('button, input, .cc-panel, .bd-pop')) return null;
     var t = e.target.closest('.cc-tag'); if (t) return { k: el.tags[t.getAttribute('data-tag')].g, m: null };
     var R = el.stage.getBoundingClientRect(), z = R.width / 2400, x = (e.clientX - R.left) / z, y = (e.clientY - R.top) / z, q = LAY.at.steamGenerator, u = x - q.x, v = y - q.y, r;
@@ -650,6 +652,7 @@
   /* With nothing chosen the panel stands on the Reactor tab; on the desktop a tab is always open */
   function show(k, m) { var box = null; if (pp()) { if (!k) k = open || C1.first(); var w = C1.where(k, m, TABS[k] ? k : open || C1.first()); /* a tab that is named and holds the machine is the one that opens */ if (!w) return; k = w.tab; box = w.box; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pp() ? C1.first() : 'reactor'); mark = box || m || null; fill(); if (pp()) PP.more(el); }
   function fill() {
+    if (RD.BoardParts) RD.BoardParts.drop();
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(all('.bd-pop'), function (p) { p.remove(); });
     el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (PH() ? ' bp' : ''); link(null); acts([]); hint(null);
@@ -665,13 +668,15 @@
    * open the control. A reading is lit at its place on the diagram. */
   /* a valve lit in the diagram: its key is on the panel, and a text names that tab (2026-12-27) */
   var KEYOF = { porv: 'bdVlvPorv', imrppb3kuav: 'bdVlvBlock', imrpp99kx2y: 'bdVlvMsiv', imrpp2g2m8k: 'bdVlvAfw', imrppxt2aqd: 'bdVlvAccum' };
+  /* a row of a list that tells what the plant does by itself lights the machine, no key and no tab: there is nothing to press (ui/app.js startRowGlow) */
+  function SELF() { return !!document.querySelector('.sl-self'); }
   function guide() {
     if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {}, named = [], keys = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
-      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; var hov = c === 'ckl-glow' && !h.classList.contains('ckl-act'); if (hov) named.push(id); id = SAME[id] || id; if (pp() && KEYOF[id]) { id = KEYOF[id]; if (hov) keys[id] = 1; } if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
+      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; var hov = c === 'ckl-glow' && !h.classList.contains('ckl-act'); if (hov) named.push(id); id = SAME[id] || id; var look = hov && SELF(); if (pp() && KEYOF[id] && !look) { id = KEYOF[id]; if (hov) keys[id] = 1; } if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
      
-      var g = homeAt(id); if (hov && TABS[g]) { want[g] = want[g] === 'press' ? 'press' : 'row'; return; } var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var g = homeAt(id); if (look) return; if (hov && TABS[g]) { want[g] = want[g] === 'press' ? 'press' : 'row'; return; } var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ var cov = !!(RD.BoardParts && RD.BoardParts.covers()); if (!TABS[g] || !hid && (g === page && !cov || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); x.classList.toggle('cc-want3', want[k] === 'row'); }); });
     if (pp() && document.querySelector('#alarmStack.ckl-glow, .ckl-glow[data-ack="ctmt_h2_hi"]')) lit['=h2'] = 1;   // the hydrogen alarm's own reading
@@ -721,6 +726,7 @@
     el.going.forEach(function (e) { put(e, t); });
   }
   function tick(s) {
+    if (RD.BoardParts) RD.BoardParts.tick(s);
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || (C1.OLD ? w : w.replace(/^MAN (?=\d)/, 'MANUAL ')); }); if (!C1.OLD) { say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); C1.boron(s); } } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};

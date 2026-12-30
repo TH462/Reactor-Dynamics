@@ -4469,10 +4469,11 @@
     if (n === startUi.lit) return;
     var was = startUi.lit;
     startUi.lit = n;
-    if (n < 0) { if (was >= 0) { clearHoverGlow(); startUi.curEls = []; startCurGlow(true); } return; }
+    if (n < 0) { [].forEach.call(document.querySelectorAll('.sl-self'), function (x) { x.classList.remove('sl-self'); }); if (was >= 0) { clearHoverGlow(); startUi.curEls = []; startCurGlow(true); } return; }
     startUi.curEls = [];
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
+    /* not the player's action: the machine lights, no key and no tab (ui/board_cards.js SELF) */ [].forEach.call(document.querySelectorAll('.sl-self'), function (x) { x.classList.remove('sl-self'); }); if (all[n] && !(all[n][3] || {}).act) tr.classList.add('sl-self');
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
   }
   document.addEventListener('mouseover', startRowGlow);
@@ -13198,6 +13199,7 @@
     // the plant display itself (#pdOverlaySeg). Register + physOverlay keep
     // their defaults; stack still accepts set_register for tests.
     $('unitsSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-units]'); if (!b) return; applyUnitsMode(b.getAttribute('data-units')); });
+    [['partsSeg', 'form', 'data-parts'], ['partValveSeg', 'valve', 'data-partvalve']].forEach(function (q) { $(q[0]).addEventListener('click', function (e) { var b = e.target.closest('[' + q[2] + ']'); if (b && RD.BoardParts) { RD.BoardParts.set(q[1], b.getAttribute(q[2])); syncParts(); } }); });
     $('ctlBySeg').addEventListener('click', function (e) { var b = e.target.closest('[data-ctlby]'); if (b) applyControlTabs(b.getAttribute('data-ctlby')); });
     var aseg = $('attnSeg');
     if (aseg) aseg.addEventListener('click', function (e) {
@@ -13571,7 +13573,7 @@
     $('haltDismiss').addEventListener('click', function () { closeModal('haltOverlay'); });
     $('haltInspect').addEventListener('click', function () { closeModal('haltOverlay'); });
     // Settings — a pausing modal off the header (#439, spec §1).
-    $('settingsBtn').addEventListener('click', function () { var C = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol; $('ctlByRow').hidden = !C || C.OLD; if (C) syncSeg('[data-ctlby]', C.by, 'ctlby'); openModal('settingsOverlay'); });
+    $('settingsBtn').addEventListener('click', function () { var C = RD.BoardCtl && RD.BoardCtl.col() && RD.BoardCol; $('ctlByRow').hidden = !C || C.OLD; if (C) syncSeg('[data-ctlby]', C.by, 'ctlby'); syncParts(); openModal('settingsOverlay'); });
     $('settingsClose').addEventListener('click', function () { closeModal('settingsOverlay'); });
     $('settingsOverlay').addEventListener('click', function (e) {
       if (e.target === $('settingsOverlay')) closeModal('settingsOverlay');
@@ -14642,6 +14644,8 @@
       if (tourOn) renderTour();
     });
   }
+  /* CLICK A PART (owner, 2026-12-29): ui/board_parts.js. The valve's row only while a click does something */
+  function syncParts() { var P = RD.BoardParts, C = P && RD.BoardCtl && RD.BoardCtl.col(); $('partsRow').hidden = !C; $('partValveRow').hidden = !C || P.form() === 'off'; if (C) { syncSeg('[data-parts]', P.form(), 'parts'); syncSeg('[data-partvalve]', P.valve(), 'partvalve'); } }
   /* CONTROL TABS (owner, 2026-12-28): the panel's tabs by plant activity or by system, at once, with every text that names a tab (RD.BoardCol.arrange) */
   function applyControlTabs(by) {
     if (!RD.BoardCol) return; RD.BoardCol.arrange(by); syncSeg('[data-ctlby]', RD.BoardCol.by, 'ctlby'); startUi.html = null;
