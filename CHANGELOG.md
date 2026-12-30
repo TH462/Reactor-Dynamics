@@ -7,20 +7,6 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
-
-- **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
-- **Each valve card of the control panel says Open or Shut** beside its OPEN or CLOSE key, the accumulators ARMED or ISOLATED: by the indication that names the key, for the relief valve its light.
-- **Pointing at a tab lights the machines of its system again.** Primary, Secondary and Safety had lit none, or the wrong ones, since the tabs were sorted by system.
-- **The tab that lights is the one to go to**: Secondary when no feedwater reaches the steam generator, a red Safety before another system's yellow, and Safety for the alarm "RHR not aligned".
-- **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
-  in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
-- **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
-- **The core is damaged in stages** (new board, owner's playtest of 2026-12-29, item 9). The part of the fuel in steam glows; past
-  2,200 °F (1,204 °C) the rods split over the length that stood dry; then the cladding melts and sets lower down; then the fuel melts.
-  Each starts at nothing where the plant crosses the limit. The engine publishes `clad_melted`, `damaged_core_frac`, `clad_damage_share`,
-  `clad_melt_share` and `fuel_melt_share`; no physics changed. **Save migration:** an older save has no record of how far the damage had
-  gone; a damaged core counts its oxide from zero over its whole length, a melted one is drawn fully melted (`pwr2_damage.js` `record`).
-- **The clock drops to 1× ten plant-seconds before the core is damaged, and again before its fuel melts**, both boards. The player can speed up again at once.
 > below to the version being shipped (`## [X.Y.Z] — YYYY-MM-DD`; "Alpha" ended with 1.11.2) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.
@@ -47,6 +33,22 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [1.13.0-rc1] — 2026-12-29
 
 Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=new` until it becomes the default.
+
+### For 1.13, not 1.12 — tabs by system, the phone pauses behind a card, the core's damage in stages (2026-12-30)
+
+- **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
+- **Each valve card of the control panel says Open or Shut** beside its OPEN or CLOSE key, the accumulators ARMED or ISOLATED: by the indication that names the key, for the relief valve its light. While the yellow tag of Three Mile Island hangs on the auxiliary feed valve its state is not written, on the phone neither.
+- **Pointing at a tab lights the machines of its system again.** Primary, Secondary and Safety had lit none, or the wrong ones, since the tabs were sorted by system.
+- **The tab that lights is the one to go to**: Secondary when no feedwater reaches the steam generator, a red Safety before another system's yellow, and Safety for the alarm "RHR not aligned".
+- **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
+  in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
+- **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
+- **The core is damaged in stages** (new board, owner's playtest of 2026-12-29, item 9). The part of the fuel in steam glows; past
+  2,200 °F (1,204 °C) the rods split over the length that stood dry; then the cladding melts and sets lower down; then the fuel melts.
+  Each starts at nothing where the plant crosses the limit. The engine publishes `clad_melted`, `damaged_core_frac`, `clad_damage_share`,
+  `clad_melt_share` and `fuel_melt_share`; no physics changed. **Save migration:** an older save has no record of how far the damage had
+  gone; a damaged core counts its oxide from zero over its whole length, a melted one is drawn fully melted (`pwr2_damage.js` `record`).
+- **The clock drops to 1× ten plant-seconds before the core is damaged, and again before its fuel melts**, on the older board too: the shared service (`layers/simulation_service.js`) does it. The player can speed up again at once.
 
 ### For 1.13, not 1.12 — third writing review (2026-12-29)
 

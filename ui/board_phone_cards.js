@@ -42,7 +42,7 @@
   function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }
 
   function prepare(main) {
-    var was = on; shut(); if (was) cover(false); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
+    var was = on; shut(); if (was) cover(false); if (el.head) el.head.remove(); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
     document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on); if (!on) document.documentElement.classList.remove('bp-wide');
     var a = app(); a.classList.toggle('pv', on); a.classList.toggle('bp', on); if (!on) return;
     var q = safe(a); document.documentElement.classList.toggle('bp-wide', q[0] > q[1]); geo = place(q[0], q[1], false);
@@ -163,15 +163,18 @@
     return n ? ok / n : null;
   }
   function cover(c) { if (c === covered) return; covered = c; var h = RD.PhoneView.hook && RD.PhoneView.hook(); if (h && h.cover) h.cover(c); if (on) state(); }
-  function sight() { var v = look(); if (v !== null) cover(v < 0.5); }
-  function uncover() { if (covered) close(); }
+  /* Only a card that covers may hold the plant, and it must be the open one: a hold nobody can see has no way out (review 2026-12-30: a number box had the keyboard, lift() had moved the board up, so look() found no plant behind Alarms or
+   * Speed; the plant stood, no line said so, and Play did nothing). Under a window (null) the card counts as covering: it does when the window goes */
+  function sight() { var c = !!sheet && covers(sheet), v = c ? look() : 1; cover(c && (v === null || v < 0.5)); }
+  function uncover() { if (!covered) return; close(); if (!sheet) cover(false); }   // close() does nothing without a card: the hold goes all the same
   /* a card closed again leaves the tab where it was (critic 2026-12-26: it went to its top); a step's key is brought into sight anew */
   var kept = null;
   function close() { if (!sheet) return; shut(); fit(); sight(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
     if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); a.classList.toggle('bp-cover', covers(p)); fit(); var low = geo.side || geo.H < 600 && !covers(p); el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
-    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; var now = document.querySelector('#instrCurrent tr.sl-cur'); if (now) { now.scrollIntoView({ block: 'center' }); window.scrollTo(0, 0); } }   // an accident list opens at the step that is due if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; var now = document.querySelector('#instrCurrent tr.sl-cur'); if (now) { now.scrollIntoView({ block: 'center' }); window.scrollTo(0, 0); } }     // an accident list opens at the step that is due
+    if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }   // the plant may stand still: no picture would come by itself
     sight();
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
@@ -247,8 +250,9 @@
   /* The keyboard covers the lower half: the page moves up just enough for the box in hand. The top row with SCRAM (sideways the step line too) does not go with it, also when Safari itself has moved the page. */
   function lift() {
     var w = document.querySelector('.bp-stage'), v = window.visualViewport, on2 = on && typing() && !!v, over = 0; w = w && w.parentNode; if (!w) return;
-    w.style.translate = ''; if (on2) { var b = document.activeElement.getBoundingClientRect(); over = Math.max(0, Math.round(b.bottom + 12 - (v.offsetTop + v.height))); if (over) w.style.translate = '0 ' + -over + 'px'; }
+    var up = !!w.style.translate; w.style.translate = ''; if (on2) { var b = document.activeElement.getBoundingClientRect(); over = Math.max(0, Math.round(b.bottom + 12 - (v.offsetTop + v.height))); if (over) w.style.translate = '0 ' + -over + 'px'; }
     var back = over + (on2 ? Math.round(v.offsetTop) : 0); [w.querySelector('.cc-top'), geo && geo.side ? el.strip : null].forEach(function (e) { if (e) e.style.translate = back ? '0 ' + back + 'px' : ''; });
+    if (up && !over) sight();   // the board is back in its place: look again
   }
   if (asked) {
     var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { check(); lift(); }, 150); }); if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, lift); }); fingers();
