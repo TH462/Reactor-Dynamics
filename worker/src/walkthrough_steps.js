@@ -49,6 +49,16 @@ export const WALKTHROUGH_STEPS = {
   "Lower the boron again.",
   "Lower the boron once more."
  ],
+ "pwr_grid_day": [
+  "Set how fast the load will change.",
+  "Lower the load to 50 MW for the night.",
+  "Watch xenon cool the water.",
+  "Lower the boron, so that the rods keep room to come out in the morning.",
+  "Hold the plant steady through the night.",
+  "Raise the load to 100 MW for the morning.",
+  "Raise the boron while the xenon disappears.",
+  "Hold full power and look back at the day."
+ ],
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",
   "Lower the pressure to 2200 psi with spray.",

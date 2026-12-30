@@ -249,6 +249,7 @@
       put('pzr_mass_frac', pz.m_pzr / sys.M_total);
     }
     put('pzr_heaters_shed',  pz.heaters_shed);
+    put('pzr_heaters_stuck_frac', pz.heaters_stuck_frac || 0);   /* share stuck on (#576) */
     put('spray_stuck',       pz.spray_stuck === true);   /* LIVE since #507 wave 6 */
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);
@@ -777,11 +778,11 @@
 
     /* --- ADV (pwr2_relief.js, sec 48): direct reads, normalized to the valve's own RATED
      * CAPACITY — 1.0 is the sourced 329,000 lb/hr scaled to this plant, at the 1005 psig the
-     * source quotes it at. NOT a fraction of the plant's rated steam flow: this valve is ~4 %
-     * of RTP and a gauge that never left the bottom 4 % of its scale would be unreadable.
+     * source quotes it at. NOT a fraction of the plant's rated steam flow: this valve is 9 %
+     * of it and a gauge that never left the bottom 9 % of its scale would be unreadable.
      *
      * ⚠ THE DIVISOR USED TO BE A LITERAL `8.18` — a hand-copied second copy of
-     * `RELIEF.adv_kgs`, exactly the trap #557/#556/#561 are the record of, and it went wrong
+     * the relief layer's own capacity, exactly the trap #557/#556/#561 are the record of, and it went wrong
      * the moment #633 made the flow pressure-dependent: the two would have had to be edited
      * together for ever. `stepRelief` now publishes `adv_rated_kgs` alongside the flow, so the
      * divisor travels with the number it normalises and this file still calls into no layer.

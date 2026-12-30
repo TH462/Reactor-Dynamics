@@ -1,6 +1,6 @@
 # 5. Running the plant
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter takes the plant from cold to full power and back. It gives the reason for each stage, the limits, and what goes wrong. Chapters 2 and 3 describe the controls.
 
@@ -12,6 +12,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 | Hot to critical, and onto the grid | Startup Part 2 | 2 h 20 min | 5.3 |
 | Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
 | Staying at full power | Hold Full Power | 3 hours | 5.4.2 |
+| Half load for a night, full load by day | A Day on the Grid | 9½ hours | 5.4.5 |
 | Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
 | Low power to shut down | Shutdown Part 2 | a few minutes | 5.5 |
 | Hot to cold | Shutdown Part 3 | 7 hours | 5.5 |
@@ -271,6 +272,34 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 | The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
 | **LOAD** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |
+
+### 5.4.5 A day on the grid
+
+A grid needs less electricity at night. You can run the plant at half load for some hours and go back to full load in the morning. No control follows the load for you. The water warms or cools, power follows by itself, and you bring the temperature back with the rods.
+
+Xenon makes the night harder. For about 6 hours after the load goes down it builds up, to 128 % of its full-power value, and cools the water. After the load goes up again, neutrons destroy it faster than it is made. It falls under its old value within about 3 hours and warms the water.
+
+1. Set **RATE** to 2 and type 50 in **LOAD**. With the rods, keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C). It shows how far the coolant is from the temperature that belongs to the load.
+2. After half an hour at 50 MWe type 533 in **BORON**, 80 ppm less. The boron falls faster than the xenon grows, so the water warms and you push the rods in. In the morning you pull those rods out again to warm the water for full load.
+3. In the morning, about 5¾ hours after the load went down, type 100 in **LOAD** and withdraw the rods as the water cools.
+4. After 40 minutes at full load type 573 in **BORON**, 40 ppm more.
+
+| Hours after the load went down | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Xenon |
+|---|---|---|---|---|
+| 0 | 100 MWe | 613 ppm | 606 | 100 % |
+| 1 | 50 MWe | 613 ppm | 504 | 110 % |
+| 2¼ | 50 MWe | 533 ppm | 404 | 120 % |
+| 5¾ | 50 MWe | 533 ppm | 445 | 128 % |
+| 6¼ | 100 MWe | 533 ppm | 554 | 123 % |
+| 9½ | 100 MWe | 573 ppm | 497 | 95 % |
+
+| Mistake | What happened |
+|---|---|
+| Rods left alone when the load went down | The coolant reached 594 °F (312.2 °C). The plant sent steam outside, the feedwater ran out, and the reactor tripped after 76 minutes |
+| Boron raised by 80 ppm at night, not lowered | After 6 hours the coolant was 67 °F (37.2 °C) too cool and the rods were fully out |
+| Rods left alone in the morning | 100 MWe came after 2 h 45 min, not 25 minutes |
+
+Only the strip chart and **Indications** show xenon. A real control room has no such gauge.
 
 ## 5.5 Shut down and cool down
 

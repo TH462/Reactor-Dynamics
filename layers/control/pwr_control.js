@@ -1254,6 +1254,12 @@
     condensate_polisher_trip:    { type: 'indicator_only', category: 'power', pwr2_only: true, scripted_only: true, display: 'Condensate Polisher Failure' },
     stuck_open_spray:            { type: 'command_override', category: 'coolant', intercepts: ['set_spray'], override_value: true, display: 'Pressurizer Spray Stuck Open' },
     failed_pzr_heaters:          { type: 'command_override', category: 'coolant', intercepts: ['set_heater'], override_value: 0.0, display: 'Pressurizer Heaters Failed' },
+    // STUCK ON (#576): a share of the heaters stays energized whatever the switch or the pressure controller
+    // asks. Ginna TS Bases B 3.4.12 (ML20339A221): "Inadvertent actuation of pressurizer heaters". What still
+    // takes their power, and why, is at pwr2_pressurizer's stuck-on block. NEW PHYSICS ENGINE ONLY.
+    stuck_pzr_heaters:           { type: 'physics_parameter', category: 'coolant', effect: 'stuck_pzr_heaters', severity_scales: 'heater_share' /* a load shows the slider where it was */, pwr2_only: true,
+                                   severity_meta: { label: 'Heaters That Stick On', unit: '% of all heaters', min: 0, max: 100, default: 100 },
+                                   display: 'Pressurizer Heaters Stuck On' },
     sg_overfeed:                 { type: 'command_override', category: 'power', intercepts: ['set_feedwater_flow', 'set_feed_pump_speed'], override_value: 120, display: 'SG Overfeed / Overcooling' },   // 120 % pump speed (was 1.2 — a pct-units slip)
     // #408 wave 1: the slider spans the full design-basis break in PLAIN LANGUAGE
     // *(OWNER RULING, 2026-08-06: "Yes. But can we name it something a non nuc engineer
@@ -1344,6 +1350,7 @@
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
+    stuck_pzr_heaters: { blurb: 'The pressurizer heaters stay on when switched off, and the pressure rises. The slider sets how many.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
@@ -2037,7 +2044,7 @@
       engage: function () { return [{ action: 'set_heater', auto: true }, { action: 'set_spray', auto: true }]; },
       disengage: function (s) {
         var cs = s.control_state;
-        return [{ action: 'set_heater', power_pct: cs.heater_power_pct }, { action: 'set_spray', pct: cs.spray_valve_pct }];
+        return [{ action: 'set_heater', power_pct: cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct }, { action: 'set_spray', pct: cs.spray_valve_pct }];
       } },
 
     { id: 'cvcs_makeup', kind: 'mode', group: 'Primary',

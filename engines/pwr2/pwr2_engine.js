@@ -278,7 +278,7 @@
      * NODE; the vessel is Layer 5's and seeds itself in createPressurizer. */
     return { downcomer: hC, lower_plenum: hC, core: hH, upper_plenum: hH, hot_leg: hH,
              sg_primary: hC, crossover: hC, rcp: hC, cold_leg: hC,
-             vessel_heads: hC };   /* downcomer-fed (#858): seeded where the bypass holds it */
+             vessel_heads: RD.loop.headMix(hC, hH) };   /* seeded where the bypass and the guide tubes hold it (#858, #976) */
   }
 
   /* THE INITIAL CONDITIONS (#507 §F, wave 7). Each is a SETTLED construction — the #502
@@ -1300,8 +1300,12 @@
       case 'pzr_heaters_manual':
         eng.pzDrivers.heaters_manual = value === null ? undefined : +value;
         /* touching the heater control IS the operator's post-shed re-load (NUREG-0737's
-         * manual re-loading, the old engine's set_heater convention — #507 wave 4) */
-        eng.pz.shedLatch = false;
+         * manual re-loading, the old engine's set_heater convention — #507 wave 4). OFF does not
+         * close the breakers: with heaters stuck on it would put their heat back (#576). [sourced]
+         * the reload is OFF and then back: Robinson AOP-019 step 21 (ML120480088), "Place the control
+         * switch for PZR HTR BACK-UP GROUP A to OFF AND return to the AUTO position." With healthy
+         * heaters the two are the same heat, so the clear on OFF stands there. */
+        if (value === null || +value !== 0 || !(eng.pzDrivers.heaters_stuck_on > 0)) eng.pz.shedLatch = false;
         break;
       case 'pzr_spray_manual':   eng.pzDrivers.spray_manual = value === null ? undefined : +value; break;
       case 'porv_stick':     /* ARMS the latch. A NUMBER is the stuck fraction of the disc's travel
@@ -1551,6 +1555,8 @@
         break;
       case 'pzr_heaters_failed':
         eng.pzDrivers.heaters_failed = value ? true : undefined; break;
+      case 'pzr_heaters_stuck_on':   /* the share stuck on, 0..1; 0 clears (#576) */
+        eng.pzDrivers.heaters_stuck_on = +value > 0 ? Math.min(1, +value) : undefined; break;
       case 'spray_stick':
         eng.pzDrivers.spray_stick = !!value; break;
       case 'rod_runaway':
@@ -1586,7 +1592,8 @@
       case 'reset_fwi':
         /* the FWI valve state stays isolated through the reset — clearing a latch is not
          * re-opening a valve; isolate_feedwater false is the operator's restore */
-        eng.pt.fwi = false; eng.pt.fwi_cause = null; eng.pt.fwi_rearm_block = true; break;
+        eng.pt.fwi = false; eng.pt.fwi_cause = null; eng.pt.fwi_rearm_block = true;
+        eng.pt.fwi_after_reset = true; eng.pt.fwi_again = false; break;   /* 2026-12-28: a shut-off before the level has come down is a SECOND one (pwr2_protection) */
       default:
         throw new Error('pwr2_engine: unknown command "' + name + '" — one door, spelled right');
     }
@@ -2405,7 +2412,8 @@
      * NOT while SI runs — shutdown cooling and low-head injection are the SAME pumps (the
      * #458 ruling), so with SI actuated they are injecting, not circulating the loop — and
      * NOT unpowered (#510 H-5: rh.running carries the vital-bus gate). */
-    if (eng.rh.running && !eng.pt.si && sys.mdot_loop < RD.rhr.RHR.circulation_kgs) {
+    var loopHeld = eng.rh.running && !eng.pt.si && sys.mdot_loop < RD.rhr.RHR.circulation_kgs;
+    if (loopHeld) {
       sys.mdot_loop = RD.rhr.RHR.circulation_kgs;
     }
 
@@ -2500,7 +2508,9 @@
     h2Room(eng);
     var pr = S.stepPlant(sys, dt, { heats: heats, sgDuty: sr.duty_kW, sources: srcs,
                                     sgTarget_c: sr.T_sec, sgG_kW_per_K: sr.UA_kW_per_K,
-                                    exchanges: exch });
+                                    exchanges: exch,
+                                    /* only while the hold above makes the flow: a loop that carries more circulates by itself */
+                                    cooldownHeats: loopHeld && rhrR.duty_kW > 0 ? rhrR.heats : undefined });
     /* #625 — the loop's Courant report (courantLimit_s / subSteps / held) had no reader above
      * Layer 3; the shell publishes it through getStepReport() so the service's WARP tier can
      * refuse a step the ring would have to lean on its sub-step ceiling to survive. */
@@ -3028,9 +3038,15 @@
      * TRUE STATE, not an instrument value: the dP physically exists in the plant, and this is
      * the flow it corresponds to. The instrument layer then does what it always does on top —
      * lag, noise, failure (pwr_instruments' `rcs_flow`, which reads this field when a plant
-     * publishes one and falls back to raw mass flow for the retired engine, which does not). */
+     * publishes one and falls back to raw mass flow for the retired engine, which does not).
+     *
+     * THE FLOW IS THE ONE THAT PASSES THE TAPS, `mdot_tap`, not the ring's `mdot_loop` (2026-12-27):
+     * the cooldown system's water goes round them. See pwr2_sources stepTapFlow. */
     ts.rcs_flow_dp_pct = (ts.pump_flow_pct == null) ? null
-      : ts.pump_flow_pct / Math.sqrt(S.densityRatio(sys));
+      : 100 * sys.mdot_tap / 1630 / Math.sqrt(S.densityRatio(sys));
+    /* The same flow as a MASS flow, on pump_flow_pct's scale: the truth beside the meter (strip chart, true-state panel)
+     * and the drawing of the coolant pipes on the generator side. */
+    ts.rcs_tap_flow_pct = (ts.pump_flow_pct == null) ? null : 100 * sys.mdot_tap / 1630;
 
     /* facade extras a page needs and the contract does not carry */
     ts.sim_time_s = eng.simTime;
@@ -3064,6 +3080,7 @@
      * `pzr.heater_kW` (delivered) is what the vessel's energy balance and run_pwr2_engine's
      * closed energy audit use — they read the module result directly, not this field. */
     ts.pzr_heater_kw = pzr.heater_energized_kW;
+    ts.pzr_heater_ask_kw = pzr.heater_ask_kW;   /* equal to it unless heaters are stuck on (#576) */
     ts.oxidation_frac = dr.oxidation_frac;
     /* the instruments read THIS step's truth; every consumer sees them NEXT step.
      * The sg_level SHIFT is the downcomer shrink/swell (#872) — a band-pass on the steam

@@ -177,6 +177,8 @@
     sys.omega = opts.omega === undefined ? PUMP.w_rated : opts.omega;
     sys.pumpTripped = !!opts.pumpTripped;
     sys.mdot_loop = opts.mdot === undefined ? PUMP.mdot_rated : opts.mdot;
+    sys.mdot_tap = sys.mdot_loop;                             // see stepTapFlow
+    sys.h_tap_credit = 0;
     /* Friction coefficient CALIBRATED ONCE at the rated point so that the sourced pump head and
      * the derived rated flow are consistent: dP_fric(mdot_rated) == dP_rated. This is not a
      * fitted constant in the [tune] sense — it is the algebraic consequence of two numbers that
@@ -426,7 +428,49 @@
     return jg * drainArea() * rg * rf / rm * (Math.max(hg, dc.h) - Math.min(hf, cl.h));
   }
 
+  /* ---- THE WATER THAT PASSES THE FLOW METER ----
+   * The meter's taps stand on the "intermediate leg piping elbow" (WTSM 3.2, ML11223A213), between
+   * steam generator and pump. The cooldown (residual heat removal) system takes its water from the
+   * hot leg and returns it to the cold leg, so that water does not pass them. The one-flow ring
+   * cannot show this: pwr2_engine holds all of `mdot_loop` at the cooldown pump's flow. So the flow
+   * past the taps is a second momentum state, `mdot_tap`: the SAME equation as `mdot_loop`, from the
+   * same heads, without that hold. Only the meter reads it; it feeds nothing back.
+   * [sourced] a Westinghouse report for Ginna (ML17262A378, 1.3.2.3) supports that the generator
+   * side is not stirred without a reactor coolant pump. [inference] "no flow there": the report does not
+   * say so of the meter. What is left here is the loop's own natural circulation.
+   *
+   * THE CREDIT. pwr2_rhr lays its cooling over ALL nodes by volume (declared there), also on those
+   * between core and generator. That makes the generator look colder than the core and drives a flow
+   * no real plant has: MEASURED 2026-12-27, the meter settled at 0.5 % of rated in cold shutdown and at
+   * 0.7 % at 250 degF (121 degC); with the credit, 0.0 to 0.1 %. `h_tap_credit`
+   * (kJ/kg) is that cooling carried along with the water, and is given back to the generator's water
+   * before its weight is taken. Cooling by the generator itself is not touched: a loop that really
+   * circulates still reads. The caller passes the cooling only while its hold makes the flow.
+   * MEASURED, cooldown running without cooling, natural circulation at 0.52 % decay heat: 2.2 % of
+   * rated, against 2.5 % with the cooldown system stopped. The gap is the hold's mixing.
+   * EXACTLY `mdot_loop`, to the bit, in a plant whose cooldown system has not run. */
+  var TAP_PATH = { upper_plenum: 1, hot_leg: 1, sg_primary: 1 };      /* core outlet to generator */
+  function stepTapFlow(sys, dt, dPp, dPb, heats) {
+    var Q = 0, M = 0, sgN = null, head = dPb, z = elevations();
+    if (heats || sys.h_tap_credit > 0) {
+      sys.nodes.forEach(function (n) {
+        if (!TAP_PATH[n.id]) return;
+        M += RHO(n.h, sys.P) * n.V;
+        if (heats && heats[n.id] < 0) Q -= heats[n.id];
+        if (n.id === 'sg_primary') sgN = n;
+      });
+      var x = (sys.h_tap_credit + dt * Q / M) / (1 + dt * sys.mdot_loop / M);
+      sys.h_tap_credit = x > 1e-6 ? x : 0;
+      head += sys.siphon * (RHO(sgN.h + sys.h_tap_credit, sys.P) - RHO(sgN.h, sys.P)) *
+              fluidShare(sgN) * 9.80665 * (z.sg_primary - z.core) / 1e6;
+    }
+    var net = dPp - sys.Kf * sys.mdot_tap * Math.abs(sys.mdot_tap) / densityRatio(sys) + head;
+    sys.mdot_tap = sys.mdot_tap + dt * net * 1e6 / sys.LA;
+    if (sys.mdot_tap < 0) sys.mdot_tap = 0;
+  }
+
   /* stepPlant(sys, dt, drivers)
+   *   drivers.cooldownHeats  the cooldown system's share of `heats`, by node (stepTapFlow). OPTIONAL.
    *   drivers.corePower kW into the core node
    *   drivers.sgDuty    kW removed at the SG primary (positive = removed)
    *   drivers.sgTarget_c  degC the SG duty relaxes TOWARD (stepSG's `T_sec`). OPTIONAL. (#588)
@@ -516,6 +560,7 @@
     var hs = sys._headSplit, circ = (dPp > 0 ? dPp : 0) + (hs && hs.loop_MPa > 0 ? hs.loop_MPa : 0);
     var man = hs && hs.manometer_MPa > 0 ? hs.manometer_MPa : 0;
     sys.circShare = man > 0 ? circ / (circ + man) : 1;
+    stepTapFlow(sys, dt, dPp, dPb, drivers.cooldownHeats);         // before mdot_loop moves: same inputs
     /* (L/A) dmdot/dt = dP  ->  dmdot = dt * dP * 1e6 / (L/A) */
     sys.mdot_loop = sys.mdot_loop + dt * net * 1e6 / sys.LA;
     if (sys.mdot_loop < 0) sys.mdot_loop = 0;                      // no reverse flow at this layer

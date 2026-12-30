@@ -2,7 +2,7 @@
  *   saves(leg, ic)  a clean ride, a save at the start of every step.   tapped(save, leg, step, o)  o: { at: plant-minutes into the step, react, sel: 'normal' (MED) or 'slow', max }.
  *   node test/ckl_rod_tap.js [leg]   every step that carries the line, MED 1 plant-minute, SLOW 3 and 10: minutes of work, no gate. The gate rides some: run_ckl_put_right_b.js */
 var PL = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort;
-var IC = { pwr_heatup: 'cold_shutdown', pwr_startup: 'hot_zero_power', pwr_raise_power: 'low_power', pwr_hold_power: 'hot_full_power', pwr_pressure_control: 'hot_full_power', pwr_sg_level: 'hot_full_power', pwr_lower_power: 'hot_full_power' };
+var IC = { pwr_heatup: 'cold_shutdown', pwr_startup: 'hot_zero_power', pwr_raise_power: 'low_power', pwr_hold_power: 'hot_full_power', pwr_grid_day: 'hot_full_power', pwr_pressure_control: 'hot_full_power', pwr_sg_level: 'hot_full_power', pwr_lower_power: 'hot_full_power' };
 var P = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }, sdRods = function (s) { return s.control_state.rod_groups.filter(function (g) { return g.id === 'shutdown_rods'; })[0]; };
 function hands(v) { return v; }
 function saves(leg, ic, upto) { var v = hands(PL.boot(ic || P(leg).from || IC[leg]), leg), out = {}, at = {}; var r = PL.play(v, leg, { react_s: 3, max_min: 1500, to_step: upto, watch: function (s, o, i) { var t = s.metadata.sim_time; if (at[i] == null) { at[i] = t; out[i + 1] = JSON.stringify(v.saveState()); } } }); out.end = r.end; out.min = r.min; return out; }

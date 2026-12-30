@@ -73,6 +73,7 @@ async function clock(p) {
   await p.waitForTimeout(2300); await p.keyboard.type('3'); out.later = await sent();
   var z = await mid('imrsg8b7b9o'); await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await sent(); await p.waitForTimeout(500); await p.keyboard.type('135', { delay: 60 }); out.enter = await sent();
   await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
+  /* a wrong entry left by a press elsewhere: the refusal comes after that press, and the next speed key was dead (2026-12-29) */ await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('x'); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.left = await sent();
   return out;
 }
 /* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
@@ -114,7 +115,7 @@ async function heater(b, cut) {
   await p.context().close(); return out;
 }
 var USE = function (k) { return k.use.map(function (u) { return u[0] + '|' + u[1]; }).join(' ') === 'auto,off,auto,off|imrsg8b7b9o off,man,auto,off|imrsg8b7b9o,imro96mj15p auto,off,off,off|imrsg8b7b9o off,man,off,off|imro96mj15p'; };
-var HEAT = function (k) { return k.left.join() === 'AUTO,0,' && k.auto_psi.join() === 'AUTO,0,' && k.wrong[0] === 'AUTO' && k.wrong[1] === 0 && /takes 0 to 100 %.*the pressure box/.test(k.wrong[2]) && k.forty.join() === 'MANUAL,1,' && k.man_psi[0] === 'MANUAL' && /not on AUTO, so they do not follow this pressure/.test(k.man_psi[2]) &&
+var HEAT = function (k) { return k.left.join() === 'AUTO,0,' && k.auto_psi.join() === 'AUTO,0,' && k.wrong[0] === 'AUTO' && k.wrong[1] === 0 && /takes 0 to 100 %.*SET PZR PRESSURE/.test(k.wrong[2]) && k.forty.join() === 'MANUAL,1,' && k.man_psi[0] === 'MANUAL' && /not on AUTO, so they do not follow this pressure/.test(k.man_psi[2]) &&
   USE(k) && k.use[1][2] === k.use[0][2] && k.use[3][2] !== k.use[0][2] && k.top.join() === '100,100'; };
 async function taps(b, cut, arrow) {
   var p = await open(b, { phone: true, cut: cut }), n = await p.locator('.pv-zone, .pv-card').count(), q = null;
@@ -139,6 +140,32 @@ async function arrows(p) {
   await p.evaluate(function () { window.__why = null; document.addEventListener('rd-box-locked', function (e) { window.__why = e.detail; }); }); var lo = p.locator('[data-item="' + LOADBOX + '"] input'); await lo.click(); await lo.fill('2235'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); out.mw = await p.evaluate(function () { return window.__why; });
   return out;
 }
+/* WHY A NUMBER IS NOT TAKEN (2026-12-28): every refusal says what was wrong with it, once; the box's own unit behind a number, in any common spelling, is read. [box, typed, what the box reads after it (null: the old number), the sentence].
+ * The plant stands still from the click to the reading: on AUTO the heater box follows the plant, and on a loaded computer it had moved from 13 to 9 of itself (2026-12-28). Where nothing was changed, nothing was sent either */
+var WHY = [['imrsg8b7b9o', '15.4 MPa', '2210', 'Nothing was changed. This box takes psi, not MPa. Type a number from 1700 to 2500 psi.'], ['imrsg8b7b9o', '22 35', '2210', 'Nothing was changed. "22 35" is not a number this box can read. Type a number from 1700 to 2500 psi.'],
+  ['imrsg8b7b9o', '-2200', '2210', 'Nothing was changed. This box takes no minus sign. Type a number from 1700 to 2500 psi.'], ['imrsg8b7b9o', '1000', '2210', 'Nothing was changed. This box takes 1700 to 2500 psi.'], ['imrsg8b7b9o', '9000', '2210', 'Nothing was changed. This box takes 1700 to 2500 psi.'], ['imrsg8b7b9o', '15.4', '2210', 'Nothing was changed. This box takes 1700 to 2500 psi.'],
+  ['imrsg8b7b9o', '22', '2210', 'Nothing was changed. This box takes 1700 to 2500 psi.', 'Tab'], ['imrsg8b7b9o', '223', '2210', 'Nothing was changed. This box takes 1700 to 2500 psi.', 'Tab'], ['imrpq29jo7t', '5733', null, 'Nothing was changed. This box takes 0 to 2500 ppm.'], ['imro8xhy2me', '50000', null, 'Nothing was changed. This box takes 0 to '], ['imro8rmka2y', '150', null, 'Nothing was changed. This box takes 0 to 100 MW.'],
+  ['ims3xu86zm5', '140', null, 'Nothing was changed. This box takes 0 to 100 %.'], ['bdLoadRate', '500', '200', 'This box takes 1 to 200 MW/min, so it was set to 200 MW/min.'], ['ims3v42jghn', '5', '35', 'This box takes 35 to 85 °F, so it was set to 35 °F.'],
+   ['imrsg8b7b9o', '2210 PSIA', '2210', ''],
+  ['imro96mj15p', '2235 psi', null, 'Nothing was changed. This box takes %, not psi. Type a number from 0 to 100 %. To set a pressure, type it in SET PZR PRESSURE.'], ['imro96mj15p', '40 percent', '40', ''], ['imro8rmka2y', '95 MWe', '95', ''], ['imro8rmka2y', '95 %', '95', 'Nothing was changed. This box takes MW, not %. Type a number from 0 to 100 MW.'],
+  ['ims3v42jghn', '70 F', '70', ''], ['ims3v42jghn', '20 °C', '70', 'Nothing was changed. This box takes °F, not °C.'], ['imro8xhy2me', '500 gpm', '500', ''], ['imrpq29jo7t', '700 ppm', '700', ''],
+  ['bdAdvSp', '40 psi', null, 'Nothing was changed. This box takes %, not psi. Type a number from 0 to 100 %.'], ['bdAdvSp', '140', null, 'Nothing was changed. This box takes 0 to 100 %.'], ['bdAdvSp', '5 %', '5', '']];
+async function whys(p) {
+  await p.evaluate(function () { window.WHYS = []; ['rd-box-locked', 'rd-box-note'].forEach(function (n) { document.addEventListener(n, function (e) { WHYS.push(e.detail); }); }); RD.__dev.service().handleCommand({ action: 'set_adv', mode: 'manual', pct: 0 }); RD.__dev.service().start(); }); await p.waitForTimeout(500);
+  var bad = [], one = async function (id, t, key) { var l = p.locator('[data-item="' + id + '"] input'); await p.evaluate(function () { RD.__dev.service().stop(); }); await p.waitForTimeout(120); await l.click(); await p.waitForTimeout(60); var was = await l.inputValue(); await l.fill(t); await p.evaluate(function () { WHYS.length = 0; SENT.length = 0; }); if (key) await p.keyboard.press(key); else await p.mouse.click(5, 990); await p.waitForTimeout(500);
+    var r = [await l.inputValue(), was].concat(await p.evaluate(function () { return [WHYS.map(function (x) { return RD.BoardWords.say(x); }), (document.getElementById('appToast') || {}).textContent, SENT.join()]; })); await p.evaluate(function () { RD.__dev.service().start(); }); await p.waitForTimeout(120); return r; };
+  await one('imrsg8b7b9o', '2210', 'Enter');
+  for (var w of WHY) { if (w[1] === '95 MWe') await one('imrsg8b7b9o', '2210', 'Enter'); var r = await one(w[0], w[1], w[4] || 'Enter'), ok = r[0] === (w[2] === null ? r[1] : w[2]) && (w[3] ? r[2].length === 1 && r[2][0].indexOf(w[3]) === 0 && r[3].indexOf(w[3]) >= 0 && (r[4] === '') === /^Nothing was changed/.test(w[3]) : !r[2].length); if (!ok) bad.push([w[0], w[1]].concat(r)); }
+  /* which boxes still go to the nearest limit: Load rate and Cooling water, no other (Charging is out of sight here) */
+  var near = await p.evaluate(function () { var D = RD.PwrBoardDriver; return [].map.call(document.querySelectorAll('.bd-num-frame input'), function (i) { return i.closest('[data-item]').dataset.item; }).filter(function (id) { return D.nearestLimit({ id: id }); }).sort().join(); }); if (near !== 'bdLoadRate,ims3v42jghn') bad.push(['boxes that go to the nearest limit', near]);
+  /* the refusal goes when a good number is taken (gauntlet, 2026-12-29: it stood 6 s beside it), and what the good number itself has to say stays */
+  await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_heater', auto: true }); }); await p.waitForTimeout(600); await one('imrsg8b7b9o', 'abc', 'Enter'); r = await one('imrsg8b7b9o', '2210', 'Enter'); if (r[3]) bad.push(['the refusal stays after a good number'].concat(r));
+  /* the plant RUNS and the heaters are on AUTO: the box follows them, and what the player types stands until Enter, with nothing sent (critic, 2026-12-29) */
+  var hb = p.locator('[data-item="imro96mj15p"] input'); await hb.click(); await p.waitForTimeout(60); await p.keyboard.type('4'); await p.evaluate(function () { SENT.length = 0; }); await p.waitForTimeout(900); var h4 = await hb.inputValue(); await p.keyboard.type('5'); await p.waitForTimeout(900);
+  r = [h4, await hb.inputValue()].concat(await p.evaluate(function () { var v = RD.__dev.service(), c = v._assembleWithInstructor().control_state; return [SENT.join(), v.running, !!c.heater_auto]; })); if (r.join('|') !== '4|45||true|true') bad.push(['typed under Heaters while the plant runs on AUTO'].concat(r)); await p.keyboard.press('Escape');
+  r = await one('imrpq29jo7t', '92', null); if (r[0] !== '700' || r[2].join() !== 'Nothing was changed. Press Enter after typing the number.') bad.push(['boron, left without Enter'].concat(r));
+  return bad;
+}
 var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', '-2200': '2210 kept flash', '-0': '2210 kept flash', '\u22125': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', load: 'kept', below: 'sent', si: 'SI' };
 var LOADBOX = 'imro8rmka2y';
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
@@ -147,15 +174,17 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 27 checks are counted as passed'); pass += 27; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 32 checks are counted as passed'); pass += 32; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
     p = await open(b, {}); k = await fast(p); await p.context().close(); ck(eng + ': a digit typed at once after the click stays when the rest follows', k === '2180', k);
     p = await open(b, { cut: ["document.addEventListener('input', function () { clearTimeout(again); }, true);", ''] }); k = await fast(p); await p.context().close(); ck('INJECTED ' + eng + ': the box selects again over the first digit', k === '180', k);
     p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
-    p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
-    p = await open(b, { cut: ['return b && b[0] >= 0 ? NaN : n;', 'return n;'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': a minus sign sends the lowest setting', /^1700 sent/.test(k['-2200']) && k.load !== 'kept', k);
+    p = await open(b, {}); k = await whys(p); await p.context().close(); ck(eng + ': a number that is not taken as typed says why, in one sentence with the range; the box\'s own unit is read', !k.length, k);
+    p = await open(b, { cut: ['d.refuseNumber(it, el, q);', 'd.cueNumberRefusal(it, el, q.b);'] }); k = await whys(p); await p.context().close(); ck('INJECTED ' + eng + ': the box flashes and says nothing', k.length >= 9, k.length);
+    p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', k['2,200'] !== '2200 sent' && k['220O'] !== TYPED['220O'], k);
+    p = await open(b, { cut: ['return b && b[0] >= 0 ? NaN : n;', 'return n;'] }); k = await whys(p); await p.context().close(); ck('INJECTED ' + eng + ': a minus sign is not named as the reason (the range refuses it now, so nothing is sent)', k.some(function (x) { return x[1] === '-2200' && x[2] === '2210'; }), k);
     var good = function (k) { return k['2200'] === '2200 2200' && k['95'] === '95 95' && k.whole === 4 && k.next === 0 && k.typing === 0 && /takes 0 to 100 MWe?\.$/.test(k.mw) && k.far.every(function (x) { return x > 0 && x < 25; }); };
     p = await open(b, {}); k = await arrows(p); await p.context().close(); ck(eng + ': a click after an arrow selects the whole number, the next one places the cursor; an arrow on a number outside the limits steps from the old one', good(k), k);
     p = await open(b, { cut: ['|| (i.nbArrow != null && i.value === i.nbArrow)', ''] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the click after an arrow places the cursor', k['2200'] !== '2200 2200' && k['95'] !== '95 95', k);
@@ -164,7 +193,10 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
     k = await heater(b, ['if (!viaEnter && rec.preEdit != null && input.value === rec.preEdit)', 'if (false)']); ck('INJECTED ' + eng + ': a box left untouched sends its number', k.left[0] === 'MANUAL' && k.left[1] === 1, k);
     k = await heater(b, ['wireState(s);', '', 'phone_view.js']); ck('INJECTED ' + eng + ': no line joins AUTO to the pressure and MANUAL to its percent box', !USE(k), k);
     k = await heater(b, ['if (byHand && b', 'if (b']); ck('INJECTED ' + eng + ': the arrow at 100 goes back to an old number', k.top.join() !== '100,100', k);
-    k = await heater(b, ['v > 100 && d.refuseOverPct', 'false']); ck('INJECTED ' + eng + ': 2235 becomes 100 % by hand', k.wrong[0] === 'MANUAL', k);
+    k = await heater(b, ['if (byHand && b && (v < b[0] || v > b[1])', 'if (false && (v < b[0] || v > b[1])']); ck('INJECTED ' + eng + ': 2235 becomes 100 % by hand', k.wrong[0] === 'MANUAL', k);
+    p = await open(b, { cut: ['if (byHand && b && (v < b[0] || v > b[1])', 'if (false && (v < b[0] || v > b[1])'] }); k = await whys(p); await p.context().close(); ck('INJECTED ' + eng + ': a number outside the range moves the plant to the nearest limit', k.filter(function (x) { return x[0] === 'imrsg8b7b9o' && /^(1700|2500)$/.test(x[2]); }).length >= 4, k.length);
+    p = await open(b, { cut: ['if (byHand && !refused && d && d.numberTaken) d.numberTaken(it);', ''] }); k = await whys(p); await p.context().close(); ck('INJECTED ' + eng + ': the refusal stays after a good number', k.some(function (x) { return /refusal stays/.test(x[0]); }), k.length);
+    p = await open(b, { cut: ['rec.editing = true; rec.preEdit = input.value; });', 'rec.preEdit = input.value; });'] }); k = await whys(p); await p.context().close(); ck('INJECTED ' + eng + ': the running plant writes over what is typed', k.some(function (x) { return /typed under Heaters/.test(x[0]); }), k.length);
     k = await taps(b); ck(eng + ', a phone: two taps on a box, then 2200, leaves 2200', k === '2200', k);
 k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its arrow, one on the box, then 2200, leaves 2200', k === '2200', k);
     k = await taps(b, ['if (document.activeElement === input) { rec.editing = true;', 'if (false) { rec.editing = true;'], true); ck('INJECTED ' + eng + ': the arrow leaves the box half in use', k !== '2200', k);
@@ -172,8 +204,9 @@ k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its
     if (eng === 'webkit') { k = await taps(b, ['(touch && i.value === i.nbOld)', 'false']); ck('INJECTED webkit: the second tap places the cursor', k !== '2200', k); }
     p = await open(b, {}); k = await clock(p); await p.context().close();
     ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
-      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);
+      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1 && k.left === 1, k);
     p = await open(b, { cut: ["boxKeys && /^", "false && /^", 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': the digits are clock keys at once', k.locked > 0 && k.enter > 0, k);
+    p = await open(b, { cut: ['boxKeys = pressOut ? null : ', 'boxKeys = ', 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a wrong entry left by a press elsewhere takes the next speed key', k.left === 0 && k.elsewhere === 1, k);
     p = await open(b, { cut: ["d.pressLocked(it", "void (it"] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a press on a locked box says nothing', !/After a turbine trip/.test(k.why) && k.locked > 0, k);
     r = await layout(b, { cut: ['i.select()', 'void 0'] }); ck('INJECTED ' + eng + ': nothing selects the number', r.bad.length > 0, r.bad.slice(0, 3));
     r = await layout(b, { cut: ['putBack = true', 'void 0'] }); ck('INJECTED ' + eng + ': Escape leaves the typed number', r.bad.some(function (x) { return /Escape/.test(x); }), r.bad.slice(0, 2));

@@ -72,6 +72,7 @@ function seriesExt(ser, sample, val, side) {
 
 // ---- a buffer driven by a copy of the app's record path (push, retention shift, thinning, rewind pop) ----
 var COLS = 4, SAMPLE = 0.2;
+var chartThin = (function () { var a = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8'), i = a.indexOf('\n  function chartThin('); return new Function(a.slice(i, a.indexOf('\n  }\n', i) + 5) + ' return chartThin;')(); })();
 function mkRng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function Plant(seed) {
   var rnd = mkRng(seed), p = { buf: [], sim: 0, rec: 1800, budget: 9000 };
@@ -109,12 +110,7 @@ function Plant(seed) {
     chartBuf.push({ t: gridT, at: p.sim, v: one.v, tv: one.tv });
     var cutoff = gridT - p.rec;
     while (chartBuf.length > 2 && chartBuf[0].t < cutoff) chartBuf.shift();
-    while (chartBuf.length > p.budget) {
-      var keep = [], half = chartBuf.length >> 1;
-      for (var ti = 0; ti < chartBuf.length; ti++) if (ti >= half || (ti & 1) === 0) keep.push(chartBuf[ti]);
-      if (keep.length === chartBuf.length) break;
-      chartBuf = keep;
-    }
+    if (chartBuf.length > p.budget) chartBuf = chartThin(chartBuf);   // the app's own, cut out of ui/app.js (2026-12-28, #529)
     p.buf = chartBuf;
     return true;
   };
@@ -240,7 +236,7 @@ function checks(CM, only) {
  * Row-method writes (.set, .fill, ...), nested brackets and Object.assign are caught by a second pattern (critic round 2). Blind spot: a write through an alias (`var r = chartBuf[k]; r.v[0] = …`) — none today; grep before adding one. */
 var APP = fs.readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8');
 var ALLOW = { 'var chartBuf = []': 1, 'chartBuf.pop(': 1, 'chartBuf.push({ t: fg,': 1, 'chartBuf.push({ t: gridT,': 1,
-              'chartBuf.shift(': 1, 'chartBuf = keep': 1, 'chartBuf = []': 3 };
+              'chartBuf.shift(': 1, 'chartBuf = chartThin': 1, 'chartBuf = []': 3 };
 function writeSites(src) {
   var re = /(var\s+)?chartBuf(\s*=(?!=)\s*[\w\[\]]+|\.(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\((\{\s*t:\s*\w+,)?|(\[[^\]]*\])+(\.\w+|\[[^\]]*\])*\s*(=(?!=)|[-+*\/|&]=|\+\+|--)|\.length\s*=(?!=))/g, m, got = {};
   while ((m = re.exec(src))) { var k = m[0].replace(/\s+/g, ' ').replace(/\(\{ t: (\w+),$/, '({ t: $1,'); got[k] = (got[k] || 0) + 1; }
@@ -262,7 +258,7 @@ var base = checks(load(SRC));
 base.forEach(function (c) { ck(c.name, c.ok, c.note); });
 var sc0 = siteCheck(APP); ck('app.js writes chartBuf only at the allowed sites', sc0.ok, sc0.note);
 [['a write into a stored row', 'chartBuf[chartBuf.length - 1].v[0] = 0;'], ['an in-place sort', 'chartBuf.sort(function (a, b) { return a.t - b.t; });'],
- ['a splice into the middle', 'chartBuf.splice(3, 1);'],
+ ['a splice into the middle', 'chartBuf.splice(3, 1);'], ['a second place that thins', 'chartBuf = chartThin(chartBuf);'],
  ['a typed-array .set into a stored row', 'chartBuf[chartBuf.length - 1].v.set(x);'], ['a .fill on a stored row', 'chartBuf[0].v.fill(NaN);'],
  ['Object.assign onto a stored row', 'Object.assign(chartBuf[k], o);'], ['a nested-bracket row write', 'chartBuf[a[i]].v[0] = 1;']].forEach(function (inj) {
   var planted = APP.replace('function drawChart() {', 'function drawChart() { ' + inj[1]);

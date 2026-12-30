@@ -1,6 +1,6 @@
 # 2. The board: reactor side
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter covers the left half of the board: the rods, the instruments that count neutrons, the pressurizer, the water and boron controls, the coolant pump and the emergency systems. Chapter 3 covers the steam side.
 
@@ -31,7 +31,7 @@ The board reads gauges. A failed gauge shows a wrong number, and the automatic c
 ### 2.1.2 Buttons, boxes and valves
 
 - **Buttons.** The lit button is the setting in force.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit. You may type the box's own unit after the number. If the box cannot take what you typed, it flashes red and a message says why. A number outside the box's range changes nothing: the old number stays, and the message gives the range. Two boxes, **RATE** and **WATER TEMP**, take the nearest number they allow instead, and the message says so.
 - **Valves on the drawing.** A small button beside each valve says **OPEN** or **CLOSE**. It names what a press will do, not where the valve is now.
 - **Scanner.** Point at anything on the board. The line under it says what the thing is. Click the line to see more.
 
@@ -339,6 +339,8 @@ Put both back in **AUTO** when you finish.
 | The heaters have failed | None of the above | Stop any spray. Pressure falls about 112 psi (0.77 MPa) an hour at power, and you cannot raise it |
 
 If **HTR PWR** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
+
+If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**, so that it holds the pressure against them. See section 6.3.26.
 
 ### 2.4.6 The relief valve is stuck open
 

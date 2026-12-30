@@ -31,7 +31,10 @@
 'use strict';
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
-var ANCHOR = 'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', MUTANT = 'carry = carry - (dmdt[id] || 0);';
+/* RE-ANCHORED 2026-12-28 (#970), ADJUDICATED (HR10): below half inventory the flows no longer come from Layer 3's walk but from the ring
+ * solve, so the walk's boundary term can no longer strand this injection (its mutant saves 1,100 now; run_pwr2_loop still catches
+ * it). The solve carries the same term, and that is what is taken out here. */
+var ANCHOR = 'R.bnd[A] += dt * s.mdot;', MUTANT = 'if (s.mdot < 0) R.bnd[A] += dt * s.mdot;';
 
 function boot(mutate) {
   ['engines/load_mode', 'engines/pwr/pwr_config', 'layers/control/control_kernel', 'layers/control/pwr_control',
@@ -41,7 +44,7 @@ function boot(mutate) {
    'pwr2_damage', 'pwr2_protection', 'pwr2_pressurizer', 'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr',
    'pwr2_true_state', 'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine', 'pwr2_shell'].forEach(function (f) {
     var p = path.join(ROOT, 'engines', 'pwr2', f + '.js');
-    if (f !== 'pwr2_loop' || !mutate) { require(p); return; }
+    if (f !== 'pwr2_core' || !mutate) { require(p); return; }
     var s = fs.readFileSync(p, 'utf8');
     if (s.indexOf(ANCHOR) === -1) { console.log('ANCHOR MISSING'); process.exit(3); }
     (0, eval)(s.split(ANCHOR).join(MUTANT));
@@ -135,7 +138,7 @@ if (process.argv.indexOf('--no-mutations') === -1) {
    * 1,100 and 1,200 lost, the same at 0.01 s. */
   var D = P.sources.DRAIN, v0 = D.v_coef; D.v_coef = 0;
   var twin = ride(P, 1100, 0.02, true); D.v_coef = v0;
-  ckT('INJECTION: with the cold leg not draining and the accumulators isolated, 1,100 degF is saved, and LOST without the boundary term in the junction walk',
+  ckT('INJECTION: with the cold leg not draining and the accumulators isolated, 1,100 degF is saved, and LOST when the ring solve leaves the injected water out of its node',
       twin.saved && !!ms && ms.join() === 'false', 'clean ' + (twin.saved ? 'saved, peak ' + twin.peak.toFixed(0) : 'LOST') + '; ' + out.trim());
 }
 console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');

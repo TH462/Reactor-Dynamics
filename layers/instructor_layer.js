@@ -299,6 +299,13 @@
     return o;
   }
   InstructorLayer.rowsSaved = rowsSaved;
+  /* A CONTROL LEFT ALONE FOR PLANT-HOURS (`stopped`, A Day on the Grid 5 and 8, #529): the count is saved. It was not, and a save made in the middle of the night began the 3½ plant-hours again when it was loaded. One entry a check, [value, since when, last look]; absent in an older save, and the count then begins afresh, as before */
+  function accsStill(c) {
+    var st = c.proc && c.proc.steps[c.idx], a = c.accsState; if (!a || !st || !st.accs) return null;
+    var o = a.map(function (x, i) { var b = x.bag, e = st.accs[i]; return e && e.op === 'stopped' && b && b.last != null && b.since != null ? [b.last, b.since, b.t] : null; });
+    return o.some(Boolean) ? o : null;
+  }
+  function stillBag(list, st, i) { var b = list && st && st.accs && list.length === st.accs.length && st.accs[i].op === 'stopped' ? list[i] : null; return b ? { s: [], last: b[0], since: b[1], t: b[2] } : null; }
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -1511,12 +1518,17 @@
          st = c.proc.steps[c.idx], L = {};
     ((st && st.alarms) || []).forEach(function (e) { L[e.id] = e; });
     (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
-    Object.keys(A).forEach(function (id) { if (!on[id]) delete A[id]; });
+    /* THE GAUGE'S NOISE IS NOT A NEW RAISE (2026-12-28). Pressure climbing past 1800 psi crosses it back and forth: the alarm went out for 0.5 to 2.5 s, came back for 2 to 6, and read not expected
+     * (MEASURED, Heatup step 13 after a cooldown, 4 of 6 chained rides, 2 of them without #976). So a raise that comes back within 8 s of going out keeps its word,
+     * and only as long as noise lasts: still on 8 s after it came back (`back`), it is a new raise. Without that a tube rupture at the moment the alarm cleared read Expected down to 1030 psi. */
+    var G = M.gone || (M.gone = {}); Object.keys(G).forEach(function (id) { if (!(T - G[id] >= 0 && T - G[id] <= 8)) delete G[id]; });
+    Object.keys(A).forEach(function (id) { if (!on[id]) { if (A[id].ok) G[id] = T; else delete G[id]; delete A[id]; } });
     var rp = s.rps_state || {}, scram = !!rp.scrammed && /^manual/.test(rp.last_trip_reason || '');
     var was = M.was, si = !!(s.control_state && s.control_state.si_actuated), own = scram && !!L.reactor_trip && !L.reactor_trip.held && !L.reactor_trip.if_on; M.was = { trip: !!rp.scrammed, si: si };
     if (was && !first && ((rp.scrammed && !was.trip && !own) || (si && !was.si))) M.off = true;
     Object.keys(on).forEach(function (id) {
-      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (M.off) a.ok = false; if (!a.ok) return;
+      var e = L[id], own1 = first || !!(e && !e.held && !e.if_on), a = A[id] || (A[id] = own1 || !(id in G) ? { ok: own1 } : { ok: true, back: T });
+      if (M.off || (a.back != null && T - a.back > 8)) a.ok = false; if (!a.ok) return;
       if (id === 'reactor_trip' && !scram) a.ok = false;   // whatever the step: a trip the player did not press is never expected
       if (!e) return;
       if (e.by_scram && !scram) a.ok = false;
@@ -2383,10 +2395,10 @@
       return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
     },
     /* #952 (2026-12-16): the PRESSURIZER card's OFF lamp under HEATER, the board's own test
-     * (pwr_board_wiring imro96h8lip: not AUTO and delivered heater power 0) -- pwr_heatup 8b */
+     * (pwr_board_wiring imro96h8lip: not AUTO and nothing asked for) -- pwr_heatup 8b */
     heater_off_lit: function (cs) {
       if (!cs || typeof cs.heater_auto !== 'boolean') return undefined;
-      return (!cs.heater_auto && (cs.heater_power_pct || 0) === 0) ? 1 : 0;
+      return (!cs.heater_auto && ((cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct) || 0) === 0) ? 1 : 0;
     },
     boron_status_hold: function (cs) {
       var r = cs ? cs.boron_adjust : undefined;
@@ -2827,6 +2839,15 @@
     /* THE WORD SAYS WHERE THE READING IS, also while the upper limit has no line of its own yet (`hi_from`, `hi_done`, `hi_to`: the Load comes first). Gauntlet, 1.12.0-rc7: "In range" in green at ΔREF +12.0 beside "between 0.0 and +7.0" */
     var high = !top && q.hi != null && v > q.hi - (w.hiOn ? m : 0); if (high === !!w.hiOn) w.hiT = null; else if (w.hiT == null) w.hiT = t; else if (t - w.hiT >= WHEN_HOLD_S) { w.hiOn = high; w.hiT = null; } if (top) w.hiOn = false;
     w.stand = !w.out && w.hiOn ? { s: 'out', side: 'hi' } : w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
+    /* A STEP THAT OPENS AT THE LIMIT (newcomer, 2026-12-28, A Day on the Grid 7: "In range" in green over ΔREF -5.1). One noisy reading is all the step has, and no trend yet: for the first half minute, within three margins of a limit, the word says where the reading stands */
+    if (w.stand.s === 'in' && c.enterT != null && t - c.enterT < SOON_OVER / 2) {
+      /* `close`: at the first look at once, later after WHEN_HOLD_S. It stays until the half minute is over or the reading is six margins away: raw Coolant temp has no mean, and the word changed 44 times in 30 s at the edge (critic, 2026-12-28, Lower Power 5) */
+      var by = past(v, 3 * m);
+      if (w.close === undefined) w.close = by;
+      else if (w.close) { if (w.close === 'lo' ? v >= q.lo + 6 * m : v <= q.hi - 6 * m) w.close = ''; }
+      else if (!by) w.closeT = null; else if (w.closeT == null) w.closeT = t; else if (t - w.closeT >= WHEN_HOLD_S) { w.close = by; w.closeT = null; }
+      if (w.close) w.stand = { s: 'soon', side: w.close, close: true };
+    }
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands
@@ -3025,6 +3046,8 @@
      * 300 s `stopped` row stayed met, the pull's rate spike met the rate row, and the step sat
      * awaiting Continue 0.6 s after the tap, rod still moving, for 32 ticks. The group's own
      * `moving` flag is the motion; restart the quiet clock on it. */
+    /* `at` (2026-12-28, #529): a control left alone at ANOTHER value is not the step done. "Load left at 50 MW" ticked after 32 plant-minutes at 70. Within 0.5; the time starts again when it comes there */
+    if (typeof pred.at === 'number' && !(Math.abs(r.value - pred.at) <= 0.5)) { bag.last = null; bag.since = null; out.still = 0; return out; }
     if (bag.last == null || r.value !== bag.last || rodMoving(snapshot, pred.p)) { bag.last = r.value; bag.since = t; }
     out.still = t - bag.since;
     out.met = out.still >= need;
@@ -3627,7 +3650,7 @@
    *
    *   ARMS   `from: 'step'` (default): the carrying step has been checked off by the player's own evidence ('auto',
    *          'manual' or 'observed'; NOT 'caught_up' or 'overtaken', which say the plant was already past the step, so
-   *          nothing was set up). `from: <row index>`: that row of the carrying step has ticked. Once armed, stays armed.
+   *          nothing was set up). `from: <row index>`: that row of the carrying step has ticked. `from: 'open'`: the carrying step has begun. Once armed, stays armed.
    *   RETIRES `until: N`: the walkthrough is past step N (idx + 1 > N). Default: the end of the walkthrough.
    *   BREAKS the condition has read FALSE for `grace_s` PLANT-seconds running (default 30). A reading that is not a
    *          number counts as holding: no channel, no break. Time running backwards forgets the count.
@@ -3665,10 +3688,12 @@
           var g0 = this._grade(snapshot, w);
           if (g0.value != null && g0.met) s.armed = true;
         }
+        else if (w.from === 'open' && c.idx === idx) s.armed = true;   // the step itself gives the order: a wrong number in its first action (#529)
         else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
         if (!s.armed) continue;
       }
       if (this._ruleCovers(c, w)) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // one mistake, one voice
+      if (w.not_done && c.awaitingAck) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // Continue is lit: the next step asks for what this one warns of (#529)
       if (tripped) { s.since = null; s.rec = null; continue; }
       if (s.since != null && simTime < s.since) s.since = null;   // the clock went backwards (a Rewind): forget the count
       if (s.rec != null && simTime < s.rec) s.rec = null;
@@ -3688,7 +3713,7 @@
         if (!s.broken && simTime - s.since >= grace) {
           s.broken = true; s.seq = (s.seq || 0) + 1;
           var say = w.say || {};
-          this._watchDrop = { id: w.id, detail: watchFirstSentence(this.register === 'industry' ? (say.industry || say.learning) : (say.learning || say.industry)) };
+          this._watchDrop = { id: w.id, detail: watchFirstSentence(w.lead || (this.register === 'industry' ? (say.industry || say.learning) : (say.learning || say.industry))) };
         }
       }
       if (s.fixed_at != null && simTime - s.fixed_at >= WATCH_FIXED_SHOW_S) s.fixed_at = null;
@@ -3835,6 +3860,7 @@
       L.expect = (many ? 'Alarms this sets off: ' : 'Alarm this sets off: ') + nm('learning') + '.';
       I.expect = (many ? 'Expected alarms: ' : 'Expected alarm: ') + nm('industry') + '.';
     }
+    if (w.lead && st.state !== 'fixed') { L.lead = I.lead = w.lead; }   /* the reading itself went out, nothing "came undone" (#529) */
     var more = st.more > 0 ? '+' + st.more + ' more' : '';
     function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, p.expect, more].filter(Boolean).join(' '); }
     L.more = more; I.more = more; L.text = plain(L); I.text = plain(I);
@@ -4910,6 +4936,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        accs_still: accsStill(this.checklist),   // how long a `stopped` check has run (#529)
         accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
@@ -4985,7 +5012,7 @@
            * overtaken:false). A save without the field (older) restores both as false — the old
            * behaviour, a missing note, never a wrong latch. */
           accsState: cs.accs_met ? cs.accs_met.map(function (m, i) {
-            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; return a;
+            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; a.bag = stillBag(cs.accs_still, cproc.steps[cs.idx], i); return a;
           }) : null,
           // Precondition VERDICTS are DERIVED state — never saved; the first step() tick
           // after a restore regrades them against the live plant.

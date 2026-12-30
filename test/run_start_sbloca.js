@@ -136,7 +136,7 @@ function ride(seed, o) {
     var pt = z.instruments.primary_pressure * 145.038, lt = z.instruments.pzr_level;
     if (t >= 90 && t <= 5280) r.lvlEarly = Math.max(r.lvlEarly || 0, lt); if (t > 5280) r.lvlLate = Math.max(r.lvlLate || 0, lt);
     if (r.pAtHold == null && chk[R_HOLD] != null) r.pAtHold = pt;
-    if (t >= 5700 && t <= 9000) { r.pLate = [Math.min(r.pLate ? r.pLate[0] : 1e9, pt), Math.max(r.pLate ? r.pLate[1] : 0, pt)]; r.pSum = (r.pSum || 0) + pt; (r.pList = r.pList || []).push(pt); r.pN = (r.pN || 0) + 1; }
+    if (t >= 5700 && t <= 9000) { r.pLate = [Math.min(r.pLate ? r.pLate[0] : 1e9, pt), Math.max(r.pLate ? r.pLate[1] : 0, pt)]; r.pSum = (r.pSum || 0) + pt; r.pN = (r.pN || 0) + 1; (r.pAll = r.pAll || []).push(pt); }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
     if (t >= 15 && t <= 180) r.sgMin = Math.min(r.sgMin == null ? 1e9 : r.sgMin, z.instruments.sg_level);
     if (r.afwRowL == null && chk[3] != null) r.afwRowL = z.instruments.sg_level;
@@ -174,16 +174,18 @@ SEEDS.forEach(function (seed) {
   var r = typ[seed] = ride(seed, { end: 10800, rcp: TYP.rcp, cd: TYP.cd, cdAt: TYP.cdAt });
   /* THE LATE SIDE IS THE BOARD'S OWN AMBER LINE (lane/sbfix, 2026-12-21): RD.startRowDue where the row has one, else the 45 s (or 5 %)
    * the early side has. The dump row checks at 5:52-5:58 for a press at 5:00 (the valve has to pass 2 %), and falls due at 7:00. */
-  var off = ROWS.map(function (row, i) { var p = printed(row), rg = RD.startRowTime(row[0]), c = r.chk[i], tol = Math.max(45, 0.05 * p), due = RD.startRowDue(row);
+  /* A LINE THAT TELLS WHAT THE PLANT DOES has 10 s and not 45 (2026-12-29): with 45, "45 s, The water boils" passed while it boiled at 1:21, after #976. INJECT=boil_45 */
+  if (INJ === 'boil_45') ROWS[R_BOIL][0] = '45 s';
+  var off = ROWS.map(function (row, i) { var p = printed(row), rg = RD.startRowTime(row[0]), c = r.chk[i], tol = Math.max(row[3].act ? 45 : 10, 0.05 * p), due = RD.startRowDue(row);
     return c == null ? 'row ' + i + ' never' : ((rg.kind === 'range' ? rg.lo : p) - c > tol || c > (due != null ? due : p + tol)) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] + (due != null ? ', amber at ' + mmss(due) : '') : null; }).filter(Boolean);
-  ck('seed ' + seed + ': every row checks off no more than 45 s (or 5 %) early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late');
+  ck('seed ' + seed + ': every line of the plant checks off within 10 s (or 5 %) of its time, a step no more than 45 s early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late; boil_45');
   ck('seed ' + seed + ': the reactor trips and SI starts by itself inside the first 45 s (any cause)', r.eccs !== null && r.eccs < 45 && r.trip !== null && r.trip < 45,
      'trip ' + mmss(r.trip) + ', ECCS ' + mmss(r.eccs), 'sev5');
   /* The row names both causes, so a change in either reddens it (HR9). Ginna UFSAR ch15 §15.6.4.1.3.4 trips on low pressurizer
    * pressure; the overtemperature delta-T lead is a declared departure (DESIGN_COMPANION 8.55). */
   ck('seed ' + seed + ': as the row says, the trip is OVERTEMPERATURE DELTA-T and SI comes on LOW PRESSURIZER PRESSURE', r.siCause === 'si_lo_pzr_press' && r.tripCause === 'ot_delta_t',
      'trip ' + r.tripCause + ' at ' + (r.tripP || 0).toFixed(0) + ' psig, SI ' + String(r.siCause), 'no_otdt');
-  /* MEASURED 0:40-0:43. */
+  /* MEASURED 0:52-0:58 (0:40-0:43 until #976, 2026-12-28). */
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 0:34 and 1:00', r.crit !== null && r.crit >= 34 && r.crit <= 60, mmss(r.crit), 'sev5');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
@@ -206,9 +208,12 @@ SEEDS.forEach(function (seed) {
   /* "never 25 off" asked the row for something it does not say, and the plant does not do it: MEASURED 2026-12-27 on the Mac, ten seeds: 97-132 psi in eight, and in seeds 2 and 5 a dip to 90 or 91 that lasts 42 s of the 55 minutes; the
    * mean is 120 or 121 in all. Last-bit rounding noise in Math.exp, log and pow moves seed 42's lowest from 104 to 103 and seed 7's from 103 to 97, so GitHub's 92 (run 52184001699) is the same plant. */
   var stl = +(/settles near (\d+) psi by 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi by 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
-  ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and from 1 h 35 min to 2 h 30 min it averages within 10 psi of the printed ' + stl + ' and stands within 25 of it 95 % of the time',
-     r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && r.pList.filter(function (p) { return Math.abs(p - stl) < 25; }).length >= 0.95 * r.pN,
-     r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0) + ', ' + r.pList.filter(function (p) { return Math.abs(p - stl) >= 25; }).length + ' s of ' + r.pN + ' more than 25 off', 'settle_text');
+  /* "never 25 off" -> "for a minute at most" (2026-12-28). Near 1 h 45 min some rides dip to 91 for half a minute, then hold 120 to 124. MEASURED, seconds under 95: seeds 42 7 123 11 5, before #976 0 0 0 0 42;
+   * with it 0 0 30 42 0. The same dip on both plants; the three seeds here had missed it. */
+  var pOff = r.pAll.filter(function (x) { return Math.abs(x - stl) >= 25; }).length;
+  ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and averages within 10 psi of the printed ' + stl + ' from 1 h 35 min to 2 h 30 min, over 25 off for a minute at most and never 35',
+     r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && pOff <= 60 && r.pLate[0] > stl - 35 && r.pLate[1] < stl + 35,
+     r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0) + ', ' + pOff + ' s over 25 off', 'settle_text');
   ck('seed ' + seed + ': the pump row: PRESSURIZER LEVEL reads 0 (under 2.5 %) to 1 h 28 min, then "a little water shows" (6-30 %)', r.lvlEarly < 2.5 && r.lvlLate > 6 && r.lvlLate < 30,
      'highest ' + r.lvlEarly.toFixed(1) + ' % before, ' + r.lvlLate.toFixed(1) + ' % after', 'rcp_stay');
   ck('seed ' + seed + ': the closing line: the break lets out "almost half the water" (44-50 % gone at the lowest), and it is being refilled when the last row checks', r.invMin > 50 && r.invMin < 56 && r.inv7200 > 90,
@@ -243,11 +248,11 @@ ck('hands off: Pressurizer Level Far Below Program comes in once, Low Subcooling
 }
 
 /* 4. RCPs LEFT ON, cooldown as the list (the second mistake route), and WHAT THE RCP ROW SAYS THE TRIP DOES. MEASURED on all three
- * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on. The trip has a cost and 02 section 5.6 says it:
+ * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on (#976, 2026-12-28: 1 h 32 min on seeds 42 and 7, 1 h 40 on 123 and 11, 1 h 41 on 5; bound 6000 -> 6300 s). The trip has a cost and 02 section 5.6 says it:
  * with them on the water bottoms at 68 % against 54 %. */
 if (sec('4')) {
 var rc = ride(42, { end: 10800, rcp: INJ === 'rcpon_off', cd: 'ramp' });
-ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6000,
+ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6300,
    'level over 10 % at ' + mmss(typ[42].L10) + ' off, ' + mmss(rc.L10) + ' on; uncovered ' + typ[42].unc + ' and ' + rc.unc, 'rcpon_off');
 ck('RCPs left on (02 section 5.6): the water bottoms at least 8 points higher than on the route', rc.invMin - typ[42].invMin > 8, rc.invMin.toFixed(1) + ' % vs ' + typ[42].invMin.toFixed(1) + ' %', 'rcpon_off');
 }
@@ -300,11 +305,11 @@ ck('ECCS STOP at 10 min: the core uncovers before 25 min and cladding passes 1,0
 if (sec('8')) {
 var ov = boot(42); to(ov, 2); ov.handleCommand({ action: 'begin_start_script' }); to(ov, 120);
 var blob = JSON.parse(JSON.stringify(ov.saveState())), where = blob.metadata && blob.metadata.start_script ? blob.metadata.start_script : (function find(o, d) { if (!o || typeof o !== 'object' || d > 5) return null; if (o.start_script) return o.start_script; for (var k in o) { var c = find(o[k], d + 1); if (c) return c; } return null; })(blob, 0);
-where.list_rev = INJ === 'rev_now' ? 2 : 1; where.done = [0, 1, 2, 3, 4, 5, 8, 9, 10];
+where.list_rev = INJ === 'rev_now' ? DEF.list.rev : 1; where.done = [0, 1, 2, 3, 4, 8, 9, 10];   // 4 was the boil in rev 1 and 2; the pumps run, so the pump row has no tick
 var nv = boot(42), threw = '';
 try { nv.loadState(blob); nv.attentionStops = false; to(nv, nv.simTime + 30); } catch (e) { threw = e.message; }
 var kept = threw ? [] : nv.assembleSnapshot().metadata.start_script.done.slice().sort(function (a, b) { return a - b; });
-ck('an old save of the 5 % list loads and runs; its ticks stand except the 600 psi row', !threw && [0, 1, 2, 3, 4, 5, 8, 10].every(function (i) { return kept.indexOf(i) >= 0; }) && kept.indexOf(9) < 0, threw || kept.join(), 'rev_now');
+ck('an old save of the 5 % list loads and runs; its ticks stand except the 600 psi row', !threw && [0, 1, 2, 3, 5, 8, 10].every(function (i) { return kept.indexOf(i) >= 0; }) && kept.indexOf(9) < 0 && kept.indexOf(R_OFF) < 0, threw || kept.join(), 'rev_now');
 }
 
 console.log('\nSMALL-BREAK LOCA: ' + (pass + fail) + ' checks, ' + fail + ' failed');

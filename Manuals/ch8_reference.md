@@ -1,6 +1,6 @@
 # 8. Reference
 
-**Revision:** 37  
+**Revision:** 38  
 
 Tables to look things up in. Every pressure is absolute, as on the board. A real plant's gauges mostly read about 14.7 psi (0.101 MPa) lower and say psig. US units come first, with metric in parentheses.
 
@@ -106,7 +106,7 @@ SI is short for safety injection, the pumps that force water into the plant afte
 | Steam dump condenser interlock (C-9) | Condenser pressure at **7.6 inHg (25.7 kPa)**, about 22.3 inHg (75.5 kPa) of vacuum | The steam dump is held shut. It is released at about 24.9 inHg (84.3 kPa) of vacuum |
 | Steam dump (pressure mode) | **1020 psi (7.03 MPa)** | With the turbine tripped and **AUTO** pressed again, the dump holds steam pressure here |
 | Steam dump (trip-open mode) | Fully open **33.1 °F (18.4 °C)** above 547 °F (286.1 °C) | On a turbine trip it opens by coolant temperature |
-| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | Lets steam out to the air, capacity 5 % of rated steam flow |
+| **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | Lets steam out to the air, capacity 9 % of rated steam flow |
 | Open SG safety | **1099 psi (7.58 MPa)** | The first safety valve opens. It shuts at 1063 psi (7.33 MPa) |
 | SR re-energize assist | Intermediate range below **5e-11 A** | The source range block ends and its counter comes back on |
 
@@ -224,6 +224,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | PWR-N13 | Coolant pump | 2.6 |
 | PWR-N14 | Normal shutdown | 5.5 |
 | PWR-N15 | Cooldown to Cold Shutdown | 5.5 |
+| PWR-N16 | A day on the grid | 5.4.5 |
 | PWR-T03 | Hot Standby to At Power | 5.3 |
 | PWR-T20 | Cold Shutdown to At Power | 5.2 to 5.4 |
 | PWR-T21 | At Power to Cold Shutdown | 5.5 |

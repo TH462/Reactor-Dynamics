@@ -1,6 +1,6 @@
 # 3. The board: steam, turbine and simulator controls
 
-**Revision:** 37  
+**Revision:** 38  
 
 This chapter covers the right side of the plant diagram and the simulator's own controls. Water boils in the steam generator. The steam turns the turbine, the turbine turns the generator, and the condenser turns the steam back into water.
 
@@ -88,6 +88,8 @@ You do not need main feed back after a normal trip. If you want it:
 3. Press **RESTORE**.
 
 While the cause is still there, **RESTORE** is refused and a message names the reason.
+
+If the feed you typed is more than the steam flow, the level keeps rising after **RESTORE** and the plant shuts main feed off again. A message says so. Press **AUTO** first, then **RESTORE**.
 
 ## 3.2 Auxiliary feedwater
 <!-- was 03 §10.0 -->
@@ -188,7 +190,7 @@ The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card 
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | Shut. Only the safety valves are left |
 
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 20 % cooled the coolant 20 °F (11.1 °C) in 10 minutes. That is already faster than the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. With the plant hot and the reactor shut down, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 
 In **MAN** the valve still opens further if the pressure passes 1055 psi.
 
@@ -202,7 +204,7 @@ Shut it when a steam line has broken on the turbine side of the valve. That stop
 | Closed from | What happened |
 |---|---|
 | Full power | The turbine tripped at once and the reactor 7 seconds later. The atmospheric dump opened fully |
-| Half power | The turbine tripped at once. The reactor kept running at about 30 %. The condenser ran out of water after 15 minutes, and low steam generator level tripped the reactor at 18 minutes |
+| Half power | The turbine tripped at once. The reactor kept running at about 32 %. The condenser ran out of water after 13 minutes, and low steam generator level tripped the reactor at 16 minutes |
 
 After closing it at half power, trip the reactor yourself. The steam is going to the air and does not come back as feedwater.
 
@@ -351,7 +353,7 @@ The chart under the board draws readings over time.
 - **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
 - **Shading** beside a line marks a swing too short for the line to show, such as a relief valve that opened and shut between two points. A steady line has none.
 - **Small ticks** along the bottom are your own actions. Point at one to see what you did and when.
-- **CSV** saves the chart as a table for a spreadsheet.
+- **CSV** saves the chart as a table for a spreadsheet. The older a reading is, the longer the gap to the next stored one. Columns ending in **_low** and **_high**, at the end of the table, hold the lowest and highest value a reading had inside each gap.
 
 ### 3.6.3 Going back in time
 
@@ -368,7 +370,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 | Setting | What it does |
 |---|---|
-| **Units** | US or SI, for the whole board and the chart |
+| **Units** | US or SI, for the whole board, the chart and the walkthrough cards |
 | **Fast-forward dropout** | Off stops trips, failures and alarms from dropping the speed to 1× |
 | **Save / Load** | As above |
 | **About** | The disclaimer, the license, the changelog and a contact address |

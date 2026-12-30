@@ -539,8 +539,9 @@ function ck(name, ok, detail) {
   await cpg.waitForTimeout(1500);
   await cpg.evaluate(function () { RD.__dev.service().advanceCycles(600); });
   await cpg.waitForTimeout(400);
-  var cold = await spin(cpg);
-  ck('QW8 a stopped RCP in cold shutdown does not spin on natural-circulation flow', cold.dur === 'none' && parseInt(cold.flow, 10) >= 1, JSON.stringify(cold));
+  /* What must not turn the rotor is the water in the loop (it was driven by that once). The meter reads about 0 here since #876: the cooldown system's water does not pass it. So the plant's own flow says that water moves. */
+  var cold = await spin(cpg); cold.moves = await cpg.evaluate(function () { return RD.__dev.service().assembleSnapshot().true_state.pump_flow_pct; });
+  ck('QW8 a stopped RCP in cold shutdown does not spin on the water the cooldown system moves', cold.dur === 'none' && cold.moves >= 1, JSON.stringify(cold));
   await cp.close();
 
 
@@ -898,6 +899,28 @@ function ck(name, ok, detail) {
   await cm.ctx.close();
 
 
+  /* ---- MAIN FEED SHUT OFF A SECOND TIME (2026-12-28), at 1x with the clock's stops off: no drop, no alarm edge, so the page says it itself. Once per shut-off, not on the first one, not again while it
+   * stands. The plant's half is in run_pwr2_fwi_stack. INJECTION, run and seen red: the `showToast(SPEED_SNAP_MSG.feed_again` line out of syncSpeedUI -> empty. */
+  var fq = await session({ width: 1366, height: 768 }, '?engine=pwr2&dev=1'), fa = await fq.page.evaluate(async function () {
+    document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });
+    var v = RD.__dev.service(), P = v.engine.eng.pt, wait = function (ms) { return new Promise(function (d) { setTimeout(d, ms); }); }, out = [], t = function () { return (document.getElementById('appToast') || {}).textContent || ''; };
+    v.attentionStops = false; v.start(); await wait(1200); P.fwi = true; P.fwi_again = false; await wait(1200); out.push(t()); P.fwi_again = true; await wait(1200); out.push(t());
+    var el = document.getElementById('appToast'); if (el) el.textContent = ''; await wait(1000); out.push(t());
+    /* a save from such a moment, loaded into a plant without one: old news, nothing is said (critic, 2026-12-28) */
+    var sv = JSON.parse(JSON.stringify(v.saveState())); P.fwi = false; P.fwi_again = false; await wait(1200); el.textContent = ''; var was = v.assembleSnapshot().control_state.mfw_shut_again; v.loadState(sv); v.start(); await wait(1500); out.push([was, v.assembleSnapshot().control_state.mfw_shut_again, t()]);
+    /* a Rewind to a moment at which it was already shut off again, from one at which it is not: the same run, an earlier clock (critic, 2026-12-29) */
+    v._pushCheckpoint(); await wait(2500); P = v.engine.eng.pt; P.fwi = false; P.fwi_again = false; await wait(1500); el.textContent = ''; var w2 = v.assembleSnapshot().control_state.mfw_shut_again, e0 = v.timelineEpoch, t0 = v.simTime, r = v.handleCommand({ action: 'rewind', steps: 1, scope: 'full', exact: true }); v.start(); await wait(300); var back = v.simTime < t0; await wait(1200); out.push([w2, v.assembleSnapshot().control_state.mfw_shut_again, v.timelineEpoch === e0, back, t()]);
+    /* the clock at 10x: the line that stays under the speed buttons says what to press, whole */
+    P = v.engine.eng.pt; P.fwi = true; P.fwi_again = false; await wait(1200); v.attentionStops = true; RD.__dev.cmd({ action: 'set_speed', value: 10 }); await wait(700); P.fwi_again = true; await wait(1200); var wi = document.getElementById('warpInfo'); out.push([v.timeAcceleration, wi.textContent, wi.scrollWidth <= wi.clientWidth + 1 && wi.scrollHeight <= wi.clientHeight + 1]);
+    /* an alarm whose name carries a limit, on a board in SI */
+    document.querySelector('[data-units="SI"]').click(); await wait(300); ['assembleSnapshot', '_assembleWithInstructor'].forEach(function (k) { var o = v[k]; v[k] = function () { var s = o.apply(this, arguments); s.alarms = [{ id: 'heatup_rate_high', state: 'active_unacknowledged', priority: 'warning', tile_label: 'Heatup Rate High (>100 °F/hr)', category: 'coolant' }]; return s; }; }); v.start(); await wait(900); out.push((document.querySelector('.alarm-tile .label') || {}).textContent); return out;
+  });
+  ck('a second shut-off of main feed after a RESTORE is said at 1x too, once, and the first one is not', !/shut off again/.test(fa[0]) && fa[1] === 'Main feed shut off again: more water came in than left as steam, so the steam generator level kept rising. Press AUTO on the SG FEED card, which matches the feed to the steam, then RESTORE.' && fa[2] === '', JSON.stringify(fa));
+  ck('a loaded save in which main feed was shut off a second time does not say it as news', fa[3][0] === false && fa[3][1] === true && !/shut off again/.test(fa[3][2]), JSON.stringify(fa[3]));
+  ck('...nor does a Rewind to a moment at which it was already shut off again', fa[4] && fa[4][0] === false && fa[4][1] === true && fa[4][2] && fa[4][3] && !/shut off again/.test(fa[4][4]), JSON.stringify(fa[4]));
+  ck('the line under the speed buttons says what to press after the second shut-off, and is not cut', fa[5] && fa[5][0] === 1 && fa[5][1] === 'Main feed shut off again. Press AUTO on the SG FEED card, then RESTORE.' && fa[5][2], JSON.stringify(fa[5]));
+  ck('with SI units an alarm\'s name gives its limit in °C/hr', fa[6] === 'Heatup Rate High (>56 °C/hr)', JSON.stringify(fa[6]));
+  await fq.ctx.close();
   // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
   // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
   // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.

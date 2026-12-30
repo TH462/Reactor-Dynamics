@@ -604,7 +604,7 @@
     var doc = D(), c = CS(s), i = IN(s), out = [];
     out.push({ action: 'set_feedwater_flow', pct: Math.round((i.fw_flow != null ? i.fw_flow : 1) * 100) });
     if (!doc.pressurizerAuto) {
-      out.push({ action: 'set_heater', power_pct: fin(c.heater_power_pct) ? Math.round(c.heater_power_pct * 10) / 10 : 0 });
+      out.push({ action: 'set_heater', power_pct: Math.round((fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct) ? c.heater_power_pct : 0) * 10) / 10 });
       out.push({ action: 'set_spray', pct: 0 });
     }
     out.forEach(function (x) { send(x); });

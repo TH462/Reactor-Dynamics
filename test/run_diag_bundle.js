@@ -413,7 +413,7 @@ head('TR-10  the exported bundle is rounded, and a full ring fits under the wire
     ts.v !== rec.rec.v && ts.t !== rec.rec.t);
 
   // ---- the number that is the acceptance criterion -------------------------------------
-  function pay(bundle) { return { v: 1, kind: 'session_bundle', note: 'x', bundle: bundle, build: 't', channel: 'd' }; }
+  function pay(bundle) { return { v: 1, kind: 'session_bundle', note: 'x', bundle: bundle, build: 't', channel: 'd', release: '1.12.2-rc10' }; }
   function gz(o) { return zlib.gzipSync(Buffer.from(JSON.stringify(o), 'utf8')).length; }
   var fitted = gz(pay(b));
   ck('a full ring gzips under the wire budget', fitted <= BUDGET,
@@ -509,7 +509,7 @@ head('TR-11  PWR2 has its own field list, with reactivity state, and it reaches 
   var b2 = rec2.build({});
   ck('the pwr2 fixture is a full ' + N2 + '-row ring, 14 fields', b2.timeseries.t.length === N2 && b2.timeseries.fields.length === 14,
     b2.timeseries.t.length + ' rows x ' + b2.timeseries.fields.length + ' fields');
-  function pay2(bundle) { return { v: 1, kind: 'session_bundle', note: 'x', bundle: bundle, build: 't', channel: 'd' }; }
+  function pay2(bundle) { return { v: 1, kind: 'session_bundle', note: 'x', bundle: bundle, build: 't', channel: 'd', release: '1.12.2-rc10' }; }
   function gz2(o) { return zlib.gzipSync(Buffer.from(JSON.stringify(o), 'utf8')).length; }
   var fitted10 = gz2(pay2((function () {   // the 10-field bundle, same rows, for the delta
     var ts10 = { fields: b2.timeseries.fields.slice(0, 10), t: b2.timeseries.t, accel: b2.timeseries.accel,

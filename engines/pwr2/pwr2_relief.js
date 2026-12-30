@@ -44,6 +44,8 @@
  *                  sizing rule — "100% of design steam flow". It was 0.84 wearing a [sourced]
  *                  marker no document supported until #643; the full account, the independent
  *                  cross-check and the measured cost of the move are at safety_flow_frac below.
+ *   ADV CAPACITY   9 % of rated steam flow — THIS PLANT'S OWN, chosen by measurement (#876), not a
+ *                  scaled Ginna figure. See adv_capacity_frac below.
  *   DUMP CAPACITY  28 % of rated steam flow — Ginna UFSAR ch10 §10.4 (ML20339A040): "eight steam
  *                  dump valves that are capable of passing up to approximately 28% rated steam
  *                  flow". The fleet-typical figure is 40 % (WTSM §11.2, ML11223A294) and this
@@ -187,10 +189,17 @@
      * preferred heat sink via the steam dump system to the condenser not be available." The
      * SGTR event is its design basis. It discharges to ATMOSPHERE -- no condenser, which is
      * function (b)'s whole point.
-     * CAPACITY: one valve on this single-loop plant, per-MWt from Ginna's two-loop figure:
-     * 329,000 x 300/1520 = 64,934 lb/hr = 8.18 kg/s. The source's own cross-check lands:
-     * 8.18 kg/s x h_fg at the setpoint is ~12.3 MW = 4.1 % of 300 MWt against the stated
-     * "approximately 4% of RTP".
+     * CAPACITY: 9 % of rated steam flow (32.6 lb/s, 14.8 kg/s, at the reference pressure), sized for
+     * THIS plant by measurement (#876; owner, 2026-12-26: "measure and decide the correct size for our
+     * plant not just go with a scaled down one from real plant specs"). The job that decides it is function (b) with the coolant pump running: cool to
+     * 350 degF (176.7 degC), where the shutdown cooling system takes over. A valve passes less as steam
+     * pressure falls, so a small one stalls first. MEASURED full stack, trip from full power with the
+     * condenser lost: 5 % stalls at 378 degF (192 degC), 7 % at 352 degF (178 degC), 8 % needs 4 h 9 min,
+     * 9 % 2 h 51 min, and a 9 % valve that is a tenth short still arrives in 3 h 53 min. Every other job
+     * (safeties reseated after a load loss, tube rupture, AUTO steady) is met by 5 % or more.
+     * WHAT IT COSTS: stuck wide open from Hot Standby, safety injection comes at 4.8 min instead of 15.
+     * For reference, Ginna's two valves scaled to this power are 9.96 %; the 4.98 % that stood here until
+     * then scaled ONE of its two valves by the whole plant's power.
      * SETPOINT [derived]: B 3.7.4 places the auto function "below the setpoint of the MSSVs"
      * without a number; the WAT 05 plant sets its ARV 45 psi below its lowest safety (1125 vs
      * 1170 psig), and the same margin below Ginna's 1085 psig pop gives 1040 psig. The
@@ -200,8 +209,8 @@
     adv_band_mpa:        25.0 / PSI_PER_MPA,
     adv_tau_s:           5.0,                 /* [tune] #898, see stepRelief */
     adv_dead:            0.02,                /* [tune] #898: the valve positioner's deadband, fraction of stroke */
-    adv_kgs:             329000.0 / 7936.64 * (300.0 / 1520.0),
-    /* [sourced] THE PRESSURE THE 329,000 lb/hr WAS QUOTED AT (#633). Ginna UFSAR ch10
+    adv_capacity_frac:   0.09,                /* [measured, #876] fraction of rated steam flow at adv_ref */
+    /* [sourced] THE PRESSURE THE CAPACITY IS QUOTED AT (#633): Ginna's own reference for its 329,000 lb/hr. Ginna UFSAR ch10
      * (ML20339A040) equipment table, verbatim: "Atmospheric steam dump valves ... Capacity
      * (each), lb/hr  329,000 at 1005 psig (normal)". NOT the 1040 psig auto setpoint — the
      * evidence pass went looking for the setpoint as the reference and the table gave a
@@ -503,11 +512,12 @@
     if (advMan < 0) advMan = 0;
     if (advMan > 1) advMan = 1;
     var advFrac = advBlock ? Math.max(advAuto, advMan) : 0;
-    /* #633: 329,000 lb/hr is quoted AT 1005 psig against atmosphere, so that is the reference
+    /* #633: the capacity is quoted AT 1005 psig against atmosphere, so that is the reference
      * and the discharge is `pAtm`. This is the path the issue was filed on: at 106 psig the
      * valve now passes 8.5 % of its rating, and at atmospheric it passes nothing at all. */
     var advF = flowFactor(P_mpa, pAtm, RELIEF.adv_ref_mpa);
-    var adv = advFrac * RELIEF.adv_kgs * advF;
+    var advRated = RELIEF.adv_capacity_frac * rated;
+    var adv = advFrac * advRated * advF;
 
     /* ---- STEAM DUMP. Hydraulics only. The position is the CALLER'S — this file has no Tavg
      * error, no setpoint and no permissive, by the layer ruling in the header. */
@@ -544,11 +554,11 @@
       adv_flow_factor: advF, dump_flow_factor: dumpF,
       /* THE VALVE'S RATED CAPACITY, TRAVELLING WITH THE FLOW IT NORMALISES (#633).
        * pwr2_true_state divided `adv_kgs` by a hand-typed literal `8.18` — a second copy of
-       * `RELIEF.adv_kgs` that would have had to be edited in step for ever, and the exact trap
+       * the capacity that would have had to be edited in step for ever, and the exact trap
        * #557/#556/#561 are the record of. Publishing it here rather than making the shim reach
        * into this module keeps the shim's own rule intact: it reads STEP RESULTS off ctx and
        * never calls into a layer (which is what run_pwr2_true_state's sandbox enforces). */
-      adv_rated_kgs: RELIEF.adv_kgs,
+      adv_rated_kgs: advRated,
       P_atm_mpa: pAtm, P_cond_mpa: pCond,
       safety_open: rl.safety_open,
       /* REPORTED so a caller can see WHY the dump is passing nothing — a commanded-open dump with

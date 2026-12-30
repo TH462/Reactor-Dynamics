@@ -261,7 +261,9 @@
       'Reactor Coolant Pump (RCP) run lamps: those show the breaker, this shows flow. Stop the pumps ' +
       'and flow does not fall to zero — it settles at a few percent on natural circulation, driven by ' +
       'the density difference between the hot and cold legs, which is enough to carry decay heat but ' +
-      'nothing like enough for power operation.', RX, '2.3'),
+      'nothing like enough for power operation. With the cooldown system cooling the plant and the pump ' +
+      'off, it reads about 0: that water goes from the hot leg to the cold leg and does not pass this ' +
+      'meter.', RX, '2.3'),
     imsgt6qmdgx: e('Spray — flow',
       'Spray water actually reaching the pressurizer, as a percentage of maximum spray flow.',
       'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +
@@ -369,7 +371,8 @@
       'are winning. FOUR things can put this at zero while the selector stays where you left it — ' +
       'you chose OFF, the heaters were SHED by a safety injection or a loss of offsite power ' +
       '(PZR HTRS SHED), level fell below the 17 % cutoff, or a blackout took the bus. Only the ' +
-      'shed is undone with one button, and securing injection does not undo it.', RX, '2.4.1'),
+      'shed is undone with one button, and securing injection does not undo it. One failure does the ' +
+      'reverse: heaters stuck on keep this above zero with OFF lit, and the spray has to hold the pressure.', RX, '2.4.1'),
 
     // ------------------------------------------------------------ relief valves
     porv: e('Relief valve (PORV)',
@@ -1164,7 +1167,7 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
     bdLoadRate: e('Load rate',
-      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
+      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedures use 5 MWe/min or less.',
       'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
       'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +

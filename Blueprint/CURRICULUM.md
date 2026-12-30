@@ -261,6 +261,7 @@ Seven documented *normal* evolutions have no row:
 | **PWR-N05** | Turbine roll and generator synchronization | **open by design** — #307 asks whether this should be a taught evolution at all; `DESIGN_CRITERIA.md` §4 names it an escalation case |
 | **PWR-N06** | Power ascension Mode 1 to 100 % | distinct from N07's power *maneuvering* |
 | **PWR-N09** | **Boron and reactivity management (including xenon)** | the natural home for demonstrating **A7 and A8**, neither of which any content demonstrates today |
+| **PWR-N16** | A day on the grid: half load for a night, full load by day | `pwr_grid_day` (#529, 2026-12-28), for 1.12.2. Shows **A1** (the reactor follows the load), **A2** (the player holds coolant temperature on its program), **A7** (xenon to 128 % at night, under 95 % by day) and **A8** (boron for the slow change, rods for the fast one). Measured: `walkthrough_steps/03e_grid_day.md` |
 | **PWR-N11** | Pressurizer level control (CVCS) | |
 | **PWR-N13** | Reactor coolant pump (RCP) operation | |
 
@@ -386,7 +387,7 @@ failure Q2 exists to catch. It returns to Core when #140 builds it.
 | | Failure | Procedure |
 |---|---|---|
 | **reactivity** | `stuck_rod_on_scram` | PWR-E18 |
-| **coolant** | `stuck_open_spray` · `failed_pzr_heaters` | PWR-E14 · E15 |
+| **coolant** | `stuck_open_spray` · `failed_pzr_heaters` · `stuck_pzr_heaters` | PWR-E14 · E15 · manual ch6 §6.3.26 |
 | **secondary** | `loss_of_condenser_vacuum` · `sg_overfeed` | PWR-E10 · E16 |
 | **safety system** | `degraded_hpi` · `afw_failure` | PWR-E11 · E12 |
 | **instrument** | `tavg_sensor_failure` · `pzr_level_sensor_stuck` · `pzr_level_sensor_low` · `porv_indicator_stuck_closed` | PWR-E20 · E21 · E22 · E08 |
