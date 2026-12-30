@@ -10841,7 +10841,7 @@
         return bnd.bot - f * (bnd.bot - bnd.top);
       };
       // Hairline between lanes, under everything.
-      if (si > 0) html += '<line x1="0" y1="' + bnd.y0.toFixed(1) + '" x2="' + W +
+      if (si > 0) html += '<line class="lane-div" x1="0" y1="' + bnd.y0.toFixed(1) + '" x2="' + W +
         '" y2="' + bnd.y0.toFixed(1) + '" stroke="#1e2831" stroke-width="0.6" vector-effect="non-scaling-stroke"/>';
       if (chartAt) { html += limitLines(ser, lo, hi, yOf, W, bnd); }
       var mmB = seriesMeans[ser.id];
