@@ -135,6 +135,9 @@ and a quote.
   a phone for outside jobs, lamp test only for systems not modeled; **the unread alarm windows are filled with our best guess,
   not left blank** (6.2a). *(OWNER RULING, 2026-12-30: "We could leave those windows blank until we figure out what they say.
   Or we could find the gaps in our alarms and fill them in which our best guess. The rest as recommended.")*
+- **NS Savannah panel: no blank plates.** Each gets what it most likely held, marked as inferred (`NSS_PANEL_SPEC.md` 3.3a);
+  windows 5 to 18 are filled too. Changes P2. *(OWNER RULING, 2026-12-30: "Don't leave the panels blank try to infer what they
+  may have been")*
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.

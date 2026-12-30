@@ -3266,7 +3266,7 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 
 - **Rod dial lamps:** In (amber), Out (blue), Disengage (red).
 - **Pistol switches, panel 3 left:** *Primary system T avg selector* with *T avg reset* under it; *Channels 1 & 2 counting rate*, two lamps.
-- **Blank plates on panel 3 were temperature meters** [derived]. The two large ones beside the reactor have drawn pipes from both legs of their loop, and signs under them: STBD TAVG / PLANT TAVG and PORT TAVG / PLANT TAVG. The one under the reactor has PLANT TAVG and a second word, not certain. The two upper ones tap the hot leg only.
+- **Blank plates on panel 3 were temperature meters** [derived]. The two large ones beside the reactor have drawn pipes from both legs of their loop, and signs under them: STBD TAVG / PLANT TAVG and PORT TAVG / PLANT TAVG. The one under the reactor has PLANT TAVG and a second word, not certain. The second word is most likely SYSTEM TEMP. The two upper ones tap the hot leg only; each large plate also has a pipe from the cold leg alone. **The 1960 photo (scan 130) has a small lamp beside exactly three of the seven dials:** the inner one at each side of the reactor and the one below. Those are the places of the T avg signs. So: three averages, two cold legs, two hot legs.
 - **Start-Run card:** to go to Start, put to Start, pumps to half; to go to Run, pumps to full, put to Run.
 - **Cooling water card** at the reactor: time limits for the pumps on loss of cooling water, one row for each pump make.
 - **Seal pumps:** SL-P1 to P3 charge, SL-P4 and P5 booster. Panel 2 also has "isolation system bypassed" lamps, and drain well sump pumps PD-P3 (forward) and PD-P4 (aft).

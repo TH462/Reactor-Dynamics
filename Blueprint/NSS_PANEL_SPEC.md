@@ -15,10 +15,10 @@ The control room console: what is on it, what each part shows or does, and which
 | # | Question | Recommendation | Why |
 |---|---|---|---|
 | P1 | How is the console shown? | **Drawn flat: six panels side by side**, in the order the operator sees them. A wide screen shows the two center panels together; a phone shows one. A strip along the top always shows all six | The real console is a U. A photo or 3D room cannot be read on a phone, and the photos are other people's work (§28) |
-| P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **Seven dials of 1960 stay blank plates,** since nobody knew what they showed or when they went. **New since the ruling (§34.2): they were the temperature meters.** Section 5 needs average temperature, so asked again | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
+| P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **No blank plates: each gets what it most likely held** (3.3a) | Matches the ruled year (E 1). Changed 2026-12-30: *"Don't leave the panels blank try to infer what they may have been"* |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
-| P5 | Alarm windows 1 to 39 and 41 could not be read | **Fill the gaps with our best guess:** 11 windows that the ship's papers prove, 15 guesses marked as guesses, 14 blank (6.2a) | Ruled. The first recommendation was to leave all forty blank. A sharp photo of panels 1 and 2 still settles it |
+| P5 | Alarm windows 1 to 39 and 41 could not be read | **Fill the gaps with our best guess:** 11 windows that the ship's papers prove, 29 guesses marked as guesses, none blank (6.2a) | Ruled. The first recommendation was to leave all forty blank. A sharp photo of panels 1 and 2 still settles it |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
 
 ---
@@ -112,7 +112,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | 1960 | 2010 | Build |
 |---|---|---|
 | Three round dials, stacked, at each side edge | two round dials, and a tall gauge on the loop line where the top one was | **2010.** Two pump currents for each loop, and the loop flow on its own line [derived]. This settles draft 2's guess |
-| Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | blank plates. **They were temperature meters** [derived] §34.2: the pipes drawn to them tap the hot legs, or both legs, and small signs under three of them read STBD TAVG, PORT TAVG, PLANT TAVG |
+| Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | **the seven temperature meters, put back** (3.3a) |
 | One power meter and an empty square | three power meters, channels 8 to 10 | three |
 | Two holes, two open boxes | telegraph, shaft gauge and others fitted | 2010 |
 
@@ -162,7 +162,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 
 | Item | Across, down |
 |---|---|
-| Large blank disc | 18, 29: a dark dial in 1960, gone by 2010 |
+| Large round dial, dark face | 18, 29: there in 1960, a blank disc by 2010. **Clock** (3.3a) |
 | Bus mimic: emergency bus at the top, two main bus sections in the middle | 40 to 60, 24; 30 to 88, 60 |
 | Four round dials under the main bus; two more between them | 33, 48, 71, 85 at 73; 40 and 77, 67. **Two generators and two diesels; the two between are bus volts** [estimate] |
 | Three breaker switches | 40, 60, 77 at 84 |
@@ -170,10 +170,31 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Lamps, three columns | 3 to 25, 70 to 98 |
 
 **Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
-**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
+**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
-**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates where the **data display** was. The rod handles, group and cut-out switches of 4.1 are probably among these eight switches [estimate]; which is which is not known.
+**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates: the **data display** and its point selector (3.3a). The rod handles, group and cut-out switches of 4.1 are probably among these eight switches [estimate]; which is which is not known.
 **Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
+
+### 3.3a What the blank plates held
+
+**Ruled 2026-12-30: no blanks, infer them.** Hover text on each says "Our best inference: this gauge was gone when the photos were taken." If a paper or photo shows the real one, it wins.
+
+| Plate | Build | How sure | Why |
+|---|---|---|---|
+| Panel 3, inner dial at each side of the reactor | **Average temperature, starboard and port,** each with a lamp | **strong** | the 1960 photo has a lamp beside these two dials and the one below. Today two-color signs hang there: STBD TAVG / PLANT TAVG, PORT TAVG / PLANT TAVG. Pipes are drawn to both legs |
+| Panel 3, dial under the reactor | **Plant average temperature,** with a lamp | **strong** | its sign reads PLANT TAVG; it hangs from the reactor |
+| Panel 3, outer dial at each side of the reactor | **Cold leg temperature,** starboard and port | good | a second pipe runs from the cold leg only. The 1961 book lists cold leg, hot leg and difference among what the operator watches (§15.5) |
+| Panel 3, dial at each side of the pressurizer | **Hot leg temperature,** starboard and port | good | its pipe runs from the hot leg only |
+| Panel 3, square plate right of the pressurizer, no pipe | **Relief line temperature** | weak | not in the 1960 photo. It hangs under the relief line PR-2V, PR-3V. A stuck relief shows here first |
+| Panel 3, window in the reactor | chart recorder: the three average temperatures | fair | a Westronics recorder is there today; what it drew is not known |
+| Panel 3 desk, large and small plate | **data display,** four figures, and its point selector | strong; the selector fair | the 1964 drawing (§27.2) |
+| Panel 5, large disc | **ship's clock,** showing plant time and the speed-up | fair | a big dark dial with two white hands, away from every bus line. Generators synchronize by themselves, so a synchroscope is less likely |
+| Panel 6, plate under the recorder | **second chart recorder:** total steam flow and average temperature | fair | same width as the power recorder. These two and reactor power are what rod control works on |
+
+- **Lamp at an average temperature meter:** lit when the T average selector has chosen it, so exactly one is lit [derived].
+- **Hot minus cold** has no meter of its own: a point on the data display.
+- **Scales** [estimate]: average 450 to 550 °F, hot and cold leg 0 to 600 °F, relief line 0 to 600 °F.
+- **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine (section 8).
 
 ### 3.4 Phone screens and small windows
 
@@ -280,8 +301,10 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Channels 5 to 7, higher of | 1e-10 to 1e-4 A, logarithmic | E | 3 | 2 |
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
 | Reactor power recorder | 0 to 150 % [estimate] | E | 6 | 2 |
-| Average temperature: starboard, port, plant | meters gone by 2010, scale not known. Use 450 to 550 °F [estimate] | E | 3 | 2 |
-| Hot leg, each loop | meters gone, scale not known [derived] §34.2. Use 0 to 600 °F [estimate]. **No cold leg meter was found** | E | 3 | 2 |
+| Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
+| Hot leg; cold leg; each loop | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
+| Relief line temperature | 0 to 600 °F [estimate], a guess (3.3a) | E | 3 | 2 |
+| Second recorder | total steam flow 0 to 320 thousand lb/hr; average temperature 450 to 550 °F [estimate] | E | 6 | 2 |
 | Pressurizer pressure, two strips | wide 1,400 to 2,400; narrow 1,650 to 1,850 psig. The strips print 140 to 240 and 165 to 185 (§34) | P* | 3 | 2 |
 | Pressurizer temperature | 0 to a little over 600 °F, numbers 0, 200, 400, 600. Alarm 51 at 650 must fit [estimate] | E | 3 | 2 |
 | Reactor outlet pressure | 0 to 2,000 psig; prints 0 to 200. Drives windows 61 and 62 | E [estimate] | 3 | 2 |
@@ -390,15 +413,15 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 
 ### 6.2a Windows 1 to 39 and 41, filled in
 
-Nobody has read these forty. Filled by the ruling on P5 (section 1). **26 are filled, 14 stay blank.**
+Nobody has read these forty. Filled by the ruling on P5 (section 1). **All forty are filled.** In the 2026-12-30 photos every window seen over panels 1 and 2 has a label, too blurred to read, so none was blank on the ship.
 
 | Origin | Count | Meaning |
 |---|---|---|
 | **named** | 10 | the ship's own procedures print this alarm, and it is in none of the windows that were read. So it must be among these forty. **The place is a guess** |
 | **certain** | 1 | window 41, by elimination |
-| **guess** | 15 | no paper names it. Our plant has the condition, the ship had a limit or an action for it, and no window that was read covers it |
+| **guess** | 29 | no paper names it. Our plant has the condition, the ship had a limit or an action for it, and no window that was read covers it |
 
-**Places** [estimate]: high above low, as on the rest of the strip. Purification, seals, cooling water, relief and containment go over panel 2, because the left corner carried them (§5). Nuclear goes over panel 1.
+**Places** [estimate]: high above low, as on the rest of the strip. Purification, seals, cooling water, relief and containment go over panel 2, because the left corner carried them (§5). Nuclear and rods go over panel 1. **Panel 1 carries windows 1 to 14, panel 2 carries 15 to 44** [derived]: 7 columns and 15 columns of two, and 41 to 44 are at the right end of panel 2.
 
 | Window | Alarm | Set | Origin | Where the number comes from |
 |---|---|---|---|---|
@@ -406,7 +429,19 @@ Nobody has read these forty. Filled by the ruling on P5 (section 1). **26 are fi
 | 2 | Low count rate | 1.5 counts per second | guess | the rod withdrawal block, E 6. Off when the channel's high voltage is off |
 | 3 | High startup rate | 1.0 decade per minute | guess | operator limit, §16; scram is 2.8. Off above 10 % power |
 | 4 | High radiation, see cabinets | any of the 13 channels | guess | §30.1 |
-| 5 to 18 | blank | | | |
+| 5 | Rod out of line with its group | 1/2 in | guess | §17.2 limit, 4.1 |
+| 6 | Rod on the bottom, reactor critical | any rod | guess | need: one rod in twists the power shape |
+| 7 | Rod withdrawal blocked | any block of E 6 | guess | status, so the player learns why rods do not move |
+| 8 | Controlling group near its limit | within 2 in of either end | guess | control passes to the other group there (§15.5) |
+| 9 | Rod control back to MANUAL by itself | - | guess | status. Step 3 |
+| 10 | Low average temperature | 502 °F | guess | 508 - 6, §13. Off below 1 % power |
+| 11 | Power channels disagree | 8, 9, 10 more than 10 % apart | guess | [estimate] |
+| 12 | Nuclear channel in test, or without high voltage | any | guess | status |
+| 13 | Outlet temperature scram set to SINGLE | both loops running | guess | the switch is out of sight in cabinet A |
+| 14 | Loop temperatures differ | averages 10 °F apart, both loops open | guess | [estimate]; first sign of losing a loop |
+| 15 | High pressure drop, seal strainer | 40 psi | guess | [estimate]; the gauge runs to 50 (§34) |
+| 16 | High level, effluent condensing tank | 85 % of scale | guess | [estimate] |
+| 17 / 18 | High level, drain well, forward / aft | pump start level | guess | panel 2 has a HIGH LEVEL lamp for each (§34) |
 | 19 / 20 | Letdown flow high / low | 45 / 8 gpm | guess / **named** | 45 is the hot ceiling, §19.1; 8 [estimate], under the least normal flow of 10 |
 | 21 | High temperature, letdown | 130 °F | guess | need, §19.1 |
 | 22 | High pressure drop, effluent filter | 25 psi | guess | limit, §19.1 |
@@ -431,7 +466,7 @@ All work from engine step 2; window 4 follows channels 5 to 11 there and the res
 - **The hover text says what is a guess:** "Our best guess. This window has not been read." Named windows say "Named in the ship's procedures; its place is our guess." The alarm table carries `origin: read / named / certain / guess`.
 - **When a photo is read, the ship's window wins** and replaces ours, place and all.
 - **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window, the deaerator's (84) with an estimated low set point (6.2). Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39. Window 58, shield tank low, is still open (E 9).
-- **Why 14 stay blank:** no further gap was found in what the engine models. The ship had blanks too: window 75 was empty in 2012.
+- **Windows 5 to 18 were blank in draft 3.** Filled after the ruling of 2026-12-30 on blank panels.
 
 ### 6.3 What these set points would do in our plant
 
@@ -524,7 +559,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 
 | Item | Now | What would settle it |
 |---|---|---|
-| Windows 1 to 39 and 41 | 26 filled, 14 blank (6.2a). The Commons photos were tried 2026-12-30: too blurred | **a straight photo of the alarm strip over panels 1 and 2**, one panel to a picture |
+| Windows 1 to 39 and 41 | all filled: 11 from papers, 29 guesses (6.2a). The Commons photos were tried 2026-12-30: too blurred | **a straight photo of the alarm strip over panels 1 and 2**, one panel to a picture |
 | Pressures printed at the ten heater lamps | banks 5 to 1, between about 1,675 and 1,760 psig, rising toward bank 1 (§34) | a close photo of the pressurizer on panel 3 |
 | Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
@@ -532,7 +567,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Pump card beside Start-Run | use the table in E 6 | sharper photo |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
-| Scales of the seven round dials removed | what they showed is known (§34.2) | a sharper copy of the factory photo |
+| What the plates of 3.3a really held | inferred | a photo of the control room at sea, 1962 to 1970; a sharper copy of the factory photo |
 | The other four stations on the panel 2 desk; which button is emergency cooling | not built, or [estimate] | photos of the panel 2 desk and panel 6 |
 | Seal to reactor pressure difference: where it is shown | not found | a photo of panels 2 and 3, desk included |
 | Which gauges were pneumatic | section 5 | instrument list; Operating Manual |
