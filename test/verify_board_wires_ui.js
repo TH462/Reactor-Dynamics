@@ -9,16 +9,16 @@ var H = 'set_heater', Y = 'set_spray';
 /* [name, tab on the desktop, tab on the phone, commands, the lit lines key>box, the gray boxes among PSI dump adv] */
 var PSI = 'imrsg8b7b9o', HB = 'imro96mj15p', YB = 'imro929i738', FB = 'imro8xhy2me', DB = 'ims31tq7mgc', AB = 'bdAdvSp';
 var ST = [
-  ['all on AUTO', 'power', 'primary', [], ['imro8zestdm>' + PSI + ' g', 'imro969lnex>' + PSI + ' g'], []],
-  ['heaters by hand', 'power', 'primary', [{ action: H, power_pct: 40 }], ['imro8zestdm>' + PSI + ' g', 'imro96ei9hd>' + HB + ' y'], []],
-  ['heaters and spray by hand', 'power', 'primary', [{ action: Y, pct: 10 }], ['imro900yzeq>' + YB + ' y', 'imro96ei9hd>' + HB + ' y'], [PSI]],
-  ['both off', 'power', 'primary', [{ action: H, power_pct: 0 }, { action: Y, pct: 0 }], [], [PSI]],
-  ['feed on AUTO', 'power', 'secondary', [], [], null],
-  ['feed by hand', 'power', 'secondary', [{ action: 'set_feed_pump_speed', pct: 100 }], ['imrsgjuh7l0>' + FB + ' y'], null],
-  ['steam to air on AUTO, the dump holding temperature', 'emergency', 'secondary', [], ['bdAdvAuto>' + AB + ' g'], [DB]],
-  ['dump and steam to air by hand', 'emergency', 'secondary', [{ action: 'set_steam_dump', mode: 'manual', pct: 20 }, { action: 'set_adv', mode: 'manual', pct: 10 }], ['imrppquqg16>' + DB + ' y', 'bdAdvMan>' + AB + ' y'], []],
-  ['the dump holding pressure', 'emergency', 'secondary', [{ action: 'set_steam_dump', mode: 'pressure' }], ['imrppqg6mcc>' + DB + ' g', 'bdAdvMan>' + AB + ' y'], []],
-  ['both closed', 'emergency', 'secondary', [{ action: 'set_steam_dump', mode: 'closed' }, { action: 'set_adv', mode: 'closed' }], [], [DB, AB]]
+  ['all on AUTO', 'coolant', 'primary', [], ['imro8zestdm>' + PSI + ' g', 'imro969lnex>' + PSI + ' g'], []],
+  ['heaters by hand', 'coolant', 'primary', [{ action: H, power_pct: 40 }], ['imro8zestdm>' + PSI + ' g', 'imro96ei9hd>' + HB + ' y'], []],
+  ['heaters and spray by hand', 'coolant', 'primary', [{ action: Y, pct: 10 }], ['imro900yzeq>' + YB + ' y', 'imro96ei9hd>' + HB + ' y'], [PSI]],
+  ['both off', 'coolant', 'primary', [{ action: H, power_pct: 0 }, { action: Y, pct: 0 }], [], [PSI]],
+  ['feed on AUTO', 'feed', 'secondary', [], [], null],
+  ['feed by hand', 'feed', 'secondary', [{ action: 'set_feed_pump_speed', pct: 100 }], ['imrsgjuh7l0>' + FB + ' y'], null],
+  ['steam to air on AUTO, the dump holding temperature', 'dump', 'secondary', [], ['bdAdvAuto>' + AB + ' g'], [DB]],
+  ['dump and steam to air by hand', 'dump', 'secondary', [{ action: 'set_steam_dump', mode: 'manual', pct: 20 }, { action: 'set_adv', mode: 'manual', pct: 10 }], ['imrppquqg16>' + DB + ' y', 'bdAdvMan>' + AB + ' y'], []],
+  ['the dump holding pressure', 'dump', 'secondary', [{ action: 'set_steam_dump', mode: 'pressure' }], ['imrppqg6mcc>' + DB + ' g', 'bdAdvMan>' + AB + ' y'], []],
+  ['both closed', 'dump', 'secondary', [{ action: 'set_steam_dump', mode: 'closed' }, { action: 'set_adv', mode: 'closed' }], [], [DB, AB]]
 ];
 async function open(b, w, h, cut, q) {
   var ph = w < 500, c = await b.newContext({ viewport: { width: w, height: h }, isMobile: ph, hasTouch: ph }), p = await c.newPage(); if (process.env.RD_WIDE_FONT) await require('./wide_font.js').add(p);
@@ -42,16 +42,16 @@ function look() {
 }
 async function run(b, w, h, cut, only) {   // every state in turn
   var p = await open(b, w, h, cut), bad = { state: [], ends: [], on: [] }, ph = w < 500, n = 0;
-  for (var s of ST) { if (only && only.indexOf(s[0]) < 0 && !s[3].length) continue; await p.evaluate(function (a) { var t = document.querySelector('.cc-tab[data-tab="' + a[0] + '"]'); if (t && !document.querySelector('[data-item="' + a[2] + '"]').offsetWidth) t.click(); a[1].forEach(function (c) { RD.__dev.service().handleCommand(c); }); window.GO(0.5); }, [ph ? s[2] : s[1], s[3], s[1] === 'power' ? s[2] === 'primary' ? PSI : FB : DB]); await p.waitForTimeout(250);
-    var r = await p.evaluate(look), tab = s[1] === 'power' ? s[2] === 'primary' ? ['imro', 'imrsg8'] : [FB, 'imrsgj'] : ['bdAdv', 'imrppq', DB]; var mine = function (x) { return tab.some(function (t) { return x.indexOf(t) === 0; }); }, lit = r.lit.filter(mine), want = s[4].slice().sort(), fr = {}; want.forEach(function (x) { fr[/>(\S+)/.exec(x)[1]] = x.slice(-1); });
+  for (var s of ST) { if (only && only.indexOf(s[0]) < 0 && !s[3].length) continue; await p.evaluate(function (a) { var t = document.querySelector('.cc-tab[data-tab="' + a[0] + '"]'); if (t && !document.querySelector('[data-item="' + a[2] + '"]').offsetWidth) t.click(); a[1].forEach(function (c) { RD.__dev.service().handleCommand(c); }); window.GO(0.5); }, [ph ? s[2] : s[1] === 'coolant' ? 'coolant' : 'steam', s[3], s[1] === 'coolant' ? PSI : s[1] === 'feed' ? FB : DB]); await p.waitForTimeout(250);
+    var r = await p.evaluate(look), tab = s[1] === 'coolant' ? ['imro', 'imrsg8'] : s[1] === 'feed' ? [FB, 'imrsgj'] : ['bdAdv', 'imrppq', DB]; var mine = function (x) { return tab.some(function (t) { return x.indexOf(t) === 0; }); }, lit = r.lit.filter(mine), want = s[4].slice().sort(), fr = {}; want.forEach(function (x) { fr[/>(\S+)/.exec(x)[1]] = x.slice(-1); });
     var F = Object.keys(r.frames).filter(mine).filter(function (i) { return r.frames[i] !== (fr[i] || ''); }), g = s[5] && r.gray.filter(function (i) { return [PSI, DB, AB].indexOf(i) >= 0 && mine(i); }).sort().join() !== s[5].slice().sort().join(); n += lit.length;
     if (lit.join() !== want.join() || F.length || g) bad.state.push([s[0], lit, F, r.gray]); if (r.ends.length) bad.ends.push([s[0], r.ends]); if (r.on.length) bad.on.push([s[0], r.on]); }
   await p.context().close(); bad.n = n; return bad;
 }
-async function units(b, w, h, cut) {   // every box of every tab: the number's ink against the unit's
-  var p = await open(b, w, h, cut), r = await p.evaluate/* GitHub has Chromium alone: there the checks for Safari's engine run in Chromium, and the log says so. RD_NO_WEBKIT=1 tries it here */
+/* GitHub has Chromium alone: there the checks for Safari's engine run in Chromium, and the log says so. RD_NO_WEBKIT=1 tries it here */
 async function safari(PW) { if (!process.env.RD_NO_WEBKIT && require('fs').existsSync(PW.webkit.executablePath())) return PW.webkit.launch(); console.log("SKIPPED  WebKit is not installed here: the checks named Safari's engine or webkit run in Chromium"); return PW.chromium.launch({ args: ['--mute-audio'] }); }
-(async function () { var o = [], n = 0, cv = document.createElement('canvas').getContext('2d');
+async function units(b, w, h, cut) {   // every box of every tab: the number's ink against the unit's
+  var p = await open(b, w, h, cut), r = await p.evaluate(async function () { var o = [], n = 0, cv = document.createElement('canvas').getContext('2d');
     for (var t of document.querySelectorAll('.cc-tab')) { t.click(); await new Promise(function (f) { setTimeout(f, 80); }); document.querySelectorAll('.bp .bd-num-frame').forEach(function (f) { var i = f.querySelector('input'), u = f.querySelector('.bd-num-unit'); if (!f.offsetWidth || !u || !u.offsetWidth || !u.textContent.trim()) return; n++; var c = getComputedStyle(i), a = i.getBoundingClientRect(), q = u.getBoundingClientRect(), s = f.querySelector('.bd-num-steps').getBoundingClientRect(); cv.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily;
       var z = parseFloat(c.fontSize), wd = Math.max(cv.measureText(i.value).width, cv.measureText('2235').width), right = c.textAlign === 'center' ? (a.left + a.right + wd) / 2 : a.right - parseFloat(c.paddingRight), low = (a.top + a.bottom) / 2 + z * 0.37, id = f.closest('[data-item]').getAttribute('data-item'), top = q.top + (q.height - parseFloat(getComputedStyle(u).fontSize) * 0.74) / 2;
       if (right > q.left - 1 && low > top - 0.5) o.push([id, 'on the number', Math.round(right - q.left), Math.round(low - top)]); if (q.right > s.left + 0.5 || q.bottom > f.getBoundingClientRect().bottom + 0.5) o.push([id, 'over the edge']); }); } return { n: n, bad: o }; }); await p.context().close(); return r;
@@ -67,7 +67,7 @@ async function safari(PW) { if (!process.env.RD_NO_WEBKIT && require('fs').exist
     var p = await open(b, 1366, 768, null, '&board=classic'), q = await p.evaluate(function () { window.GO(0.5); return [!!window.RD.BoardWires, document.querySelectorAll('.bw-lines, .bw-g, .bw-y, .bw-off').length]; }); await p.context().close(); ck('CLASSIC the board of 1.12 has no line', !q[0] && !q[1], q);
     var J = 'board_wires.js';
     /* WORDS: the name of the card pushed down into the line's place, as another face or a second row does (owner, 2026-12-29: "some of the lines on the cards ... intersect words. for example the ATMOS DUMP"). In Safari's engine too */
-    var wk = await safari(pw), down = async function (br, cut) { var p = await open(br, 1366, 768, cut), a = await p.evaluate(async function (src) { document.querySelector('.cc-tab[data-tab="emergency"]').click(); window.GO(0.5); var w = document.createTreeWalker(document.querySelector('.cc-panel'), 4), n, hit = 0, f = new Function('return (' + src + ')()'), one; await new Promise(function (g) { setTimeout(g, 300); }); one = f().lit.join();
+    var wk = await safari(pw), down = async function (br, cut) { var p = await open(br, 1366, 768, cut), a = await p.evaluate(async function (src) { document.querySelector('.cc-tab[data-tab="steam"]').click(); window.GO(0.5); var w = document.createTreeWalker(document.querySelector('.cc-panel'), 4), n, hit = 0, f = new Function('return (' + src + ')()'), one; await new Promise(function (g) { setTimeout(g, 300); }); one = f().lit.join();
       while ((n = w.nextNode())) if (/ATMOS/.test(n.data) && n.parentNode.offsetWidth) { var e = n.parentNode, g = document.createRange(), l = document.querySelector('.bw-lines path[data-k="bdAdvAuto"]').getBoundingClientRect(), t; g.selectNodeContents(n); t = g.getBoundingClientRect(); e.style.transform = 'translateY(' + (l.top - (t.top + t.bottom) / 2) + 'px)'; hit++; } var s = RD.__dev.service(); s.handleCommand({ action: 'set_adv', mode: 'closed' }); window.GO(0.5); await new Promise(function (g) { setTimeout(g, 300); }); s.handleCommand({ action: 'set_adv', mode: 'auto' }); window.GO(0.5); await new Promise(function (g) { setTimeout(g, 300); }); var o = f(); return { hit: hit, before: one, on: o.on, ends: o.ends, lit: o.lit, frame: o.frames.bdAdvSp }; }, look.toString()); await p.context().close(); return a; }, fine = function (a) { return a.hit > 0 && /bdAdvAuto/.test(a.before) && !a.on.length && !a.ends.length && a.frame === 'g'; };
     for (v of [['chromium', b], ['webkit', wk]]) { r = await down(v[1]); ck('WORDS ' + v[0] + ': a line goes round the words of its card or is not drawn, the box keeps its colour', fine(r), r); }
     r = await down(b, [J, 'if (clear(d, txt, [3.5, 2.5, 1.5][i / 5 | 0])) return i < 10 ? d : d + \'v0\';', 'return d;']); await wk.close(); ck('INJECTED words are no obstacle: WORDS is red', r.hit > 0 && r.on.length > 0, r);

@@ -19,7 +19,7 @@ function boot() {
 async function walk(id) { for (var q of ['#manualBtn', '#manualNav [data-msec="procedures"]', '#manualContent [data-checklist="' + id + '"]']) { for (var t = 0; t < 60 && !document.querySelector(q); t++) await WAIT(50); document.querySelector(q).click(); } await WAIT(500); V.stop(); await SHOW(); }
 /* 1 */
 async function tabs() {
-  var s = document.querySelector('.cc-panel .cc-slot'), o = [], K = document.querySelector('.cc-tab[data-tab="reactor"]') ? ['reactor', 'primary', 'secondary', 'emergency'] : Object.keys(RD.BoardCol.TABS); /* the phone's tabs, or the four of the desktop's panel */ s.style.maxHeight = '150px'; s.style.overflow = 'auto';   // on the desktop everything fits today: a slot that must scroll
+  var s = document.querySelector('.cc-panel .cc-slot'), o = [], K = document.querySelector('.cc-tab[data-tab="primary"]') ? ['reactor', 'primary', 'secondary', 'emergency'] : Object.keys(RD.BoardCol.TABS); /* the phone's tabs, or the four of the desktop's panel */ s.style.maxHeight = '150px'; s.style.overflow = 'auto';   // on the desktop everything fits today: a slot that must scroll
   for (var k of K) { document.querySelector('.cc-tab[data-tab="' + k + '"]').click(); await WAIT(30); o.push(s.scrollTop); s.scrollTop = 90; await WAIT(30); if (s.scrollTop < 20) o.push('did not scroll'); } s.style.maxHeight = s.style.overflow = ''; RD.BoardCards.show(null); return o;
 }
 async function menu() {
