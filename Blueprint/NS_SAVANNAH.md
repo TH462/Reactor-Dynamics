@@ -3858,3 +3858,9 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - Radiation monitors: 16 channels at first, never all working; replaced by the 13 channel set. Year not given here.
 - **Second major failure, March 1969:** the rod buffer seals, in service since 1961, leaked at base load; all 21 were rebuilt.
 - One yearly outage in 1965 to 1966 also moved the boiler blowdown isolation valves outside the containment, and fitted charge pump desurger SL-T4.
+
+### 46.1 The defueling film (looked at 2026-12-30)
+
+`savannah_decom.mkv`, procedures site, 8.4 GB, 54 min, color, with sound; date not read. Archived in `films/`. **Looked at as one still every 15 to 20 s; the sound was not heard.**
+- Shows: ship under tow; shield ring and containment hatch lifted off; rod drive structure with its accumulators; vessel studs and head; the open vessel with its grid of holes; fuel moved in a cask to the pool; fuel elements in the pool; the ship towed away.
+- **No control room, console or engine room in any still.** A primary pump was not recognized. Useful for drawing the reactor top and the fuel, not for the panel.
