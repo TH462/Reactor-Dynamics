@@ -4351,15 +4351,26 @@
   /* A LIST THAT IS NEW, OR BACK AT ITS START BUTTON, IS READ FROM ITS TOP (`startTop`; review of 1.12.3-rc1: a restart at step 20 kept the old scroll and left the button 1,219 px above the tab).
    * ON TOUCH NO POINTER RESTS ON THE LIST (same review: a tick at the first steps took the list from under the reader): the list is being read for START_READ_MS after the last touch or the last
    * scroll that a touch began, a flick's run-out included; then the due step comes into view, by a timer because a stopped clock paints nothing. */
-  var startTop = false, startTouch = -Infinity, startWait = null, START_READ_MS = 10000;
+  /* THE PLAYER'S OWN SCROLL IS UNDONE TOO, LATER (play test of 1.12.3-rc1: with no step ticking the due step stayed away for good): START_AWAY_MS after the last touch, long enough for the longest step (126 words), or when the
+   * mouse leaves the list. Only a due step that is out of sight comes back: a list that has ended, or one that shows its step, stands (review of 1.12.3, 2026-12-30). A finger that rests on the list holds it. */
+  var startTop = false, startTouch = -Infinity, startWait = null, startFinger = false, startAway = false, START_READ_MS = 10000, START_AWAY_MS = 30000;
   function startTouched(e) {
+    if (e.type === 'touchend' || e.type === 'touchcancel') startFinger = startFinger && !!e.touches.length;
     var log = $('instrLog'), t = e.target; if (!log || !log.querySelector('.start-list') || !(t === log || t === log.parentNode || log.contains(t))) return;
+    if (e.type === 'touchstart') startFinger = true;
     if (e.type !== 'scroll' || Date.now() - startTouch < START_READ_MS) {   // a scroll alone may be the page's own
-      startTouch = Date.now(); clearTimeout(startWait); startWait = setTimeout(startCurInView, START_READ_MS + 20);   // the way back starts here: no step need tick for it
-    } else if (log.matches(':hover')) startOwe = true;   // scrolled under a mouse: owed until the pointer leaves the list
+      startTouch = Date.now(); clearTimeout(startWait); startWait = setTimeout(startBack, (startOwe ? START_READ_MS : START_AWAY_MS) + 20);
+    } else if (log.matches(':hover')) startAway = true;   // under a mouse: until the pointer leaves the list
   }
-  ['touchstart', 'touchmove', 'touchend', 'scroll'].forEach(function (k) { document.addEventListener(k, startTouched, { capture: true, passive: true }); });
-  document.addEventListener('mouseout', function (e) { var log = startOwe && $('instrLog'); if (log && log.contains(e.target) && !(e.relatedTarget && log.contains(e.relatedTarget))) setTimeout(function () { if (startOwe) startCurInView(); }, 0); });   // a stopped clock paints nothing
+  function startHolds() { return startFinger && Date.now() - startTouch < 120000; }   // a repaint may take the element under the finger away, and its touchend with it
+  /* the way back after a scroll of the player's own; a change of the list that had to wait (`startOwe`) goes first */
+  function startBack() {
+    var log = $('instrLog'), tr = log && log.querySelector('.start-list [data-sl-row="' + startUi.cur + '"]'); startAway = false; if (startOwe) return startCurInView();
+    if (!tr || log.querySelector('.sl-end.sl-verdict')) return; if (startHolds()) { clearTimeout(startWait); startWait = setTimeout(startBack, START_READ_MS); return; }
+    var r = tr.getBoundingClientRect(); if ([log, log.parentNode].some(function (box) { var g = box.getBoundingClientRect(); return box.scrollHeight > box.clientHeight + 1 && (r.top < g.top - 1 || r.bottom > g.bottom + 1); })) startCurInView();
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'scroll'].forEach(function (k) { document.addEventListener(k, startTouched, { capture: true, passive: true }); });
+  document.addEventListener('mouseout', function (e) { var log = (startOwe || startAway) && $('instrLog'); if (log && log.contains(e.target) && !(e.relatedTarget && log.contains(e.relatedTarget))) setTimeout(function () { if (startOwe || startAway) startBack(); }, 0); });   // a stopped clock paints nothing
   var startSeen = false, startOwe = false, startTell = false;   // startTell: the closing line has just come (a melted core ends the list with steps still open), so it is shown once before the step is
   function startListMoved() {
     var log = $('instrLog');
@@ -4369,10 +4380,10 @@
   /* the step that is due, with the one after it where there is room; the closing line once no step is left. The desktop's list scrolls in #instrLog, the phone's in the pane round it */
   function startCurInView() {
     var log = $('instrLog'), list = log && log.querySelector('.start-list'); startOwe = false; if (!list) return;
-    if (startTop && log.offsetHeight) { startTop = false; startTouch = -Infinity; log.scrollTop = 0; log.parentNode.scrollTop = 0; }   // a shut tab cannot be scrolled: the observer comes back
+    if (startTop && log.offsetHeight) { startTop = false; startTouch = -Infinity; startFinger = startAway = false; log.scrollTop = 0; log.parentNode.scrollTop = 0; }   // a shut tab cannot be scrolled: the observer comes back
     var end = list.querySelector('.sl-end.sl-verdict'), tr = startUi.cur >= 0 && !(startTell && end) ? list.querySelector('[data-sl-row="' + startUi.cur + '"]') : end; if (!tr) return;
     if (log.matches(':hover') && !(window.matchMedia && matchMedia('(hover: none)').matches)) { startOwe = true; return; }   // a touch leaves :hover behind it
-    var rest = startTouch + START_READ_MS - Date.now(); if (rest > 0) { clearTimeout(startWait); startWait = setTimeout(startCurInView, rest + 20); return; }
+    var rest = startTouch + START_READ_MS - Date.now(); if (startHolds()) { startOwe = true; clearTimeout(startWait); startWait = setTimeout(startBack, START_READ_MS); return; } if (rest > 0) { startOwe = true; clearTimeout(startWait); startWait = setTimeout(startBack, rest + 20); return; }
     if (!log.offsetHeight) return;   // the tab is shut: the observer comes back when it opens
     startTell = false;
     [log, log.parentNode].forEach(function (box) {
