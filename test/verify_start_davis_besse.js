@@ -32,11 +32,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'the button heads the list, under the Davis-Besse title', /^Start the incident$/.test(await text('.sl-start')) && /Davis-Besse/.test(await p.textContent('#instructorCard')));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var n = 0; RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { n += x.rows.length; });
-      return document.querySelectorAll('.sl-t tr').length === n && n === 12; }));
+      return document.querySelectorAll('.sl-t tr').length === n && n === 13; }));
     // INJECTION: drop `act` from the block-valve row -> red.
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
-    ck(T + 'the four steps the player takes are underlined, no event is', und === '5,8,10,11', und);
+    ck(T + 'the five steps the player takes are underlined, no event is', und === '5,8,10,11,12', und);
     ck(T + 'the list ends on Dunn\'s warning and when it reached operators', /perhaps probable, that core uncovery and possible fuel damage would have resulted\."/.test(await text('.sl-end') || '') && /a week after Three Mile Island\.$/.test(await text('.sl-end') || ''));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_ready.png') });
     // the press, on a running clock
@@ -107,8 +107,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_running.png') });
+    var deep = await TABS.late(p);
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    var back = await TABS.button(p); ck(T + 'a reset from the last step opens the list at its top, the button in sight', back.ok && deep > 0, 'scrolled ' + deep + ' px before; ' + back.note);
+    await p.setViewportSize(vp);
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
     ck(T + 'Reset puts the button back', /^Start the incident$/.test(await text('.sl-start') || ''), await text('.sl-top'));
     ck(T + 'no page errors', !errs.length, errs[0]);

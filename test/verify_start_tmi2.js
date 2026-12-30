@@ -178,9 +178,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
     var save = await p.evaluate(function () { window.dispatchEvent(new Event('pagehide'));
       return JSON.stringify((JSON.parse(localStorage.getItem('rd_autosave') || '{}')).snapshot || null); });
+    var deep = await TABS.late(p);
     // RESET from the menu
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    var back = await TABS.button(p); ck(T + 'a reset from the last step opens the list at its top, the button in sight', back.ok && deep > 0, 'scrolled ' + deep + ' px before; ' + back.note);
+    await p.setViewportSize(vp);
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
     ck(T + 'Reset puts the button back, and the tag', /^Start the accident$/.test(await text('.sl-start') || '') && await tagAt() === 'covers quoted', await text('.sl-top'));
     // another start: no list
@@ -328,6 +331,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(N + 'the step that is due is whole in sight each time, down to START at 3 h 20 min', a.every(function (o) { return o.seen; }) && a[a.length - 1].cur === '11', a.map(function (o) { return o.cur + (o.seen ? '' : ' out of sight'); }).join(', '));
     await np.close();
   }
+  /* ON TOUCH A TICK DOES NOT TAKE THE LIST FROM UNDER THE READER (review of 1.12.3-rc1: scrolled up to read, a tick took the list 565 px down). A finger drags it, the next step comes due, the list stands; ten seconds after the
+   * finger the due step comes into view, on a stopped clock too. INJECTION, by hand: the `rest` line out of startCurInView in ui/app.js -> red. */
+  var tc = await b.newContext({ viewport: { width: 1024, height: 600 }, hasTouch: true, isMobile: true }), tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
+  await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
+  await tp.waitForTimeout(500); if (await tp.isVisible('#missionOverlay')) await tp.click('#missionClose');
+  await tp.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await tp.waitForSelector('[data-sl-start]');
+  var at = function () { return tp.evaluate(function () { var l = document.getElementById('instrLog'), b = l.parentNode, c = document.querySelector('.sl-cur'), r = c && c.getBoundingClientRect(), g = l.getBoundingClientRect();
+    return { top: Math.round(l.scrollTop + b.scrollTop), row: c ? +c.getAttribute('data-sl-row') : -1, seen: !!r && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, b.getBoundingClientRect().bottom, innerHeight) + 1 }; }); };
+  var due = function (n) { return tp.evaluate(function (n) { var s = RD.__dev.service(); s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n); };
+  await due(9); await tp.waitForTimeout(700); var h0 = await at();
+  var bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), cdp = await tc.newCDPSession(tp);
+  await cdp.send('Input.synthesizeScrollGesture', { x: bx.x, y: bx.y, yDistance: 4000, speed: 8000, gestureSourceType: 'touch' }); await tp.waitForTimeout(300); var h1 = await at();
+  await due(10); await tp.waitForTimeout(2500); var h2 = await at(); await tp.waitForTimeout(9500); var h3 = await at();
+  ck('on touch: the list dragged to its top stands there when a step ticks, and the due step comes into view ten seconds after the finger', h0.seen && h0.top > 0 && h1.top < h0.top && h2.top === h1.top && h2.row === 10 && !h2.seen && h3.seen, JSON.stringify([h0, h1, h2, h3]));
+  await tc.close();
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

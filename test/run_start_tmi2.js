@@ -238,12 +238,12 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
      'highest margin ' + (hot * 1.8).toFixed(1) + ' degF; ' + txt('vent') + '; ' + txt('shut2') + '; flow ' + flowVent.toFixed(3));
   /* THE ROW'S OWN NUMBERS (owner, 2026-12-29: "I don't see any gas going out on this step or water coming in"): the water within 15 min, the gas after one to three hours. INJECTION: INJECT=vent_text puts "within minutes" for the hydrogen -> red. */
   var vr = rowsT[rowOf('vent')][2]; if (process.env.INJECT === 'vent_text') vr = vr.replace('after 1 to 3 hours', 'after 0 to 1 hours');
-  var vn = /falls to about ([\d,]+) psi within 15 min, so Injection rises from under 20 to about (\d+) gpm.*only after (\d+) to (\d+) hours.*from about (\d+) % to 4 %/.exec(vr) || [], num = function (i) { return +String(vn[i]).replace(',', ''); };
-  ck('what the open row says is what the gauges show: pressure and injection within 15 min, hydrogen only later', !!vn[0] && Math.abs(ven.p - num(1)) <= 60 && Math.abs(ven.gpm - num(2)) <= 15 && ven.out >= num(3) * 3600 && ven.out <= num(4) * 3600 && Math.abs(ven.h2 - num(5)) < 0.5,
+  var vn = /falls to about ([\d,]+) psi within 15 min, so Injection rises from under 20 to about (\d+) gpm.*only after (\d+) to (\d+) hours.*climbs to about (\d+) %/.exec(vr) || [], num = function (i) { return +String(vn[i]).replace(',', ''); };
+  ck('what the open row says is what the gauges show: pressure and injection within 15 min, hydrogen only later', !!vn[0] && Math.abs(ven.p - num(1)) <= 60 && Math.abs(ven.gpm - num(2)) <= 15 && ven.out >= num(3) * 3600 && ven.out <= num(4) * 3600 && on.shut2 && Math.abs(on.shut2.h2 - num(5)) < 0.3,
      ven.p.toFixed(0) + ' psi, ' + ven.gpm.toFixed(0) + ' gpm, gas leaves after ' + (ven.out / 60).toFixed(0) + ' min with ' + (ven.h2 || 0).toFixed(2) + ' % in the containment');
-  /* INJECTION, by hand 2026-12-23: the shut row's cue and `and` 6.6 kg raised to 12 and the 4.1 % dropped -> red. */
+  /* 6.7 -> 7 kg on 2026-12-30: the alarm comes with 6.5 to 6.8 kg left on ten routes (start_tmi2.js). INJECTION, by hand 2026-12-23: the shut row's cue and `and` 6.6 kg raised to 12 and the 4.1 % dropped -> red. */
   ck('gas leaves while it is open until the containment hydrogen alarm (4.1 %) stands, and with the heaters on SUBCOOLING MARGIN passes 50 degF within 90 min of the valve shutting',
-     on.shut2 && on.shut2.gas <= 6.7 && on.shut2.h2 >= 4.1 && at.stop3 - at.shut2 <= 5400, txt('shut2') + ', containment ' + (on.shut2 && on.shut2.h2.toFixed(2)) + ' %; ' + txt('stop3'));
+     on.shut2 && on.shut2.gas <= 7 && on.shut2.h2 >= 4.1 && at.stop3 - at.shut2 <= 5400, txt('shut2') + ', containment ' + (on.shut2 && on.shut2.h2.toFixed(2)) + ' %; ' + txt('stop3'));
   /* INJECTIONS: `live` dropped from the open row -> red (true,false after the shut); `and` dropped from the shut row -> red (true,true). */
   ck('shut ten minutes after it opened, the block valve checks nothing: the open row un-checks, the shut row stays open, and opening it again takes the list back',
      !!early && early.join(' ') === 'true,false false,false true,false', early && early.join(' '));

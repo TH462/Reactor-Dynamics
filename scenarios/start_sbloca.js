@@ -55,7 +55,7 @@
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:01. 0.62 in² = 4.0 cm².
-          ['0 s', 'A small coolant pipe breaks.', 'This is a loss-of-coolant accident (LOCA). Water runs out of the loop, the pipes between the reactor and the steam generator, into the containment, the sealed building around them. No alarm says that a pipe broke: the falling readings tell you.',
+          ['0 s', 'A small coolant pipe breaks.', 'This is a loss-of-coolant accident (LOCA). Water runs out of the loop (the pipes between the reactor and the steam generator) into the containment, the sealed building around them. No alarm says that a pipe broke: the falling readings tell you.',
             { line: 'Watch the readings: a small coolant pipe breaks.', done: { p: 'leak_flow', min: 1e-5 }, hl: ['Reactor Vessel'] }],
           // MEASURED: PRESSURIZER PRESSURE LOW at 0:01; level under 40 % at 0:13, all three seeds.
           ['15 s', 'Primary pressure and Pressurizer level fall.', 'Water leaves through the break. Pressurizer Pressure Low alarms.',

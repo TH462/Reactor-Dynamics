@@ -55,6 +55,7 @@
      * and the Toledo Edison chronology in ML19322D924; BWT-1589 p. 3-4. Row shape as start_tmi2.js. */
     list: {
       title: 'Davis-Besse, 1977',
+      rev: 2, renumber: { 1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },   // rev 2 (2026-12-30): the heater row at the end; no row moved
       button: 'Start the incident',
       show: 'Show the Davis-Besse list',
       parts: [
@@ -90,7 +91,7 @@
           ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop (the pipes between the reactor and the steam generator) and pushes water up into the pressurizer. (1977: 8 min.)',
             { line: 'Watch Pressurizer level climb to 100 %.', done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
-          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the same pipe, before the stuck relief valve, so shutting it stops the leak. (1977: about 21 min.)',
+          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the same pipe as the stuck relief valve, so shutting it stops the leak. (1977: about 21 min.)',
             { line: 'At 20 min, press CLOSE beside Block valve.', tab: 'Emergency', act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // THE RESTART CUE IS THE SUBCOOLING MARGIN, NOT THE LEVEL (2026-12-23). In 1977 a makeup pump was started because level was falling:
           // on scale at 31 min, at the low interlock by 43 (BWT-1589 p. 4). Here the level's fall hangs on how much heat the
@@ -106,18 +107,27 @@
           // pressed STOP, or whose block valve is open, does not tick this row.
           ['~25 min', 'Emergency tab: Subcooling still reads near 0, so press START under Safety injection.', 'The plant needs the lost water back. The cold water turns steam back into water, and that takes less room, so Pressurizer level dips first. (1977: 47 min, as the level fell.)',
             { line: 'At 25 min, when Subcooling still reads near 0, press START under Safety injection.', tab: 'Emergency', act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
-          // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
-          // the list: level still reads near 100 % for the first seconds after START. At the real STOP the margin is 33 degF (18 degC).
+          // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). STOP is right once BOTH gauges the step names are there, so both light the card (`cue`: the tiles draw 100 % and 30 degF)
+          // and both are graded, with an allowance for the gauges' noise: 27 degF, and 95 %, not the 98.5 % of the first fix. MEASURED, 38 seeds, STOP pressed on each of the first four samples at which the card is lit, at 1x, 10x and 60x:
+          // the next reading of the level gauge goes down to 97.9 % with 98.9 % in the tank, and seeds 12, 16 and 46 got no tick (seeds 17 and 71 in the review). A STOP at 33 min reads 72 %. Until the review of 1.12.3-rc1 the row asked for 10 degF of true margin at any level: MEASURED seed 42, a STOP at 33 min (72 %, 19 degF)
+          // ticked it at a loop not yet full. (That the margin was 0 again by 60 min was not that STOP's fault alone: after the right one it was 0 too, for want of the heaters; next row.) A STOP too soon now leaves the row open and opens the START row again.
           // "over 30 °F" in the step (writing review 2026-12-29): MEASURED full stack, 8 seeds, block valve and START at 20/25, 17/22, 25/30 and 20/40 min: 31.2 to 42.2 degF as the level tile is back at 100 %, about 70 two minutes on.
-          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The core never uncovered.',
-            { line: 'When Pressurizer level has dipped and is back at 100 %, press STOP under Safety injection.', tab: 'Emergency', act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }]] }],
+          ['~37 min', 'Emergency tab: after the dip, when Pressurizer level is back at 100 % and Subcooling reads over 30 °F, press STOP under Safety injection.', 'This time it is right to stop: Subcooling reads about 35 °F, so the steam is gone and the loop is full of water again. The water never fell below the top of the fuel.',
+            { line: 'Pressurizer level back at 100 %, Subcooling over 30 °F: press STOP under Safety injection.', tab: 'Emergency', act: true, cue: [{ p: 'pzr_level', ch: 'instr', min: 99.5 }, { p: 'subcooling_margin', ch: 'instr', min: 29.5 / 1.8 }],
+              done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: [{ p: 'pzr_level', ch: 'instr', min: 95 }, { p: 'subcooling_margin', ch: 'instr', min: 27 / 1.8 }] }, hl: ['ECCS — Stop', 'Pressurizer Level', 'Subcooling Margin'], due: false }],
+          /* THE HEATERS (review of 1.12.3, 2026-12-30). Safety injection sheds them and nothing brings them back (NUREG-0737 II.E.3.1, as in start_tmi2.js). MEASURED full stack, last STOP at 36 min 38 s: without them the margin is 0 again and the coolant
+           * pump cavitates 39 min later, and pressure stays at 1,058 psi. AUTO a minute after the STOP, seeds 42 / 7 / 1 / 2 / 3 / 5 / 17 / 71, ridden 3½ h: the full loop warms and swells, so pressure first rises (2,044 psi at 24 min), falls when the warming ends (1,279 psi at 40 min, margin 24 degF at the
+           * lowest), then rises to 2,200 psi in 2½ h and holds 2,229-2,233; no cavitation, no safety lift, core covered. `keep`: the plant's own low-level cut does not un-check it, as in start_tmi2.js. */
+          ['~38 min', 'Primary pressure tab: press AUTO under Heaters.', 'Safety injection switched the heaters off, and they do not come back by themselves. Primary pressure first rises, because the water in the full loop warms up and swells, and falls again after about 25 min. After about 40 min the heaters have made the water in the pressurizer boil, and that steam raises the pressure for good. It needs about 2½ hours to reach 2,200 psi. Without the heaters, the water in the loop boils again after about 40 min.',
+            { line: 'When Safety injection is stopped, press AUTO under Heaters.', tab: 'Primary pressure', act: true, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'stop2', and: { p: 'heater_auto', ch: 'ctl', v: true } },
+              hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }]] }],
       /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
        * (ML12167A050) prints the same memo as "quite possible ... would have occurred". TATF sets it off as a block quotation, so its wording stands here.
        * Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
       end: 'The plant ran at only 9.5 % power, and that kept the core covered. An engineer at the company that built the reactor wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." Uncovery means the water falls below the top of the fuel. The warning reached operators a week after Three Mile Island.',
       /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
-      verdict: { after: 'stop2', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold safety injection water turned the steam back into water, and the loop was full again.' }] }
+      verdict: { after: 'heat', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold safety injection water turned the steam back into water, and the loop was full again. The heaters now bring the pressure back, so the water stays below boiling.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

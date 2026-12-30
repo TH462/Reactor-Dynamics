@@ -50,6 +50,18 @@ exports.steps = async function (p, stuck) {
 exports.whole = async function (p, turns) { await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var f = await exports.fit(p); if (!turns) return f; await exports.settled(p); var off = await exports.steps(p, process.env.INJECT === 'no_scroll');
   f.ok = f.ok && !off.length; f.note += '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };
 
+/* A RESET FROM A LATE STEP (review of 1.12.3-rc1: the restarted list kept the old scroll, "Start the accident" 1,219 px above the tab). `late`: the plant's own list, on its tab, in a window low enough that every list scrolls, with only its last
+ * step open; returns how far it has scrolled. `button`: whether the button's box lies inside #instrLog and the window. Asked before any click on the tab, which scrolls by itself. INJECTION, by hand: `startTop` never set in ui/app.js -> red in all four. */
+exports.late = async function (p) {
+  await p.click('#tabbar [data-tab="instructor"]'); await p.setViewportSize({ width: p.viewportSize().width, height: 520 }); await p.hover('#mainMenuBtn');
+  await p.evaluate(function () { var s = RD.__dev.service(), n = document.querySelectorAll('[data-sl-row]').length; s._checkStartRows = function () {}; s.startScript.done = Array.from({ length: n - 1 }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); });
+  await exports.settled(p); await p.waitForTimeout(500); return p.evaluate(function () { var l = document.getElementById('instrLog'); return Math.round(l.scrollTop + l.parentNode.scrollTop); });
+};
+exports.button = async function (p) { await p.waitForFunction(function () { return !!document.querySelector('.sl-start:not([disabled])'); }, null, { timeout: 10000 }).catch(function () {}); await p.waitForTimeout(500);
+  return p.evaluate(function () { delete RD.__dev.service()._checkStartRows; var b = document.querySelector('.sl-start'), r = b && b.getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); if (!r) return { ok: false, note: 'no button' };
+    return { ok: r.height > 0 && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, innerHeight) + 1, note: 'button ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' in ' + Math.round(g.top) + '-' + Math.round(g.bottom) }; });
+};
+
 /* WAIT FOR THE PICTURE, NOT FOR A TIME (2026-12-26: GitHub's slow runner measured verify_board_leaders 300 ms after a redraw that had not come). 10 s at most; the check that follows then says what is wrong.
  * settled: the board has drawn the plant as it stands now.  drew: the board has drawn the very snapshot the test broadcast and kept in window.__sn. */
 var two = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(r, 30); }); }); }); };

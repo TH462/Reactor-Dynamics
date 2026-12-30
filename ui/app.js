@@ -4344,7 +4344,7 @@
     if (!slEl || slEl.getAttribute('data-sl-id') !== slId) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
-      startUi.go = null;
+      startUi.go = null; startTop = true;
       var rowN = 0;
       cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
@@ -4356,6 +4356,7 @@
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
+    var ready = s.metadata.start_script.armed_at == null; if (ready && !startUi.ready) startTop = true; startUi.ready = ready;   // a reset, or a rewind to before the press
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
     var done = s.metadata.start_script.done || [], sst = s.metadata.start_script, flat = [];
@@ -4424,7 +4425,7 @@
     var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
     if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); moved = true; startTell = !!verdict; }
     if (curN !== startUi.cur) { startUi.cur = curN; moved = true; startCurGlow(true); } else startCurGlow(false);
-    if (moved || startOwe || !startSeen) startListMoved();
+    if (moved || startOwe || startTop || !startSeen) startListMoved();
   }
   /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
    * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
@@ -4492,6 +4493,15 @@
    * 1728x1000, 12 px with the button up, 11.5 counting down, 10 with the accident running ("Needs attention" had come under the list). Now the size is the stylesheet's and never changes, and the
    * step that is due is kept in view instead: when the step changes, when the list's own height does, and when the tab does (it opens, the window is resized). Not while the pointer is on the list, which is being read
    * then; `owe` brings the step into view once it has left. */
+  /* A LIST THAT IS NEW, OR BACK AT ITS START BUTTON, IS READ FROM ITS TOP (`startTop`; review of 1.12.3-rc1: a restart at step 20 kept the old scroll and left the button 1,219 px above the tab).
+   * ON TOUCH NO POINTER RESTS ON THE LIST (same review: a tick at the first steps took the list from under the reader): the list is being read for START_READ_MS after the last touch or the last
+   * scroll that a touch began, a flick's run-out included; then the due step comes into view, by a timer because a stopped clock paints nothing. */
+  var startTop = false, startTouch = -Infinity, startWait = null, START_READ_MS = 10000;
+  function startTouched(e) {
+    var log = $('instrLog'), t = e.target; if (!log || !log.querySelector('.start-list') || !(t === log || t === log.parentNode || log.contains(t))) return;
+    if (e.type !== 'scroll' || Date.now() - startTouch < START_READ_MS) startTouch = Date.now();   // a scroll alone may be the page's own
+  }
+  ['touchstart', 'touchmove', 'touchend', 'scroll'].forEach(function (k) { document.addEventListener(k, startTouched, { capture: true, passive: true }); });
   var startSeen = false, startOwe = false, startTell = false;   // startTell: the closing line has just come (a melted core ends the list with steps still open), so it is shown once before the step is
   function startListMoved() {
     var log = $('instrLog');
@@ -4501,8 +4511,10 @@
   /* the step that is due, with the one after it where there is room; the closing line once no step is left. The desktop's list scrolls in #instrLog, the phone's in the pane round it */
   function startCurInView() {
     var log = $('instrLog'), list = log && log.querySelector('.start-list'); startOwe = false; if (!list) return;
+    if (startTop && log.offsetHeight) { startTop = false; startTouch = -Infinity; log.scrollTop = 0; log.parentNode.scrollTop = 0; }   // a shut tab cannot be scrolled: the observer comes back
     var end = list.querySelector('.sl-end.sl-verdict'), tr = startUi.cur >= 0 && !(startTell && end) ? list.querySelector('[data-sl-row="' + startUi.cur + '"]') : end; if (!tr) return;
     if (log.matches(':hover') && !(window.matchMedia && matchMedia('(hover: none)').matches)) { startOwe = true; return; }   // a touch leaves :hover behind it
+    var rest = startTouch + START_READ_MS - Date.now(); if (rest > 0) { clearTimeout(startWait); startWait = setTimeout(startCurInView, rest + 20); return; }
     if (!log.offsetHeight) return;   // the tab is shut: the observer comes back when it opens
     startTell = false;
     [log, log.parentNode].forEach(function (box) {

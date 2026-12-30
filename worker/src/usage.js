@@ -197,6 +197,7 @@ export const GUIDED_STARTS = {
     "Subcooling stays near 0: the water still boils.",
     "SUBCOOLING MARGIN still reads near 0, so press START on the ECCS card.",
     "After the dip, when PRESSURIZER LEVEL is back at 100 % and SUBCOOLING MARGIN reads over 30 °F, press STOP on the ECCS card.",
+    "Press AUTO under HEATER.",
   ] },
   small_break_loca: { title: "Small-break LOCA", rows: [
     "A small coolant pipe breaks.",
@@ -249,7 +250,7 @@ export const GUIDED_STARTS = {
     "Press START on the ECCS card.",
     "When PRESSURIZER LEVEL reads 100 % and PRIMARY PRESSURE is over 1,300 psi, press STOP on the ECCS card.",
     "When SUBCOOLING MARGIN falls to 0, press START on the ECCS card.",
-    "At 7 h 30 min, if PRIMARY PRESSURE is still over 1,300 psi, open the PORV block valve (left of the PORV). Over 2,000 psi, do not wait.",
+    "At 7 h 30 min, if PRIMARY PRESSURE is still over 1,300 psi, open the PORV block valve (left of the PORV). If PRIMARY PRESSURE is over 2,000 psi before then, do it at once.",
     "When Containment Hydrogen Above Flammability Limit alarms, or when the coolant pump is on again, close the PORV block valve (left of the PORV).",
     "Press AUTO under HEATER.",
     "When SUBCOOLING MARGIN is over 50 °F and PRESSURIZER LEVEL is over 5 %, press STOP on the ECCS card.",
