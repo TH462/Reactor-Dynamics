@@ -22,18 +22,18 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | # | Item | Why it matters | Where it probably is | What happened |
 |---|---|---|---|---|
 | 1 | **Set point list standard** | the date the alarm set points applied; the few numbers still missing (§23.2) | ship's technical library | **all windows read 2026-12-30** (§23.2); only the 1965 date is open |
-| 2 | **PS-09 / PE-15 Figures I, II, III** | gauge correction, and the pressure and temperature limits the heatup follows | procedures site, as images (Tim) | not in the pasted text |
-| 3 | **SOP 1101 Appendices A to H** | F and G are the temperature and pressure trip checks; B is the console checklist | procedures site (Tim) | not in the file supplied |
+| 2 | PS-09 / PE-15 Figure III | limits with fewer pumps, probably | not on the site | **Figures I and II read, section 37** |
+| 3 | **SOP 1101 Appendices A to H** | F and G are the temperature and pressure trip checks; B is the console checklist | ship's library | not on the site: only their titles are |
 | 4 | **Full size console photos** | read every label, gauge scale and alarm window | Commons: control room MD2 and SCRAM MD2 (Tim) | **read online, section 23.** A file copy would sharpen the blurred labels |
 | 5 | **Library of Congress photos 118 to 123 and 138** | rod, reactor and steam panels close up | loc.gov (Tim) | human check on the site |
 | 6 | **Section of a primary pump** | the one main component with no inside view | Safety Assessment I, Figure 22; ask the NRC or MARAD for a complete copy | listed in the book, but the scan goes from Figure 21 to 23 |
 | 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library | catalog record only |
-| 8 | **Alarm windows 1 to 39** | purification, seals, cooling water, containment | **the 360 degree control room panorama, high definition setting (Tim, link in section 25)**; Library of Congress 120 | windows 40 to 146 read, section 23 |
+| 8 | Alarm windows | - | - | **done, section 23.2** |
 | 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | drum size and likely taps found (section 22.3); controller settings still missing |
 | 10 | Lawson and Turso 2012, full text | working level control model with swell | ResearchGate, author copy or a library (Tim) | abstract and figure pages only |
-| 11 | Control band curve for group A; end of RC-04 | where the rods should sit at each power | procedures site (Tim) | page stops short |
+| 11 | Control band curve for group A | where the rods should sit at each power | ship's library | not on the site; the rest of RC-04 is |
 | 12 | Maneuvering procedure, SOP 4101; boilers, SOP 5100 | leaving port and stopping, step by step | procedures site (Tim) | titles only |
-| 13 | EOP 5, 7, 9, 10 | other casualties to simulate | procedures site (Tim) | not seen in the index extracts |
+| 13 | EOP 5, 7, 9, 10 | other casualties to simulate | - | **read, section 37** |
 | 14 | Rod drive training manual, 1967 | 80 MW era rod control as taught | MARAD | catalog record only |
 | 15 | Training Manual Vols 1 and 2 | how the crew learned the plant | MARAD (TRID 3233, 3234) | catalog record only |
 | 16 | HAER field notebooks | measured dimensions behind the drawings | Library of Congress, by request | named on drawing sheets 19 and 20 |
@@ -43,7 +43,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 20 | **Two articles on the 1964 hurricane shutdown** | the best real scenario found; cause and restart in detail | Baltimore Sun, 19 May 2019; Joy Tsao, Substack (Tim, links in section 24) | only extracts seen; both sites refuse Claude's reader |
 | 21 | Shaft rpm for each telegraph order | slow, half, full | SOP 4101 | **nearly solved: maneuvering speeds found, section 28.1.** Only the match to each word is inferred |
 | 22 | **The rest of McCready's 1965 notebook** | one hand-drawn page per system, by code letters: power supplies, valves, crew tips | wherever the photo in section 27 was taken (Tim) | one page in hand. Searched by name 2026-12-29: Flickr and the open web have no other page (section 29.4). **Best route: ask the NS Savannah Association or MARAD** |
-| 23 | RM-83 Figures I to IV | turn monitor counts into activity in the air or water | procedures site, as images (Tim) | not in the pasted text; the sim can work in counts without them |
+| 23 | RM-83 Figures I to IV | turn monitor counts into activity in the air or water | - | **archived** (`procedures_site/POS_RM-83_fig_1` to `4`), not yet mined |
 
 **No longer wanted from the site:** separate system flow diagrams. They are in Safety Assessment I, Figures 35 to 47 (section 22.6).
 
@@ -2410,7 +2410,7 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 29 / 30 | High / low level, effluent condensing tank PR-T1 | 35 / 24 in | yes |
 | 31 | High pressure, effluent condensing tank PR-T1 | 45 psig | yes |
 | 32 | SL booster pump cut off | 5 in | yes |
-| 33, 34 | hand lettered, faded away. Low temperature, starboard and port loop (derived: a pair, 450 F, and §17.7 prints those two alarms) | **450 F** | tag yes, words no |
+| 33, 34 | hand lettered, faded away. **Low temperature, starboard and port loop:** §17.7 prints those two alarms, and PS-09 Figure II marks a 450 F low alarm (§37) | **450 F** | tag yes; words from the documents |
 | 35 | High pressure difference, buffer seal in-seal flow strainer | 25 psi | yes |
 | 36 | spare | "SPARE" | yes |
 | 37 | Low pressure difference, primary system vs buffer seal | **20 psi** | yes |
@@ -2506,9 +2506,9 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 151 | Control system power supply bypass (far left, top) | - | yes |
 | 152 | Reactor space, A deck, high temperature (far left, below 151) | 115 F | yes |
 | 153 | Desurger temperature alarm (beside 151; the seal charge pumps' steam cushions, §19.1) | tag painted over; number by position | words yes |
-| 154 | "T" bus failure (beside 152; the first line is unclear). The T-bus is the two-phase rod drive supply (final safety report PDF p 136) | - | mostly |
+| 154 | **2CB10 "F" bus failure** (beside 152; blurred, settled by EOP 10: breaker 2-CB-10 feeds the "F" bus, and tripping it drops the rods) | - | yes |
 
-**All 154 read 2026-12-30** from full-size photos on the procedures site (`2019/control_center_1` for 1 to 44; `2017/control_room_05`, `_07`, `_08`; `2018/controls`; `2023/bucky_owens_controlroom`). They are 5,000 to 11,000 pixels wide. This replaces the blurred readings of the earlier photos. Still not readable: the words of 33, 34 and 148, the first line of 154, and the numbers for 1, 10, 73, 108 and 153.
+**All 154 read 2026-12-30** from full-size photos on the procedures site (`2019/control_center_1` for 1 to 44; `2017/control_room_05`, `_07`, `_08`; `2018/controls`; `2023/bucky_owens_controlroom`). They are 5,000 to 11,000 pixels wide. This replaces the blurred readings of the earlier photos. Still not readable: the words of 33, 34 and 148 and the numbers for 1, 10, 73, 108 and 153.
 **The windows and tags are as found in 2017 to 2023.** Some are hand lettered or on newer strips, so a few may be later than 1965.
 **Alarms the ship's documents name (§35) with no window today:** containment dome temperature, air lock open, shutdown circulation, seal return flow, seal water after its coolers, effluent tank temperature.
 **Do not copy window 75 as it is today.** In 2026 it reads "flux capacitor", a joke label. In 2012 it was blank.
@@ -3433,3 +3433,50 @@ Twelve of the console, most of them HAER DC-64-118 to 122 at about 1,200 to 1,60
 **The reactor control room in 1964** (National Park Service landmark photo 8, American Export Isbrandtsen Lines; archived `Landmark_photos_NPS_82001518.pdf`):
 - **The blank plates beside the reactor held round gauges:** two on the left and two on the right of the recorder, and one below it. The dials are too small to read. This is direct evidence for panel spec 3.3a.
 - The two blank plates on the desk were **two open wells**, empty in the photo. So the data display was not fitted that day.
+
+## 37. Procedures site, read directly (added 2026-12-30)
+
+The mirror loads now. 58 pages, the drawings and the control room photos are archived in `procedures_site/` and in the database. Its author transcribed the ship's papers and keeps the rights to the wording, so this is a summary; do not copy the pages into the repo.
+
+### 37.1 PS-09 / PE-15 Figure II: heatup and cooldown limits, full pump operation
+
+Pressurizer (PE) against primary (PS) temperature, the highest reactor outlet element.
+
+| Primary | Pressurizer must be |
+|---|---|
+| below 180 F | 110 to 135 psig (344 to 358 F) |
+| 180 to 200 F | upper limit goes to primary + 225 F; lower limit 110 psig |
+| 200 to 270 F | at least 158 psig (370 F) |
+| above 270 F | at least primary + **100 F**, up to 1585 psig |
+| 180 F up | at most primary + **225 F**, up to 1900 psig |
+| 250 F up | above the 225 F line, up to 1900 psig: **limited heatup operation** (§18), the hatched area |
+
+Marked points: normal 508 F, 1735 psig (617 F). Alarms: **450 F low**, 527 F, 1585 and 1900 psig. Scrams: 535 F, 1505 psig.
+
+### 37.2 PS-09 / PE-15 Figure I: pressurizer level gauge
+
+True level against indicated level, a straight line for each pressurizer temperature. All lines meet near 75 in; true equals indicated only at 617 F. **When the gauge reads 0 on a cold pressurizer (68 F), about 32 in of water is there.**
+**The chart is a density law** [derived, checked against `pwr2_water.js`]: *true = 75.5 - (75.5 - indicated) x D(617) / D(T)*, where D is saturated water density less steam density. It gives 31.3 in at 68 F, 17.5 at 500 and 4.2 at 600 for a gauge at 0; the chart starts near 32, 18 and 4. Labels between are crowded, so the check there is only within about 2 in.
+
+### 37.3 EOP 5, rupture in the intermediate cooling system (Rev 1, 2/6/64)
+
+- **Alarms at once:** low cooling flow to all four pumps; low surge tank level; low cooling water pressure. **Later:** high purification, containment dome, seal heat exchanger and lower shield tank temperature.
+- **Actions:** find and isolate the leak; connect ship's service air to instrument air, then stop both instrument air compressors; **scram; three primary pumps at half speed; start emergency cooling**; close PP-1V to 4V; check the diesels; trip the turbine generators and shut blowdown SS-21V, 22V; stop the seal charge and booster pumps and the desurgers; check SL-8V shut; shut the pump cooling isolation valves by hand so the jackets stay full; stop the cooling pump when it loses suction; stop primary pumps after 30 min without cooling.
+- **Instrument air lasts 3 to 4 min** after the compressors stop.
+- **Rods must not be withdrawn without seal flow:** the shaft heats and may bind, so it might not scram. After seal flow returns, wait **15 min plus the time it was off, at most 4 h**, before moving rods.
+- Seal O-rings pass 350 F only after two hours without flow, and leak after six to eight. Good after restart if inleakage is no more than 1 gpm per seal.
+- Restore seal flow slowly: SL-9V fully open in HAND first, or SL-11V and SL-8V shut first.
+
+### 37.4 EOP 7, containment isolation trips by mistake (Rev 1, 2/6/64)
+
+- Alarms at once: low cooling flow, all four pumps; low letdown flow. The valve lights go from green to amber.
+- Check that containment pressure and the plant are normal, then press OPEN. If the valves stay shut: pumps may run 15 min at full or 30 at half speed; **stop the charge pumps when pressurizer level is up 15 in, about 15 min**; then scram and start emergency cooling.
+- Closes: letdown and purification (PP-1V to 4V, 6V, 57V; 7V and 8V slowly), relief PR-2V, 3V, 9V, vents WL-1V, 20V, sampling SA-1V, 4V, 45V, all cooling water into the containment (CW-201V to 210V), drains PD-20V, 21V, 39V, blowdown SS-21V, 22V, seal return SL-8V, PE-1V to 3V.
+
+### 37.5 EOP 9, high fission products in the coolant (5/1/63)
+
+Found by the daily sample. Letdown to 45 gpm above 350 F; second demineralizer and filter in service; vent the pressurizer 15 min every 8 h; vent the seal surge tank while watching radiation channel 11 (alarm 3 x 10^-5 microcurie per cm3), or by the mast with both filters and the second fan, watching channel 9 (limit 2.4 x 10^-7).
+
+### 37.6 EOP 10, loss of the control room (5/1/63)
+
+**Trip breaker 2-CB-10, the "F" bus, in the rod electrical cubicle, and reclose it: that scrams the reactor.** Check the rod bottom lights. The engine room shuts the bulkhead steam stops. Man the emergency cooling station, start the emergency diesel by hand, open P400 and P401, feed D1 and D2 from the emergency board.

@@ -460,13 +460,13 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 | 151 | control system power supply bypass | status | 2 |
 | 152 | reactor space, A deck, temperature high | 115 °F | lamp test |
 | 153 | desurger temperature | no number | lamp test |
-| 154 | T-bus failure, the rod drive supply | status | 2 |
+| 154 | 2CB10 "F" bus failure: rod power lost, all rods drop | status | 2 |
 
-- **33 and 34 are [derived]:** the lettering has faded. The pair, the 450 °F tags and §17.7 all point to the two loop alarms. **A steam line break may not reach 450:** from 495.7 °F it drops about 15 °F in 15 s. Lit whenever the loop is cold.
+- **33 and 34:** the lettering has faded; §17.7 names the alarms and PS-09 Figure II gives 450 °F (record §37). **A steam line break may not reach 450:** from 495.7 °F it drops about 15 °F in 15 s. Lit whenever the loop is cold.
 - **39 reads high, not low.** A broken seal takes more water, so this is a leak alarm.
 - **Letdown alarm 19 at 25 gpm** lights during a heatup, when letdown may run to 45 (§19.1). Expected.
 - **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, high radiation at the cabinets, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
-- The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10, 32 to 34 and 154 only.
+- The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10 and 32 only.
 - **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them, so these are electric [estimate]: 1 to 4, 6, 30, 32, 33, 34, 90. Window 58, shield tank low, is still open (E 9).
 
 ### 6.3 What these set points would do in our plant

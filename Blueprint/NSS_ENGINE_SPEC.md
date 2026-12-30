@@ -708,7 +708,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - **Readings the panel needs beside the plain ones:** current of each pump; carriage position apart from rod position; startup rate of each counting channel; accumulator gas of each rod; the reason a pump start was refused, as a code.
 - **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read / derived / estimate). Panel spec 6.2 and 6.2a have the rows.
 - **Readings those alarms add:** letdown temperature after the coolers, seal water temperature, cooling water temperature and surge tank level, condensing tank pressure, dome and lower containment temperature, containment oxygen; seal strainer pressure drop, drain well levels, relief line temperature.
-- The pressurizer level gauge is true only at 617 °F. During heatup it misreads. Its correction curve is not in hand, so use the density ratio. [derived]
+- **The pressurizer level gauge is true only at 617 °F** [sourced] PS-09. Indicated = 75.5 - (75.5 - true) x D(T) / D(617), D = saturated water density less steam density; it follows the ship's chart within about 2 in (record §37.2). Cold, the gauge reads 0 with 31 in in the tank. Bottom stop at 0.
 
 ---
 
@@ -719,7 +719,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, heaters lost |
 | Reactor | stuck rod, slow rod, rod off carriage, hydraulic pressure lost (all or one rod), power channel failed |
 | Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
-| Air and seals | control air lost, seal line rupture, charge or booster pump lost. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2] |
+| Air and seals | control air lost, seal line rupture, charge or booster pump lost; **cooling water rupture (EOP 5) and false containment isolation (EOP 7)**, record §37. After seal flow is lost, rods may not be withdrawn for 15 min plus the time off, 4 h at most: a warning in the log, not an interlock. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2] |
 | Electrical | one or both generators, either diesel, either main bus section, board D1 or D2, all AC, battery sets |
 | Ship | throttle fails, scoop blocked, storm roll |
 | Containment | **false isolation signal** |
@@ -916,7 +916,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
 | Alarm windows | all read (§23.2). Open: the numbers of 10, 73, 108 and 153, and the words of 148 | the set point list; Operating Manual Volume 2 |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
-| Heatup pressure limits | not modeled | PS-09 Figures I to III |
+| Heatup pressure limits | **in hand:** PS-09 Figure II (record §37.1). Not a plant effect: draw it as a limit band on a trend, for the heatup scenario | Figure III, for fewer pumps |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
