@@ -2732,7 +2732,7 @@ Source: https://maritime.org/tour/savannah/press/programdata.php, through a web 
 **The operator faces aft** (Derived: the plan has starboard on the operator's left; Figure 11 shows the console front when looking aft). So the mimic matches the real ship around him.
 
 **Console panels: Figure 13, scan 118.** Same six panels as section 23.3.
-**Factory photo of the console, about 1960: scan 130**, turned on its side. Before the alarm strip was fitted. It shows round dials that are now blank plates: **two beside the reactor on each side, one below it, one on each side of the pressurizer.** Labels are not readable. Use this photo to restore the 1960s look.
+**Factory photo of the console, about 1960: scan 130**, turned on its side. Before the alarm strip was fitted. It shows round dials that are now blank plates: **two beside the reactor on each side, one below it, one on each side of the pressurizer.** Labels are not readable. Use this photo to restore the 1960s look. **Read at full size 2026-12-30: the place of every gauge on the center panels is in `NSS_PANEL_SPEC.md` 3.3.** It also shows one power meter where later photos have three, and an empty square beside it.
 
 ### 26.2 Engine room drawings, every machine numbered
 | Figure | Scans | Shows |

@@ -44,6 +44,8 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 
 **Already fetched 2026-12-29** (the script skips them): both Safety Assessment V parts, the Technical Specifications, and the eight files of 1 MB or less.
 
+**One page out of a huge scan:** `python3 -I tools/nss_fetch_scan_pages.py URL FOLDER CAP_MB PAGE,PAGE` pulls about 1 MB a page. It needs `pypdf`.
+
 ## List B: open in a browser
 
 | Save as | Address | What it is |
