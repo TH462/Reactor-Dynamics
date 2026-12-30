@@ -141,7 +141,7 @@
    * CHANGES: how much the boron changes with the load, for both directions. A CHANGE and never a setting: the right number of ppm depends on the xenon and the rods of the day.
    * A box of the panel is named by its name; where it stands comes from RD.BoardCol: tabOf() is '' for the top of the panel and else the tab, so a box that moves takes its texts with it */
   var CHANGES = { rate: 2, stage: 25, rows: [25, 20, 15], per: 1, high: 1.5, high_at: 600, band: 5, wait_up: 3, low: 15 };
-  function tabOf(box) { var C = RD.BoardCol, L = !C || C.TOP.indexOf(box) >= 0 ? [] : Object.keys(C.TABS).filter(function (k) { return C.IN[k].indexOf(box) >= 0; }); return L.length ? C.TABS[L.indexOf('power') >= 0 ? 'power' : L[0]] : ''; }
+  function tabOf(box) { var C = RD.BoardCol, L = !C || C.TOP.indexOf(box) >= 0 ? [] : Object.keys(C.TABS).filter(function (k) { return C.IN[k].indexOf(box) >= 0; }); return L.length ? C.TABS[L[0]] : ''; }
   function atTab(box, t) { var k = tabOf(box); return k ? k + ' tab: ' + t : up(t); }
   function onTab(box) { var k = tabOf(box); return k ? ' on the ' + k + ' tab' : ''; }
   function inBoron(t) { return atTab('boron', tabOf('boron') ? low(t) : t); }
@@ -255,7 +255,7 @@
     t = String(t).replace(/\bpress Continue\b( when it lights)?/g, 'go on').split('\n').map(function (l) { return sentences(l).filter(function (s) { return !LIVE.test(s); }).join(' '); }).join('\n').replace(/\b([Ss]tep )(\d+)\b(?!\.\d| of \d)/g, function (m, a, n) { return ref(n) ? a + '2.' + n : m; }).replace(/\b([Ss]teps )(\d+)( and | to )(\d+)\b(?!\.\d| of \d)/g, function (m, a, n, b, k) { return ref(n) && ref(k) ? a + '2.' + n + b + '2.' + k : m; }).replace(/\bnext walkthrough\b/g, 'next procedure').replace(/\b([Tt])his walkthrough\b/g, '$1his procedure');
     INDEX.forEach(function (e) { if (e.part && /Part \d/.test(e.part)) t = t.split(e.part).join('"' + e.title + '"'); }); return t;
   }
-  /* "Startup tab: RATE reads above 2. Type 2 in it and press Enter." -> "Startup tab: if RATE reads above 2, type 2 in it and press Enter." */
+  /* "Secondary tab: RATE reads above 2. Type 2 in it and press Enter." -> "Secondary tab: if RATE reads above 2, type 2 in it and press Enter." */
   function ifLine(t) {
     var m = /^((?:[A-Z][a-z, ]+) tab: )/.exec(t), tab = m ? m[1] : '', S, i = 0, c, rest; t = t.slice(tab.length); if (/^(?:if|after|when)\b/i.test(t)) return tab + (tab ? low(t) : up(t));
     S = sentences(t); while (i < S.length && !DOES.test(S[i]) && !/^When\b/.test(S[i])) { if (/: [a-z]/.test(S[i])) { c = S[i].split(/: (?=[a-z])/); S.splice(i, 1, c[0] + '.', up(c.slice(1).join(': '))); } i++; }
@@ -336,7 +336,7 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   /* a control in no tab that is named gets its own: ui/board_tab_words.js place(). Not without the panel (a check in plain Node) */
   function placed(t, tab, known) { var B = RD.BoardTabWords; return B && RD.BoardCol ? B.place(t, { add: !!known, tab: tab, known: known }) : t; }
   function advice(id, t) { return placed(t, '', []); }
-  /* A TAB IS NAMED ONCE for lines that follow each other in one step (critic, 2026-12-28): the next line begins without "At power tab: " where the line above it is there already. A title and the first line of a step always say it, because a link leads to them */
+  /* A TAB IS NAMED ONCE for lines that follow each other in one step (critic, 2026-12-28): the next line begins without "Primary tab: " where the line above it is there already. A title and the first line of a step always say it, because a link leads to them */
   function hop(t) { var m = /^([A-Z][a-z, ]+) tab: /.exec(t); return m ? m[1] : ''; }
   function show(o) {
     o.start.rows.forEach(function (r) { r.text = placed(r.text, '', []); });

@@ -15,7 +15,6 @@ async function open(eng, form, o) {
   await p.goto('file://' + path.join(ROOT, 'ui/shell.html') + '?engine=pwr2&dev=1&init=' + (o.init || 'hot_full_power') + '&board=new' + (form ? '&parts=' + form : '') + (o.valve ? '&valve=' + o.valve : '')); await p.waitForTimeout(1800);
   if (o.start) { if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + o.start + '"]'); await p.waitForTimeout(400); if (await p.isVisible('#missionStart')) await p.click('#missionStart'); await p.waitForSelector('[data-sl-row]'); await p.waitForTimeout(700); }
   else if (await p.isVisible('#missionClose')) await p.click('#missionClose').catch(function () {});
-  if (o.by) await p.evaluate(function (b) { RD.BoardCol.arrange(b); }, o.by);
   await p.evaluate(function () { RD.__dev.service().stop(); }); await p.mouse.move(2, 2); await p.waitForTimeout(300); return p;
 }
 /* a point of the item where the pointer meets it, from the drawing itself */
@@ -63,8 +62,8 @@ var rowsOk = function (r) { return r.n > 3 && !r.bad.length && r.under === 'emer
 (async function () {
   BR.chromium = await PW.chromium.launch({ args: ['--mute-audio'] }); BR.webkit = await PW.webkit.launch(); var r, two = function (f) { return Promise.all([f('chromium'), f('webkit')]); }, N = ['Chromium', "Safari's engine"], only = process.argv[2] || '';
   for (var form of ['tab', 'pop']) {
-    if (!only || only === 'table') { r = await two(function (e) { return table(e, form, { valve: 'show', by: e === 'webkit' ? 'system' : 'activity' }); }); r.forEach(function (q, i) { ck(form + ' ' + N[i] + ': every drawn part: its light, the hand, its panel; a part without one opens nothing; no tab moves', !q.bad.length, q.bad); }); }
-    if (!only || only === 'stays') { r = await two(function (e) { return stays(e, form, { by: e === 'webkit' ? 'activity' : 'system' }); }); r.forEach(function (q, i) { ck(form + ' ' + N[i] + ': what leaves it open and what closes it; the page and the light after', !q.bad.length, q.bad); }); }
+    if (!only || only === 'table') { r = await two(function (e) { return table(e, form, { valve: 'show' }); }); r.forEach(function (q, i) { ck(form + ' ' + N[i] + ': every drawn part: its light, the hand, its panel; a part without one opens nothing; no tab moves', !q.bad.length, q.bad); }); }
+    if (!only || only === 'stays') { r = await two(function (e) { return stays(e, form, {}); }); r.forEach(function (q, i) { ck(form + ' ' + N[i] + ': what leaves it open and what closes it; the page and the light after', !q.bad.length, q.bad); }); }
     if (!only || only === 'valve') { r = await two(function (e) { return valve(e, form); }); r.forEach(function (q, i) { ck(form + ' ' + N[i] + ': a click works a round valve; CONFIRM? is shown, ends with the panel and is not carried out by the closing click', valveOk(q), q); }); }
   }
   if (!only || only === 'rows') { r = await two(function (e) { return rows(e); }); r.forEach(function (q, i) { ck(N[i] + ': Three Mile Island, what the plant does by itself rings no key and no tab; a control under an open part lights its tab', rowsOk(q), q); }); }
