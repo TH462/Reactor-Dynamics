@@ -15,7 +15,7 @@ With no reply the build follows the recommendation.
 | # | Question | Recommendation | Why |
 |---|---|---|---|
 | P1 | How is the console shown? | **Drawn flat: six panels side by side**, in the order the operator sees them. A wide screen shows the two center panels together; a phone shows one. A strip along the top always shows all six | The real console is a U. A photo or 3D room cannot be read on a phone, and the photos are other people's work (§28) |
-| P2 | Which look? | **1965:** alarm strip fitted, the center data display working, no tape, pencil or tags | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
+| P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **Seven dials of 1960 stay blank plates,** since nobody knows what they showed or when they went | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
 | P5 | Alarm windows 1 to 39 and 41 could not be read | **Draw them blank** until read. 18 sit over panel 1 and 22 over panel 2. Radiation shows on its own cabinet panel | A made-up window would look like a fact. A sharp photo of panels 1 and 2 would end this |
@@ -104,7 +104,7 @@ Figure 13 (Safety Assessment I, scan 118, read 2026-12-30) names them: rod contr
 | 3 and 4 together | 9.0 ft (2.74 m) | |
 | **All six in a row** | **23.2 ft (7.06 m)** | |
 
-So on a screen the row is about 4.7 times as wide as it is high.
+Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a screen the row is about 4.7 times as wide as it is high.
 
 **2010 against 1960.** The factory photo (Bailey Meter Company, Safety Assessment I scan 130) was taken before the alarm strip was fitted. The strip took the top 17 %, and everything below moved down and closer together: *down now = 17 + 0.82 x down in 1960*. With that rule the seven heights compared land within 2 of their place on the sheet. What changed:
 
@@ -120,11 +120,12 @@ So on a screen the row is about 4.7 times as wide as it is high.
 | Item | Across, down | Shows |
 |---|---|---|
 | Steam line and feed line, starboard: tall gauges | 11, 27; 16, 27 | steam flow; feed flow (they sit on those lines) |
-| Same, port: three tall gauges | 48, 23; 45, 32; 48, 32 | steam flow, feed flow and one more, not known |
+| Port boiler: tall gauge on its own steam pipe; tall gauge beside it | 45, 32; 48, 32 | steam flow; feed flow [estimate] |
+| Tall gauge on the main steam line, after the port boiler joins | 48, 23 | **total steam flow** |
 | Boilers, starboard and port; twin gauge in the top of each | 11, 42; 45, 42 | level and pressure |
 | Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure [estimate]; heater banks 1 to 5, a pair each |
 | Twin gauge left of the pressurizer | 23, 46 | not known. The shield tank gauge that §28.3 puts **right of the reactor** is not on this sheet: check on a photo |
-| Reactor, with the data display in it | 27, 67 | |
+| Reactor, black block with a framed window in it | 27, 67 | the window is not known. It is **not** the data display, which is on the desk |
 | Loop flow, starboard and port, tall | 6, 67; 50, 67 | |
 | Pump currents, starboard and port, round, 2 each | 2.5, 74 and 82; 53, 74 and 82 | |
 | Pumps, two for each loop, with three lamps each | 10 and 45, at 72 and 80 | |
@@ -133,12 +134,13 @@ So on a screen the row is about 4.7 times as wide as it is high.
 | Counting meters, 3; lamps above (2, 3, 4), buttons below | 13, 19, 24 at 93 | channels 1 and 2; 3 and 4; 5 to 7 |
 | **Scram**, then **Start-Run** | 28, 94; 31, 92 | numbered on the sheet |
 | Power meters, 3 | 46, 51, 55 at 94 | channels 8, 9, 10 |
-| Large round gauge | 64, 29 | main steam pressure |
+| Large round gauge; small meter with two lamps beside it | 64, 29; 70, 28 | main steam pressure; not known |
 | Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | not known |
 | Main condenser, two tall gauges in it | 84, 45 | hotwell level and vacuum [estimate] |
 | Feed pumps, 3 | 69, at 60, 69, 78 | two main, one port |
 | Deaerator, twin gauge | 80, 67 | level and pressure [estimate] |
-| Round plate; **telegraph** lever; round plate; **shaft speed** | 69, 78, 86, 95 at 92 | the plates are not known |
+| Five more tall gauges | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | not known. One is condensate pump pressure (§25.3). The one at 75, 60 sits on the feed pump suction line |
+| **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | the two **station selectors** (§25.3 has one on each side). Which is which is not known |
 
 **Panel 2** (percent of its own upright)
 
@@ -152,7 +154,7 @@ So on a screen the row is about 4.7 times as wide as it is high.
 | Tall gauges: on the lines, 7; a twin and a triple beside them | see the picture |
 | Bottom row: 1, 2, 4 and 4 pointers | 6, 18, 31, 85 at 94 |
 
-**Desk, panel 2:** six pistol switches in a row at the back; **ten hand and automatic stations** of the Bailey kind in two rows of five; two single-strip stations; two large push buttons; about twenty small buttons. Six stations are named (section 4.2 and §23.3); **the other four are not.**
+**Desk, panel 2:** six pistol switches in a row at the back; **ten hand and automatic stations** of the Bailey kind in two rows of five; two single-strip stations; two large push buttons; about twenty small buttons. Six stations are named (section 4.2 and §23.3); **the other four are not;** one is likely the seal pressure valve SL-9V [estimate].
 
 **Panel 5**
 
@@ -165,10 +167,10 @@ So on a screen the row is about 4.7 times as wide as it is high.
 | Ten tall gauges, one to three pointers each | 29 to 97, 94 |
 | Lamps, three columns | 3 to 25, 70 to 98 |
 
-**Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about thirty pairs of buttons.
-**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: six labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
+**Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about 24 pairs of buttons or lamps.
+**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above. Two are known (In, Disengage); the third is not. Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
-**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); a large dial knob at the front left; four pistol switches; two blank plates where the data display was.
+**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); two more push buttons on plates; a selector knob with a marked dial, front left (rod speed? [estimate]); **three pistol switches** near the group dials; **five short-handled switches,** three at the left and two at the right; two blank plates where the **data display** was. The rod handles, rod speed, group and cut-out switches of 4.1 are among these eight switches; which is which is not known.
 **Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
 
 ### 3.4 Phone screens and small windows
@@ -179,7 +181,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 
 ## 4. Controls
 
-"Step" is the engine build step (E 12) in which the control first works. **Engine step 1 has no panel:** it has no instruments, protection or real steam plant, only a bench page. By-hand positions work from step 2; **every "auto" position works from step 3**. **New** marks a command the engine spec's list (E 8) does not have yet; section 9 collects them.
+"Step" is the engine build step (E 12) in which the control first works. **Engine step 1 has no panel:** it has no instruments, protection or real steam plant, only a bench page. By-hand positions work from step 2, and so do automatic **starts and trips** (diesels, standby pumps, isolation). **Every automatic controller works from step 3**. **New** marks a command the engine spec's list (E 8) does not have yet; section 9 collects them.
 
 ### 4.1 Reactor, panels 1 to 3
 
@@ -211,6 +213,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Spray | hand, auto | `spray` | pressure falls; nothing with pumps off, unless emergency cooling feeds it through DK-25 (E 5.5) | 2 |
 | Relief isolation PR-2V | open, shut | `relief_block` | | 2 |
 | Pressurizer level selector | two positions | **new** `pzr_level_select` | which level gauge is read | 2 |
+| Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
 | Letdown | flow setting | `letdown` | 20 gpm normal | 2 |
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
 | Letdown isolation PP-1V to 4V; pressurizer vent WL-1V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
@@ -284,6 +287,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Boiler level, 2 | -15 to +15 in, zero in the middle | P* | 3 | 2 |
 | Boiler pressure, 2 | 0 to 1,000 psig | P | 3 | 2 |
 | Steam flow and feed flow, each boiler | 0 to 160 thousand lb/hr (inferred) | P | 3 | 2 |
+| Total steam flow | not read. Must pass 307 thousand lb/hr; use 0 to 320 [estimate] | P* | 3 | 2 |
 | Main steam pressure, large round | 0 to 1,000 psig | P | 4 | 2 |
 | Shaft speed, with revolution counter | 120 astern to 120 ahead | E | 4 | 2 |
 | Condensate pump pressure | 0 to 200, unit not given | P | 4 | 2 |
@@ -358,9 +362,10 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 | 144 | reactor space exhaust fan | -6.5 in of water (unsure) | 2 |
 | 120 to 128 | waste and drain tanks | §23.2 | 3 |
 
-**No set point read:** 79, 80, 84, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
+**No set point read:** 73, 79, 80, 84, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
-**Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. The rest of §23.2 is decided when its system is built.
+**Not decided yet,** drawn and dark until their system is built: 40, 67, 71, 73, 76, 99 to 102, 108.
+**Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. 
 **Window 75 stays blank.** Today's label is a museum joke (§23.2).
 
 ### 6.3 What these set points would do in our plant
@@ -385,8 +390,9 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 | 0.75 | 342 A |
 | 1.00, not possible for a motor | 257 A |
 
-- So no full speed pump can draw as little as 250 A in normal running. The window says "abnormal", not "high". **Read it as: a pump that should be at full speed is not drawing its load.**
-- A second line agrees: stopping two pumps takes 460 kW off the generators (§14.4), 230 kW each, 369 A at 0.80.
+- So with four pumps running, a high alarm at 250 A would be lit all the time. The window says "abnormal", not "high". **Read it as: a pump that should be at full speed is not drawing its load.** The ship's own alarm may have had a high side too; only one number is on the tag.
+- If the heaters are not part of the 1,024 kW, each pump takes 256 kW and 411 A: the same answer, more strongly.
+- **The margin is thin with two pumps.** Stopping two takes 460 kW off the generators (§14.4). If all of that is pumps, 340 kW is left for the other two: 170 kW each, 273 A, only 9 % over the alarm. Check it when the engine runs with one pump in each loop.
 - **At half speed** the motor is 50 hp (§32.2): about 70 A [estimate]. A plain low alarm would then be lit for every half speed pump, in port and all through startup. Block it unless Full is selected [estimate]. The ship's own logic is not known.
 - Cold water is heavier: expect up to about a quarter more current during heatup. The gauge, 0 to 600 A, has room.
 
@@ -403,7 +409,7 @@ Test the drawn panel against these before any lesson is written.
 1. **Feed by hand:** level, steam flow and feed flow of one boiler in one glance with the regulator. On the ship the gauges are on panel 3 and the regulator on 4, side by side. **On a phone, panel 4 repeats those gauges above the feed station.**
 2. **Startup:** counting meter, rate meter, rod handle and Start-Run fit on one screen.
 3. **Lose one loop:** both loops' temperatures and flows show side by side, starboard left.
-4. **Lose control air:** all pneumatic gauges fall together; the electric ones do not. The pattern tells the player what happened.
+4. **Lose control air:** all pneumatic gauges fall together; the electric ones do not, **and the reactor does not scram by itself** (E 9). The pattern tells the player what happened.
 5. **Scram recovery:** 21 pairs of lamps change over 4 minutes, and the player can see which rod is late.
 6. **Answer a bell:** telegraph, throttle, shaft speed and reactor power without leaving panel 4. **Reactor power must repeat there** in the top strip.
 
@@ -433,7 +439,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 ## 9. What the engine spec must add
 
-**Carried over 2026-12-30:** E 5.9, E 8, E 9, E 10, E 12. This list stays as the reason for them.
+**Carried over 2026-12-30:** E 5.9, E 5.10, E 8, E 9, E 10, E 12. This list stays as the reason for them.
 
 | Need | For |
 |---|---|
@@ -457,6 +463,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Windows 1 to 39 and 41 | blank | control room panorama and photos (`NSS_DOWNLOADS.md`: `photos_control_room`, `tour/`) |
 | Scales of average, hot and cold temperature, primary pressure, pressurizer level | [estimate] | same photos, close up |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
+| Which of the eight switches on the panel 3 desk does what; the framed window in the reactor; six gauges on panel 4; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
 | Pump card beside Start-Run | use the table in E 6 | sharper photo |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |

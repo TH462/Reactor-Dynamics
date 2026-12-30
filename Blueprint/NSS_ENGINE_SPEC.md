@@ -561,7 +561,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - Primary pumps have no automatic bus transfer.
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
 - Heater banks 1 to 5: 16.7, 16.7, 33.4, 56 and 100 kW (two halves of 50) [sourced] §32.2.
-- **Pump load** [derived]: 200 kW each at full speed, hot. Motor 50 hp at half speed [sourced]. **Pump current** for the gauge and windows 41 to 44: power over (1.732 x 450 V x 0.80 [estimate]), so about 321 A at full and 70 A at half. Scale the full speed load with water density. Panel spec 6.3.
+- **Pump load** [derived]: 200 kW each at full speed, hot, as an average of four. Motor 50 hp at half speed [sourced]. **Pump current** for the gauge and windows 41 to 44: power over (1.732 x 450 V x 0.80 [estimate]), so about 321 A at full and 70 A at half. Scale the full speed load with water density. Panel spec 6.3.
 - Bus tie closed in normal running (§14.4).
 
 ### 5.10 Auxiliaries that must work
@@ -610,7 +610,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | High pressure | 2,000 psig (13.89 MPa) | 2,000 | single [estimate] |
 | Outlet temperature | 540 °F (282.2 °C) | 540 | 2 of 4; 1 of 4 in SINGLE |
 | Pump monitor | START: no pump running. RUN: no pump at **full** speed | | also starts emergency cooling and its diesel |
-| Low flow | loop under 3,000 gpm, on **both** loops | 3,000 | both loops, [sourced] Reactor Systems Tests p 12: "in the event the flow in both loops drops below 3000 gpm per loop". Reads the lagged flow gauge |
+| Low flow | loop under 3,000 gpm, on **both** loops | 3,000 | both loops, [sourced] Reactor Systems Tests p 12: "in the event the flow in both loops drops below 3000 gpm per loop". Reads its own lagged flow channel, not the pneumatic gauge (section 9) |
 | Rod hydraulic supply | 2,700 psig (18.72 MPa) | 2,700 | 2 of 3 |
 | Loss of rod drive or safety power | - | | |
 | One rod scrams alone | any single rod driven in by its own scram valve scrams the rest | same | [sourced] Technical Specifications F.1.i (13), p 24: "Scram insertion of one control rod". Sensed by that rod's scram valve [estimate]. **A rod merely off its carriage is a fast insertion, not a scram** |
@@ -658,7 +658,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 **Order in one step:** 1 actuators; 2 electrical; 3 loop flows, then the vessel paths; 4 kinetics on last step's temperatures; 5 fuel; 6 boilers; 7 conservation solve, zone by zone, pressurizer on the reactor side, then bypass, flush and gate valve flows between zones; 8 steam, turbine, ship; 9 auxiliaries and containment; 10 instruments; 11 publish.
 
 **Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency`, `astern_guard`, `steam_stop {side}`, `dump`, `feed_valve {side}`, `feed_pump {id}`, `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `set_instrument_failure`.
-**Added for the panel** (panel spec section 9): `rod_sequence`, `rod_lockout {id}`, `rod_mode {manual|auto}`, `fast_insert_stop`, `channel_select {channel}`, `pzr_level_select {1|2}`, `cw_valve`, `booster_pump {id}`, `valve {tag, open|close}`, `station_select`, `telegraph_answer {order}`, `service_pump {id}`, `air_compressor {id}`, `evaporator {id}`, `outside_man {job}`. **In the control layer, not the engine:** `alarm_ack`, `alarm_silence`, `alarm_reset`.
+**Added for the panel** (panel spec section 9): `rod_sequence`, `rod_lockout {id}`, `rod_mode {manual|auto}`, `fast_insert_stop`, `channel_select {channel}`, `pzr_level_select {1|2}`, `cw_valve`, `booster_pump {id}`, `valve {tag, open|close}`, `station_select`, `telegraph_answer {order}`, `service_pump {id}`, `air_compressor {id}`, `evaporator {id}`, `seal_pressure {auto|hand, position}`, `outside_man {job}`. **In the control layer, not the engine:** `alarm_ack`, `alarm_silence`, `alarm_reset`.
 **Bridge input:** `telegraph_order {direction, order}`, from the scenario or a second player.
 
 **Published truth:** follow the suffix rule in `CONTEXT.md` (`_mpa`, `_c`, `_pct`). Per-loop fields end `_port` and `_stbd`, never `_1` and `_2`. Per-pump fields use the pump number.
@@ -688,12 +688,13 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 - Shut down, new core: about 30 counts per second.
 - Lags [sourced] 1260: temperature for indication and control **20 s**. **Compare every ship temperature trace with the lagged reading, never with truth. One exception: T1's true average**, which the ship worked out from pressurizer level, not thermometers; for the safety channel **2 s**; steam flow 3 s. Primary flow gauge **1.6 s, on the pressure difference, before the square root** [estimate], 4.4.
-- **Tag every reading `pneumatic` or `electric`.** One flag then makes loss of air come out right, false alarms and all.
+- **Tag every channel, not every quantity, `pneumatic` or `electric`.** One quantity can have two channels. One flag then makes loss of air come out right, false alarms and all.
+- **Losing air must not scram the reactor by itself.** In EOP 4 the crew confirms it is air and then scrams by hand (§20.4); with no action the plant runs about 7 minutes to a blackout (§14.4). So the **scram and cutout channels are separate from the gauge and alarm channels, and electric** [estimate; the ship's transmitters are not known]: low flow, low and high pressure, outlet temperature, rod oil pressure, heater cutout at 6 in.
 
-| Kind | Readings |
+| Kind | Gauge and alarm channels |
 |---|---|
-| `pneumatic`, their alarms go false without air [sourced] §20.4 | primary pressure, pressurizer level, loop flow, boiler level, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
-| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow, condensate pressure, filter pressure drop, shield tank, containment pressure and temperature, tank levels |
+| `pneumatic`, their alarms go false without air [sourced] §20.4 | primary pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
+| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank, containment pressure and temperature, tank levels |
 | `electric` [sourced] | boiler level **recorder** behind the console |
 | `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, all electrical meters, control air pressure, radiation |
 
@@ -840,7 +841,7 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 - Open the throttle, touch no rods: power follows by itself, average temperature sags.
 - Trim rods: average temperature moves by several degrees, **power hardly at all**. CHECK: 17 cents out gives +4.2 °F and +2.1 MW, because steam pressure rises and the throttle passes a little more.
 - Lose one loop and leave its pumps on: the idle side heats and the working side cools (EOP 8).
-- Lose control air: gauges drop, alarms lie, real pressurizer level **rises** (EOP 4).
+- Lose control air: gauges drop, alarms lie, real pressurizer level **rises** (EOP 4). **No scram by itself in the first 5 minutes** (§14.4 gives about 7 to blackout).
 - Isolation at 5 psig, true or false: steam stops shut, pump cooling stops, and the clock runs.
 - Go to RUN with no pump at full speed: scram.
 - Lose hydraulic supply: act while the accumulators still hold a scram.
@@ -854,8 +855,8 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Step | Build | Tests |
 |---|---|---|
 | **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
-| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
-| **3. Finish** | Controllers, failures, starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
+| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
+| **3. Finish** | Controllers, the other failures, starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
 
 **In step 1 the steam plant is a stand-in:** steam demand is given, as a flow or as a valve opening; feed is given at a set flow and temperature. Scram is rods dropped by hand. **Both boilers feed one shared header**, or S5 and T12 mean nothing. There is no PR-3V yet: only the spring safety protects the pressurizer. S6 to S8 are the engine's own rod and feedback functions evaluated at one uniform temperature, not a ride from cold.
 **Use this order as checkpoints while building step 1, and to find the cause when a test fails:** heat balance and pumps (S1, S4, R4), reactor (S6 to S9, R1), boilers (S2, S3, T12), pressurizer (T6, T7), then T1. An early failure explains later ones.

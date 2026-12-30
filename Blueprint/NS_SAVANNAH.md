@@ -2473,7 +2473,7 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 145 | CO2 released, reactor space | - | yes |
 | 146 | High level, containment water | 3.5 in | yes |
 
-**Not seen: 1 to 39 and 41.** They sit over the left wing (1 to 18) and corner (19 to 48), sharp enough only to count.
+**Not seen: 1 to 39 and 41.** 1 to 18 sit over the left wing, 19 to 39 and 41 over the corner, sharp enough only to count.
 **Do not copy window 75 as it is today.** In 2026 it reads "flux capacitor", a joke label. In 2012 it was blank.
 
 ### 23.3 The console, left to right
@@ -2861,7 +2861,7 @@ Seen as on the left wing of the console, dials in the pattern of the core:
 - **Checked:** 4 each of A to E plus X = 21. Every group repeats when the core is turned a quarter turn, as it should for even power.
 - The floor graphic agrees on the layout: 32 fuel elements, rods in columns of 3, 5, 5, 5, 3.
 - **Not known:** which edge faces the bow.
-- Rod switches on the desk are in rows by group: A, B, C, D, E of four each, then X.
+- Rod switches on the desk are in rows by group: A, B, C, D, E of four each, then X. **Disputed:** the measured drawing (section 32.1) shows rows of 6, 5, 5, 5.
 
 ### 27.2 What the console drawing settles
 | Point | Finding |
