@@ -59,7 +59,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | UFSAR_Rev_VII_2013.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/docs/national-defense-reserve-fleet/ns-savannah-program/9526/nss-ufsar-rev-vii-2013.pdf | final safety report, later revision |
 | UFSAR_Rev_IV_2007.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/docs/national-defense-reserve-fleet/ns-savannah-program/6081/sts004002.pdf | lists the symbols of the auxiliary systems |
 | MARAD_Technical_Description_2023.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/2023-11/MR-007%20Technical%20Description%20Post%20Decommissioning.pdf | drawing numbers; the ship's technical library |
-| folder `marad/` | https://www.maritime.dot.gov/national-defense-reserve-fleet/ns-savannah-program/document-library | anything here not in this list |
+| folder `marad/`: **fetched 2026-12-30** from the Wayback Machine, 61 different files; photo log part 3 missing | https://www.maritime.dot.gov/national-defense-reserve-fleet/ns-savannah-program/document-library | anything here not in this list |
 | Coast_Guard_Proceedings_1962-09.pdf | https://www.dco.uscg.mil/Portals/9/DCO%20Documents/Proceedings%20Magazine/Archive/1962/Vol19_No9_Sep1962.pdf | article |
 | ILO_Safeguards_for_Crew.pdf | https://researchrepository.ilo.org/view/pdfCoverPage?instCode=41ILO_INST&filePid=13100856970002676&download=true | plant from the crew's side |
 | Kramer_1962.pdf | https://books.google.com/books?id=EQgzAAAAMAAJ | *Nuclear Propulsion for Merchant Ships*. Free PDF button on the page. Pages 201-202 are missing there; loan copy: https://archive.org/details/nuclearpropulsio0000kram |
@@ -69,7 +69,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | folder `tour/` | https://legacy.maritime.org/tour/savannah/index.php | 360 degree pictures. Not needed for the alarm windows any more |
 | folder `press_kit/` | https://maritime.org/tour/savannah/press/index.php | builder's data and cutaways |
 
-**These OSTI pages answered, but not with a PDF.** Open each in a browser once. If there is no file, use "Request document" on the page: https://www.osti.gov/biblio/NUMBER
+**OSTI has no digital copy of these** (Tim looked, 2026-12-30). Ask a library or MARAD. Page: https://www.osti.gov/biblio/NUMBER
 
 | Number | Report |
 |---|---|

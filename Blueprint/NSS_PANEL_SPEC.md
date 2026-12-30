@@ -200,15 +200,15 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Panel 3, outer dial at each side of the reactor | **Coolant temperature difference,** hot less cold, starboard and port | **[sourced] §41.1** | corrects our guess of cold leg; piped to both legs |
 | Panel 3, dial at each side of the pressurizer | **Reactor outlet temperature,** starboard and port | **[sourced] §41.1** | - |
 | Panel 3, top of the stack at each outer edge | **Primary loop temperature** (cold leg), starboard and port | **[sourced] §41.1** | gone without a plate today; there in the 1960 photo |
-| Panel 3, square plate right of the pressurizer, no pipe | **Relief line temperature** | weak | not in the 1960 photo. It hangs under the relief line PR-2V, PR-3V. A stuck relief shows here first |
+| Panel 3, square plate right of the pressurizer, no pipe | **Nothing: bare panel** | photo §48 | two photos taken in service show no gauge there. Relief line temperature goes to the panel log |
 | Panel 3, window in the reactor | **not a blank:** chart recorder, reactor power, 0 to 150 megawatts, two pens | **read** | scale plate (§34). Which two signals is not known: nuclear power and heat balance power [estimate] |
 | Panel 3 desk, large and small plate | **two open wells, empty** (P8) | photo | the 1964 photo (§36); the 1964 drawing plans a data display there (§27.2) |
-| Panel 5, large disc | **ship's clock,** showing plant time and the speed-up | fair | a big dark dial with two white hands, away from every bus line. Generators synchronize by themselves, so a synchroscope is less likely |
-| Panel 6, plate under the recorder | **second chart recorder:** total steam flow and average temperature | fair | same width as the startup recorder. These two and reactor power are what rod control works on |
+| Panel 5, large disc | **ship's clock,** showing plant time and the speed-up | good | a photo in service (§48) shows the lower half of a round, light dial with hour marks and a hand |
+| Panel 6, plate under the recorder | **Nothing: bare panel** | photo §48 | a photo in service shows only the startup recorder. Our guess of a second recorder was wrong for that date |
 
 - **Lamp at an average temperature meter:** lit when the T average selector has chosen it, so exactly one is lit [derived].
 - **Hot minus cold** has its own dials (above).
-- **Scales** [estimate]: average 450 to 550 °F, outlet and loop 0 to 600 °F, difference 0 to 50 °F, relief line 0 to 600 °F.
+- **Scales** [estimate]: average 450 to 550 °F, outlet and loop 0 to 600 °F, difference 0 to 50 °F.
 - **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine. Cover, P7.
 
 ### 3.4 Phone screens and small windows
@@ -265,7 +265,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | PRESSURIZER TEMP. switch | not read | none | cover, P7: only one temperature channel is known (§40.1) | - |
 | Primary makeup, other route, SL-6V | station: hand only [estimate] | **new** `makeup_alt` | used when the port loop is lost, with SL-121V shut (§17.4) | 2 |
 | Purification temperature CW-39V | station: hand, auto | **new** `purif_temp` | purification temperature | 2 |
-| Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature, pressure | 2 |
+| Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature (panel log), pressure | 2 |
 | Containment isolation: OPEN | push; place not read, panel 5 desk [estimate] | **new** `isolation_reset` | eleven pairs of lamps go from amber to green (§37.4); refused while the signal is in [estimate] | 2 |
 | Isolation bypass, for a false signal | off, on; in the safety cabinets [estimate] | **new** `isolation_bypass` | "isolation system bypassed" lamps, panel 2 [sourced] §34.2 | 2 |
 | Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
@@ -358,8 +358,6 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
 | Reactor outlet; primary loop (cold leg); each side | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
 | Coolant temperature difference, each loop | two round dials (3.3a). 0 to 50 °F [estimate]; about 25 at full power | E | 3 | 2 |
-| Relief line temperature | 0 to 600 °F [estimate], a guess (3.3a) | E | 3 | 2 |
-| Second recorder | total steam flow 0 to 320 thousand lb/hr; average temperature 450 to 550 °F [estimate] | E | 6 | 2 |
 | Pressurizer pressure, two strips | wide 1,400 to 2,400; narrow 1,650 to 1,850 psig. The strips print 140 to 240 and 165 to 185 (§34) | P* | 3 | 2 |
 | Pressurizer temperature | 0 to a little over 600 °F, numbers 0, 200, 400, 600. Alarm 51 at 650 must fit [estimate] | E | 3 | 2 |
 | Reactor outlet pressure | 0 to 2,000 psig; prints 0 to 200. Windows 61 and 62 read an electric switch, not this gauge | P [sourced] | 3 | 2 |
@@ -627,8 +625,9 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Scales of four gauges on panel 4, and the right one in the condenser | names mostly settled (§45) | a photo taken square on |
 | Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
 | Panel 6 desk: the acknowledge, test and waste gas pairs are known (§41.4, §44.3); two or three pairs are not | the rest not built | a photo of the panel 6 desk |
-| Whether a data display was ever fitted, and what it showed | not built (P8) | the Operating Manual; a photo of the desk at sea |
-| The plates of 3.3a that are still inferred: clock, second recorder on panel 6 | inferred | a photo of the control room at sea, 1962 to 1970 |
+| What the data display showed. **It was fitted:** three photos in service show it (§48), the 1964 photo and one other show empty wells | not built (P8); **put to Tim again 2026-12-30** | the Operating Manual; a sharper photo of the desk |
+| One power meter or three: photos in service show **one**, with four lamps and three buttons; by 2010 there are channels 8 to 10 | three | the date of the change |
+| Color of the gauge frames: green in the photos in service, blue in 2010 | open | a dated color photo |
 | Which button is emergency cooling | [estimate] | photo of the panel 6 desk |
 | Seal to reactor pressure difference: where it is shown | not found | a photo of panels 2 and 3, desk included |
 | Which gauges were pneumatic | mostly settled, record §40; boilers and cooling water open | drawings SC-48-314, 319 (not on the procedures site) |

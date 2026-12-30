@@ -3890,3 +3890,39 @@ An independent reviewer checked both specs against the archived pages. What it a
 
 **Looked at and not changed:** steam stop closing time (0.5 s is the ship's test, PDF p 74; 1 s is the study's assumption) and pressure coefficient (0.03 cents/psi is measured; the licence's 0.02 is "approximately").
 **The reviewer did not check:** most alarm window tags and gauge scales, the accident studies of Safety Assessment IV, xenon, the electrical one-line, purification and seal numbers, emergency cooling rates.
+
+## 48. Photos of the control room in service, and the MARAD library (added 2026-12-30)
+
+**Sources:** photos supplied by Tim, archived in `photos_from_tim_1230` and `photos_flickr_michals`; not in the repo. Four show crew at work and gauges in place of the later blank plates, so they are from her service years. None has a printed date.
+
+| Photo | Shows |
+|---|---|
+| `IMAGE-1` (PowerShips article, shiphistory.org) | panel 3, **both desk wells empty** |
+| `IMG_1986`, left print | panels 1 to 3, **data display fitted in the wells** |
+| `IMG_1986`, right print | panels 3 to 6, the display, panel 6 |
+| `IMG_1990` | panels 1 to 3, the display, alarm strip |
+
+| Point | Finding |
+|---|---|
+| **Data display** | fitted at some time in service. Large well: two dark windows, a round knob or lamp, small lamps and a row of keys. Small well: a green plate with keys and two small windows. Labels not readable. McCready's 1964 key calls it "Digital display; engineroom data" (§27) |
+| Before or after the empty wells | not known. Empty in 1964 (§36), so probably fitted later |
+| **Seven temperature meters** (§41.1) | in place in all of them, as the panel spec has them |
+| Square plate right of the pressurizer | **bare panel, no gauge** |
+| Panel 5, large disc | round light dial with hour marks and a hand: a clock |
+| Panel 6, below the startup recorder | **bare panel, no second recorder** |
+| Power meter, panel 3 | **one,** with four lamps above and three buttons below. Three by 2010 |
+| Gauge frames | green in service, blue in 2010 |
+| Beside each boiler | a tall black plate with a column of light marks; purpose not known |
+
+**Test board in the control room** (`IMG_1960`, `IMG_1985`; penciled dates of 1970). A ready list for a "surveillance" scenario:
+
+| How often | Tests |
+|---|---|
+| Weekly | TS-1W emergency diesel and decay heat system; 2W high flux trip check; 3W "emergency RSV sys"; 4W take-home motor; 5W fire, boat and radiation drill. Beside 3W and 4W: due within 24 hours before entering port |
+| Monthly | TS-1M containment cooling coil integrity; 2M heat balance against nuclear instruments; 3M evacuation drill; RE-4M emergency diesel, 2 hour load test |
+| Quarterly | TS-1Q radio-iodine test; D.O.P. test; 2Q filter integrity |
+| Twice a year | TS-2SA decay heat system heat removal; RE-2SA maximum letdown capacity |
+| Yearly | TS-1A containment leak rate; 2A containment isolation trip; 3A scram time; RE-9A exercise PR-2V; 10A PR-25V; 11A containment flooding alarm; six on the rod drives and accumulators |
+| Special | scrams and interlocks; rod drive check before startup (SOP 1101 Appendix D) |
+
+**MARAD document library:** 61 files read by search, not page by page. Safety report Revisions IV, VI, VII and VIII repeat Revision V on the plant. New: **2.423 effective full power years, about 30 % average power, 1962 to 1970,** with a power history (reactor vessel report, `6291`, PDF pp 13 and 94). No operating manual.
