@@ -250,7 +250,7 @@
       '=fans': { title: 'Containment fans', brief: 'They cool the air inside the containment, the building around the reactor.' },
       '=cspray': { title: 'Containment spray', brief: 'If a pipe breaks, steam fills the containment and raises the pressure there. The spray cools the steam back into water, which lowers the pressure. It starts by itself at 30 psig (207 kPa).' }
     }, ARC = { dref: 'bdTrefDev', sur: 'imro6qsncb9', dt: 'imro6qpci2d' };
-  function real(i) { i = String(i || '').replace(/^~+/, ''); return TEXT[i] || SAY[i] || /^=[mw]:|^=turb$/.test(i) ? i : i.replace(/^=/, ''); }
+  function real(i) { i = String(i || '').replace(/^~+/, ''); return TEXT[i] || SAY[i] || /^=[mw]:|^=turb$/.test(i) ? i : i.replace(/^=(?:v:)?/, ''); }   // =v: the state of a valve beside its key: the key's own text
   function sayAt(t, x, y) {
     var c = t.closest('[data-rd]'), g = t.closest('.cc-tag, .pp-ri, .pp-li'), i = c ? real(c.getAttribute('data-rd')) : '', own = function (e) { return real(e.getAttribute('data-tag') || e.getAttribute('data-li') || (e.querySelector('[data-rd]') || { getAttribute: function () { return ''; } }).getAttribute('data-rd')); };
     if (t.closest('.pp-dev')) return 'bdTrefDev';   // the bar over the rod keys, its word and its ends

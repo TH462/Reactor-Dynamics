@@ -1,6 +1,6 @@
 /* verify_grid_day_ui.js -- what the newcomer of 2026-12-28 met on the new desktop board in A Day on the Grid (#529), in a real page:
  *   SPEED: step 6, the reading leaves its range and is brought back: the speed the step asks for comes back and "Slowed to 10x... Do the line marked Now." goes; with Auto warp off, and after a speed the player pressed, that speed is left alone.
- *   SCANNER: every caption and figure of the diagram, the round gauges and the control panel shows the text of its own item (the table SAYS), none keeps the text shown before.
+ *   SCANNER: every caption and figure of the diagram, the round gauges and the control panel (all four tabs) shows the text of its own item (the table SAYS), none keeps the text shown before.
  *   CHART: step 7 shows the whole run; a span the player picks after that wins; the span of before comes back when the walkthrough ends. The names on the chart are the names on the gauges.
  *   LOAD: a save loaded by the player's own Load button keeps the walkthrough's lines on the chart and the speed he pressed; a watch takes the clock down with its reason in words. WORDS: the text names the chart's lines as the chart does, the head says the name once. (1.12.2's, on this board; its "Load typed too early in step 1" has no place here: step 1 IS Load 50.)
  *   HEATUP: the word before the rate follows the direction.   Each is run again on a broken copy of its source and must go red.   Run: node test/verify_grid_day_ui.js [speed | scanner | heat | chart | load | words: one part only] */
@@ -18,8 +18,9 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   'Hot leg': 'Hot leg', 'Cold leg': 'Cold leg', 'Coolant flow': 'Coolant flow', 'Water': 'Pressurizer Temperature', 'Heaters': 'Heaters', 'Relief tank': 'Relief tank', 'Safety valves': 'Safety valves', 'Relief valve': 'Relief valve', 'Relief pipe': 'Relief pipe', 'Steam flow': 'Steam flow', 'To air': 'Steam to air',
   'Steam dump': 'Steam dump', 'Feed flow': 'Feed flow', 'Polisher': 'Polisher', 'Auxiliary feed': 'Auxiliary feed', 'Auxiliary pump': 'Auxiliary feed', 'Control valve': 'Control valve', 'Speed': 'Turbine Speed', 'Vacuum': 'Condenser Vacuum', 'Charging': 'Charging Flow', 'Seal water': 'Seal water', 'Letdown': 'Letdown Flow',
   'Injection': 'Injection', 'Water left': 'Accumulator', 'Containment pressure': 'Containment Pressure', 'Hydrogen': 'Hydrogen', 'Rods to limit': 'Rods to limit', 'Boron': 'Boron in the coolant', 'Output': 'Output', '\u0394REF': '\u0394REF', 'Startup rate': 'Startup rate', '\u0394T': 'Core temperature rise', 'Interm.': 'Intermediate range', 'Control': 'Control rods',
-  'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Block valve': 'Block valve', 'Steam valve': 'Main steam valve', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Heatup or cooldown rate', 'Cooler': 'Cooldown Cooler',
-  'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'OUTSIDE WATER': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status' };
+  'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Heatup or cooldown rate', 'Cooler': 'Cooldown Cooler',
+  'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'OUTSIDE WATER': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status',
+  'PORV': 'Relief valve', 'BLOCK VALVE': 'Block valve', 'AUX VALVE': 'Auxiliary feed valve', 'MSIV': 'Main steam valve', 'ACCUMULATORS': 'Accumulator' };   // each of the five valves is named on the panel, with its state under the name; the drawing writes neither since 408a737b
 (async function () {
   var pw = require('playwright'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), p, S6 = saveAt(5), only = process.argv[2] || '';
   /* GitHub's machines run the plant at 9x where 60x is asked (run 52674669011): the same waits, longer there. They end as soon as what they wait for is seen. RD_SLOW=8 gives this machine that speed */
@@ -60,16 +61,21 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   /* SCANNER: SCRAM is pointed at before each one, so a text that stays is seen */
   async function scanner() {
     await p.click('.pp-read button'); await p.waitForTimeout(300);
-    var L = await p.evaluate(function (says) { var o = []; [].forEach.call(document.querySelectorAll('.pwr-board-stage *'), function (e) { var t = [].filter.call(e.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent; }).join('').trim(), r = e.getBoundingClientRect(); if (!t || r.width < 4 || r.height < 4 || getComputedStyle(e).visibility === 'hidden') return;
-      var rd = !!e.closest('[data-rd]'); if (!says[t] && !rd) return; o.push([r.left + r.width / 2, r.top + r.height / 2, t, says[t] || '']); }); return o; }, SAYS);
+    var sum = { n: 0, bad: [], seen: {} }; for (var tb of ['reactor', 'coolant', 'steam', 'emergency']) { await p.evaluate(function (k) { RD.BoardCards.show(k); }, tb); await p.waitForTimeout(150); await one(sum, tb !== 'reactor'); }   // the diagram once, the panel on each of its four tabs
+    return { n: sum.n, bad: sum.bad, miss: Object.keys(SAYS).filter(function (k) { return !sum.seen[k]; }) };
+  }
+  async function one(sum, slot) {
+    var L = await p.evaluate(function (q) { var o = [], says = q[0]; [].forEach.call(document.querySelectorAll(q[1] ? '.cc-slot *' : '.pwr-board-stage *'), function (e) { var t = [].filter.call(e.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent; }).join('').trim(), r = e.getBoundingClientRect(); if (!t || r.width < 4 || r.height < 4 || getComputedStyle(e).visibility === 'hidden') return;
+      var rd = !!e.closest('[data-rd]'); if (!says[t] && !rd) return; o.push([r.left + r.width / 2, r.top + r.height / 2, t, says[t] || '']); }); return o; }, [SAYS, slot]);
     var sc = await p.evaluate(function () { var e = [].filter.call(document.querySelectorAll('.pwr-board-stage *'), function (x) { return x.textContent.trim() === 'SCRAM' && x.getClientRects().length; }).pop().getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height / 2]; });
-    var bad = [], seen = {}, title = function () { return p.evaluate(function () { return document.querySelector('#scannerPanel').innerText.replace(/\s+/g, ' ').replace(/^SCANNER ?/i, ''); }); };
+    var bad = sum.bad, seen = sum.seen, title = function () { return p.evaluate(function () { return document.querySelector('#scannerPanel').innerText.replace(/\s+/g, ' ').replace(/^SCANNER ?/i, ''); }); };
     for (var q of L) { await p.mouse.move(sc[0], sc[1]); await p.waitForTimeout(15); await p.mouse.move(q[0], q[1]); await p.waitForTimeout(30); var t = await title(); if (q[3]) seen[q[2]] = 1; if (/^SCRAM/.test(t)) bad.push(q[2] + ': no text'); else if (q[3] && !q[3].split('|').some(function (w) { return t.indexOf(w) === 0; })) bad.push(q[2] + ': ' + t.slice(0, 30)); }
-    return { n: L.length, bad: bad, miss: Object.keys(SAYS).filter(function (k) { return !seen[k]; }) };
+    sum.n += L.length;
   }
   if (!only || only === 'scanner') {
   await open(); await start(); r = await scanner(); ck('SCANNER: every caption and figure shows the text of its own item', r.n > 90 && !r.bad.length && !r.miss.length, r);
   await open([[A, 'id = RD.BoardSystems.sayAt(t, e.clientX, e.clientY);', 'id = null;']]); await start(); r = await scanner(); ck('INJECTED places on the hidden board tell which item it is -> SCANNER goes red', r.bad.length > 10, r);
+  await open([['ui/board_systems.js', 'i.replace(/^=(?:v:)?/', 'i.replace(/^=/']]); await start(); r = await scanner(); ck('INJECTED a valve and its state have no text on the panel -> SCANNER goes red', ['PORV', 'BLOCK VALVE', 'AUX VALVE', 'MSIV', 'ACCUMULATORS', 'ARMED'].every(function (n) { return r.bad.indexOf(n + ': no text') >= 0; }), r);
   await open([['ui/board_systems.js', "ARC = { dref: 'bdTrefDev'", "ARC = { dref: 'imro6qsncb9'"], ['ui/board_systems.js', "'=tref': { title: 'TREF'", "'=trefx': { title: 'TREF'"], ['ui/diagram/board/pwr_board_inspect.js', "bdRhrCooldownRate: e('Heatup or cooldown rate'", "bdRhrCooldownRate: e('Cooldown rate'"]]); await start(); r = await scanner(); ck('INJECTED TREF has no text, and the rate its old title -> SCANNER goes red for both', r.bad.some(function (x) { return /^580/.test(x); }) && r.bad.some(function (x) { return /^Cooldown rate: Cooldown rate/.test(x); }), r);
 
   }
