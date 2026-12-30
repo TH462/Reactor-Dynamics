@@ -74,11 +74,11 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h 30 min.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 10 h 45 min.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
 **Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
-**Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP on ECCS, about 12 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
 **Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 104 °F (57.8 °C).
 

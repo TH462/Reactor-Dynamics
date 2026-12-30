@@ -42,7 +42,8 @@ Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=ne
 - **The tab that lights is the one to go to**: Secondary when no feedwater reaches the steam generator, a red Safety before another system's yellow, and Safety for the alarm "RHR not aligned".
 - **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
   in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
-- **The step that is due comes back into view after you scroll the list yourself**: ten seconds after the last touch, or when the mouse leaves the list. It stayed away until the next step checked off.
+- **The step that is due comes back into view after you scroll the list yourself**: thirty seconds after the last touch, or when the mouse leaves the list. It stayed away until the next step checked off. A step already in sight, a finished list and a list under a resting finger do not move.
+- **Three Mile Island: the last five steps read ~10 h 45 min and ~12 h** (were ~10 h 30 min and ~11 h 45 min). Three more rides on the list's own times close the valve at 10 h 34, 11 h 8 and 11 h 16 and press the last STOP at 11 h 46, 12 h 22 and 12 h 26; a play test had 11 h 38 and 12 h 53. Manual ch7 the same.
 - **Every line of the walkthrough bar fits two lines on a phone 320 px wide.** 18 sentences took three; each says the same press and keeps its reason. The full step is unchanged.
 - **Three Mile Island on a phone: the short line for opening the block valve gives both cues**, 7 h 30 min or Primary pressure over 2,000 psi (13.8 MPa). It named the first alone.
 - **The relief valve on the diagram reads Open or Shut**, the words beside its key on the panel (desktop, Readings on All). It read OPEN and CLOSED; the phone and the classic board still do.

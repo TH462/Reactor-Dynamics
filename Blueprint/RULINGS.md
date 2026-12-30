@@ -404,6 +404,10 @@ and a quote.
   below are my observations. they are minor and after you fix them you can release V1.12.")*
 - **Hold Full Power is public in 1.12.** *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*
 - **The vital gauge trends show 10 minutes.** *(OWNER, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes.")*
+- **1.12.2 is released** once its gates are green. *(OWNER, 2026-12-30: "Release 1.12.2.")*
+- **The About page waits for a later release; the owner writes it.** *(OWNER, 2026-12-30: "I do want to add my own about page but I don't have time to write right now. Let's save it for a later release..")*
+- **A logo is to be designed, several to choose from.** *(OWNER, 2026-12-30: "yes, design a logo. Design a few to set me see different ideas to figure out what I like.")* No choice yet; the atom emoji stays.
+- **For 1.14: "Late fuel" stops near 210 ppm boron at full power, and "A Restless Night" is the load-following scenario of #529, with grid demand.** *(OWNER, 2026-12-30: "Yes to all three.")* The third: #976, #970, #876 and #576 close when 1.12.2 is released.
 
 ## Issues
 
