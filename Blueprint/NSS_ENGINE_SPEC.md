@@ -1,0 +1,897 @@
+# NS Savannah engine spec (NSS)
+
+**Status: DRAFT 3, decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
+Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
+
+**Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
+
+**Source record:** `Blueprint/NS_SAVANNAH.md`. "§18.3" below means section 18.3 there; "Part 2 §6" means that part's own section 6. The record keeps old values beside corrections. **Where it and this spec differ, this spec wins.** Do not take a number from the record without checking here first.
+**Proof:** `node tools/nss_checks.js` runs the numbers below on the repo's own water properties. "CHECK" marks a result from it. It is a small check model, not the engine and not a gate. **It shares its inputs with this spec, so agreement shows the arithmetic is consistent, not that the ship behaved that way.**
+
+**Code letters used here:** L0 to L6, the build layers of the current engine (L0 water properties, L1 geometry, L2 conservation, L3 loop wiring, L4 sources and sinks, L5 systems, L6 casualties). HR, a Hard Rule in `CONTEXT.md` §3. Cents, hundredths of a dollar of reactivity; 100 cents = 0.7509 % dk here.
+
+| Tag | Meaning |
+|---|---|
+| [ruled] | Tim decided it, with a date and his words. No plant number has this tag |
+| [sourced] | printed in a ship's paper or report; the § says where |
+| [derived] | worked out from sourced numbers by a stated rule |
+| [estimate] | no source. Listed in section 13. Must be visible in the code as an estimate |
+
+Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psia absolute.
+
+---
+
+**Changed in draft 3.** Wrong in draft 2 and now fixed:
+
+| Where | Draft 2 | Now |
+|---|---|---|
+| 5.11 | isolation left out the steam stops and feed | both close |
+| 5.3 | group A lost worth between 25.5 and 27 in, right where it is parked | one curve, from the ship's calibration |
+| 5.2 | fuel feedback counted twice; the coefficient jumped at 508 °F | the ship's table is the **total**; the A group effect is its own term |
+| 5.6 | 11.5 in of swell needed more steam than the boiler holds | 8,500 lb of water, not 9,700, and the drum's real size: surface about 56 ft², not 70 (5.6) |
+| 4.2 | the pumps sat before the wrong pipe section | sections renamed; valve split per node |
+| 5.5 | pressurizer steel 12,000 lb | 23,000 lb, from the wall sizes and the 154 ft³ volume; spray and heat loss ranges are wider |
+| 11 | limits sat just outside the check model's own misses | limits come from how well the ship's data can be read (11.0) |
+| 12 | tests needed parts built in later stages | three build steps; pressure zones come after T1 |
+| 4.2, 4.4 | no heights; one flow direction in the core | heights from the HAER drawings; four paths inside the vessel that can each reverse when the pumps stop |
+| 4.4 | the design coastdown was called sourced, as if the ship had done it | marked as a calculation; the ship's slower trace is explained by a slow gauge and is now a test (R4b) |
+| 6 | "insertion of one control rod" not understood | one rod scramming alone scrams the reactor |
+
+---
+
+## 1. Decisions, ruled
+
+**All seven recommendations below are accepted** *(OWNER RULING, 2026-12-29: "they look good.")*, in answer to "Do you accept all seven recommendations, or do you want to change any?"
+
+| # | Question | Recommendation | Why |
+|---|---|---|---|
+| 1 | Which year? | **1965: 80 MW, core I** | The procedures in hand (SOP 1104, SOP 1101) are from then, and trips and limits exist for it. **Declared mix:** the physics is the fresh core of 1962. By 1965 it had burned for three years, so the real rods stood further out |
+| 2 | How are rods run at power? | **By hand.** Automatic exists as a "design intent" option, off at start | RC-04 says manual. Automatic was never tested in 1962 |
+| 3 | How real is the boiler level? | **Shrink and swell in the physics**, one step past the current engine | It is the main skill in hand feeding, and the level program itself gives the size of the swell (5.6) |
+| 4 | Ship motion? | **Straight line only**: speed, shaft, reversal. No steering in version 1 | Bridge orders drive the plant. Turning does not |
+| 5 | Reuse the current engine's code? | **Share plant-neutral math, never plant numbers.** L0 as is; L2 with two small changes (3.4), run once per pressure zone (4.6) | The rest is one loop, boron and Ginna numbers |
+| 6 | How much of the auxiliaries? | Purification, seals, cooling water, emergency cooling and electrical as **working systems**; waste, hydrogen, sampling as **tanks, lamps and working switches** | The first group drives real casualties. The second is simple, but every switch must do something the player can see (3.2) |
+| 7 | Which pumps are Westinghouse? | **None at start.** A setup option swaps any pump | §28.2: the ship had some; which is not known |
+
+### 1.1 Ruled 2026-12-30
+
+| Point | Ruling |
+|---|---|
+| Separate pressure for a shut loop | **stays in version 1** *(OWNER RULING, 2026-12-30: "Keep it")*. Built after T1 passes, as recommended with the question. "Passes" is read here as the step 1 condition in 11.3: right behavior, and a written cause for each number that misses |
+| Build order | **three steps**, not eleven stages *(OWNER RULING, 2026-12-30: "Three steps sounds more reasonable. Make the changes")*. See section 12 |
+| Limits for T1 | **set from how well the ship's curves can be read**, before the next engine run; what misses, misses *(OWNER RULING, 2026-12-30: "Sure", to that recommendation)*. See 11.0 |
+
+---
+
+## 2. What is different from the current plant
+
+Read this before reusing any habit from the current PWR.
+
+| Current plant (SLS-100) | Savannah |
+|---|---|
+| One loop, one pump | **Two loops, four pumps**, two speeds, with gate valves that can isolate a loop |
+| Boron trims reactivity | **No boron in normal running.** Boric acid is a last resort, about 5 hours to work |
+| Core flow is one pass, up | **Three passes**: up the shields, down the outer 16 elements, up the inner 16 |
+| Pumps coast down slowly | **Canned pumps, almost no inertia**: 40 % of flow gone in half a second |
+| Drives a generator | Drives a **shaft**; generators are small and separate |
+| Average temperature follows load | Average temperature is **constant at 508 °F at every power**; steam pressure falls as load rises |
+| One pressure for the whole primary | **Up to three**: the reactor side, and each loop when its gate valves are shut (4.6) |
+| Plant Modes 1 to 5 | **Not used.** The ship had a START / RUN switch and named conditions: cold, hot shutdown, in port, at sea |
+| Trips lean on many signals | **No scram on boiler level** is known. The operator must act |
+| Safety injection | **None.** Makeup is small. A big leak is answered by isolating and by containment |
+
+**Do not copy a value from `engines/pwr/` or `engines/pwr2/`.** Structure may be copied; numbers may not (`DESIGN_CRITERIA.md` §5.1).
+
+---
+
+## 3. Build rules
+
+### 3.1 Project rules that apply
+
+| Rule | Here |
+|---|---|
+| HR1 | every trip, alarm and automatic action reads an instrument |
+| HR2 | the engine makes no control decisions. Spring safeties, check valves, rod seals and accumulators act by themselves: that is physics, not control. **The pilot relief PR-3V does not:** the pressure controller sets it (§20.7), so it reads an instrument |
+| HR3 | set points are data |
+| HR4 | truth and readings are separate |
+| HR5 | commands go down through the layers. **The panel never calls the engine directly**; the bridge telegraph is an input too, and takes the same path |
+| HR6 | instrument lag runs inside the time step |
+| HR9 | the ship is the ground truth. A test, lesson or panel never changes the plant |
+| HR10 | tests come from the ship's records, not from what the engine does |
+| HR11 | "ruled" needs Tim's words and a date |
+| HR12 | claims about behavior are measured |
+| Manual first | every controller is tested off before it is tested on |
+
+### 3.2 Project rules changed for this plant
+
+| Rule for the current PWR | Here | Why |
+|---|---|---|
+| One pressure for the whole primary | **up to three pressure zones** | gate valves can seal a loop |
+| Share almost no code between engines | **share plant-neutral math; never plant numbers** | the old rule kept the first PWR engine frozen as a comparison copy. There is no such copy here |
+| Every number sourced or derived, none estimated | **estimates allowed if tagged [estimate] and listed in section 13** | some of the ship's numbers do not survive |
+| Drop a control if it may confuse the player | **every real control stays on the panel, and every one works.** The Learning view may be simpler | "copy completely" (ruling above). No dead switches: one that does nothing visible is not built until it does |
+
+### 3.3 Project rules that do not apply
+
+- The PWR curriculum, its pacing goals and its "operator's plant" character. **Savannah needs her own set before lessons are written.** Not needed for the engine.
+- Modes 1 to 5, and anything keyed to them.
+- Boron, safety injection, residual heat removal and turbine load control as the current plant has them.
+
+### 3.4 Rules for this build
+
+1. **Files:** `engines/nss/nss_*.js`. **Namespace:** `RD.nss`.
+2. **Shared math** is read from `RD.pwr2.water`, `vtable` and `core`. The kinetics `advance` has the PWR's own delayed neutron data built in: **give it a data argument** (the exported `expm` is the slow form). `chokedFlux` in `pwr2_break.js` is plant-neutral too: use it for B1 and the relief valves. If more is shared later, move it to a common file and prove the current PWR gives identical results.
+   **Three things in `core` are not neutral yet:**
+   - `WALL_FILM`, the steel to water heat transfer, is one fixed table with an open PWR number in it. Make it an input per system.
+   - `drivers.ring`, which steadies a step when steam is swept by water, handles **one** ring. Two loops cannot use it, so flashing runs on the plain step. That step once swung an open break from 25.7 to 3.5 psia and then up 660 psi. Test B1 looks for this.
+   - `P_JUMP_MAX`: the core **freezes the plant for good** if pressure moves more than 290 psi (2.0 MPa) in one step. That limit was set on the PWR with its pressurizer. In a rough trial at 0.02 s, a break the size of the 12.56 in pipe froze it at the first step; at 0.005 s it ran down cleanly. Make it an input, and split the step.
+3. **Time step** 0.02 s, protection every 0.1 s, as the simulation service has it. **Fast-forward uses 0.5 s**: one boiler tube cell holds 0.22 s of flow, so the loop must split its own steps. The PWR does this in `pwr2_loop.js`, which is not reused.
+4. **Kinetics is solved analytically**, never by small steps: `PWR2_PHYSICS.md` §15 is the record of why. Prompt lifetime here is 27 microseconds, so the same trap applies.
+5. Every number in code carries its tag and its § reference.
+6. **Operator rules are not interlocks.** If the ship let a man do it and then scrammed, so does the sim.
+7. **The ship's procedures beat the 1960 to 1962 design papers**; measured results beat calculated ones.
+8. **Where trips and controllers live:** `layers/control/nss_control.js`, and nowhere else. The PWR also has trips inside its engine and runs two protection systems at once; do not copy that. Register the engine in `engineCtor` (`layers/simulation_service.js`) and add it to `test/run_hr3.js`.
+9. **A test that misses is a finding.** Do not tune a [sourced] number to pass. Only [estimate] values may move, and only with a note.
+
+| Layer | Reuse |
+|---|---|
+| L0 water properties | as is. CHECK: heat balance, saturation and no-load pressure all land |
+| L2 conservation core | **one instance per pressure zone** (4.6), after the three changes above. Speed is fine: 31 nodes cost about 27 microseconds a step, 11 nodes 10 |
+| L1, L3 | **new**: section 4. The current ring solver assumes one closed loop, so do not extend it |
+| Pressurizer | the PWR's has the layered wall that 5.5 asks for, tangled with its own constants, heaters and spray. **Give it data arguments**; fork only if that cannot be done with the PWR bit-identical |
+| Decay heat groups, instrument failures, fault injection (`test/mut_flags.js`) | method as is, own data |
+| L4 to L6 | new. Formulations may follow the current engine (analytic kinetics, two-region pressurizer); constants may not |
+
+---
+
+## 4. Primary system
+
+### 4.1 Rated point
+
+| Item | Value | Tag |
+|---|---|---|
+| Rated power | 80 MW thermal | [sourced] §16.1 |
+| Primary flow, 4 pumps at full speed | 9.38 million lb/hr (1,181.9 kg/s) | [sourced] measured 1962, §2 of Part 2 |
+| Average temperature, all powers | 508 °F (264.4 °C) | [sourced] §16.1 |
+| Reactor inlet / outlet at 80 MW | 495.7 °F (257.6 °C) / 520.3 °F (271.3 °C) | [sourced] 1264 |
+| Pressure, normal | 1,735 psig (12.06 MPa); steady band 1735 to 1765 psig | [sourced] §18.1 |
+
+CHECK: that flow and those temperatures carry **79.7 MW**.
+**Do not use** 494.6 / 521.4 °F with 80 MW. Those belong to the 74 MW design (Part 3, section 2).
+
+### 4.2 Nodes
+
+Volumes are **derived from the 1260 transit times** at 8.63 million lb/hr. No drawing gives them directly.
+
+| Node, in flow order | 1260 name | Transit at 4 pumps, s | Volume | Notes |
+|---|---|---|---|---|
+| Pump leg and inlet, per loop | boiler outlet to 1st pass | 1.36 | 32.8 ft³ (0.93 m³) each | **contains** suction, both pumps, check valves, cold leg gate valve, inlet |
+| Pass 1, shields | 1st pass | 4.15 | 200 ft³ (5.66 m³) | up; mixing volume for the two loops |
+| Pass 2, outer 16 elements | 2nd pass | 0.62 | 24.5 ft³ (0.69 m³) | **down** |
+| Turn, lower plenum | 2nd to 3rd pass | 3.38 | 145 ft³ (4.11 m³) | |
+| Pass 3, inner 16 elements | 3rd pass | 0.77 | 27.6 ft³ (0.78 m³) | up |
+| Upper plenum | 3rd pass to reactor outlet | 7.32 | 363 ft³ (10.28 m³) | bypass rejoins here |
+| Hot leg, per loop | reactor outlet to boiler tubes | 1.66 | 41.2 ft³ (1.17 m³) each | contains the hot leg gate valve and the boiler inlet head |
+| Boiler tubes, per loop | boiler tubes | 1.78 | 43.5 ft³ (1.23 m³) each | CHECK: 812 tubes of 25 ft give 40.7 ft³ |
+| Boiler outlet head, per loop | tube outlet to boiler outlet | 1.56 | 37.7 ft³ (1.07 m³) each | |
+| **Total** | | 22.60 | **1,070 ft³ (30.30 m³)** | |
+
+- The safety report's primary volume is 1,290 to 1,375 ft³ with 62 in the pressurizer. That leaves **about 160 to 240 ft³ not in the flow path**: head dome and corners. Model as one dead volume of 200 ft³ (5.66 m³) on the upper plenum, turning over slowly. [estimate] SA1 Figure 24 shows about 125 ft³ of it: the head, above the upper baffle. An arrow there shows a small flow through it.
+- Split the shields and boiler tubes into at least 4 and 8 cells. One cell each smears the transport delay.
+- **Elevations** [derived], scaled from HAER sheets 15 and 16 (1/2 in to 1 ft), read 2026-12-29. Zero is the outside bottom of the reactor vessel. **Good to about 0.5 ft.** CHECK: the sheet gives 11.5 ft from exchanger to drum, and the builder's drawing prints 11 ft 6 in; inlet to outlet nozzle is 14.0 ft here and 14.2 on SA1 Figure 24.
+
+| Point | Height, ft | m |
+|---|---|---|
+| Reactor inlet nozzles (cold leg), center | 3.6 | 1.1 |
+| Active core, 66 in: bottom / **center** / top | 9.2 / **11.9** / 14.7 | 2.8 / 3.6 / 4.5 |
+| **Boiler heat exchanger, center** | **12.9** | 3.9 |
+| Pressurizer inside, bottom / top | 16.5 / 28.1 | 5.0 / 8.6 |
+| Primary pump casings | 16.5 | 5.0 |
+| Reactor outlet nozzles (hot leg), center | 17.6 | 5.4 |
+| Boiler drum, center | 24.4 | 7.4 |
+
+  The core center comes from SA1 Figure 24, with the active length taken as centered in the fuel element [estimate].
+
+### 4.3 Core flow split (1260, and McCready's sketch agrees)
+
+| Path | Share of vessel flow |
+|---|---|
+| Through the fuel region | **88 %** (7.60 of 8.63) |
+| Bypass, inlet to outlet | **12 %** (1.03) |
+| Inside pass 2: elements / leakage | 7.05 / 0.55 |
+| Inside pass 3: elements / rod channels | 6.30 / 0.75 |
+
+Rise across the fuel is therefore about 14 % larger than the loops show.
+
+### 4.4 Pumps and loops
+
+Port loop: boiler PS-E1, pumps P1 and P2. Starboard: PS-E2, pumps P3 and P4.
+
+**One pump law fits every measured combination.** Flow in thousands of gpm at 496 °F, head in feet:
+
+```
+pump, full speed:  H = 346 - 5.78 q^2        (half speed: 86.5 - 5.78 q^2)
+loop loss:         0.661 Qloop^2
+vessel loss:       0.097 Qvessel^2
+check valve on each pump: shut, except a small hole
+```
+[derived] from the 202 ft rating at 5,000 gpm and the five flows in §14.3.
+
+| Pumps, full speed | Source, % of full | Law, % of full | Law, gpm per pump |
+|---|---|---|---|
+| 4 | 100 | 100 | 5,900 |
+| 3 | 82 | 81 | 6,080 pair, 6,950 alone |
+| 2, one per loop | 61 | 61 | 7,130 |
+| 2, same loop | 53 | 53 | 6,270 |
+| 1 | 31 | 31 | 7,280 |
+
+This also explains the ship's odd rule against running a pump above 7,000 gpm (§18.3): only pumps running alone in a loop get there.
+**The Source column is the 1960 design figure.** The ship's own measurements (Reactor Systems Tests Table VI-D1, p 127, 508 °F) are 58.5 % for one pump per loop, 54.5 for four at half speed, 30.8 for one per loop at half speed. The law gives 60.4, 50.0 and 30.2. **Half speed is the weak spot:** four pumps at half move 9 % more than the law says. The same page puts full flow at 9.67 million lb/hr; we keep 9.38, which the 80 MW heat balance supports (4.1).
+**CHECK on a case it was not fitted to:** one pump at full and one at half speed, in different loops, puts **7,219 gpm** on the full one. That is the very case the ship says to watch, between 7,000 and 7,250.
+**The hole:** each check valve leaks a little backward and keeps an idle leg warm (§22.6, §14.5). Size not known; use 1 % of pump flow [estimate].
+
+**Coastdown** after losing all pumps, % of full flow: 57 at 0.5 s, 35 at 1, 20 at 2, 13 at 3, 7 at 5, 3 at 9. Fit loop inertia to this curve. It is a **design calculation**, not a measurement: Safety Assessment IV Figure 18, scan 98, read again 2026-12-29. The copy of it drawn on the test report's Figure 9 is lower in the first second (about 47 at 0.5 s); the original is used.
+**The ship measured a much slower one** [sourced], Reactor Systems Tests Figure 9 (p 128, PDF p 135): 97 at 0.5 s, 86 at 1, 63 at 2, 50 at 3, 39 at 4, 30 at 5, then a sudden drop to 0 at 6.3 s. The report takes that as real flow. **We take it as a slow gauge [estimate].** No source gives a lag. The gauge reads pressure drop across the boiler (same report, p 41):
+- CHECK: the design curve, read through a differential pressure gauge with a **1.6 s lag on the pressure difference** (flow squared), stays within 3 points of the ship from 0 to 5 s. With the test report's copy of the curve the best lag is about 1.9 s.
+- Water inertia alone gives a time constant of 0.4 to 0.9 s for 60 to 140 ft of pipe per loop. The ship's curve, as real flow, would need about 3 s, and canned pumps have no flywheel.
+- Against it: at 6 s the gauge should read about 20, and the ship's read 17 and then dropped to 0 at 6.3 s. Neither reading explains that drop.
+
+So the engine's flow falls fast and **the flow gauge lags 1.6 s**. If this is wrong, the engine is too severe on loss of flow, not too mild.
+CHECK: inertia and flow loss alone come within 3.4 points of it.
+**Natural circulation, pumps off. There are two paths, and the engine needs both.**
+1. **Through the loops: weak.** The boiler sits only **about 1 ft above the core** (4.2). CHECK, a hand balance with both loops open and the stopped pumps resisting as in the pump law: **0.9 to 1.6 % of full flow** for 0.8 to 4 MW, with a rise of 27 to 78 °F across the core. Without the pumps' resistance, 1.2 to 2.1 %. The height is known to 0.5 ft. **All of it assumes the check valves swing open on about 0.02 ft of head [estimate].** If they stay shut, loop flow is near zero.
+2. **Inside the vessel: this is what protects the fuel** [sourced], 1260 section 6.5.1 (PDF p 79): water goes **up through both the second and the third pass, and down through the control rod channels.** So flow in the outer 16 elements **reverses**. The studies put the reversal at 6 s (68 MW, 3 pumps, 4 s scram; 1260 PDF p 81) and 5 s (80 MW, 4 pumps, 4 s scram; 1264 PDF p 26).
+
+**Build it so** [sourced layout: UFSAR Rev VI 6.1.3, PDF p 71; 1260 PDF p 79]. Pass 2 does **not** open to the upper plenum. Its top is a turnaround manifold, fed by pass 1. Four paths, each with its own flow that may change sign:
+
+| Path | From | To | Normal flow, million lb/hr of 8.63 (4.3) |
+|---|---|---|---|
+| Pass 2 elements | turnaround | lower plenum | 7.05, down |
+| Pass 3 elements | lower plenum | upper plenum | 6.30, up |
+| Rod channels | lower plenum | upper plenum | 0.75, up |
+| Bypass orifices, 1.03, and leakage at the top of the fuel, 0.55 | turnaround | upper plenum | 1.58 |
+
+- CHECK: 7.05 down equals 6.30 + 0.75 up, so the 0.55 pass 2 leakage never reaches the lower plenum. Reactor Systems Tests p 146 puts that leak between passes 2 and 3, on top of each fuel channel. The 0.55 joining the upper plenum is [derived] from this.
+- **With the pumps off:** up pass 3, down the rod channels; and up pass 2, through the orifices to the upper plenum, down the rod channels.
+- **Resistances** [derived], from this split at the vessel loss of the pump law. Share that loss between pass 2 and pass 3 by element flow squared, 56 to 44 [estimate]; the orifices see the sum.
+- **Rod channel volume** 3.3 ft³ (0.09 m³) [estimate]: the same water speed as the elements. Take it from the dead volume.
+- A core with one fixed flow direction cannot do this.
+No ship test of either path is in hand.
+
+| Item | Value | Tag |
+|---|---|---|
+| Pump electrical load, 4 running | 1,024 kW with the rest of the primary system at sea | [sourced] §14.4 |
+| Pump heat to water, 4 running | 600 kW | [sourced] §12.6 |
+| Letdown heat, 20 gpm | about 1.2 MW leaves by the letdown coolers | [derived], 508 to 110 °F. **Twice the pump heat: do not leave it out at port load** |
+| Gate valves, travel | hot leg (reactor outlet) 1 min, cold leg (inlet) 4 min | [sourced] §14.5 |
+| Isolated loop | a one-way bypass (PR-10V, PR-11V) lets expansion out to the reactor side | [sourced] §21.1 |
+| Pump without cooling water | seizes after 15 min at full, 30 min at half. Westinghouse: 4 and 20 | [sourced] limits, §28.2; seizure itself is an [estimate] |
+
+### 4.5 Metal
+
+**Total heat capacity of primary, boilers and steel: about 200,000 Btu/°F** [sourced] §15.3. The source calls it "primary heat capacity". If it includes the boilers, water is about 95,000 and steel is **about 105,000 Btu/°F (199 MJ/K)** [derived]. If it does not, steel is about 127,000. Use 105,000.
+
+| Lump | Share | Coupled to | Time constant |
+|---|---|---|---|
+| Thin, reactor: shields, core barrel | 42,400 Btu/°F | pass 1 | 15 s [estimate] |
+| Boiler tubes, **per loop** | 1,300 Btu/°F [derived], 812 tubes of 3/4 in | boiler tubes node | 1 s or less |
+| Thick, reactor: vessel, plenums | 40,000 Btu/°F | upper plenum | 120 s [estimate] |
+| Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg | 120 s [estimate] |
+
+- The per loop lumps go with the loop when it is shut (4.6).
+- **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
+- The boiler shells are inside the 105,000 if the source counted boilers, and really follow steam temperature. Left in the primary lumps until their weight is known: a lead for T1.
+- CHECK used two lumps, 45,000 and 60,000, both on the reactor side.
+
+**Do not leave this out.** CHECK, 1962 test, power at 2 minutes: 12.6 MW without steel, 19.2 with it; the ship had 18.5.
+
+### 4.6 Pressure zones: a shut loop is its own system
+
+| Zone | Contents | Pressure set by |
+|---|---|---|
+| Reactor side | vessel, the short pipe ends up to the four gate valves, pressurizer | the pressurizer |
+| Port loop | boiler tubes, both pumps, pipe between PS-3V and PS-4V | shares the reactor side **unless both its gate valves are shut** |
+| Starboard loop | the same, between PS-5V and PS-6V | same rule |
+
+Letdown, surge line, makeup, spray supply and emergency cooling all join on the **reactor side** (§21.2). Shutting a loop never cuts them off.
+
+**Volumes, per loop** [estimate], of 155 ft³ in all:
+
+| Node | Reactor side | Beyond the gate valves |
+|---|---|---|
+| Hot leg, 41.2 | 8 | 33 |
+| Tubes and outlet head, 81.2 | 0 | 81 |
+| Pump leg and inlet, 32.8 | 7 | 26 |
+| **Total** | **15** | **140 (3.96 m³)** |
+
+**When both gate valves of a loop are shut**
+1. Move that loop's nodes, steel and mass into their own conservation system. Total mass and energy before and after must match exactly.
+2. Its pumps are off by interlock. Heat still passes to or from its boiler by the slow, no-flow heat transfer.
+3. **Warming:** the one-way bypass (PR-10V port, PR-11V starboard) lets water out to the reactor side as soon as the loop is higher. So the loop stays at or just above reactor pressure, and pressurizer level creeps up.
+4. **Cooling:** the bypass does not flow backward. Loop pressure falls until the water flashes, then follows saturation. **[estimate]: this assumes tight valves and no pump flush.** The ship did flush stopped pumps, 0.5 to 2 gpm each (§19.1), and that water would hold the pressure up. Build the flush as a flow into the loop and let the result follow.
+5. One valve open: the loop still shares the reactor side's pressure, with no flow through it.
+
+**When a gate valve starts to open again**
+1. Let water flow through the opening from the higher side. **Do not snap the pressures together.**
+2. Merge the zones once they are within 5 psi.
+3. The refill comes out of the pressurizer. A loop cooled to the 75 °F start limit takes about 11 ft³, near **9 in of level**.
+4. The cooler water reaches the core only when a pump runs. That is what the 75 °F rule and the rods-in rule guard against.
+
+CHECK, using the repo's own conservation core as a second system:
+
+| Sealed loop, no bypass | Result |
+|---|---|
+| Stiffness near 500 °F | **about 107 psi per °F** |
+| 50 kW in for 10 minutes | 500 to 505 °F, 1,750 to 2,321 psia |
+| 50 kW out for 10 minutes | 500 to 495 °F, 1,750 to 1,152 psia |
+
+So without its own pressure the loop would be wrong within a minute, and without the bypass it would overpressure.
+**No gauge for a shut loop's own pressure was found in the record.** The player sees it through pressurizer level, and as a truth overlay.
+**Not checked yet:** splitting and joining zones while running, and flashing in a cooling loop.
+
+---
+
+## 5. Physics by system
+
+### 5.1 Neutron kinetics, beginning of life (1260) [sourced]
+
+| Group | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Decay constant, 1/s | 3.0890 | 1.1566 | 0.3057 | 0.1134 | 0.0306 | 0.0125 |
+| Fraction | 0.000354 | 0.001000 | 0.002958 | 0.001431 | 0.001543 | 0.000223 |
+
+Total fraction 0.007509. Lifetime 2.7e-5 s.
+Decay heat: standard fission product groups, about 6 % at shutdown. Generic physics, so any cited set will do.
+
+### 5.2 Feedback
+
+| Effect | Value | Tag |
+|---|---|---|
+| **Total** temperature coefficient, at 508 °F, A banked | **-3.4 cents/°F**, fuel (Doppler) included | [sourced] measured |
+| Moderator alone, for the engine | total less Doppler: **-3.25 cents/°F** at 508 °F | [derived] |
+| Moderator split between passes 2 / 3 | 44 / 56 % | [sourced] 1260 ratio |
+| Fuel (Doppler), pass 2 / pass 3 | -0.33e-5 / -0.81e-5 dk per °F | [sourced] 1260 |
+| Power split, pass 2 / pass 3 | 43.6 / 56.4 % | [sourced] 1260 |
+| Fuel average rise over coolant | **7.3 °F per MW**, core average; time constant **8.3 s** | [derived] set so that the power coefficient is -1.2, the value of the report's fitted model; the ship's test gave -1.3. By hand it is 4.2 to 5.0, which gives only -0.85. Not the only way to get there: section 13. Time constant from 1260's 540 Btu/°F per pass |
+| Void | -1.7e-4 dk per % void | [sourced] §12.3 |
+| Pressure | +0.03 cents/psi at 508 °F | [sourced] §12.4 |
+
+**Total coefficient against temperature, A group in** (cents per °F, all negative) [sourced] §12.4:
+
+| °F | 96 | 182 | 256 | 271 | 323 | 348 | 423 | 475 | 491 | 506 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| cents | 0.28 | 0.74 | 1.0 | 1.2 | 1.3 | 1.4 | 1.9 | 2.5 | 2.5 | 2.7 |
+
+- **This table was measured with the whole plant at one temperature, so it already holds Doppler (0.15 cents/°F).** Subtract that before using it as the moderator. Adding Doppler on top makes 603 cents of defect and breaks the hot rod check by about 65.
+- **Above 506 °F** continue at 0.013 cents/°F more per °F [estimate].
+- **A group effect.** With A banked the ship measured 3.1 to 3.5 near 508 °F, not 2.7. That is a change of rod pattern, not of temperature. Add 0.7 cents/°F, times A position / 25.5 in (1 at most), above 475 °F only, zero at 508 °F [estimate on the shape].
+- **Build both as reactivity, not as slopes:** integrate from 508 °F. Then a round trip in temperature and rods returns to zero.
+
+- **Feedback temperature of a pass is the mean of its inlet and outlet**, whatever the number of cells. Averaging the cells themselves reads too hot; draft 3's first runs had that error.
+
+CHECK: 541 cents from 96 to 506 °F. The ship measured 563. CHECK: 3.43 cents/°F at 508 °F with A banked.
+**Power coefficient at constant average temperature: -1.2 cents per MW** [sourced], from the report's model after it was fitted to the ship ("Model 2", 1260 printed p 82). **The ship's own test gave -1.3** (NSS 110, same table). Also measured: -1.0 to -1.5 from 40 to 100 %, -0.9 from 0 to 5 MW (§12.4). CHECK, from run 3D's own traces and no plant model: **-1.14**. The odd one out is RC-04, -0.74.
+**Samarium** is not modeled. It is part of the fixed rod position.
+
+### 5.3 Rods
+
+21 rods: groups A, B, C, D, E of four, and X in the center. Core map in §27.1.
+
+| Item | Value | Tag |
+|---|---|---|
+| Stroke in use | 58 in (1.47 m) | [sourced] |
+| Speed | 5 to 15 in/min | [sourced] §26.9; the switch positions are not known |
+| Scram | 0.24 s delay, then two-thirds in within 1.0 s of the signal, all in by 1.6 s | [sourced] §12.3 and Part 3 §6 |
+| After a scram | carriages run in over about 4 min; **no rod can be pulled until its carriage has come down to it** | [sourced] §17.2, §26.9 |
+| Fast insertion | full travel in about 4 min; the operator can stop it | [sourced] §13.6 |
+| Rods will not lift | below 600 psig primary | [sourced] §16.1 |
+| Seal rule | with a rod fully in, its shaft seals itself | [sourced] §26.5 |
+
+**Worth curves come from the ship's own pull table** (SOP 1104, §17.1), 8 cents per listed step. In between the lists, steps are uniform:
+
+| Group | Inches at each 8 cent step, low end | Uniform | High end | Total, cents |
+|---|---|---|---|---|
+| A | **use the calibration below, not the pull table** | | | **435** |
+| E | 2, 4, 5.5, 7, 8, 9 | 1 in to 27 | 28.5, 30, 31.5, 33, 35, 37, 40, 43, 48, 58 | 272 |
+| D | 4, 6, 7.5, 9, 10, 11 | 1 in to 30 | 31.5, 33, 34.5, 36, 38, 40, 42, 45, 50, 58 | 280 |
+| C | 2, 4, 5.5, 7, 8, 9, 9.5, 10 | 0.5 in to 34 | 35.5, 37, 38.5, 40, 43, 46, 50, 58 | 512 |
+| B | same shape as C | | | scale to **400** |
+| X | from its calibration: 9 in 35, 18 in 133, 27 in 239, 36 in 285, 47 in 300 | | | scale to **260** |
+
+**Group A**, from the ship's calibration (§12.4) scaled to her measured 435 cents:
+
+| Inches | 0 | 2.5 | 5 | 6 | 7 | 8 | 18 | 27 | 36 | 46 | 50 to 58 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cents | 0 | 9 | 18 | 27 | 36 | 45 | 203 | 293 | 376 | 427 | 435 |
+
+- Below 8 in the shape is the pull table's. Join the points with a curve that never turns down.
+- At base load, 25.5 in, A holds **278 cents** and gives about **10 cents per inch**. The pull table would give 312 and 16. It says "8 cents *or less*", so it is an upper limit, and the two must not be joined.
+- E, D and C use the pull table because no calibration of them exists. The critical positions below support it.
+- B is at its design worth (§14.1). At C's 512 the core would hold 17 % dk in rods; every source says 14 to 16. CHECK: now 16.2 %.
+
+**CHECK, critical rod positions, A, B and X in.** Rods withdrawn must pay for the temperature:
+
+| Temperature, °F | E / D / C, in | Rods, cents | Needed, cents | Miss |
+|---|---|---|---|---|
+| 85 | 58 / 16.5 / 0 | 364 | start point | - |
+| 178 | 58 / 20.75 / 0 | 398 | 408 | -10 |
+| 346 | 58 / 40.25 / 0 | 521 | 587 | -66 |
+| 423 | 58 / 58 / 13.5 | 672 | 714 | -42 |
+| 505 | 58 / 58 / 28 | 904 | 905 | **-1** |
+
+- So with all rods in: **364 cents below critical at 85 °F** (2.7 % dk) and **about 904 at 505 °F**. The first agrees with Oak Ridge's "something over 2 %".
+- The middle of the range misses by up to 66 cents because worth depends on the rod pattern. Accept it for version 1 and say so.
+- Predicted hot critical, clean core, in the SOP 1104 order: A 25.5, E 50, D 58, **C about 12 in** [derived].
+
+### 5.4 Xenon
+
+Equilibrium at full power 1.2 % dk (160 cents); peak only 0.08 % dk more, near 4 h after shutdown [sourced] Part 2. Use burnup rate / decay rate = **0.6** at full power. CHECK: gives a peak 6.5 % above equilibrium at 3.5 h.
+Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the older design figure. Do not use it.
+
+### 5.5 Pressurizer
+
+| Item | Value | Tag |
+|---|---|---|
+| Vessel | 4 ft 6 in inside; 154 ft³ (4.36 m³); normally 92 steam, 62 water | [sourced] §15.2 |
+| Vessel length | **134 in (3.40 m) inside**, round heads. HAER sheet 16 scales to 138 in long and 54 in across, which confirms it. The printed 18 ft 11 in cannot be the inside length: a vessel that long inside would hold 277 ft³ | [derived] from the volume |
+| Level | normal 27 in; 1 in = 1.33 ft³ in the cylinder | [sourced]; [derived] |
+| Heaters | 222 kW in five banks: 12, 12, 24, 40, 72 rods of 160. Bank 1 varies smoothly, the rest are on or off | [sourced] §27.3 |
+| Heaters cut out | below 6 in | [sourced] |
+| Vessel steel | 23,000 lb (10,500 kg), wall 3 5/8 in, heads 2 7/8 in | [sourced] §22.4 sizes; [derived] weight |
+| Heat loss | about **8 kW** | [derived] from 1720 to 1555 psi in 4 h, steel following the water |
+| **Spray, all pumps at full speed** | **14 to 23 gpm (0.9 to 1.5 L/s)**; start at 18 | [derived] from 1700 to 1535 psi in 5 min. The range is how much steel follows in 5 minutes: none, or all. **Model the wall in layers, then set spray to meet T7** |
+| Spray drive | reactor pressure drop only, from the **starboard cold leg**. **Spray goes in proportion to vessel flow** (the driving head goes as flow squared). No pumps, no spray | [sourced] §26.3, §21.2 |
+| Spray with the pumps off | emergency cooling can feed the spray line, by branch DK-25 | [sourced] §21.2 |
+| Surge line | starboard hot leg, reactor side of the gate valve | [sourced] §21.2 |
+| Relief PR-3V, **set by the pressure controller**, so it reads a gauge | starts to open 1,930 psig (13.41 MPa), full open 2,000; shuts near 1,880 psig | [sourced] §19.2, §12.6 |
+| Safety, one in service | 2,000 psig (13.89 MPa); 18,000 lb/hr of steam | [sourced] |
+| Quench tank | 60 ft³ water; own relief at 50 psig **into containment** | [sourced] §19.2, §26.4 |
+
+**Use a two-region model with wall condensation.** The ship's design case is 100 to 20 % steam in 3 s, a 21 ft³ surge.
+- CHECK: 21 ft³ squeezed in with no condensation would reach 2,267 psia. Fully mixed it would fall to 1,609. The sources say about 1,825 to 1,930 psia, so **condensation on the wall and surface sets the answer**.
+- CHECK: 21 ft³ is exactly 16 in of level, from 27 to 43 in: the high level alarm. It takes a rise of about 17 °F in average temperature, which builds over a minute or two, not in the first 3 seconds. With no rod motion CHECK gets 23 °F, so expect the level to pass the alarm. If the 200 ft³ dead volume warms too, sooner still.
+- The two sources differ on the peak: under 75 psi rise (§26.3) or about 1,930 psia (§15.2). Pass if the peak is between 1,790 and 1,945 psia and no safety valve lifts.
+
+### 5.6 Boilers (two)
+
+| Item, each | Value | Tag |
+|---|---|---|
+| Heat transfer, UA | **3.2 million Btu/hr-°F (1.69 MW/K)** at full flow | [derived] from 1962 tests |
+| UA against flow | 1/UA = (1/UA0) × (0.643 + 0.357 × flow^-0.8) | [derived] from the 4 and 2 pump tests |
+| Water and steam below the surface, operating | 227 ft³ (6.43 m³) | [sourced] |
+| Water mass | **8,500 lb (3,860 kg)**; the same report also says 9,700 | [sourced], disputed. Why 8,500: see Level |
+| Volume, full | 355 ft³ (10.05 m³) | [sourced] |
+| Feedwater | 345 °F at design load | [sourced]; at low load see 5.7 |
+| Safeties | 800 psig (5.62 MPa), reseat 760; 108,000 lb/hr per boiler | [sourced] |
+| Steam stop valve | shuts in 0.5 s | [sourced] §12.6 |
+| Blowdown | about 1 % of steam | [sourced] |
+
+**The design list is wrong about these boilers, and the ship proves it.** 1260 gives 4.83 million for the pair. Five measured points give 5.4 to 6.8. Use 6.4 for the pair.
+**Open: flow or load?** The formula blames pump flow. Run 3D says load: at 45 MW on four pumps she needed UA 5.2, where the formula gives 6.4 and nearly 30 psi too much. CHECK, two forms against eight ship points:
+
+| Form, UA per boiler in millions | Good at | Worst miss |
+|---|---|---|
+| flow (above) | 76 and 40 MW | 29 psi high at 45 MW |
+| load: 3.5 x (MW per boiler / 38)^0.5 | 38 MW on one boiler, 502 against 500. How 3.5 was chosen is not recorded, so this is **not** an independent check | 19 psi high at 76 MW |
+
+Boiling heat transfer does improve with load, so the truth is likely both. Build it with both terms as data, and fit at step 1.
+**Fit only to these:** 76 MW and 40 MW (S3), the two sea trial points (69.5 and 75.7 MW), and the settled end of run 4D (42.5 MW).
+**Kept back as tests, never fitted:** 55 MW on 3 pumps (S3b), 38 MW on one boiler (T12), and run 3D, start and all (T1).
+
+| Point | Measured drum | |
+|---|---|---|
+| 76 MW, 4 pumps | 478 / 481 psig | fit point |
+| 55 MW, 3 pumps | 538 / 545 psig | test. CHECK: 528 |
+| 38 MW, 2 pumps in 1 loop | 500 psig | test. CHECK: 488 |
+| 40 MW, 2 pumps in 2 loops | 553 / 560 psig | fit point |
+| 69.5 MW, sea trial, starboard drum | 510 psig | fit point. CHECK: 500 |
+| 75.7 MW, sea trial, starboard drum | 482 psig | fit point. CHECK: 483 |
+| 42.5 MW, 4 pumps, end of run 4D | 558 psig | fit point. CHECK: 577 |
+| No load | 731 psia (5.04 MPa) = saturation at 508 °F | CHECK, exact |
+
+**Level.** Program: -9.5 in at 20 % power and below, straight line to +2.0 in at 80 % and above. Zero is midway between the level nozzles. Alarms at +14 and -11.5 in.
+- The program was written to hold boiler water **mass** constant from 20 to 80 % (1260). So the 11.5 in rise **is the swell**: about **0.19 in per % power** at steady state [derived]. That is the only swell figure in hand, and it is a good one.
+- Level = mass term + swell term. **Timing: start with 12 s** [estimate], read off a figure of Lawson and Turso's 2012 model (§31, end), where swell is 63 % done about 12 s after a load step. Swell follows steam bubbles in the risers: up when steam flow rises or pressure falls, down when cold feed enters.
+- **Drum size, from the builder's drawing** (SA1 Figure 23, scans 161 to 164): outside diameter **about 55.7 in (1.41 m)**, straight part **144 in (3.66 m)**, rounded ends about 15 in deep. [derived], scaled from the drawing's printed dimensions; two views agree within 0.5 in. **Wall: 1.85 in** [derived], scaled from HAER sheet 15; the builder's drawing does not give it. Inside volume then about 198 ft³.
+- **Level zero is 2.8 in below the drum centerline** [derived]. The end view has three pairs of small nozzles, 12.5 in above and 18.1 in below center. They are unlabeled; level connections is the likely reading, since +14 and -11.5 in both fall inside their 30.6 in span.
+- **Surface: 56 ft² (5.2 m²) on average, about 240 lb per inch** [derived]; 59 at +2.0 in, 52 at -9.5. Use the drum's shape, not one number. **This is the most it can be:** baffles and cyclones take some of it, how much is not known. Range 40 to 60.
+- **The 227 ft³ belongs near mid-range, about -3.1 in** [derived]: 355 full less 227 leaves 128 ft³ of steam space, and in this drum that puts the surface there. Earlier drafts put 227 at +2.0 in, which forced a surface too small. CHECK, at constant mass:
+
+| Water, lb | Wall, in | Steam at 20 % power, ft³ | at 80 % |
+|---|---|---|---|
+| **8,500** | **1.85** | **25** | **84** |
+| 8,500 | 1.5 to 2.5 | 21 to 32 | 81 to 90 |
+| 9,700 | 1.85 | 0 | 61 |
+| 9,700 | 1.5 | -3, impossible | 58 |
+
+  So 8,500 lb still fits best; 9,700 leaves almost no steam at low power.
+- The gauge is probably a pressure difference read in inches of water (§18.4). Then it shows the weight of water in the drum. The program is still right for it; the picture of "bubbles lifting the surface" is only half of it.
+- Derived feel: losing feed at 80 MW drops level from +2 to the -11.5 in alarm in about **74 s**, before shrink (72 to 76 s over the wall range; about 53 s if the open surface is only 40 ft²). **This number sets how hard hand feeding is.** Draft 3 first had 47 s, from a guessed surface.
+- Reference cup readings are pneumatic (section 9): losing control air sends the **gauge** to the bottom while the boiler is fine.
+
+### 5.7 Steam plant and feed
+
+**Load line** [derived], one line through two sea trial runs near full power, with base load from §12.6:
+```
+reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
+```
+**Below about 15,000 shp this line is an extrapolation.** It gives the turbine its full power efficiency at every speed, and a throttled turbine does worse. Treat it as the least power needed. Turbine efficiency at part load: [estimate], section 13.
+
+**Steam demand is a valve opening, not a flow.** Through a fixed throttle, flow falls with boiler pressure. A fixed mass flow is allowed only in tests that say so (T3, T4).
+
+| Item | Value | Tag |
+|---|---|---|
+| Steam at 80 MW | 307,400 lb/hr (38.7 kg/s) | [sourced] |
+| Throttle, normal / emergency | ahead 27 / 9 s, astern 19 / 9 s; trip 3 s | [sourced] 1260 |
+| Astern | guard valve opens first; ahead and astern can never both be open; design 8,000 shp at 53.5 rpm | [sourced] |
+| Turbine generators | 2 x 1,500 kW; about 2,000 kW used at sea, 1,300 in port | [sourced] |
+| Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
+| Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
+| Feed pumps | 2 steam, 735 gpm each, both needed at 80 MW; 1 electric port pump, 125 gpm | [sourced] |
+| Feed temperature | 347 °F at 63.5 MW, 343 at 69. Below: fall in a straight line to 270 °F (deaerator outlet) at base load | [sourced], then [estimate] |
+| Deaerator | 5,000 gal at 269 °F: about 7.5 min of full feed | [sourced]; [derived] |
+
+### 5.8 Ship
+
+| Shaft rpm | 29.0 | 71.0 | 89.4 | 95.2 | 109.5 | 112.05 |
+|---|---|---|---|---|---|---|
+| Knots | 6.21 | 15.59 | 19.26 | 20.23 | 21.97 | 22.32 |
+| Shaft hp | 342 | 4,782 | 9,781 | 12,296 | 20,352 | 21,954 |
+
+Fit the table, not a cube law: power runs 14 to 17 % over the cube at full speed. Displacement 21,850 tons; add 8 % for water carried along [estimate].
+**Telegraph** (console set): Stop, Stand By, Slow, Half, Full, Finished With Engine. Slow 20 rpm, Half 40, Full 60 while maneuvering; 107 to 110 rpm at sea. The four speeds are the ship's; the pairing is inferred.
+CHECK, least reactor power by order: Slow 12.8 MW, Half 15.0, Full 20.7. **So the START position, which trips at 16 MW, will not carry Full.** Half is only 1 MW under the trip and may not fit either, given the note in 5.7. The ship went to RUN an hour before sailing. That is a real lesson hiding in the numbers.
+
+**Reversal targets** [sourced]: shaft stopped at 1:35, ship stopped at 4:02 after 4,380 ft. Thrust and drag must be fitted to this. A first try with plain drag ran 25 % too far even with 70 % backing thrust. The likely missing part is the drag of the stopped propeller. The trial displacement is not in hand either; 21,850 tons is full load.
+Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as the check** (V2).
+
+### 5.9 Electrical
+
+| Source | Rating | Starts when |
+|---|---|---|
+| Turbine generators, 2 | 1,500 kW | - |
+| Auxiliary diesels, 2 | 750 kW, on line in 10 s | either generator trips or overloads, **any scram**, low bus voltage |
+| Emergency diesel | 300 kW | main bus below 380 V |
+| Battery | about 30 min of vital load | - |
+
+- After a scram the generators run on the boilers' stored steam for several minutes, drawing about 15 % of normal steam.
+- Emergency diesel carries: two primary pumps at half speed, one containment fan, emergency cooling, heater banks 1 and 2.
+- Low speed pump feeds: board D1 has P1 and P3, D2 has P2 and P4. **Losing one board still leaves one pump in each loop.**
+- Below 1,500 kW of capacity the rule is shut down and cut load.
+- Primary pumps have no automatic bus transfer.
+
+### 5.10 Auxiliaries that must work
+
+| System | Behavior to build |
+|---|---|
+| Letdown (PP) | 20 gpm normal, 45 hot ceiling. Takes 1.2 MW out of the primary at 20. From the **port hot leg** (disputed, §28.5; make the connection data) |
+| Buffer seals (SL) | two of three charge pumps at half speed; seal pressure 60 psi over primary; about 1 gpm per rod, half into the primary. **Net of letdown and seal inflow sets the makeup** |
+| Makeup | SL-121V, on pressurizer level, set 27 in |
+| Surge tank SL-T1 | the first tank to tell on a leak |
+| Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank |
+| Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, on loss of all main power, or by button. Then run from the bridge deck panel. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
+| Control air (CA) | 90 to 100 psig, alarm 70. Loss: air valves close: **feed regulators**, letdown, makeup, seal return. Resin and filter bypasses, CW-29V and feed pump speed go open or high instead (§14.4, §20.4). Pneumatic **gauges fall to zero**; electric ones stay true (§20.4) |
+| Rod hydraulics | 3,075 psig normal; alarm 2,900; scram 2,700; each rod keeps one stroke in its accumulator |
+| Soluble poison (SP) | hand only, about 5 h |
+
+### 5.11 Containment and radiation, simple
+
+One air volume with pressure, temperature, oxygen and water level. Fans and coils hold it under 140 °F above, 115 °F below. **Isolation at 5 psig** shuts:
+
+| Shuts | Effect |
+|---|---|
+| **Steam stops** (§30.2) and **feed** (§14.4) | the boilers lose their load, and the ship her steam |
+| Intermediate cooling (§17.8) | the pump clock in 4.4 starts |
+| Letdown, seal return, blowdown, waste gas, sampling, drains (§17.8) | level rises: seal water has nowhere to go but in |
+
+The valve list in §17.8 does not name the steam stops or feed; the ship's standard CC-CI-49 does name the steam stops. Keep the list as data. SA4 has a console override for a false signal.
+
+Radiation: 13 channels, ranges and alarms in §30.1. Drive each from its physical source (coolant activity times leak rate), not from the name of the fault.
+
+---
+
+## 6. Protection, as data
+
+Ship's setting is the trip. The Technical Specification value is the limit shown to the player.
+**Nuclear channels 5 to 7 and 8 to 10 only: with one of the three out of service, a trip from either of the other two scrams** [sourced], Technical Specifications p 26.
+
+| Scram | Set | Limit | Votes |
+|---|---|---|---|
+| High power, RUN | 96 MW (120 %) | 96 MW | 2 of 3, channels 8 to 10 |
+| High power, START | 16 MW (20 %) | 40 MW | 2 of 3 |
+| Startup rate | 2.8 decades per minute; off above 10 % power | 3, below 5 MW | 2 of 3, channels 5 to 7; 1 of 2 for channels 3 and 4 |
+| Low pressure | 1,505 psig (10.48 MPa) | 1,485 | single |
+| High pressure | 2,000 psig (13.89 MPa) | 2,000 | single [estimate] |
+| Outlet temperature | 540 °F (282.2 °C) | 540 | 2 of 4; 1 of 4 in SINGLE |
+| Pump monitor | START: no pump running. RUN: no pump at **full** speed | | also starts emergency cooling and its diesel |
+| Low flow | loop under 3,000 gpm, on **both** loops | 3,000 | both loops, [sourced] Reactor Systems Tests p 12: "in the event the flow in both loops drops below 3000 gpm per loop". Reads the lagged flow gauge |
+| Rod hydraulic supply | 2,700 psig (18.72 MPa) | 2,700 | 2 of 3 |
+| Loss of rod drive or safety power | - | | |
+| One rod scrams alone | any single rod driven in by its own scram valve scrams the rest | same | [sourced] Technical Specifications F.1.i (13), p 24: "Scram insertion of one control rod". Sensed by that rod's scram valve [estimate]. **A rod merely off its carriage is a fast insertion, not a scram** |
+| Manual | red button | | the bridge can only **ask**, by lamp |
+
+**Fast insertion, not a scram:** red button, a rod off its carriage (1260 pp 27 to 28), or a servo rod off its group in automatic. With more than one rod off, the operator must shut down (Technical Specifications p 23). The version that acted on reactor period was taken out in 1964.
+**No scram on boiler level, turbine trip or radiation** was found. Leave them out.
+
+**Interlocks**
+
+| Item | Rule |
+|---|---|
+| Rod withdrawal | needs 1.5 counts per second on source range, and 600 psig primary |
+| Pump start | all 21 rods bottomed, hot leg valve 80 % open, cold leg valve shut, loop within 75 °F of the core (waived above 450 °F). Then the cold leg valve must be half open within 165 s or the pump trips. Waived if its partner is running |
+| Pump to full speed | already at half, or partner running; both valves open |
+| Gate valve starts to close | that loop's pumps stop [estimate on "that loop's"]. EOP 1 says only that closing them all stops all pumps, and that starts emergency cooling |
+| Heaters | off below 6 in |
+| Seal return SL-8V | shuts when seals are only 10 psi over primary |
+
+**Operator rules, not blocks.** The switch moves if the player moves it:
+- START to RUN: average temperature above 490 °F, and one pump at full speed first. With none, RUN reads a loss of flow and **scrams**.
+
+**Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 at half speed, 40 but held to 16 by START.
+**Alarm set points:** §23.2, windows 40 to 146. Windows 1 to 39 are unknown; leave the slots empty.
+
+---
+
+## 7. Controls that run by themselves
+
+| Controller | Rule | Off position |
+|---|---|---|
+| Boiler level, each | steam flow against feed flow, trimmed by level to the program in 5.6. Gains [estimate] | hand feed valve |
+| Pressurizer pressure | heaters and spray around 1,735 to 1,765 psig | hand |
+| Makeup | holds 27 in; ignores fast swings on purpose | hand |
+| Seal pressure | spill-back valve SL-9V, 60 psi over primary | hand |
+| Feed pump speed | fails **high** on loss of air | - |
+| Rods, "design intent" only | §13.7 with 1260 gains: Tavg gain 2,000 Btu/s per °F, integral time 200 s, dead band 1/63, full speed at 3/63; drops to manual below 6.9 MW | **normal** |
+
+---
+
+## 8. State, step and interface
+
+**State carried:** node enthalpies and steel temperatures; one mass and one pressure **per zone** (4.6); **two loop flows** (two independent loops, so two momentum states) and the flows of the four paths inside the vessel (4.4); six precursors, iodine, xenon, decay groups; fuel temperature per pass; pressurizer regions; mass, enthalpy and riser void per boiler; valve, pump and rod positions; shaft speed, ship speed, distance; tank levels; diesel and bus states; instrument states. Everything else is computed when asked for.
+
+**Order in one step:** 1 actuators; 2 electrical; 3 loop flows, then the vessel paths; 4 kinetics on last step's temperatures; 5 fuel; 6 boilers; 7 conservation solve, zone by zone, pressurizer on the reactor side, then bypass, flush and gate valve flows between zones; 8 steam, turbine, ship; 9 auxiliaries and containment; 10 instruments; 11 publish.
+
+**Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency`, `astern_guard`, `steam_stop {side}`, `dump`, `feed_valve {side}`, `feed_pump {id}`, `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `set_instrument_failure`.
+**Bridge input:** `telegraph_order {direction, order}`, from the scenario or a second player.
+
+**Published truth:** follow the suffix rule in `CONTEXT.md` (`_mpa`, `_c`, `_pct`). Per-loop fields end `_port` and `_stbd`, never `_1` and `_2`. Per-pump fields use the pump number.
+
+**Starting points**
+
+| Name | State |
+|---|---|
+| `cold` | 150 °F, 125 psig, rods in, half speed pumps |
+| `hot_shutdown` | 508 °F, 1,735 psig, rods in, diesels carrying the load |
+| `in_port` | critical, 12.5 MW, START, both generators on |
+| `sailing` | as above in RUN, engine warm |
+| `at_sea` | 70 MW, 108 rpm, 21 knots |
+| `full_80` | 80 MW |
+| `one_loop` | port loop isolated, 35 MW |
+
+---
+
+## 9. Instruments
+
+| Channel | Covers | Reads |
+|---|---|---|
+| 1, 2 | source to 1e-7 of full power | 1 to 1e5 counts per second. **Switched off by hand** once 3 and 4 pass 10 counts |
+| 3, 4 | 1e-9 to 1e-4 | 1 to 1e5 counts per second |
+| 5, 6, 7 | 1e-6 to 1.5 | 1e-10 to 1e-4 A |
+| 8, 9, 10 | 1e-4 to 1.5 | 0 to 150 % |
+
+- Shut down, new core: about 30 counts per second.
+- Lags [sourced] 1260: temperature for indication and control **20 s**. **Compare every ship temperature trace with the lagged reading, never with truth. One exception: T1's true average**, which the ship worked out from pressurizer level, not thermometers; for the safety channel **2 s**; steam flow 3 s. Primary flow gauge **1.6 s, on the pressure difference, before the square root** [estimate], 4.4.
+- **Tag every reading `pneumatic` or `electric`.** One flag then makes loss of air come out right, false alarms and all.
+- The pressurizer level gauge is true only at 617 °F. During heatup it misreads. Its correction curve is not in hand, so use the density ratio. [derived]
+
+---
+
+## 10. Failures for version 1
+
+| Group | Failures |
+|---|---|
+| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, heaters lost |
+| Reactor | stuck rod, slow rod, rod off carriage, hydraulic pressure lost (all or one rod), power channel failed |
+| Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
+| Air and seals | control air lost, seal line rupture, charge or booster pump lost |
+| Electrical | one or both generators, either diesel, board D1 or D2, all AC, battery sets |
+| Ship | throttle fails, scoop blocked, storm roll |
+| Containment | **false isolation signal** |
+| Instruments | any channel: stuck, high, low, drift. **Includes the 1962 false pressure signal** (§24.6) |
+
+Real events to script later: §24.6. The hidden fan failure: §27.4.
+
+---
+
+## 11. Acceptance tests
+
+**These come from the ship or her design papers, never from the engine's own output** (HR10).
+
+### 11.0 How limits are set
+
+1. **A limit is the error in reading the ship's data.** It is fixed before the engine is run, and never widened because the engine missed.
+2. Where no reading error is known the limit is an [estimate] and says so. "Up to" in a source is an upper bound, so the test is one too.
+3. Reading errors used: printed table, as printed; panel gauge, 1 % of scale; curve read by eye, 3 % of full scale (§14) plus 5 seconds of time where it is steep.
+4. **Three kinds of test.** *Test*: the engine must meet it. *Fit*: the number was used to build the engine, so it proves only that the build is right. *Study*: a 1960s calculation. A miss is reported, not a failure.
+5. A miss on a *Test* is closed by a written cause or by Tim, never by a new limit.
+
+**Said plainly:** these limits were written after the check model had been run, and it misses several. The misses are shown.
+
+### 11.1 Steady
+
+| # | Kind | Test | Limit | CHECK |
+|---|---|---|---|---|
+| S1 | Test | 80 MW heat balance | legs within 1 °F of 495.7 / 520.3 | 79.7 MW |
+| S2 | Test | No load steam pressure | 731 ±5 psia | 731.2 |
+| S3 | Fit | Drum at 76 and 40 MW, table in 5.6 | ±10 psi of the nearer boiler | 482, 557: meets |
+| S3b | **Test** | Drum at 55 MW, 3 pumps | 538 / 545 ±10 psi | 528: **at the limit** |
+| S4 | Fit | Five pump combinations | flow within 3 % of 4.4 | 0.2 % |
+| S4b | **Test** | 1 pump full and 1 half, different loops | full one between 7,000 and 7,250 gpm | 7,219 |
+| S4c | **Test** | Ship's flows: one per loop, four at half, one per loop at half | 58.5, 54.5, 30.8 %, each ±3 % of value | 60.4, 50.0, 30.2: the first **just misses** (3.2 %), the second **misses** (8 %), the third meets |
+| S5 | **Test** | Three pumps, 55 MW | power splits 54.9 / 45.1, ±1.5 points (each steam flow read to 3 %) | 57.3 / 42.7: **misses**. Flow splits 64 / 36; boilers even it out |
+| S6 | Fit at 85 °F, **Test** at 505 °F | Critical rod positions | ±16 cents, two pull steps | 1 |
+| S6b | Report only | Same, 178 to 423 °F | none: worth depends on rod pattern, and version 1 does not model that | 10, 66, 42 |
+| S7 | Test | Total temperature defect, 96 to 506 °F, **all feedback on** | 563 ±25 cents: the table is printed to 0.05 to 0.1 cents/°F, over 410 °F | 541 |
+| S8 | Test | All rods in, 85 °F | at least 2 % dk below critical | 2.7 |
+| S9 | Fit | Power coefficient | -1.2 ±0.1 cents per MW: the report's fitted model, and the ship's own -1.3 at the edge | -1.20, by the choice of fuel rise in 5.2 |
+
+### 11.2 Reactor and loops
+
+| # | Kind | Test | Limit | CHECK |
+|---|---|---|---|---|
+| R1 | Test | 8, 16, 24 cents | 0.21, 0.55, 1.05 decades per minute, ±6 % | 0.22, 0.55, 1.05 |
+| R2 | Fit | Xenon after shutdown from full | peak 4 to 9 % over equilibrium, 3 to 5 h | 6.5 % at 3.5 h |
+| R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | not run |
+| R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2 | not run: the check model has one flow direction |
+| R4 | Fit | Coastdown, true flow | design curve in 4.4, ±3 points (curve reading) | 3.4 with inertia and flow loss alone: **needs pump friction too** |
+| R4b | **Test** | Coastdown **on the flow gauge**, against the ship's recorder, 0 to 5 s | ±4 points: 3 % of scale, plus 1 for time | 2.5 with the design curve and a 1.65 s lag. The lag was fitted, the shape was not |
+| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). In step 1: a cold step imposed at the boiler tube outlet | 7.5 ±0.5 s ("about 7.5") | 6.5: **misses**. The time may include the boiler cooling first, so run it again after a real steam break in step 2 |
+| Z1 | Test | Shut a loop, then open it with nothing changed | mass and energy return to start within the L2 budget; no pressure step over 5 psi | not run |
+| Z2 | Test | Shut loop, warming | loop never more than 25 psi over the reactor side; pressurizer level rises | a sealed loop gains 107 psi per °F |
+| Z3 | Test | Shut loop, cooling, flush off | loop pressure falls away from the reactor side, which does not move; never below saturation | falls 107 psi per °F at first |
+| Z4 | Test | Reopen a loop 75 °F colder, pumps off | pressurizer level drops 6 to 12 in; power does not move until a pump starts | 9 in by arithmetic |
+| B1 | Test | Largest pipe break (§14.3), as an opening to a fixed back pressure | falls to saturation in under 1 s; after that no upward jump over 50 psi in one step; energy closes within the L2 budget | not run. **The test of flashing on two loops** (3.4) |
+
+### 11.3 Whole plant, rods still
+
+**T1. Yorktown run 3D, April 1962:** 45 MW to base load. The best test there is: a real ship, recorded. Read 2026-12-30 from BAW-1260 itself, printed pp 80 to 82 and Figures 82 and 83 (pp 157, 158; PDF pp 93 to 95, 170, 171).
+
+**Inputs**
+
+| Input | Value | From |
+|---|---|---|
+| Steam flow | 175,000 to 50,000 lb/hr in 23 s, by the dump valve | the report's own model, Figure 82. **Not the ship's meter**, which reads near 10,000 lb/hr at the end: "uncertainty of the flowmeter accuracy in the low-flow range" |
+| Power levels | 45 and 13.0 MW nominal | p 80 |
+| Feed | 326 Btu/lb, about 355 °F, by hand to hold boiler mass | **[estimate]**, a balancing number: chosen so that 175,000 lb/hr equals 45 MW; 50,000 then equals 12.8. No feed temperature for this run is in hand (section 13) |
+| Pumps | **four** | [derived]: the report's model ran 9.8 million lb/hr and a boiler U of 721. On her 7,364 ft² that U gives the 540 psig she started at |
+| Rods | still | not said for 3D; run 4D's motion is mentioned. The ship's traces fit still rods, 5.2 |
+
+| Minutes | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Limit |
+|---|---|---|---|---|---|---|---|---|
+| **Power, ship, MW** | 45 | 29.7 | 18.5 | 13.5 | 11.7 | 11.1 | 11.4 | 2, then 1 from 3 min |
+| CHECK | 45 | 30.6 | 19.2 | 14.1 | 12.0 | 11.4 | 11.5 | **all meet** |
+| **True average, rise, ship, °F** | 0 | 6.6 | 11.6 | 13.0 | 13.0 | 11.9 | 10.4 | 1 |
+| CHECK | 0 | 7.0 | 10.9 | **11.8** | **11.6** | 11.2 | 10.9 | misses at 3 and 4 min, by 0.2 and 0.4 |
+| **Steam, ship, psig** | 540 | 660 | 700 | 718 | 724 | 726 | 725 | 10 |
+| CHECK | **565** | **708** | **741** | **749** | **749** | **746** | **744** | misses, 19 to 48 high |
+| Thermometers, (hot + cold)/2, ship, °F | 508 | 510 | 514.6 | 516.7 | 517.6 | 517.6 | 516.7 | report only |
+| CHECK, with 20 s lag | 508 | 513.2 | 518.4 | 520.0 | 520.1 | 519.8 | 519.4 | 2 to 4 high |
+
+- **Limits** are 3 % of each axis (power 35 MW, rise 15 °F, steam 250 psi), rounded up, with more on power while it moves fast.
+- **The true average is the test, not the thermometers.** The ship worked it out from pressurizer level. Of the thermometers the report says: "The poor comparison ... cannot be readily explained." Its own model read up to about 6 °F too high on them, and 1.5 at most on the true average. So the disagreement noted earlier in draft 3 was the thermometers, not the rods.
+- **Steam pressure:** the 1962 model also ran high: up to about 54 psi at 2 min, and about 30 at the end, the figure its text gives. Ours also runs high, but peaks earlier and ends smaller: 48 psi at 1 min, 19 at 6. **The start differs:** that model began at the ship's 540 psig and ours begins 25 high, so the boiler formula in 5.6 is part of it.
+- **Steel is confirmed:** without it, power misses at five of seven points.
+- **The feed number carries weight.** With 270 °F feed, the section 5.7 value at base load, CHECK gives 15.3, 13.3, 12.8 and 12.9 MW at 3 to 6 min, and all four miss.
+- **What T1 checks:** timing, steel and heat balance, the last only as far as the feed estimate allows. **Not the power coefficient:** that was set beforehand to the value of the report's model, which was itself fitted to this ship (5.2).
+- **What must hold for step 1 to close:** with rods untouched, power follows the load down by itself, and temperature rises and levels off. The numbers are then scored, and each miss gets a written cause.
+
+| # | Kind | Test | Limit | CHECK |
+|---|---|---|---|---|
+| T2 | Report only | Run 4D, base load to 45 MW (Figures 84, 85) | the report says rods were moved "at the very beginning" to hold temperature, not how far. Runnable by moving rods to hold 508 °F, then T1 limits | not run |
+| T3 | Study | Dump valve fails open at 69 MW, no scram, moderator -3.2e-4. **Imposed constant flow, 173 %** | lowest average 496, steam 413 °F, peak 168 % | 494.1, 427, 174. With the study's own boiler and fuel: 495.5, 408, 174 |
+| T3b | Behavior | Same with a real valve | peak clearly lower, since flow falls with pressure | 139 % |
+| T4 | Report only, **source suspect** | Same as T3 at -1.6e-4 | study prints lowest 472, steam 398 °F | with the study's own inputs: **485**, 398 |
+| T5 | Test | Pumps 4 to 2 at 40 % of 69 MW (27.6) | dip no more than 6 % of full, +1 for reading; lowest point 20 to 40 s after the switch [estimate] (§12.6) | 6.3 % at 14 s: size meets, **too early** |
+| T5b | Test | Pumps 2 to 4 at 40 % | rise no more than 7 %, +1 for reading; peak within 24 s | not run |
+| T6 | Study | 100 to 20 % steam in 3 s from 80 MW. In step 1 **with the relief blocked**, or it would clip the peak and hide a wrong condensation model; in step 2 with it. Step 1 has no spray either, so its peak is report only | no safety valve lifts; pressurizer as in 5.5 | average peaks 531 °F, drum 809 psig: **over the boiler safeties, 795 to 805. Likely miss**; steam pressure runs high in T1 too |
+| T7 | Fit | Heaters off / full spray | 1720 to 1555 psi in 4 h (step 1) / 1700 to 1535 in 5 min (step 2, with spray) | fitted |
+| T8 | Test | Emergency cooling only | no faster than 20 °F per hour | by arithmetic |
+| T9 | Study | Turbine trip 69 to 10 MW, no rods | steam relief lifts near 65 s, power levels near 20 MW. Compare at ±10 s, ±3 MW | not run |
+| T10 | **Test** | Scram from 70 MW, ship's timeline §12.5, **pressurizer starting at 40 in** | step 2: average falls 24 ±3 °F. Step 3, with controllers and the operators' actions: pressurizer peaks at 1,900 ±25 psi, at 3 min 30 s ±30 s (gauge 1 %; times "about") | not run |
+| T11 | **Test** | Throttle slammed shut from 60 % (§12.6); base load, 18 %, stays | drum peaks at 710 ±10 psig | 744: **misses, 34 high**, as T1 does |
+| T12 | **Test** | 2 pumps in one loop, 38 MW (§12.6) | steaming loop 500 ±10 psig, 140,000 lb/hr ±3 % | 488: **misses, 2 below the limit** |
+| T13 | **Test** | Scram at 10 % power | primary falls 15 ±3 °F | not run |
+| N1 | Report only | Pumps off, both loops open, 0.8 to 4 MW, heat leaving by the boilers | loop flow no more than 2.5 % of full, and steady | 0.9 to 1.6 % by hand balance, if the check valves open |
+| T14 | Study | All power lost at 80 MW, emergency cooler at 40 gpm (Part 2 §6) | safety valve lifts at 30 ±5 min | not run |
+| T15 | **Test** | 8 to 5 % load of 69 MW, rods still (§12.6) | power within 0.5 MW of final after 8 ±2 min | swings under; 0.4 MW low at 8 min: meets. Checks damping |
+
+**Why T4 is suspect.** The page was read 2026-12-29 (SA4 Table I, p 19, scan 30): **472 is clearly printed, in both the lowest and the final column.** It is not a misread. It still does not fit the study's own table: in the other three runs steam ends 80 to 85 °F under the average, here only 74, though the power is the same as in T3. **482 would give 84.** With rods still, half the coefficient can also at most about double the 12 °F drop of T3, to near 484. CHECK gives 482, and 485 with the study's own inputs, whose steam temperature matches exactly, 398 °F. So a misprint of 482 is likely, but that is an inference. T4 passes or fails nothing.
+
+### 11.4 Ship
+
+| # | Kind | Test | Limit |
+|---|---|---|---|
+| V1 | Fit | Speed and power table, 5.8 | ±3 % |
+| V1b | **Test** | 52 rpm gives 11.4 knots (§24.2); 10, 20, 40, 60 rpm give 2.1, 4.2, 8.6, 13 (§28.1) | ±3 % |
+| V2 | Fit | Full ahead to full astern | dead in water 4:02 ±20 s, 4,380 ±440 ft |
+| V2b | **Test** | Full astern to full ahead (§11) | dead in water 1:17 ±10 s, 840 ±85 ft; 112 rpm at 5:00 |
+| V3 | Fit | Sea trial runs | 20,236 shp at 69.5 MW, 22,318 at 75.7, ±2 % |
+| V4 | **Test** | Take-home motor | 8.2 knots at 38 rpm, ±3 % |
+
+### 11.5 Behavior a player must be able to see
+
+- Open the throttle, touch no rods: power follows by itself, average temperature sags.
+- Trim rods: average temperature moves by several degrees, **power hardly at all**. CHECK: 17 cents out gives +4.2 °F and +2.1 MW, because steam pressure rises and the throttle passes a little more.
+- Lose one loop and leave its pumps on: the idle side heats and the working side cools (EOP 8).
+- Lose control air: gauges drop, alarms lie, real pressurizer level **rises** (EOP 4).
+- Isolation at 5 psig, true or false: steam stops shut, pump cooling stops, and the clock runs.
+- Go to RUN with no pump at full speed: scram.
+- Lose hydraulic supply: act while the accumulators still hold a scram.
+
+---
+
+## 12. Build steps
+
+It is one engine, built in three steps. **Inside a step: build all of it, run every test, then fix what fails.** A step closes when its tests pass, or their misses have a written cause (11.0), and an injected fault turns each test red.
+
+| Step | Build | Tests |
+|---|---|---|
+| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
+| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; every trip by injection; 11.5 by hand; step 1 tests again |
+| **3. Finish** | Controllers, failures, starting points, engine interface | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern; all earlier tests again |
+
+**In step 1 the steam plant is a stand-in:** steam demand is given, as a flow or as a valve opening; feed is given at a set flow and temperature. Scram is rods dropped by hand. **Both boilers feed one shared header**, or S5 and T12 mean nothing. There is no PR-3V yet: only the spring safety protects the pressurizer. S6 to S8 are the engine's own rod and feedback functions evaluated at one uniform temperature, not a ride from cold.
+**Use this order as checkpoints while building step 1, and to find the cause when a test fails:** heat balance and pumps (S1, S4, R4), reactor (S6 to S9, R1), boilers (S2, S3, T12), pressurizer (T6, T7), then T1. An early failure explains later ones.
+**T1 is the one checkpoint that never moves.** If the plant does not follow load by itself, nothing built on top is worth having, because it would be tuned around the mistake.
+**Largest technical risk:** flashing with two loops (B1). If the plain step swings, a two-ring version of the core's ring step is needed. That is new math, so it comes first in step 2, and a rough two-loop trial with a plain break comes right after the L2 changes in step 1.
+**Before step 1, on paper:** a one-page list of the couplings this ship teaches (`DESIGN_CRITERIA.md` §5), which sets the order of the auxiliaries.
+
+**Copied from the current engine** (`engines/pwr2`): L0 as is; L2, kinetics and pressurizer after 3.4; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
+**New:** two loops with four pumps, the three-pass core, pressure zones, boiler swell, the shaft and the ship.
+
+---
+
+## 13. Estimates and open points
+
+| Item | Now | What would settle it |
+|---|---|---|
+| Elevations | table in 4.2, good to 0.5 ft. Core to boiler is only 1 ft, so natural circulation in the loops is uncertain by about 20 % from this alone | dimensioned containment drawings, SA1 Figures 15 to 18 |
+| Stopped pump and check valve | pump resists as when running; valve opens on any forward head | pump and valve drawings |
+| Vessel paths: loss shared 56 to 44 between passes 2 and 3; rod channel volume 3.3 ft³ | from the flow split | core pressure drops; orifice sizes |
+| Boiler heat transfer: flow or load | flow | more steady points at four pumps and part load |
+| Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
+| Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
+| Pressurizer steel | 23,000 lb | vessel drawing |
+| Steel per loop | 10,000 Btu/°F plus tubes | pipe and pump weights |
+| Pump seizure without cooling | at the time limits, §28.2 | not found |
+| Gate valve trips the pumps of its own loop only | yes | EOP 1; wiring diagram |
+| Water carried along by the ship | 8 % of her mass | V2, V2b |
+| Limits of T5, T10, T13 | "about" values, given widths | the original traces |
+| Check valve hole | 1 % of pump flow | valve drawing |
+| A group effect on temperature coefficient | 0.7 cents/°F above 475 °F | Reactivity Manual BAW-1187 |
+| Coefficient above 506 °F | +0.013 cents/°F per °F | same |
+| Flush into a shut loop | 0.5 to 2 gpm a pump, from §19.1 | SL-37 |
+| Turbine efficiency at part load | full power value | turbine drawings; a steam rate curve |
+| Fuel rise, or Doppler | 7.3 °F per MW, set to reach -1.2 cents per MW. **The other way:** 5.0 °F per MW with Doppler about 46 % stronger (41 % gives -1.17). T1 power is nearly the same (within 0.6 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | gap data for the first core. Run R3, T10 and T13 both ways |
+| Feed enthalpy in T1 | 326 Btu/lb, a balancing number | the ship's feed temperature during run 3D |
+| Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
+| Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
+| Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
+| Loop volume beyond the gate valves | 140 of 155 ft³ | valve positions on the containment drawings, HAER 15 and 16 |
+| Boiler free surface | 56 ft² gross, 40 to 60 with baffles | an inside drawing of the drum; the site's Steam Drum page |
+| Level nozzles | the three nozzle pairs on the drum head, 30.6 in apart | a labeled drum drawing |
+| Level controller gains | none. Shape known: level error plus steam flow sets feed flow, and a second controller moves the valve | full text of Lawson and Turso 2012 |
+| Feed temperature below 63 MW | straight line to 270 °F | not found |
+| Flow gauge lag | 1.6 s, fitted to the ship's coastdown trace | the flow transmitter's data; a second recorded pump trip |
+| Pump head at half speed | a quarter of full speed; the ship's flow says about 9 % more flow | half speed pump curve |
+| High pressure trip votes | single | same |
+| Rod speed switch positions | 5 to 15 in/min | close photo |
+| Letdown side | port, disputed | containment panorama, SOP 5100 |
+| Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
+| Alarm windows 1 to 39, 41 | empty | control room panorama |
+| Heatup pressure limits | not modeled | PS-09 Figures I to III |
+| T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
+
+**Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
+
+**After this:** the panel spec, from §23, §26.1, §27.2, §28 and §30.

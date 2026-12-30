@@ -1005,7 +1005,11 @@ function ck(name, ok, detail) {
     if (+process.env.RD_SLOW) { p.setDefaultTimeout(180000); await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.RD_SLOW }); }   // RD_SLOW=12: as on GitHub's machines
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
-  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2), qr3 = await qr('', null), qrF = await qrw(qr3);
+  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr2 = await qr('', OLDS), qrC = await qrw(qr2), qr3 = await qr('', null), qrF = await qrw(qr3), qr1, qrB, qrD, qrE, qrS, qrV, qrM, qrN = 0;
+  /* GitHub's browser can lose its whole storage over the reload (runs 52646960991 and 52666227162, the second page had not helped; nothing of ours removes the key). A mark of the test's own, written AFTER the size, tells whose loss it is:
+   * mark there and size gone is ours and red at once; both gone is the browser's, and the round is played again on a fresh page, four times at most. INJECTION, by hand 2026-12-29: the key removed when the page starts -> red in round 1 */
+  do { if (qr1) await qr1.context().close(); qrN++;
+  qr1 = await qr('&board=new', OLDS); qrB = await qrw(qr1);
   var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
   /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
    * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
@@ -1013,11 +1017,13 @@ function ck(name, ok, detail) {
   /* A SECOND PAGE OF THE SAME BROWSER HAS TO READ THE STORED WIDTH BEFORE THE RELOAD. localStorage answers the page that wrote it at once and hands the value to the browser in its own time: on a slow machine the page was loaded
    * again before that, and 864 dragged came back as 964 (GitHub run 52184001699, and once more with a wait of one second). The second page, a plain one that runs none of our code, stays open over the reload. A real loss is still
    * red: the drag that is not stored (no value here), and a page that drops or overwrites it when it leaves or starts (the width and the value after the reload are what is checked) */
-  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }), qrW = await qr1.context().newPage(); await qrW.goto('file://' + path.join(ROOT, 'site', 'site.css'));
+  qrS = await qr1.evaluate(function () { var v = localStorage.getItem('RD_CARD_SPLIT'); localStorage.setItem('RD_TEST_MARK', '1'); return v; }); var qrW = await qr1.context().newPage(); await qrW.goto('file://' + path.join(ROOT, 'site', 'site.css'));
   await qrW.waitForFunction(function (v) { return v && localStorage.getItem('RD_CARD_SPLIT') === v; }, qrS, { timeout: 20000 }).catch(function () {});
-  var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
-  await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
-  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }) && /simW/.test(qrS || ''), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF, qrS, await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); })]));
+  qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
+  await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); qrE = await qrw(qr1);
+  qrM = await qr1.evaluate(function () { return [localStorage.getItem('RD_TEST_MARK'), localStorage.getItem('RD_CARD_SPLIT')]; }); qrV = qrM[1];
+  } while (qrS && !qrM[0] && !qrV && qrN < 4);
+  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }) && /simW/.test(qrS || ''), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF, qrS, qrV, 'mark ' + qrM[0], 'round ' + qrN]));
   await qr0.context().close(); await qr1.context().close(); await qr2.context().close(); await qr3.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
