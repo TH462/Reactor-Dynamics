@@ -41,6 +41,6 @@ for(const r of rows){
     fs.renameSync(part,to);man[f.rel]={url:f.url,what:f.what,bytes:n,sha256:sha(to),got:new Date().toISOString().slice(0,10),...(f.license?{license:f.license,author:f.author,page:f.page}:{})};save();got++}}
 if(!LIST){ // files saved by hand get a record too
   const walk=d=>fs.readdirSync(path.join(DIR,d),{withFileTypes:true}).flatMap(e=>e.name.startsWith('.')?[]:e.isDirectory()?walk(path.join(d,e.name)):e.isFile()?[path.join(d,e.name)]:[]);
-  let add=0;for(const f of walk(''))if((!man[f]||man[f].bytes!==fs.statSync(path.join(DIR,f)).size)&&!/(^MANIFEST\.json(\.tmp)?|\.part)$/.test(f)){const p=path.join(DIR,f);man[f]={url:null,what:'saved by hand or before the script',bytes:fs.statSync(p).size,sha256:sha(p),got:null};add++}
+  let add=0;for(const f of walk('').filter(f=>!/^(text\/|savannah\.db)/.test(f)))if((!man[f]||man[f].bytes!==fs.statSync(path.join(DIR,f)).size)&&!/(^MANIFEST\.json(\.tmp)?|\.part)$/.test(f)){const p=path.join(DIR,f);man[f]={url:null,what:'saved by hand or before the script',bytes:fs.statSync(p).size,sha256:sha(p),got:null};add++}
   save();console.log('\n'+got+' downloaded, '+had+' already there, '+skip+' rows over the size limit, '+add+' other files added to the manifest');
   if(bad.length){console.log('FAILED, run again or use a browser:\n  '+bad.join('\n  '));process.exitCode=1}}
