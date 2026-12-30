@@ -1785,6 +1785,7 @@
     sil.style.filter = 'url(#' + (auraOn() ? auraFilter(id, ink || '#8cc4ff') : focusFilter(id, ink)) + ')';
     /* SAFARI (owner, 2026-12-29: "it flashes for a moment and then goes away"): its engine shows an SVG filter on a page element only while that element has a layer of its own, so the light went when
      * its fade ended, and the walkthrough's outline never came. A layer that stays keeps it (measured round the reactor vessel: 723 lit pixels without, 11 903 with). */
+    /* On this board the light is UNDER the machines, and a layer there made Safari draw them blurred (owner, 2026-12-29: "the plant gets blurry now"): so the browser's own shadow, which needs no layer, and no fade and no pulse, which make one. */
     if (NO_BAKE && auraOn()) { sil.style.filter = auraShadow(ink || '#8cc4ff'); ol.classList.add('bd-aura-own'); }
     else if (NO_BAKE) sil.style.transform = 'translateZ(0)';
     sil.appendChild(clone);

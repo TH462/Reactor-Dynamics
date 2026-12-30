@@ -8,7 +8,7 @@ var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'
 var SRC = fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board.js'), 'utf8'), NEW = /function setAuras\(/.test(SRC), IDS = ['reactorVessel', 'condenser', 'pressurizer'];
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + '   (' + JSON.stringify(d) + ')'); }
 async function lit(b, board, inj) {
-  var p = await (await b.newContext({ viewport: { width: 1600, height: 950 } })).newPage(), out = {}, hit = 0;
+  var p = await (await b.newContext({ viewport: { width: 1600, height: 950 } })).newPage(), out = {}, hit = 0, own = [];
   if (inj) await p.route('**/pwr_board.js*', function (g) { hit = SRC.split(inj).length - 1; return g.fulfill({ contentType: 'text/javascript', body: SRC.split(inj).join('false') }); });
   await p.goto('file://' + path.join(ROOT, 'ui/shell.html') + '?engine=pwr2&dev=1&init=hot_full_power&board=' + board); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(1500);
   if (await p.isVisible('#missionClose')) await p.click('#missionClose'); await p.evaluate(function () { RD.__dev.service().pause && RD.__dev.service().pause(); }); await p.waitForTimeout(600);
@@ -16,9 +16,10 @@ async function lit(b, board, inj) {
     var c = await p.evaluate(function (i) { var r = document.querySelector('[data-item="' + i + '"]').getBoundingClientRect(); return { x: Math.max(0, r.x - 40), y: Math.max(0, r.y - 40), width: r.width + 80, height: r.height + 80 }; }, id), a = await p.screenshot({ clip: c });
     await p.evaluate(function (q) { if (q[1] === 'new') { var m = {}; m[q[0]] = '#ffffff'; RD.PwrBoard.glow.set('hand', m); } else RD.PwrBoard.setStepOutlines({ press: [], watch: [q[0]] }); }, [id, board]); await p.waitForTimeout(800); var z = await p.screenshot({ clip: c });
     out[id] = await p.evaluate(async function (q) { var g = async function (s) { var m = new Image(); m.src = 'data:image/png;base64,' + s; await m.decode(); var k = document.createElement('canvas'); k.width = m.width; k.height = m.height; var x = k.getContext('2d'); x.drawImage(m, 0, 0); return x.getImageData(0, 0, k.width, k.height).data; }, A = await g(q[0]), B = await g(q[1]), n = 0; for (var i = 0; i < A.length; i += 4) if (B[i + 1] + B[i + 2] > A[i + 1] + A[i + 2] + 50) n++; return n; }, [a.toString('base64'), z.toString('base64')]);
+    if (board === 'new') own = own.concat(await p.evaluate(function () { return [].map.call(document.querySelectorAll('.bd-aura, .bd-aura .bd-focus-sil'), function (e) { var s = getComputedStyle(e); return [s.willChange, s.transform, s.animationName, s.transitionDuration.replace(/^0s$/, 'none')].filter(function (v) { return v !== 'auto' && v !== 'none'; }).join(); }).filter(Boolean); }));
     await p.evaluate(function (n) { if (n) RD.PwrBoard.glow.set('hand', {}); else RD.PwrBoard.setStepOutlines(null); }, board === 'new'); await p.waitForTimeout(400);
   }
-  await p.context().close(); return { n: out, hit: hit };
+  await p.context().close(); return { n: out, hit: hit, own: own };
 }
 (async function () {
   var W = await PW.webkit.launch(), C = await PW.chromium.launch({ args: ['--mute-audio'] });
@@ -26,6 +27,8 @@ async function lit(b, board, inj) {
   await Promise.all((NEW ? ['classic', 'new'] : ['classic']).map(async function (b) {
     var r = await Promise.all([lit(W, b), lit(C, b)]).catch(function (e) { return e; }); if (r instanceof Error) { ck(b + ': ran', false, r.message.slice(0, 300)); return; }
     ck(b + " board: the light round a machine is there in Safari's engine", good(r[0], r[1]), [r[0].n, r[1].n]);
+    /* a layer under the machines makes Safari draw them blurred; no screenshot shows that, so what makes a layer is looked for. The control is Chromium, which has the fade: it must be found there */
+    if (b === 'new') ck('new board: the light makes no layer under the machines in Safari, and the check finds one in Chromium', !r[0].own.length && r[1].own.length > 0, [r[0].own, r[1].own.slice(0, 2)]);
   }));
   /* the fix out */
   var bad = NEW ? [['new', ['if (NO_BAKE && auraOn())', 'else if (NO_BAKE)']], ['classic', ['else if (NO_BAKE)']]] : [['classic', null]], C1 = {};
