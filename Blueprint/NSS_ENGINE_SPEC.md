@@ -435,7 +435,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 | load: 3.5 x (MW per boiler / 38)^0.5 | 38 MW on one boiler, 502 against 500. How 3.5 was chosen is not recorded, so this is **not** an independent check | 19 psi high at 76 MW |
 
 Boiling heat transfer does improve with load, so the truth is likely both. Build it with both terms as data, and fit at step 1.
-**Fit only to these:** 76 MW and 40 MW (S3), the two sea trial points (69.5 and 75.7 MW), and the start of run 4D (42.5 MW).
+**Fit only to these:** 76 MW and 40 MW (S3), the two sea trial points (69.5 and 75.7 MW), and the settled end of run 4D (42.5 MW).
 **Kept back as tests, never fitted:** 55 MW on 3 pumps (S3b), 38 MW on one boiler (T12), and run 3D, start and all (T1).
 
 | Point | Measured drum | |
@@ -444,6 +444,9 @@ Boiling heat transfer does improve with load, so the truth is likely both. Build
 | 55 MW, 3 pumps | 538 / 545 psig | test. CHECK: 528 |
 | 38 MW, 2 pumps in 1 loop | 500 psig | test. CHECK: 488 |
 | 40 MW, 2 pumps in 2 loops | 553 / 560 psig | fit point |
+| 69.5 MW, sea trial, starboard drum | 510 psig | fit point. CHECK: 500 |
+| 75.7 MW, sea trial, starboard drum | 482 psig | fit point. CHECK: 483 |
+| 42.5 MW, 4 pumps, end of run 4D | 558 psig | fit point. CHECK: 577 |
 | No load | 731 psia (5.04 MPa) = saturation at 508 °F | CHECK, exact |
 
 **Level.** Program: -9.5 in at 20 % power and below, straight line to +2.0 in at 80 % and above. Zero is midway between the level nozzles. Alarms at +14 and -11.5 in.
@@ -730,10 +733,10 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 
 - **Limits** are 3 % of each axis (power 35 MW, rise 15 °F, steam 250 psi), rounded up, with more on power while it moves fast.
 - **The true average is the test, not the thermometers.** The ship worked it out from pressurizer level. Of the thermometers the report says: "The poor comparison ... cannot be readily explained." Its own model read up to about 6 °F too high on them, and 1.5 at most on the true average. So the disagreement noted earlier in draft 3 was the thermometers, not the rods.
-- **Steam pressure:** the 1962 model also ran high: up to about 54 psi at 2 min, and about 30 at the end, the figure its text gives. From 1 min on, our miss has the same shape and size. **The start differs:** that model began at the ship's 540 psig and ours begins 25 high, so the boiler formula in 5.6 is part of it.
+- **Steam pressure:** the 1962 model also ran high: up to about 54 psi at 2 min, and about 30 at the end, the figure its text gives. Ours also runs high, but peaks earlier and ends smaller: 48 psi at 1 min, 19 at 6. **The start differs:** that model began at the ship's 540 psig and ours begins 25 high, so the boiler formula in 5.6 is part of it.
 - **Steel is confirmed:** without it, power misses at five of seven points.
 - **The feed number carries weight.** With 270 °F feed, the section 5.7 value at base load, CHECK gives 15.3, 13.3, 12.8 and 12.9 MW at 3 to 6 min, and all four miss.
-- **What T1 proves:** timing, steel and heat balance. **Not the power coefficient:** that was set beforehand to the value of the report's model, which was itself fitted to this ship (5.2).
+- **What T1 checks:** timing, steel and heat balance, the last only as far as the feed estimate allows. **Not the power coefficient:** that was set beforehand to the value of the report's model, which was itself fitted to this ship (5.2).
 - **What must hold for step 1 to close:** with rods untouched, power follows the load down by itself, and temperature rises and levels off. The numbers are then scored, and each miss gets a written cause.
 
 | # | Kind | Test | Limit | CHECK |
@@ -820,7 +823,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Coefficient above 506 °F | +0.013 cents/°F per °F | same |
 | Flush into a shut loop | 0.5 to 2 gpm a pump, from §19.1 | SL-37 |
 | Turbine efficiency at part load | full power value | turbine drawings; a steam rate curve |
-| Fuel rise, or Doppler | 7.3 °F per MW, set to reach -1.2 cents per MW. **The other way:** 5.0 °F per MW with Doppler 41 to 46 % stronger. T1 power is nearly the same (within 0.6 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | gap data for the first core. Run R3, T10 and T13 both ways |
+| Fuel rise, or Doppler | 7.3 °F per MW, set to reach -1.2 cents per MW. **The other way:** 5.0 °F per MW with Doppler about 46 % stronger (41 % gives -1.17). T1 power is nearly the same (within 0.6 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | gap data for the first core. Run R3, T10 and T13 both ways |
 | Feed enthalpy in T1 | 326 Btu/lb, a balancing number | the ship's feed temperature during run 3D |
 | Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
 | "Insertion of one control rod" scram | not built | Technical Specifications section F |

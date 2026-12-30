@@ -189,11 +189,12 @@ const show=(t,r)=>{console.log('\n'+t);console.log('    t s   power MW  Tavg F  
 const lerp=(a,b,x)=>a+(b-a)*Math.max(0,Math.min(1,x));
 
 /* Kf, fuel rise in F per MW: 5.0 by hand gives -0.85 cents/MW. 7.3 is set so the total is -1.2, the 1260 model fitted to the ship; the ship's own test, NSS 110, gave -1.3 (both 1260 p 82).
- * 5.0 with Doppler 41 to 46 % stronger gets there too, with less heat stored in the fuel. */
+ * 5.0 with Doppler about 46 % stronger gets there too (41 % gives -1.17), with less heat stored in the fuel. */
 const base={ad:-1.14e-5,Kf:7.3,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
 {const c=MW/(FULL*cp),e=c/.88,m2=-c/2+e*.218,m3=-c/2+e*.718,d=1e-3,k=T=>(Riso(T+d)-Riso(T-d))/(2*d)/cent+.1518;
- const M=k(508)*(.442*m2+.558*m3),D=-1.14e-5/cent*(.29*(base.Kf*.7586+m2)+.71*(base.Kf*1.128+m3));
- console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship: -1.0 to -1.5 in tests, -1.2 and -1.3 in 1260 p 82; RC-04 implies -0.74)');
+ const M=k(508)*(.442*m2+.558*m3),dop=(Kf,x)=>-1.14e-5*x/cent*(.29*(Kf*.7586+m2)+.71*(Kf*1.128+m3)),D=dop(base.Kf,1);
+ console.log('  fuel rise 5.0 instead: total',[1,1.41,1.46].map(x=>(M+dop(5,x)).toFixed(2)+' with Doppler x'+x).join(', '));
+ console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship: -1.0 to -1.5 in tests, -1.3 in NSS 110; 1260 fitted model -1.2, both 1260 p 82; RC-04 implies -0.74)');
  console.log('ISOTHERMAL at 508 F, A banked:',(k(508)-.1518).toFixed(2),'cents/F; fuel time constant',(1080*base.Kf*3600/MW).toFixed(1),'s')}
 /* T1, Yorktown run 3D. Ship values read from BAW-1260 Figures 82 and 83 at 300 dpi. Input is the 1260 analog's: 175,000 to 50,000 lb/hr in 23 s.
  * Two temperature records: the ship's true average, from pressurizer level (the test), and (Th+Tc)/2 by thermometer (report only: p 81 could not explain it). */
