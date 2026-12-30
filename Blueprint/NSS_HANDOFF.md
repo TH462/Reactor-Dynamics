@@ -19,7 +19,7 @@
 
 **Done by the remote session 2026-12-30:** HAER sheet 18 measured (panel spec 3.3, `nss_console_flat.png`); pump current worked out, windows 41 to 44 are a low alarm (6.3); every window placed on its panel (3); panel spec section 9 carried into the engine spec; the electrical one-line diagram found and read (record section 32.2).
 
-1. **Alarm windows 1 to 39 and 41** (26 now filled from papers and by guess, panel spec 6.2a), and the gauge scales** marked [estimate] in panel spec section 5. **Waits for photos of panels 1 and 2:** Wikimedia Commons refuses the cloud address (error 429). On the Mac with internet: `node tools/nss_fetch_sources.js --only photos_control_room --to FOLDER`, 69 MB, or Tim attaches them.
+1. **Alarm windows 1 to 39 and 41** (26 now filled from papers and by guess, panel spec 6.2a), and the **gauge scales** marked [estimate] in panel spec section 5. **Waits for photos of panels 1 and 2:** Wikimedia Commons refuses the cloud address (error 429). On the Mac with internet: `node tools/nss_fetch_sources.js --only photos_control_room --to FOLDER`, 69 MB, or Tim attaches them.
 2. After that: other open points in engine spec section 13. SA1 Figures 15 to 18 (containment drawings with dimensions) would firm up the heights.
 
 ## Good to know

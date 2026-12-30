@@ -571,7 +571,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 | Letdown (PP) | 20 gpm normal, 45 hot ceiling. Takes 1.2 MW out of the primary at 20. From the **port hot leg** (disputed, §28.5; make the connection data) |
 | Buffer seals (SL) | two of three charge pumps at half speed; seal pressure 60 psi over primary; about 1 gpm per rod, half into the primary. **Net of letdown and seal inflow sets the makeup** |
 | Makeup | SL-121V, on pressurizer level, set 27 in |
-| Surge tank SL-T1 | the first tank to tell on a leak |
+| Surge tank SL-T1 | the first tank to tell on a leak. Normal level 47 in [estimate], between its alarms at 40 and 55 |
 | Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank |
 | Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, on loss of all main power, or by button. Then run from the bridge deck panel. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
 | Control air (CA) | 90 to 100 psig, alarm 70. Loss: air valves close: **feed regulators**, letdown, makeup, seal return. Resin and filter bypasses, CW-29V and feed pump speed go open or high instead (§14.4, §20.4). Pneumatic **gauges fall to zero**; electric ones stay true (§20.4) |
@@ -695,9 +695,9 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Kind | Gauge and alarm channels |
 |---|---|
 | `pneumatic`, their alarms go false without air [sourced] §20.4 | pressurizer pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
-| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels |
+| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels **except** the cooling water surge tank and the diesel tanks |
 | `electric` [sourced] | boiler level **recorder** behind the console |
-| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, all electrical meters, control air pressure, radiation |
+| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, cooling water surge tank and diesel tank levels (their alarms are not among the thirteen), all electrical meters, control air pressure, radiation |
 
 - **Readings the panel needs beside the plain ones:** current of each pump; carriage position apart from rod position; startup rate of each counting channel; accumulator gas of each rod; the reason a pump start was refused, as a code.
 - **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read, named, certain, guess). Panel spec 6.2 and 6.2a have the rows.

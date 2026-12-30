@@ -10,7 +10,7 @@ The control room console: what is on it, what each part shows or does, and which
 
 ## 1. Decisions for Tim
 
-**All six ruled** *(OWNER RULING, 2026-12-30)*. P5: "find the gaps in our alarms and fill them in which our best guess." P1 to P4 and P6: "The rest as recommended."
+**All six ruled** *(OWNER RULING, 2026-12-30: "We could leave those windows blank until we figure out what they say. Or we could find the gaps in our alarms and fill them in which our best guess. The rest as recommended.")* The first part is P5; the rest is P1 to P4 and P6.
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -363,7 +363,8 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 | 144 | reactor space exhaust fan | -6.5 in of water (unsure) | 2 |
 | 120 to 128 | waste and drain tanks | §23.2 | 3 |
 
-**No set point read:** 73, 79, 80, 84, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
+**Window 84,** abnormal deaerator level: the set points could not be read. Low at 70 % and high at 130 % of normal level [estimate], because EOP 4 and EOP 3 need the low side.
+**No set point read:** 73, 79, 80, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
 **Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
 **Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. 
@@ -371,7 +372,7 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 
 ### 6.2a Windows 1 to 39 and 41, filled in
 
-Nobody has read these forty *(owner, 2026-12-30: fill the gaps "with our best guess")*. **26 are filled, 14 stay blank.**
+Nobody has read these forty. Filled by the ruling on P5 (section 1). **26 are filled, 14 stay blank.**
 
 | Origin | Count | Meaning |
 |---|---|---|
@@ -391,7 +392,7 @@ Nobody has read these forty *(owner, 2026-12-30: fill the gaps "with our best gu
 | 19 / 20 | Letdown flow high / low | 45 / 8 gpm | guess / **named** | 45 is the hot ceiling, §19.1; 8 [estimate], under the least normal flow of 10 |
 | 21 | High temperature, letdown | 130 °F | guess | need, §19.1 |
 | 22 | High pressure drop, effluent filter | 25 psi | guess | limit, §19.1 |
-| 23 / 24 | Seal surge tank level high / low | **55 / 40 in** | **named** | §20.1 step 5 [sourced] |
+| 23 / 24 | Seal surge tank level high / low | **55 / 40 in** | **named** | §20.1 step 5 [sourced]. Normal level [estimate] 47 in |
 | 25 | High temperature, seal water | 120 °F | guess | limit, §19.1 |
 | 26 | Low pressure, seal booster pump discharge | 50 psig | **named** | least normal value, §19.1 |
 | 27 | Low pressure difference, reactor to seals | 25 psi | **named** | need, §19.1; normal is 60 |
@@ -403,15 +404,15 @@ Nobody has read these forty *(owner, 2026-12-30: fill the gaps "with our best gu
 | 33 | High pressure, containment, low range | **2.75 psig** | **named** | alarm as tested, §12 [sourced]. SA4 says 3 |
 | 34 | Containment isolated | 5 psig, or by hand | guess | E 5.11 |
 | 35 | High temperature, containment dome | 150 °F | **named** | limit, §30.2 |
-| 36 | High temperature, lower containment | 115 °F | guess | limit, §30.2 |
-| 37 / 39 | Low temperature, starboard / port loop | 485 °F, cold leg | **named** | [estimate]: 495.7 °F at full power, and a steam line break drops it 15 °F in 15 s (§17.7). Lit whenever the loop is cold |
-| 38 | High oxygen, containment | 10 % | guess | limit, §30.2. Only above 400 °F in the primary |
+| 36 | High temperature, lower containment | 115 °F | guess | limit, §30.2. The model's normal value must sit clear of it, or the window chatters |
+| 37 / 39 | Low temperature, starboard / port loop | 485 °F, cold leg | **named** | [estimate]: 495.7 °F at full power, and a steam line break drops it 15 °F in 15 s (§17.7). Lit whenever the loop is cold. **Test it with a break:** the ordinary 20 s lag would show only about 4 °F of that drop at 15 s. Use the 2 s safety channel [estimate] |
+| 38 | High oxygen, containment | 10 % | guess | limit, §30.2. Only above 400 °F in the primary **and** with rod oil above 500 psig |
 | 41 | Abnormal current, pump P3 | as 42 to 44 | **certain** | 42 to 44 are P4, P1 and P2 |
 
-All work from engine step 2.
+All work from engine step 2; window 4 follows channels 5 to 11 there and the rest from step 3.
 - **The hover text says what is a guess:** "Our best guess. This window has not been read." Named windows say "Named in the ship's procedures; its place is our guess." The alarm table carries `origin: read / named / certain / guess`.
 - **When a photo is read, the ship's window wins** and replaces ours, place and all.
-- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window. Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39.
+- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window, the deaerator's (84) with an estimated low set point (6.2). Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39.
 - **Why 14 stay blank:** no further gap was found in what the engine models. The ship had blanks too: window 75 was empty in 2012.
 
 ### 6.3 What these set points would do in our plant
