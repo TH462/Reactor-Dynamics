@@ -3846,3 +3846,15 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - **Telegraph selectors settled.** Left: ENGINE ORDER TELEGRAPH, **STATION IN CONTROL**, positions MAIN CONTROL CONSOLE, LOCAL THROT., others not readable. Right: ENGINE ORDER TELEGRAPH **TRANSMITTER**, which picks who sends the orders; positions not readable.
 - **Left of the telegraph:** lamp SHAFT TURNING GEAR; lamps STEERING GEAR MOTOR, PORT RUNNING and STBD RUNNING; GENERAL ALARM, one red push button or lamp.
 - **Desk, read:** ANNUNCIATOR ACKNOWLEDGE and TEST; LAMP TEST; GROUP SELECTOR; STEERING GEAR VALVE POSITIONER MASTER SWITCH; PROPULSION THROTTLE CONTROLS, two levers, ASTERN behind and AHEAD in front, CLOSE and OPEN lamps at each; CLOSE button and FAST CLOSE / NORMAL knob on each side; two meters THROTTLE OPERATION, AHEAD VALVE and ASTERN VALVE; FAST INSERTION OR SCRAM THROTTLE VALVE RESET; AHEAD VALVE POSITION, CLOSE and OPEN; ASTERN GUARDIAN VALVE, CLOSE and OPEN.
+
+## 46. Primary pumps changed in 1965, and the first feed pumps (added 2026-12-30)
+
+**Sources:** the first year report (§42), pages 3-3 to 3-4, not summarized before; R. R. Allen, *Maintenance and Repair Experience of the N.S. Savannah*, SM 141-46 (`o4585219.pdf`), pages 21 to 32; HAER report PDF p 11.
+
+- **June 1965, near the end of the yearly outage:** two of the four primary pumps failed in a 60 psig containment leak test, and the other two were suspect. **All four were replaced with spares of a different design** before commercial service began in August. Cause: containment air leaked into the stator space and pushed the thin can in.
+- The originals were all Allis-Chalmers (HAER; sea trials list). They were repaired at Galveston, and **two had gone back into the loops** when Allen wrote, over nine years after the first criticality.
+- **So, for commercial service from August 1965: four spares, probably Westinghouse** [derived]. That fits the console photo of one of each make in each loop (§34.2), which would be after the two went back. HAER says three were Westinghouse "at some point": not resolved.
+- **The original main feed pumps could not be started from the console.** The 1966 ones could; their status lights show when a pump is lined up for a remote start. So the windows of §45 are the 1966 fit, now sourced.
+- Radiation monitors: 16 channels at first, never all working; replaced by the 13 channel set. Year not given here.
+- **Second major failure, March 1969:** the rod buffer seals, in service since 1961, leaked at base load; all 21 were rebuilt.
+- One yearly outage in 1965 to 1966 also moved the boiler blowdown isolation valves outside the containment, and fitted charge pump desurger SL-T4.
