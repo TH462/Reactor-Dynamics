@@ -107,7 +107,7 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .app.pv.pv-p-menu .sim-controls > :not(.sim-tools), .app.pv.pv-p-speed .sim-controls > .sim-tools, .app.pv.pv-p-speed .sim-controls > .sim-top, .app.pv.pv-p-speed .sim-controls > .clock, .app.pv.pv-p-speed .play, .app.pv #demoBtn { display: none; }
 .app.pv.pv-p-menu .sim-tools { display: flex; flex-direction: column; align-items: stretch; gap: 8px; } .app.pv.pv-p-menu .sim-tools .btn { flex: none; height: 48px; width: 100%; max-width: none; font-size: 15px; border: 1px solid #2b3946; background: #16202a; }
 .pv-sheet:has(.bd-pop) .pv-sbody { display: none; }   /* the trip-block list takes the sheet while it is open */
-.app.pv.pv-p-speed .sim-row, .app.pv.pv-p-speed .warp-row { display: flex; margin-bottom: 8px; } .app.pv.pv-p-speed .speed { flex: 1; display: flex; }
+.app.pv.pv-p-speed .sim-row, .app.pv.pv-p-speed .warp-row { display: flex; margin-bottom: 8px; } .app.pv.pv-p-speed .speed { flex: 1; display: flex; } html.board-new .app.pv.pv-p-speed .speed button { flex: 1 1 auto; padding-left: 4px; padding-right: 4px; }   /* seven keys: each as wide as its word asks, so 3600× has air at 360 px */
 .app.pv.pv-p-speed .sim-controls button { min-height: 48px; font-size: 15px; flex: 1; }
 .app.pv.pv-p-alarms .bottom-row, .app.pv.pv-p-chart .bottom-row { display: flex; flex-direction: column; }
 .app.pv.pv-p-alarms .strip-chart, .app.pv.pv-p-chart .alarm-panel { display: none !important; }

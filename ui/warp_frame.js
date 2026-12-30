@@ -12,9 +12,9 @@
   'use strict';
   var RD = g.RD = g.RD || {};
   /* speed -> [thickness, dash, period (px), seconds a period]: the owner-approved values; a third thinner at the owner's request (2026-12-22) */
-  var LEVELS = { 5: [2, 14, 36, 1.8], 10: [2, 18, 42, 1.3], 60: [3, 36, 64, 1.0], 600: [4, 72, 112, 0.86], 3600: [5, 130, 180, 0.69] };
+  var LEVELS = { 5: [2, 14, 36, 1.8], 10: [2, 18, 42, 1.3], 25: [2.5, 26, 52, 1.15], 60: [3, 36, 64, 1.0], 600: [4, 72, 112, 0.86], 3600: [5, 130, 180, 0.69] };
   var REST = [2, 8, 36, 3];          // the last thing drawn on the way out, slower and shorter than 5x
-  var STEPS = [5, 10, 60, 600, 3600], EASE_MS = 1000, FADE_MS = 250, MIX_MS = 500;
+  var STEPS = [5, 10, 25, 60, 600, 3600], EASE_MS = 1000, FADE_MS = 250, MIX_MS = 500;
   var el = null, now = 0, easing = false, timers = [], mix = [], drawn = null;   // mix: the timers of a change under way; drawn: the values it ends on
   function host() {
     if (el) return el;
@@ -30,7 +30,7 @@
   }
   function step(rate) {              // the drawn step at or below this speed
     var s = STEPS[0];
-    STEPS.forEach(function (v) { if (v <= rate) s = v; });
+    STEPS.forEach(function (v) { if (v <= rate && (v !== 25 || !(RD.BoardChoice && RD.BoardChoice.classic))) s = v; });   // the older board has no 25x
     return s;
   }
   function write(strips, L) {

@@ -731,6 +731,9 @@
 .bd-maint-tag:not(.bd-tag-compact) { width: 40px; height: 13px; }
 /* THE TMI START'S TAG (setTag `tip`): the same prop, but it takes the click that lifts it. */
 .bd-maint-tag.bd-tag-lift { pointer-events: auto; cursor: pointer; }
+/* the valve's key while the tag hangs, and the tag when that key was pressed */
+.bd-tag-held { position: absolute; inset: 0; padding: 0; border: 1px dashed #b6892a; border-radius: 3px; background: #1c2228; color: #c9a550; font: 600 10.5px/1 var(--font-ui, system-ui, sans-serif) !important; letter-spacing: -0.2px; text-align: center; cursor: not-allowed; }
+.bd-maint-tag.bd-tag-shown { box-shadow: 0 0 0 3px #5af0ff, 0 0 14px 6px rgba(90, 240, 255, .6); }
 /* THE WALKTHROUGH'S TAG (setTag `compact`) — small, reads CAUTION, and hangs BESIDE the valve from
    its stem instead of over the body, so the valve's open/closed drawing stays readable. */
 .bd-maint-tag.bd-tag-compact {

@@ -29,7 +29,7 @@
     accum: [27, '', 'P', [N(10, 6, 'ACCUMULATORS'), ['bdVlvAccum', 130, 1, 55, 25]]],
     rhr: [72, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
-    chg: [55, 'CHARGING', 'P', [['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],
+    chg: [55, 'CHARGING', 'P', [C(5, '', 'imsgti1p0rm'), ['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],
     porv: [33, '', 'P', [N(5, 9, 'PORV'), ['bdVlvPorv', 47, 4, 44, 25]], 1], block: [33, '', 'P', [N(5, 3, 'BLOCK VALVE'), ['bdVlvBlock', 47, 4, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 9, 'MSIV'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [33, '', 'S', [N(5, 3, 'AUX VALVE'), ['bdVlvAfw', 47, 4, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV". The two valves have two lines, in the diagram's words (Block valve, Auxiliary feed valve): "AFW" did not say that it is the valve of AUX FEED, and BLOCK is also a key of the TRIP BLOCKS list (writing review, 2026-12-28)
   };
   /* TWO ARRANGEMENTS of the same boxes (owner, 2026-12-28: "Can we put a switch in the settings to swap the tabs between organizing controls by system and by plant activity?"). Settings, Control tabs; kept per browser (BY).

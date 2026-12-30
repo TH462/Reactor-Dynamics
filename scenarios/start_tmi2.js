@@ -189,7 +189,7 @@
            * #976 (2026-12-28), hot water in the vessel head, seeds 42 / 7 / 4660 / 1 / 2 / 3 / 5 / 13: the gas is out between 10 h 10 and 11 h 6, the last steps come between 11 h 17 and 12 h 23. The rows stay. */
           ['~10 h 30 min', 'Hydrogen alarm or pump on: close the block valve again.', 'The gas is out.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
-              done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
+              done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Containment Hydrogen Alarm', 'RCP — On', 'Plant Pressure'], due: false }],
           ['~10 h 30 min', 'Primary pressure tab: press AUTO under Heaters.', 'Higher pressure stops the boiling.',
             { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],
