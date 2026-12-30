@@ -9,8 +9,8 @@
 
 | File | State |
 |---|---|
-| `NSS_ENGINE_SPEC.md` | draft 3, reviewed twice. Tim accepted all seven decisions in section 1 on 2026-12-29. **The version in `develop` is older:** the changes of 2026-12-30 are on the branch |
-| `NSS_PANEL_SPEC.md` | **draft 3.** The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
+| `NSS_ENGINE_SPEC.md` | draft 4. Tim accepted all seven decisions in section 1 on 2026-12-29. **The version in `develop` is older:** the changes of 2026-12-30 are on the branch |
+| `NSS_PANEL_SPEC.md` | **draft 4.** The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
 | `NSS_DOWNLOADS.md`, `tools/nss_fetch_sources.js` | every source, and the script that gets list A (2.6 GB) |
 | `tools/nss_fetch_scan_pages.py` | single pages out of the 280 to 500 MB scans, about 1 MB each |
 | `NS_SAVANNAH.md`, `tools/nss_checks.js` | source record; check model (`node tools/nss_checks.js`, 1 s) |
@@ -24,7 +24,10 @@
 1. **Alarm windows: done.** All 154 read from full-size photos on the procedures site (record section 23.2). Left open: the numbers of 10, 73, 108, 153 and the words of 148. **The procedures site now loads and is archived** (record sections 36 and 37); the 19 EFP pages are in section 38; the 20 POS pages are done (section 39); instrument diagrams and RM-83 figures in section 40 (the SC-48 drawings are these, **not** rod drives); the ship's staff drawings and console sketches in section 41; first year of service in 42; makeup path and emergency switchboard in 43; panels 2, 5 and 6 at full size in 44. The site's drawings and documents are now all read.
 2. **Blank plates:** ruled 2026-12-30, all inferred (panel spec 3.3a). Look for a photo of the control room at sea to check them.
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
-4. After that: open points in engine spec section 13 and panel spec section 10.
+4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. Panel 4 is in record section 45, the 1965 pump change in 46.
+5. **Waiting on Tim:** approval of both specs; P7 (covers on controls with no system); primary pump make (engine spec section 1, row 7).
+6. **Waiting on the release:** this work is on local branch `lane/nss-spec`. It goes into `develop` after pull request 980 is in `main` and the cloud session has merged its branch.
+7. Then: open points in engine spec section 13 and panel spec section 10.
 
 ## Changed in the engine spec on 2026-12-30
 

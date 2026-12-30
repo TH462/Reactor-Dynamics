@@ -1,6 +1,6 @@
 # NS Savannah engine spec (NSS)
 
-**Status: DRAFT 3, decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
 **Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
@@ -538,7 +538,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 | Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
 | Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
 | Take-home motor | 750 hp, 440 V, on either diesel through a clutch on the high pressure side; turbine throttles shut first [estimate]. 716 kW on trial, so it takes nearly a whole diesel | [sourced] §44.2; UFSAR p 91 |
-| Feed pumps | 2 steam, **650 gpm each at working pressure** (§3; the 735 of the safety report is then the rating). Taken as the most each can deliver [derived], one carries about 79 MW, which fits the ship: both needed at 80, one enough at 69; 1 electric port pump, 125 gpm. The 1966 replacements do not apply. **A main pump is started by hand in the engine room; the console can stop it** [sourced] §46 for the start, [estimate] for the stop. **The ship's most frequent fault:** give them a trip failure | [sourced] |
+| Feed pumps | 2 steam, **650 gpm each at working pressure** (§3; the 735 of the safety report is then the rating). Taken as the most each can deliver [derived], one carries about 79 MW, which fits the ship: both needed at 80, one enough at 69; 1 electric port pump, 125 gpm. The 1966 replacements do not apply. **A main pump is started by hand in the engine room** [derived] §46: the source says only that it had no remote start. The console can stop it [estimate]. Until step 3 its speed holds discharge 100 psi over the boilers [estimate]. **The ship's most frequent fault:** give them a trip failure | [sourced] |
 | Feed temperature | 347 °F at 63.5 MW, 343 at 69. Below: fall in a straight line to 270 °F (deaerator outlet) at base load | [sourced], then [estimate] |
 | Deaerator | 5,000 gal at 269 °F. The gauge shows 34 gal per inch (§45): 3,200 gal above its zero at the normal 94 in, **about 4.9 min of full feed**; feed pumps lose suction at gauge zero [estimate]. Alarms at 108 and 80 in (§23.2); 94 is midway [estimate] | [sourced]; [derived] |
 
@@ -678,7 +678,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 **Order in one step:** 1 actuators; 2 electrical; 3 loop flows, then the vessel paths; 4 kinetics on last step's temperatures; 5 fuel; 6 boilers; 7 conservation solve, zone by zone, pressurizer on the reactor side, then bypass, flush and gate valve flows between zones; 8 steam, turbine, ship; 9 auxiliaries and containment; 10 instruments; 11 publish.
 
-**Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `scram_reset`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id, open|stop|close}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency {ahead|astern, normal|fast_close}`, `astern_guard`, `steam_stop {side, open|close}`, `dump`, `feed_valve {side}`, `feed_pump {id}`, `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id, off|half|full}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `set_instrument_failure`.
+**Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `scram_reset`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id, open|stop|close}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency {ahead|astern, normal|fast_close}`, `astern_guard`, `steam_stop {side, open|close}`, `dump`, `feed_valve {side}`, `feed_pump {id, start|stop}` (a main pump starts only through `outside_man`), `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id, off|half|full}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `set_instrument_failure`.
 **Added for the panel** (panel spec section 9): `rod_sequence`, `rod_lockout {id}`, `rod_mode {manual|auto}`, `fast_insert_stop`, `channel_select {channel}`, `pzr_level_select {1|2}`, `cw_valve`, `booster_pump {id}`, `valve {tag, open|close}`, `station_select`, `telegraph_answer {order}`, `service_pump {id}`, `air_compressor {id}`, `evaporator {id}`, `seal_pressure {auto|hand, position}`, `rod_dial_select {rod}`, `pressure_select {1|2}`, `pump_meter_select {id, off|low|high}`, `throttle_reset`, `reactor_pressure_select {1|2}`, `makeup_alt {position}`, `purif_temp {auto|hand, position}`, `relief_valve {auto|hand, position}`, `isolation_reset`, `isolation_bypass {on|off}`, `circ_pump {start|stop}`, `condensate_pump {id, start|stop}`, `drum_level_select {side, sea|port|stbd}`, `take_home {off|diesel1|diesel2}`, `exhaust_fan {p1|p2|both}`, `emergency_board_select {port|stbd}`, `outside_man {job}`. **In the control layer, not the engine:** `alarm_ack`, `alarm_silence`, `alarm_reset`.
 **Bridge input:** `telegraph_order {direction, order}`, from the scenario or a second player.
 
@@ -696,7 +696,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | `full_80` | 80 MW | 4 at full | steady at 80 MW |
 | `one_loop` | port loop isolated, makeup on SL-6V, 35 MW, trip on SINGLE | starboard 2 at full | steady at 35 MW |
 
-Lineups and histories are [estimate]. "Steady" means xenon and decay heat in balance. A test that needs another history (T10, T13, T14) states its own.
+Lineups and histories are [estimate]. Feed: `in_port` on the port pump (about 100 of its 125 gpm), `sailing` on one main pump, `at_sea`, `full_80` on both main pumps, `one_loop` on one, `hot_shutdown` on the port pump, `cold` none. "Steady" means xenon and decay heat in balance. A test that needs another history (T10, T13, T14) states its own.
 
 ---
 
@@ -852,7 +852,7 @@ Lineups and histories are [estimate]. "Steady" means xenon and decay heat in bal
 | T10 | **Test** | Scram from 70 MW, held steady before it [estimate], ship's timeline §12.5, **pressurizer starting at 40 in** | step 2: average falls 24 ±3 °F. Step 3, with controllers and the operators' actions: pressurizer peaks at 1,900 ±25 psi, at 3 min 30 s ±30 s (gauge 1 %; times "about") | not run |
 | T11 | **Test** | Throttle slammed shut from 60 % (§12.6); base load, 18 %, stays | drum peaks at 710 ±10 psig | 744: **misses, 34 high**, as T1 does |
 | T12 | **Test** | 2 pumps in one loop, 38 MW (§12.6) | steaming loop 500 ±10 psig, 140,000 lb/hr ±3 % | 488: **misses, 2 below the limit** |
-| T13 | **Test** | Scram at 10 % power (8 MW), held steady before it [estimate] | primary falls 15 ±3 °F | not run |
+| T13 | **Test** | Scram at 10 % power (6.9 MW: the 1962 trials ran on 69), held steady before it [estimate] | primary falls 15 ±3 °F | not run |
 | N1 | Report only | Pumps off, both loops open, 0.8 to 4 MW, heat leaving by the boilers | loop flow no more than 2.5 % of full, and steady | 0.9 to 1.6 % by hand balance, if the check valves open |
 | T14 | Study | All power lost at 80 MW, held steady before it [estimate], emergency cooler at 40 gpm (Part 2 §6) | safety valve lifts at 30 ±5 min | not run |
 | T15 | **Test** | 8 to 5 % load of 69 MW, rods still (§12.6) | power within 0.5 MW of final after 8 ±2 min | swings under; 0.4 MW low at 8 min: meets. Checks damping |
@@ -953,4 +953,4 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
 
-**After this:** the panel spec, `NSS_PANEL_SPEC.md` (draft 3, 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
+**After this:** the panel spec, `NSS_PANEL_SPEC.md` (draft 4, 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.

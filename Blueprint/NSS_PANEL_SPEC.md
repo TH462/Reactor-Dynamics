@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 3, 2026-12-30. Tim ruled on P1 to P6 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds; waits for Tim's approval, and P7 for a ruling. Tim ruled on P1 to P6 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
@@ -139,7 +139,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Large round gauge; small meter with two lamps beside it | 64, 29; 70, 28 | main steam pressure; **steam dump valve position** [sourced] |
 | Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | **gland seal pressure** [sourced] §45; high pressure turbine exhaust [derived] |
 | Main condenser, two tall gauges in it | 84, 45 | left, vacuum [derived]; right, hotwell level [estimate] (§45) |
-| Feed pumps, 3, a pair of buttons each; the status windows and LIGHT TEST button there today belong to the 1966 pumps [sourced] §46: leave them off, P2 | 69, at 60, 69, 78 | two main, one port |
+| Feed pumps, 3, a pair of buttons each (on the main two, the start button gets the cover of P7: no remote start in 1965, §46); the status windows and LIGHT TEST button there today belong to the 1966 pumps [sourced] §46: leave them off, P2 | 69, at 60, 69, 78 | two main, one port |
 | Deaerator, twin gauge | 80, 67 | level and pressure [sourced] §45 |
 | Five more tall gauges (§45) | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | condensate pump pressure [derived]; **deaerator outlet temperature**; port feed pump pressure; low pressure heater drain pump pressure; condensate line before the low pressure heater, pressure [estimate] |
 | **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | left, **station in control**; right, **transmitter**, who sends the orders [sourced] §45.1 |
@@ -286,7 +286,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Steam stops, port and starboard | open, close | `steam_stop` | shut in 0.5 s | 2 |
 | Steam dump | hand; opens in 16 s | `dump` | | 2 |
 | Feed regulators, 2 | hand, auto | `feed_valve` | **the main hand skill:** level and the two flows side by side | 2 |
-| Feed pumps: 2 main, 1 port | port: stop, start. **Main: stop only [estimate]; the start is a phone job,** because the original pumps had no remote start [sourced] §46 | `feed_pump` | both main pumps are needed at 80 MW | 2 |
+| Feed pumps: 2 main, 1 port | port: stop, start. **Main: stop only [estimate]; the start is a phone job,** because the original pumps had no remote start [sourced] §46. In step 2 a running main pump holds its speed by itself: discharge pressure a fixed 100 psi over the boilers [estimate]; the speed controller of step 3 replaces that | `feed_pump` | both main pumps are needed at 80 MW | 2 |
 | Generator, bus and shore breakers | trip, close | `tg_breaker`, `shore_power` | mimic lights: white, generator running; blue, breaker closed (§17.6) | 2 |
 | Blowdown; feed stops; chemical feed | open, close | `valve {tag}` | all three are shut when a loop is lost (§17.4) | 2 |
 | Diesels, 3 | stop, auto, start | `diesel` | on line in 10 s | 2 |
@@ -307,8 +307,8 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 |---|---|---|
 | Check or restart fan A-105-1 | about an hour after it stops, the rod drive oil motors trip | §27.4 |
 | Hand transfer of board B-109-2 | that fan waits for it (manual is inferred, §27.3) | §27.3 |
-| Start a main feed pump | takes minutes, so losing one at 80 MW means cutting power first | §46 |
-| Turning gear on or off | shaft must be stopped; throttles stay shut | §13.2 |
+| Start a main feed pump | takes minutes, so losing one at 80 MW means a small power cut: the other carries about 79 MW | §46 |
+| Turning gear (jacking gear) on or off | used in startup and after shutdown [sourced] §13.2, §12.5; shaft stopped and throttles shut first [estimate] | §13.2, §12.5 |
 | Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
 | Cross connect service air, NI-8V | repairs only, never with the reactor running | §20.4 |
@@ -318,7 +318,6 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Run emergency cooling from the bridge deck panel: DK-20V, makeup pump DK-P3 | the console only starts it | §17.6 |
 | Boric acid injection | about 5 hours | §26.7 |
 | Purge containment; stand by the purge valves | at least 1 hour before entry | §30.3 |
-| Turbine jacking gear | after shutdown | §12.5 |
 
 ---
 
@@ -558,7 +557,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | Panel stage | After | Panel | Done when |
 |---|---|---|---|
 | **A. Drawing** | any time | all six panels drawn with no plant behind them: fake readings, lamp test, phone layout | Tim has seen it and it reads on a phone |
-| **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel alone; port to sea and back; EOP 2, 4 and 8 played through |
+| **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel and the phone; port to sea and back; EOP 2, 4 and 8 played through |
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
 
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
