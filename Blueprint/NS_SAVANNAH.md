@@ -988,7 +988,7 @@ The NRC lists them all at https://www.nrc.gov/licensing-applications/new-reactor
 | Low primary pressure | 1485 psig | 1505 psig |
 | High primary pressure | 2000 psig | - |
 | Reactor outlet temperature | 540 F | - |
-| Low primary flow | under 3000 gpm (RST: per loop), or all pump current lost | - |
+| Low primary flow | under 3000 gpm (RST p 12: in **both** loops, per loop), or all pump current lost | - |
 | Drive hydraulic supply | below 2700 psig | - |
 | Power lost | 2-phase drive, solenoid scram valve or safety system power | - |
 | Scram insertion of one control rod | page read 2026-12-29 (TS p 24, item 13): one rod scramming alone scrams the reactor | - |
@@ -1364,7 +1364,7 @@ Xenon (Figure 8): 1.80 % at equilibrium, peak 1.94 % about 4 h after shutdown, a
 
 | Time, s (curve) | 0 | 0.5 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Flow, % | 100 | 60 | 35 | 20 | 13 | 9.5 | 7 | 5.5 | 4.5 | 3 |
+| Flow, % | 100 | 57 | 35 | 20 | 13 | 9.5 | 7 | 5.5 | 4.5 | 3 |
 
 | Time, s (curve) | 2 | 5 | 10 | 20 | 30 | 45 |
 |---|---|---|---|---|---|---|
@@ -1372,7 +1372,7 @@ Xenon (Figure 8): 1.80 % at equilibrium, peak 1.94 % about 4 h after shutdown, a
 | Power, no scram, % | 50 | 25 | 14 | 9 | 6 | 5 |
 
 Canned pumps have almost no inertia: half the flow is gone in under a second. Scram delay 0.5 s. Expected peak clad temperature 625 F. With no scram the core outlet reaches saturation in about 3 s.
-**This is the design calculation. The ship's recorder showed a slower fall** (RST Figure 9, p 128, curve): 97 % at 0.5 s, 86 at 1, 63 at 2, 50 at 3, 39 at 4, 30 at 5, 17 at 6, 0 at 6.3. Derived: the design curve through a gauge with a 1.6 s lag gives nearly the same trace, so the recorder may have been slow, not the flow.
+**This is the design calculation. The ship's recorder showed a slower fall** (RST Figure 9, p 128, curve): 97 % at 0.5 s, 86 at 1, 63 at 2, 50 at 3, 39 at 4, 30 at 5, 17 at 6, 0 at 6.3. Estimate: the design curve through a gauge with a 1.6 s lag gives nearly the same trace to 5 s, so the recorder may have been slow, not the flow. The report itself concludes the flow was real.
 **Ship's measured flows, % of full at 508 F** (RST Table VI-D1, p 127): one pump per loop 58.5; four at half speed 54.5; one per loop at half speed 30.8. Full flow there: 9.67 million lb/hr, from pump head and the maker's curve.
 
 **Pump combinations (Table VI p 46; flow from Figure 17, curve)**

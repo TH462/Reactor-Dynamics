@@ -1,8 +1,9 @@
 /* nss_fetch_sources.js: downloads list A of Blueprint/NSS_DOWNLOADS.md and keeps MANIFEST.json up to date.
  * Run:  node tools/nss_fetch_sources.js [--list] [--max-mb N] [--only TEXT[,TEXT]] [--to FOLDER]
- * Skips files already there. A file is kept only if it is complete and is the type its name says. Needs curl. */
+ * Skips files already there. A PDF, JPG or PNG is kept only if it is one; a web page sent in place of a file is thrown away. Needs curl. */
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto'),{spawnSync}=require('child_process');
+{const A=process.argv.slice(2);for(let i=0;i<A.length;i++){if(A[i]==='--list')continue;if(!['--max-mb','--only','--to'].includes(A[i])||!A[i+1]||A[i+1].startsWith('--')){console.error('Not understood: '+A[i]+'. Nothing downloaded. Use [--list] [--max-mb N] [--only TEXT[,TEXT]] [--to FOLDER]');process.exit(2)}i++}}
 const arg=k=>{const i=process.argv.indexOf(k);return i<0?null:process.argv[i+1]};
 const LIST=process.argv.includes('--list'),MAX=arg('--max-mb')===null?Infinity:Number(arg('--max-mb'));
 if(Number.isNaN(MAX)){console.error('--max-mb needs a number');process.exit(2)}
@@ -10,7 +11,7 @@ const ONLY=(arg('--only')||'').split(',');
 const DIR=path.resolve(arg('--to')||path.join(os.homedir(),'dev/Reactor_Dynamics/inbox/sources/savannah'));
 const md=fs.readFileSync(path.join(__dirname,'../Blueprint/NSS_DOWNLOADS.md'),'utf8');
 const rows=md.split('## List A')[1].split('\n## ')[0].split('\n').filter(l=>/^\| .*(https?:|archive:|commons:)/.test(l)).filter(l=>ONLY.some(t=>l.split('|')[1].includes(t))).map(l=>{const c=l.split('|').map(s=>s.trim());return{name:c[1],mb:Number(c[2]),src:c[3],what:c[4]}});
-const curl=a=>spawnSync('curl',['-sS','-f','-L',...a],{encoding:'utf8',maxBuffer:1<<26});
+const curl=a=>spawnSync('curl',['-sS','-f','-L','-A','source-list-fetch/1.0',...a],{encoding:'utf8',maxBuffer:1<<26});
 const json=u=>{const r=curl(['-m','60',u]);if(r.status)throw new Error(r.stderr.trim());return JSON.parse(r.stdout)};
 const safe=s=>s.replace(/[^\w.,()& -]/g,'_').replace(/^\.+/,'_');
 function expand(r){ // one row to a list of files
@@ -31,13 +32,14 @@ for(const r of rows){
   let files;try{files=expand(r)}catch(e){bad.push(r.name+': '+e.message);continue}
   for(const f of files){const to=path.join(DIR,f.rel);if(fs.existsSync(to)){had++;continue}
     fs.mkdirSync(path.dirname(to),{recursive:true});const part=to+'.part';console.log('  getting '+f.rel);
-    const c=curl(['--retry','3','--connect-timeout','30','--speed-limit','1000','--speed-time','60','-C','-','-o',part,f.url]);
+    const get=()=>curl(['--retry','3','--connect-timeout','30','--speed-limit','1000','--speed-time','60','-C','-','-o',part,f.url]);
+    let c=get();if(c.status===22&&fs.existsSync(part)){fs.unlinkSync(part);c=get()} // a finished .part cannot be resumed: start it over
     if(c.status){bad.push(f.rel+': '+(c.stderr.trim()||'curl '+c.status));continue} // the .part file stays, so the next run goes on from there
     const n=fs.statSync(part).size,ok=MAGIC[path.extname(to).toLowerCase()];
-    if((f.bytes&&n!==f.bytes)||(ok&&!ok(head(part)))){fs.unlinkSync(part);bad.push(f.rel+': not the expected file ('+n+' bytes)');continue}
+    if((f.bytes&&n!==f.bytes)||(ok&&!ok(head(part)))||/^\s*<(!doctype html|html)/i.test(head(part).toString('latin1'))){fs.unlinkSync(part);bad.push(f.rel+': not the expected file ('+n+' bytes)');continue}
     fs.renameSync(part,to);man[f.rel]={url:f.url,what:f.what,bytes:n,sha256:sha(to),got:new Date().toISOString().slice(0,10),...(f.license?{license:f.license,author:f.author,page:f.page}:{})};save();got++}}
 if(!LIST){ // files saved by hand get a record too
   const walk=d=>fs.readdirSync(path.join(DIR,d),{withFileTypes:true}).flatMap(e=>e.name.startsWith('.')?[]:e.isDirectory()?walk(path.join(d,e.name)):e.isFile()?[path.join(d,e.name)]:[]);
-  let add=0;for(const f of walk(''))if(!man[f]&&!/(^MANIFEST\.json(\.tmp)?|\.part)$/.test(f)){const p=path.join(DIR,f);man[f]={url:null,what:'saved by hand or before the script',bytes:fs.statSync(p).size,sha256:sha(p),got:null};add++}
+  let add=0;for(const f of walk(''))if((!man[f]||man[f].bytes!==fs.statSync(path.join(DIR,f)).size)&&!/(^MANIFEST\.json(\.tmp)?|\.part)$/.test(f)){const p=path.join(DIR,f);man[f]={url:null,what:'saved by hand or before the script',bytes:fs.statSync(p).size,sha256:sha(p),got:null};add++}
   save();console.log('\n'+got+' downloaded, '+had+' already there, '+skip+' rows over the size limit, '+add+' other files added to the manifest');
   if(bad.length){console.log('FAILED, run again or use a browser:\n  '+bad.join('\n  '));process.exitCode=1}}
