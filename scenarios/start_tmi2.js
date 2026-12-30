@@ -164,7 +164,7 @@
            * LEFT OUT, each with no reason this board shows: the reset at 3 h 30 min (saving borated water: no tank level is modelled), the
            * block valve's openings between 3 h 41 min and 5 h 18 min, the 1½ h at 2,000-2,200 psig from 5 h 43 min (ECCS here cannot push
            * past about 1,490 psig), and the 10 s bump of the pump at 15 h 33 min. */
-          ['~3 h 50 min', 'Pressurizer level full, over 1300 psi: press STOP again.', 'The crew did, too soon.',
+          ['~3 h 50 min', 'Pressurizer level full, over 1300 psi: press STOP under Safety injection.', 'The 1979 crew thought the plant was full. It was not.',
             { act: true, only: DETOUR, cue: [{ p: 'primary_pressure', ch: 'instr', min: 1299.5 / 145.038 }, { p: 'pzr_level', ch: 'instr', min: 98.5 }],
               done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop', 'Plant Pressure', 'Pressurizer Level'], due: false }],
           ['~3 h 55 min', 'Subcooling falls to 0: press START again.', 'The water is still boiling.',
