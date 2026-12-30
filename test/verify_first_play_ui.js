@@ -101,7 +101,7 @@ function trend() { var g = RD.BoardGauges.made.ims2immsvn6; return g.state().par
   }
   for (z of [[1280, 720], [1863, 998], [2391, 1293], [360, 740], [390, 664], [390, 844]]) {
     p = await open(z[0], z[1]); at = z.join('x') + ': '; r = await p.evaluate(stopNote); ck(at + 'the rod stop note is clear of SCRAM and of every key, box, gauge and reading, over every tab', r.n === (z[0] < 1000 ? 24 : 15) /* three reasons over each tab and none */ && !r.bad.length, r);
-    if (z[0] === 2391) { await p.close(); continue; }   /* there the old place is free of everything: nothing to notice */
+    if (z[0] === 2391 || z[0] === 1280) { await p.close(); continue; }   /* there the old place is free of everything: nothing to notice. 1280 since 2026-12-30: the wider control panel (LEAST in ui/board_col.js) moved it 24 px off the clock's keys */
     r = await p.evaluate(stopNote, true); ck('INJECTED ' + at + 'the note above WITHDRAW as on the older board: noticed', r.bad.length > 0 && (z[0] < 1000 || /SCRAM|1×/.test(r.bad.join()) /* on the panel of 2026-12-27 it reaches the clock's keys */), r); await p.close();
   }
   ck('no page errors', !err.length, err); await b.close(); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
