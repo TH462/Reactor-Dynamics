@@ -488,6 +488,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 | load: 3.5 x (MW per boiler / 38)^0.5 | 38 MW on one boiler, 502 against 500. How 3.5 was chosen is not recorded, so this is **not** an independent check | 19 psi high at 76 MW |
 
 Boiling heat transfer does improve with load, so the truth is likely both. Build it with both terms as data, and fit at step 1.
+**Tried on paper 2026-12-30:** 1/UA per boiler (millions) = 0.198 + 0.013 x flow^-0.8 + 0.096 x (MW per boiler / 38)^-0.7, fitted to the five fit points only, 5.9 psi rms. **Load matters far more than pump flow.** On the three points kept back it gives 527 for 541 (55 MW), 488 for 500 (38 MW), 554 for 540 (run 3D). The worst miss halves, 29 to 14 psi, but by the rule set beforehand (all within 10 psi of the ship) it **fails, narrowly**. Start step 1 from it, do not tune it to the kept points, and declare steam pressure good to **about 14 psi**. The ship's own points do not agree better: 69.5 MW reads 11 psi off any smooth curve. The other exponents tried, 0.5 and 0.8, change nothing.
 **Fit only to these:** 76 MW and 40 MW (S3), the two sea trial points (69.5 and 75.7 MW), and the settled end of run 4D (42.5 MW).
 **Kept back as tests, never fitted:** 55 MW on 3 pumps (S3b), 38 MW on one boiler (T12), and run 3D, start and all (T1).
 
@@ -795,7 +796,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | S4c | **Test** | Ship's flows: one per loop, four at half, one per loop at half | 58.5, 54.5, 30.8 %, each ±3 % of value | 60.4, 50.0, 30.2: the first **just misses** (3.2 %), the second **misses** (8 %), the third meets |
 | S5 | **Test** | Three pumps, 55 MW | power splits 54.9 / 45.1, ±1.5 points (each steam flow read to 3 %) | 57.3 / 42.7: **misses**. Flow splits 64 / 36; boilers even it out |
 | S6 | Fit at 85 °F, **Test** at 505 °F | Critical rod positions | ±16 cents, two pull steps | 1 |
-| S6c | **Test** | 508 °F, X 0, A 30.5, B 0, C 9.9, D and E 58 (Reactor Systems Tests PDF p 148) | ±16 cents | 32: **misses**. Not fitted. The rod pattern matters more than version 1 models |
+| S6c | **Test** | 508 °F, X 0, A 30.5, B 0, C 9.9, D and E 58 (Reactor Systems Tests PDF p 148) | ±16 cents | 32: **misses**. Not fitted. **Tried 2026-12-30:** one rule making C and D worth depend on how far A is out. It cannot work: with A at 30.5 in this point wants C and D worth 10 % less, the ship's A calibration wants about 6 % more. Left out; declare rod positions good to about 30 cents |
 | S6b | Report only | Same, 178 to 423 °F | none: worth depends on rod pattern, and version 1 does not model that | 10, 66, 42 |
 | S7 | Test | Total temperature defect, 96 to 506 °F, **all feedback on** | 563 ±25 cents: the table is printed to 0.05 to 0.1 cents/°F, over 410 °F | 541 |
 | S8 | Test | All rods in, 85 °F | at least 2 % dk below critical | 2.7 |

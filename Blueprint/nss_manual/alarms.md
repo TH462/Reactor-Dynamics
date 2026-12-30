@@ -59,7 +59,8 @@
 | 85, 86 | Main turbine oil | see window | Is the standby oil pump running? Oil lost: stop the shaft | SOP 4101 not found; *(inferred)* |
 | 90 | Low steam pressure | see window | Feed lost, or a steam leak | EOP 11, A.1.d; EOP 3, A.2 |
 | 95, 96 | Feed pump oil | see window | Start the other feed pump | EFP not found; *(inferred)* |
-| 87 to 89, 91 to 94 | Turbine generators and condenser: oil, temperature, vacuum, back pressure | see window | A generator in trouble: start both diesels and share load | EFP ED-52, A |
+| 89 | High back pressure, main low pressure turbine | 5 psig | Main vacuum lost: check the circulating pump, scoop and air ejector; slow down | *(inferred)* |
+| 87, 88, 91 to 94 | Turbine generators: temperature, back pressure, oil | see window | A generator in trouble: start both diesels and share load | EFP ED-52, A |
 | 97, 98, 136, 145 | CO2 released | - | Keep people out | Emergency Plan 2 |
 | 99 to 102, 114, 149 | Salt or chloride in water | see window | Find the leaking condenser or evaporator. Boilers over 1.0 ppm chloride for 48 hours, or over 5.0 at all: secure and cool down | POS PW-51; EFP PW-51 |
 | 103 to 108, 130, 140 | Auxiliary diesels: oil, water, air, fuel | see window | Test the other diesel, put it on standby | EFP ED-52, G; EFP CA-SSA-85, G |
