@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.3-rc1] — 2026-12-30
+## [1.12.3] — 2026-12-30
 
 ### The accident lists, after a playtest (2026-12-29)
 
