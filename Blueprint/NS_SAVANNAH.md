@@ -134,7 +134,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | [TID-11250](https://www.osti.gov/servlets/purl/4027498) | Ebasco design review | part |
 | [AEC booklet](https://www.osti.gov/servlets/purl/1143686) | public booklet | part |
 | [Bibliography](https://www.osti.gov/servlets/purl/4302454) | list of further reports | part |
-| [Maintenance experience](https://www.osti.gov/servlets/purl/4585219) | 16 pages, scan with no text | not read |
+| [Maintenance experience](https://www.osti.gov/servlets/purl/4585219) | 16 pages, read 2026-12-30 (§46) | used |
 | [Patent 2,982,713](https://www.osti.gov/servlets/purl/4013878) | 16 pages, scan with no text | not read |
 | [DUN-SA-126](https://www.osti.gov/servlets/purl/4749216) | Hanford report, 1969, praising the **Savannah simulator at Kings Point**. Search extract only; it did not load | new |
 
@@ -591,7 +591,7 @@ No startup, shutdown or manoeuvring procedure in hand. BAW-1164 Vol III (catalog
 - 4801494 ORNL-2867; 4027498 TID-11250 Ebasco design review; 1143686 AEC booklet; 4302454 bibliography
 - UFSAR Rev VI ML111290258; Rev V https://www.nrc.gov/docs/ML0912/ML091280436.pdf
 - HAER DC-64 report: https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/data/dc1047data.pdf ; drawings https://www.loc.gov/pictures/item/dc1047/ (31 sheets; I read only the archive.org text layer, ma55haer2007, not the images)
-- In hand with no text layer, not read: 4585219 (maintenance and repair experience, 16 pp), 4013878 (patent 2,982,713, 16 pp)
+- In hand with no text layer, not read: 4013878 (patent 2,982,713, 16 pp)
 
 **Catalog only** (OSTI ID, no digital text)
 - BAW-1164 Final Safeguards Report: Vol I 4644743, III 4644742, IV 4673603, V 4662102, VII 4673601, VIII 4649737
