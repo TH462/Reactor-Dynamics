@@ -729,6 +729,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - **One controller does pressure:** heaters, spray and the set point of PR-3V (§38.3). Failed high it opens spray and PR-3V together; the way out is PR-2V shut and heaters and spray by hand. PR-3V needs no separate signal.
 - **Outlet temperature input failed open:** scram in SINGLE, no scram in COINCIDENT [sourced] §38.3.
 - **Level gauges are corrected for roll** by a compensator (§38.3). Working, a storm does not move them; failed, they swing with the ship.
+- **Ship speed** for the cutaway's top row: the bridge's speed log, `electric`, passed on by telephone in the ship's day [estimate]. The console has no such gauge.
 - **Rod position:** one transmitter for each rod feeds the wing dial, the selector dial and, for the first rod of a group only, the group dial (§38.2). So a failed transmitter on A-1 blanks group A.
 - **The pressure controller and the heater low level cutout are pneumatic** [sourced] §40.1. Without air pressure and level both read zero: **the cutout opens and the automatic heaters go off**, spray stays shut, and PR-3V stays shut (air diaphragm valve, §19.2). In hand, assume they are cut out too [estimate]; two banks can be run from the emergency cooling panel. With letdown shut and seal water still coming in, level rises and **true pressure can climb** to the spring safety and the high pressure scram, both 2,000 psig: with no condensing, 10 in of level rise is enough. That is the plant, not a false signal.
 
