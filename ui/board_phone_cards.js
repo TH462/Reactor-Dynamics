@@ -5,6 +5,9 @@
  * phone needs otherwise: the arrangement (the desktop's own layout function with shorter pipes), the places of the names, one column from the top of the screen to the thumbs, and touch.
  * Everything stands inside the board's stage, the panel at true pixels (scaled back by 1/--bd-s), so the board's own handlers reach all of it.
  *
+ * A card that is read (COVER: the steps, the menu) covers the plant on an upright phone and has its height, and the plant stands still while it does (owner, 2026-12-29: "When the diagram isn't visible ... pause the
+ * sim. Unpause when the diagram is visible again. This allows us to cover the diagram without consequence."). What pauses it is not the card's name but look(): most of the plant's rectangle is not in sight.
+ *
  * Top: play, clock, speed, SCRAM, menu; six gauges; the plant, always whole; the walkthrough's line; the open tab's controls (they scroll if they must); the tabs. */
 (function () {
   'use strict';
@@ -39,7 +42,7 @@
   function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }
 
   function prepare(main) {
-    var was = on; shut(); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
+    var was = on; shut(); if (was) cover(false); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
     document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on); if (!on) document.documentElement.classList.remove('bp-wide');
     var a = app(); a.classList.toggle('pv', on); a.classList.toggle('bp', on); if (!on) return;
     var q = safe(a); document.documentElement.classList.toggle('bp-wide', q[0] > q[1]); geo = place(q[0], q[1], false);
@@ -65,7 +68,7 @@
   }
   /* the plant at the size it has now: no part is made again, the drawing is only scaled and the panel stays where it is */
   function fit(tab) {
-    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!sheet; geo = place(geo.W, geo.H, t, !!sheet);
+    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var up = !!sheet && !covers(sheet), t = tabOpen || up; geo = place(geo.W, geo.H, t, up);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
     z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 290); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 80); st.classList.toggle('bp-beside', g.beside);
     room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 46) / 16)); lines(); RD.PwrBoard.layout();
@@ -95,7 +98,7 @@
     /* an eighth key in the tabs' second row */
     el.alarms = key('bp-alarms', 'Alarms 0', function () { toggle('alarms'); }, null); el.alarms.setAttribute('data-alarms-key', ''); A.el.tabs.emergency.parentNode.appendChild(el.alarms); A.el.tabs.emergency.parentNode.addEventListener('click', function (e) { var b = e.target.closest('.cc-tab'); if (!b) return; if (RD.OneOverM) RD.OneOverM.close(); if (!sheet) return; close(); if (b.classList.contains('cc-open')) e.stopPropagation(); }, true);   // a card over the open tab: its key brings the tab back
     fixed(); tanks(); touch(st, pn); boxes(pn);
-    el.head = mk('div', 'pv-phead bp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(key('bp-key', 'Close', close, null)); app().appendChild(el.head);
+    el.head = mk('div', 'pv-phead bp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(mk('span', 'bp-why', 'Plant paused while this is open')); el.head.appendChild(key('bp-key', 'Close', close, null)); app().appendChild(el.head);
     state();
   }
   /* control rods, boron and load, on the desktop always under SCRAM: here at the top of the tab they belong to */
@@ -149,14 +152,27 @@
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function title(p) { return p === 'instructor' && RD.SideWord ? RD.SideWord() : TITLE[p]; }   // the first tab's name: Walkthrough, Scenario or Instructor
   function toggle(p) { if (sheet === p) close(); else open(p); }
-  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
+  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead', 'bp-cover'); } }
+  /* ---- the plant out of sight, the plant stands still ---- */
+  var COVER = { instructor: 1, menu: 1 }, covered = false;
+  function covers(p) { return !!COVER[p] && !!geo && !geo.side; }   // held sideways the plant stands beside every card
+  /* the part of the plant's rectangle in sight, 0 to 1. A notice that lies over the plant for some seconds does not count, and a window over the whole page has a hold of its own (openModal, ui/app.js): null */
+  function look() {
+    if (!on || !A || !geo) return 1; var q = A.el.panel.getBoundingClientRect(), n = 0, ok = 0, i, j, e;
+    for (i = 0; i < 8; i++) for (j = 0; j < 6; j++) { e = document.elementFromPoint(q.left + geo.dx + (i + 0.5) * geo.dw / 8, q.top + geo.dy + (j + 0.5) * geo.dh / 6); if (e && e.closest('.mission-overlay, .manual-overlay')) continue; n++; if (e && e.closest('.bp-stage, .app-toast')) ok++; }
+    return n ? ok / n : null;
+  }
+  function cover(c) { if (c === covered) return; covered = c; var h = RD.PhoneView.hook && RD.PhoneView.hook(); if (h && h.cover) h.cover(c); if (on) state(); }
+  function sight() { var v = look(); if (v !== null) cover(v < 0.5); }
+  function uncover() { if (covered) close(); }
   /* a card closed again leaves the tab where it was (critic 2026-12-26: it went to its top); a step's key is brought into sight anew */
   var kept = null;
-  function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
+  function close() { if (!sheet) return; shut(); fit(); sight(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
-    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
-    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); a.classList.toggle('bp-cover', covers(p)); fit(); var low = geo.side || geo.H < 600 && !covers(p); el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
+    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; var now = document.querySelector('#instrCurrent tr.sl-cur'); if (now) { now.scrollIntoView({ block: 'center' }); window.scrollTo(0, 0); } }   // an accident list opens at the step that is due if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    sight();
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
   var told = '', fresh = false;
@@ -166,7 +182,7 @@
 
   function state() {
     if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || '');
+    put(el.clock, geo.W < 350 && !geo.side ? $('clock').textContent.replace('T+', '') : $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || '');
       /* the way back to the time warp, over the clock while the step's card is closed (the card has its own): the reason, then the plant's clock, and the button's words under it */
       var up = sheet !== 'instructor' && c.up || 0; el.up.hidden = !up; el.up.to = up; if (up) { var y = c.text.replace(/^Now \d+\u00d7: /, ''); put(el.upWhy, c.cls ? y.charAt(0).toUpperCase() + y.slice(1) : $('clock').textContent); put(el.upTo, 'Go back to ' + up + '\u00d7'); } }
   }
@@ -208,15 +224,17 @@
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
-    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); fit(); } var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
+    var w = step(), HK = RD.PhoneView.hook(), sl = !w && HK && HK.startLine ? HK.startLine() : null, ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!(w || sl)) { el.strip.classList.toggle('bp-step', !!(w || sl)); fit(); } el.strip.classList.toggle('bp-list', !!sl); var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
     if (w) {
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'), tb = w.s.querySelector('.ckl-line-tab'), op = !sheet && RD.BoardCards.state().open;   /* the tab the whole step is on, as the card's own line says it; left out while that tab is open, the line has little room */
       if (tb && op && tb.textContent.toLowerCase().indexOf(' ' + op + ' tab') >= 0) tb = null;
       put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total + (tb && !end ? tb.textContent : '') : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       var mm = end ? 'done' : ((/ckl-mark-(done|now)/.exec((w.s.querySelector('.ckl-line .ckl-mark') || {}).className) || [])[1] || ''), bad = !!w.s.querySelector('.ckl-line .ckl-line-out'); if (el.bad !== bad) { el.bad = bad; el.lx.classList.toggle('ckl-cond-out', bad); } if (el.mk !== mm) { el.mk = mm; el.lm.innerHTML = RD.CklShort.markSvg(mm); }   // the card's own mark
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
+    } else if (sl) {   // an accident list's due step: its time, the tab its button stands on (left out while that tab is open), its short words
+      if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var opn = !sheet && RD.BoardCards.state().open; put(el.lt, sl.head + (sl.tab && sl.tab.toLowerCase() !== String(opn || '').replace(/^(primary|inventory)$/, function (q) { return q === 'primary' ? 'primary pressure' : 'primary inventory'; }) ? ', ' + sl.tab + ' tab' : '')); put(el.lx, sl.text);
     } else { if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : title('instructor') === 'Scenario' ? ['Scenario', 'Tap here for its steps.'] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
-    el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
+    el.line.classList.toggle('bp-warn', sl ? !!sl.late : !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && !sl && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }
 
@@ -238,5 +256,5 @@
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); allUp(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); allUp(); } });
   }
   else { fingers(); var away = function () { if (old()) allUp(); }; ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, away); }); document.addEventListener('visibilitychange', function () { if (document.hidden) away(); }); }
-  RD.BoardPhone = { asked: asked, active: function () { return on; }, folds: function () { return on || old(); }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
+  RD.BoardPhone = { asked: asked, active: function () { return on; }, folds: function () { return on || old(); }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, uncover: uncover, covered: function () { return covered; }, look: look, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();

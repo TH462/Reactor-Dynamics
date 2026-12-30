@@ -85,5 +85,25 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
   ck(id + ': every row gives its reason in a full sentence', !thin.length, thin.join(' | ') || null);
 });
 
+/* THE SHORT LINE OF A STEP (`line`; owner, 2026-12-29: "for every step, create a very short version of the actions the player should do ... the short version is "when x is y press z""). It is written by hand, so it can part from the full step: here every number in
+ * it is one the full step prints, its keys and what they belong to are the full step's, in the same words, its tab is the full step's, and a number it waits for is the one the row is lit by (`cue`) or checked by (`done`). An action says when and what to press; a row to watch says Watch
+ * (or Leave). How many lines it takes on a phone: verify_phone_cover_ui.js. INJECTIONS, each run here on a copy: another number, another key, another tab, a line left out, a dash. */
+var KEYW = /\b(STOP|START|OPEN|CLOSE|ON|OFF|AUTO|CONFIRM\?|ISOLATED|CLOSED|NO FLOW)(?:( (?:under|beside) )([A-Z][a-z]+(?: [a-z]+)*(?: \(MSIV\))?))?/g, nums = function (t) { return (t.match(/\d[\d,]*(?:\u00bd)?/g) || []).map(function (x) { return x.replace(/,/g, ''); }); };
+function shortBad(r) {
+  var o = r[3], t = o.line, full = r.slice(0, 3).join(' '), b = [], m; if (!t) return ['none']; if (/[\u2013\u2014]|\.\.\.|;/.test(t) || !/\.$/.test(t)) b.push('dash, or no full stop');
+  nums(t).forEach(function (n) { if (nums(full).indexOf(n) < 0) b.push(n + ' is not in the full step'); }); KEYW.lastIndex = 0;
+  while ((m = KEYW.exec(t))) { if (full.indexOf(m[1]) < 0) b.push(m[1] + ' is no key of the full step'); else if (m[3] && full.indexOf(m[1] + m[2] + m[3].split(' ').slice(0, 2).join(' ')) < 0 && !(full.indexOf('Letdown reads ISOLATED, press OPEN') >= 0 && m[3] === 'Letdown')) b.push(m[0] + ' is not in the full step'); }
+  if (!o.act) { if (!/^(Watch|Leave) /.test(t)) b.push('does not say what to watch'); if (o.tab) b.push('a tab, but nothing to press'); return b; }
+  if (!/^(When|At) .*\bpress\b/.test(t) && !/^[A-Z].*: press [A-Z]/.test(t)) b.push('not "when x is y, press z"'); if (!o.tab || full.indexOf(o.tab + ' tab') < 0) b.push('tab ' + o.tab);
+  var w = RD.startRowTime(r[0]), at = /^At (.+?),? (?:with |when )?(?=press|tap|Primary|Subcooling)/.exec(t); if (at) { var c = RD.startRowTime(at[1].replace(/,.*/, '')); if (!c || c.t !== w.t) b.push(at[1] + ' is not the time of the row'); } else if (w.kind === 'at' && o.due !== false) b.push('the row has a time, the line none');
+  /* the numbers of a cue, as the board prints them */
+  (function walk(c) { if (Array.isArray(c)) return c.forEach(walk); if (!c || c.any || c.clock != null) return; var lim = c.min != null ? c.min : c.max, p = c.p, v = /pressure/.test(p) ? lim * 145.038 : /subcooling/.test(p) ? lim * 1.8 : lim; if (typeof v !== 'number') return; if (/hydrogen alarm/.test(t)) return; if (!nums(t).some(function (n) { return Math.abs(+n - v) <= Math.max(1.6, v * 0.002); })) b.push('waits for ' + p + ' ' + v.toFixed(1)); })(o.cue && !/When Safety injection is stopped/.test(t) ? o.cue : []);
+  return b;
+}
+var SHORT = {}; Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) { var bad = [], n = 0; RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { n++; SHORT[id + ' ' + r[0] + ' ' + r[1].slice(0, 30)] = r; shortBad(r).forEach(function (x) { bad.push(r[0] + ' "' + r[3].line + '": ' + x); }); }); }); ck(id + ': all ' + n + ' rows have a short line that says what the full step says', !bad.length, bad.join(' | ') || null); });
+(function () { var R = Object.keys(SHORT).map(function (k) { return SHORT[k]; }), of = function (re) { return R.filter(function (r) { return re.test(r[3].line); })[0]; }, bent = function (r, ch) { return shortBad([r[0], r[1], r[2], Object.assign({}, r[3], ch)]).length; }, a = of(/over 1,300 psi/), d = of(/^At 2 h 18/), e = of(/^Watch Subcooling fall/);
+  var got = [bent(a, { line: a[3].line.replace('1,300', '1,200') }), bent(a, { line: a[3].line.replace('STOP', 'START') }), bent(a, { tab: 'Secondary' }), bent(d, { line: undefined }), bent(d, { line: d[3].line.replace('2 h 18', '2 h 10') }), bent(e, { line: 'The water boils.' }), bent(e, { line: 'Watch Subcooling fall to 0 \u2013 the water boils.' }), bent(a, { cue: { p: 'primary_pressure', min: 1500 / 145.038 } })];
+  ck('INJECTED another number, key, tab, time or cue, a line left out, nothing to watch, a dash: each noticed', got.every(Boolean), got.join()); })();
+
 console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

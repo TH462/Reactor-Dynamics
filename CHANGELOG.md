@@ -8,6 +8,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
 
+- **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
+  in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
+- **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
 - **The core is damaged in stages** (new board, owner's playtest of 2026-12-29, item 9). The part of the fuel in steam glows; past
   2,200 °F (1,204 °C) the rods split over the length that stood dry; then the cladding melts and sets lower down; then the fuel melts.
   Each starts at nothing where the plant crosses the limit. The engine publishes `clad_melted`, `damaged_core_frac`, `clad_damage_share`,

@@ -568,6 +568,18 @@
     }
     return null;
   };
+  /* THE CURRENT ROW, by its number in the list, -1 for none (before the start button, and once every row is checked). The list and the phone's step line (startPhoneLine, both ui/app.js) ask here, and the tests' players */
+  RD.startCurRow = function (s, flat) {
+    var sst = s.metadata.start_script, done = sst.done || [];
+    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
+     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
+     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
+     * steps after the damage, on a core the player saved). */
+    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return startCondMet(c, s.true_state, s.instruments); })) return true;
+      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) return k;
+    return -1;
+  };
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */

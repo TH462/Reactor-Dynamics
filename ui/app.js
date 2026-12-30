@@ -4324,6 +4324,16 @@
   /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
    * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
   function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0').replace(/(\d+\u00a0min)\u00a0(\d+\u00a0s)$/, '$1</span> <span class="sl-nb">$2') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too; "1 min 20 s" may take two, or its width narrows every row (151 px longer list)
+  /* THE DUE STEP ON THE PHONE'S STEP LINE (owner, 2026-12-29: "a very short version of the actions the player should do ... "when x is y press z""): the row's own `line` (scenarios/start_*.js), never cut from the full step by code; a tap opens
+   * the list. Null when no list is open. `tab`: where the button stands */
+  function startPhoneLine() {
+    var s = latest, d = startDef(s); if (!d || ui.scenario || startHidden(s) || (s.instructor || {}).checklist) return null;
+    var list = d.list, sst = s.metadata.start_script, flat = []; list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+    if (sst.armed_at == null) return { head: 'Scenario', text: 'Tap here and press ' + list.button + '.' };
+    var n = RD.startCurRow(s, flat); if (n < 0) return { head: 'Scenario finished', text: 'Tap here for the result.' };
+    var o = flat[n][3], due = RD.startRowDue(flat[n]), since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
+    return { head: (o.act ? 'Your step, ' : 'Watch, ') + flat[n][0], tab: o.tab || '', text: o.line, row: n, act: !!o.act, late: due != null && since > due };
+  }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -4360,14 +4370,7 @@
      * step then) and none once every row is checked. Any row, event or action: the list reads as a story and the
      * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
      * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
-    var curN = -1;
-    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
-     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
-     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
-     * steps after the damage, on a core the player saved). */
-    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
-      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
-    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
+    var curN = RD.startCurRow(s, flat);
     var moved = false, litN = curN >= 0 && startHeld(flat[curN][3], s) ? -1 : curN;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
@@ -4510,7 +4513,7 @@
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
-    if (e.target.closest('[data-sl-start]')) cmd({ action: 'begin_start_script' });
+    if (e.target.closest('[data-sl-start]')) { cmd({ action: 'begin_start_script' }); if (RD.BoardPhone) RD.BoardPhone.uncover(); }   // on a phone the list covers the plant the accident happens in
     else if (e.target.closest('.bd-tag-lift')) cmd({ action: 'remove_start_tag' });
     else if (e.target.closest('[data-sl-hide]')) { startUi.hiddenEpoch = latest.metadata.timeline_epoch; showIdleInstructor(); }
     else if (e.target.closest('[data-sl-show]')) { startUi.hiddenEpoch = null; renderStartList(latest); }
@@ -11721,6 +11724,7 @@
   function clearPause(reason) { delete pauseWhy[reason || 'user']; updatePausedVeil(); }   // NOT a resume — see above
   function pausedFor(reason) { return !!pauseWhy[reason]; }
   function resumeSim() {
+    if (RD.BoardPhone) RD.BoardPhone.uncover();   // whatever sets the plant running shows it as well
     pauseWhy = {};                       // the player said go: every hold is released
     /* #691: play-from-pause always lands at 1x, never the speed that was showing when the
      * player paused (that speed only ever meant "the plant was accelerating at N× until it
@@ -11916,6 +11920,7 @@
     // release the transcript's reading dwell so the exchange answers promptly.
     if (c && c.action === 'instructor_interact') chatState.nextAt = 0;
     if (c) bootUntouched = false;   // the player is acting on this plant: it is theirs now
+    if (c && c.action === 'scram' && RD.BoardPhone) RD.BoardPhone.uncover();   // SCRAM never waits for a card to be closed
     // A THROW is a refusal, not a crash (#505/#506). The pwr2 shell deliberately throws
     // on a REFUSED command — right for a harness, but nothing on the click path caught it,
     // so the handler unwound silently: no record, no message, and the SECOND command of a
@@ -13146,6 +13151,8 @@
        * A clock held by beats alone is treated as running. The beat's timer then lets go of its own reason
        * only (`releaseHold('beat')`), so the player's pause stands when it ends. Space comes through here. */
       var pkNow = Object.keys(pauseWhy), beatOnlyNow = !service.running && pkNow.length > 0 && pkNow.every(function (k) { return k === 'beat'; });
+      /* Play while a card covers the phone's plant: the card goes and the plant runs on at the speed it had. A pause of the player's own is under it: then Play is Play */
+      if (pausedFor('covered') && !pausedFor('user')) { RD.BoardPhone.uncover(); return; }
       if (service.running || beatOnlyNow) pauseSim('user');
       else if (heldCont && !heldCont.disabled) { clearPause('user'); heldCont.click(); }
       else if (pausedFor('walkthrough')) { /* held, and nothing to continue: stay held */ }
@@ -15822,7 +15829,7 @@
     transient: 'Now 60×: plant changing fast', warp_locked: '60× is the limit now', hold: 'Held at 1× for now' };
   function phoneClock() {
     var run = !!service.running, rate = service.timeAcceleration || 1, t = '', up = run && latest ? cklOffer(latest) : 0;   // `up`: the walkthrough card's "Go back to 60×", for a phone whose card is closed
-    if (!run) return { rate: 1, text: 'PAUSED', cls: ' pv-held' };   // Play always starts at 1×
+    if (!run) return { rate: pausedFor('covered') && !pausedFor('user') ? rate : 1, text: 'PAUSED', cls: ' pv-held' };   // Play always starts at 1×; a card that covers the plant gives back the speed it took
     if (warpNote && PHONE_NOTE[warpNote.reason] && (warpNote.reason === 'hold' || Date.now() - warpNote.at < 10000)) return { rate: rate, text: PHONE_NOTE[warpNote.reason], cls: ' pv-warn', up: up };
     if (rate > 1 && warpRun) {
       t = warpPlantTime(Math.max(0, service.simTime - warpRun.t0)) + ' of plant time';
@@ -15969,7 +15976,9 @@
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
-        clock: phoneClock, goBack: cklGoBack,
+        clock: phoneClock, goBack: cklGoBack, startLine: startPhoneLine,
+        cover: function (c) { if (c) { var ran = service.running; pauseSim('covered'); if (ran) { latest = service.assembleSnapshot(); render(latest); } }   /* one more picture, as openModal does: none comes while the plant stands, and the card has just been turned to */
+          else if (pausedFor('covered')) releaseHold('covered'); },   // a hold of its own: closing the card lets go of nothing else (the player's pause, a walkthrough's, a window's)
         showGuide: function () { selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
           if (!startHidden(latest) && startDef(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
