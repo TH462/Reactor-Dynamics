@@ -1216,7 +1216,7 @@
      * clock to 1x ONCE per break, through the same speed_snap path, reason 'watchdog' (detail: the watch's first sentence).
      * It never refuses a later press: nothing is locked, `_lockWarp` is not called. A reactor trip, failure or alarm stop
      * above keeps its own reason. The instructor only asked (consume-flag, no upward call; HR5). */
-    var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
+    var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop(!!snap.metadata.speed_snap) : null;
     if (wd) {
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
       if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)

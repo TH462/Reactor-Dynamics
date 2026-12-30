@@ -407,8 +407,9 @@ and a quote.
 - **The vital gauge trends show 10 minutes.** *(OWNER, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes.")*
 - **1.12.2 is released** once its gates are green. *(OWNER, 2026-12-30: "Release 1.12.2.")*
 - **The About page waits for a later release; the owner writes it.** *(OWNER, 2026-12-30: "I do want to add my own about page but I don't have time to write right now. Let's save it for a later release..")*
-- **A logo is to be designed, several to choose from.** *(OWNER, 2026-12-30: "yes, design a logo. Design a few to set me see different ideas to figure out what I like.")* No choice yet; the atom emoji stays.
+- **A logo is to be designed, several to choose from.** *(OWNER, 2026-12-30: "yes, design a logo. Design a few to set me see different ideas to figure out what I like.")* Chosen the same day: C1, the reactor vessel with two rods and a blue glow, without a tile *("I like c1 the best so far", then after the variations "1 is still the best")*; it replaces the atom emoji in 1.13.
 - **For 1.14: "Late fuel" stops near 210 ppm boron at full power, and "A Restless Night" is the load-following scenario of #529, with grid demand.** *(OWNER, 2026-12-30: "Yes to all three.")* The third: #976, #970, #876 and #576 close when 1.12.2 is released.
+- **For 1.14: feedwater temperature follows turbine load on the SLS-100, with a loss-of-feedwater-heating failure (#981).** *(OWNER, 2026-12-30: "make feedwater temperature follow load. It affects ordinary operation, and it opens up a standard overcooling accident." and "Add it to 1.14".)*
 
 ## Issues
 
