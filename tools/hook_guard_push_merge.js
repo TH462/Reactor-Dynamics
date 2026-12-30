@@ -257,6 +257,10 @@ function scan(cmd, ctx) {
     }
 
     if (g.verb === 'push') {
+      /* One cloud-session branch passes (owner, 2026-12-30: "Add the document checks, git commit and pushes to this
+       * branch to the allowed list"). Exact spellings only, so a force, a tag or a second refspec still asks;
+       * `continue`, not return, so the rest of a chain is still checked. Remove when the branch is merged. */
+      if (/^(-u )?origin claude\/nice-newton-n90msw$/.test(g.args.join(' '))) continue;
       if (g.args.some(function (a) { return a === '--all' || a === '--mirror' || a === '--branches'; })) return { d: 'deny', r: LANE_RULE };
       if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
         var pt = pushTargets(g.args);
