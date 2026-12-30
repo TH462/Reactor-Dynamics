@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.2-rc1] — 2026-12-29
+## [1.12.2] — 2026-12-30
 
 ### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
 
