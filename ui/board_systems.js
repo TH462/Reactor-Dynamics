@@ -170,7 +170,7 @@
   }
   /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
    * the flow meter, which reads mass flow by the root of the density (pwr2_engine.js rcs_flow_dp_pct), and Tcold, for the density of the water at the pump. 100 % is what the pump moves, 34,500 gpm, cold and hot. MEASURED 2026-12-27:
-   * 34,400 gpm at 124 F, 34,650 at full power; the meter itself reads 115 % and 100 %. The low-flow trip, its alarm and every walkthrough check keep the meter; from hot zero to full power the two are 0.2 points apart or less.
+   * 34,400 gpm at 124 F, 34,650 at full power; the meter itself reads 115 % and 100 %. The low-flow trip, its alarm and the walkthrough checks keep the meter, but for step 1 of Startup Part 1, which is met in cold water (coolant_flow_pct, layers/instructor_layer.js); from hot zero to full power the two are 0.2 points apart or less.
    * Real plants convert with the cold leg too (Ginna UFSAR 4.4.5.8, ML20339A022: "specific volume of the reactor coolant system cold leg"). DECLARED: the density is taken at normal pressure, 0.3 % off at 360 psi */
   function thick(c) { var E = RD.pwr2 || {}, S = E.sources; return S.rhoRated() / E.water.rho_l(Math.max(5, Math.min(340, c)), S.DESIGN.P_mpa); }
   function full() { var S = (RD.pwr2 || {}).sources; return S ? Math.round(S.PUMP.mdot_rated / S.rhoRated() * 158.50323) * 100 : 34500; }   // kg/s over kg/m3 is m3/s; 15,850 gpm each

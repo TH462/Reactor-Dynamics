@@ -75,7 +75,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 - 2.9.1 Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count. Intermediate range is the number in A (amperes) under Reactor power. In 1.0e-10, read the part after the e: −10 is ten times more than −11.
 - 2.9.2 Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).
-- 2.9.3 Check Source range reads a dash, then press TRIP BLOCKS to close the list.
+- 2.9.3 Check Source range shows no number any more, then press TRIP BLOCKS to close the list.
 
 **2.10 Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.** (Reactor tab, top of the control panel, diagram)
 

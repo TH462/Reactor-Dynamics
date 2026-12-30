@@ -4176,8 +4176,8 @@ if (!only && RUN_LIVE) {
    *   · rename `pwr2:` to `pwrZZ:` in the scan regex        -> 2ae.1 red, "SCAN MISSED:
    *     pump_flow_pct, pressure_mpa, tavg_c, …" (16 params), and 2ae.1b/.2/.3/.4/.5 red with it —
    *     the scan is load-bearing for the whole section, which is why 2ae.1 exists
-   *   · delete `'pwr_heatup:1:pump_flow_pct'` from STRAND_EXPECTED -> 2ae.2 red, "UNPINNED:
-   *     pwr_heatup:2:pump_flow_pct. 49 row(s) …"
+   *   · delete `'pwr_heatup:1:coolant_flow_pct'` from STRAND_EXPECTED -> 2ae.2 red, "UNPINNED:
+   *     pwr_heatup:2:coolant_flow_pct. 49 row(s) …"
    *   · add `'pwr_nonesuch:1:power_pct'` to STRAND_EXPECTED  -> 2ae.2 red, "PINNED BUT NOT SEEN"
    *   · add `tavg` to UNBREAKABLE_EXPECTED                   -> 2ae.3 red (tavg took the stuck
    *     value exactly — zero no-ops found against one pinned; re-verified 2026-09-20 after #789
@@ -4390,7 +4390,7 @@ if (!only && RUN_LIVE) {
     var STRAND_EXPECTED = {
       'pwr_raise_power:2:tavg_tref_dev_c': 'tavg_tref_dev',   // above +5.0 degF (five steps since 2026-12-24). It was step 4's `moves` row (#870 round 3; a `<=` row before, which the dead gauge's -60 degC floor TICKED): a dead gauge never falls
       /* pwr_heatup [cold_shutdown] */
-      'pwr_heatup:1:pump_flow_pct': 'rcs_flow',              // > 90 (SOLE until #823 folded the cold checks into its step)   dead 0.000 vs true 3.867 %
+      'pwr_heatup:1:coolant_flow_pct': 'rcs_flow',              // > 90 (SOLE until #823 folded the cold checks into its step)   dead 0.000 vs true 3.867 %
       'pwr_heatup:8:tavg_c': 'tavg',                         // > 165.56 (330 degF, #854 heat-before-pressurize)   dead 30.00 vs true 50.00 degC — same class as 10's
       'pwr_heatup:8:pressure_mpa': 'primary_pressure',       // > 4.585       dead 0.000 vs true 2.500 MPa
       'pwr_heatup:8:subcooling_c': 'subcooling_margin',      // > 11.11 (8e's margin row, #965): a dead SUBCOOLING MARGIN tile reads no margin -- same class as 8e's pressure row (the honest reading, Hard Rule 1)

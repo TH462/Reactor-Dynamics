@@ -1346,14 +1346,14 @@ var MUTATIONS = [
   { id: 'heatup_first_met_on_entry', leg: 'pwr_heatup', route: 'typical', expect: 'first',
     why: 'heatup step 1 keeps its command but 1e is graded > 0 (true on entry): only the timing half can see it',
     override: { '#1': { policy: 'default', delay_s: 10 } },
-    mutate: function (P) { var c = P.steps[0].cmd; delete P.steps[0].cmd; P.steps[0].accs.forEach(function (e) { if (e.p === 'pump_flow_pct') { e.v = 0; e.cmd = c; } }); } },
+    mutate: function (P) { var c = P.steps[0].cmd; delete P.steps[0].cmd; P.steps[0].accs.forEach(function (e) { if (e.p === 'coolant_flow_pct') { e.v = 0; e.cmd = c; } }); } },
   { id: 'heatup_confirm_first', leg: 'pwr_heatup', route: 'typical', expect: 'first',
     why: 'heatup step 1 split back into a confirm-only step ahead of the pump start (the pre-#823 layout; 27 % of starters quit on it)',
     mutate: function (P) {
       var s1 = P.steps[0];
-      var checks = s1.accs.filter(function (e) { return e.p !== 'pump_flow_pct'; }).map(function (e) {
+      var checks = s1.accs.filter(function (e) { return e.p !== 'coolant_flow_pct'; }).map(function (e) {
         var o = {}; Object.keys(e).forEach(function (k) { if (k !== 'overtaken') o[k] = e[k]; }); return o; });
-      s1.accs = s1.accs.filter(function (e) { return e.p === 'pump_flow_pct'; });
+      s1.accs = s1.accs.filter(function (e) { return e.p === 'coolant_flow_pct'; });
       P.steps.unshift({ text: 'Confirm the plant is cold and shut down.', acc: null, note: null, hl: null,
                         wait_speed: 1, speed_text: true, accs: checks });
     } },

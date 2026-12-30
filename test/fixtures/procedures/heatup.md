@@ -32,7 +32,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 **2.3 Confirm the turbine is tripped (shut off from steam).** (Secondary tab, top of the control panel, diagram)
 
 - 2.3.1 Check TRIP is lit. Do not press it.
-- 2.3.2 If LOAD does not read 0, press UNLOAD.
+- 2.3.2 Secondary tab: if LOAD does not read 0, press UNLOAD.
 - 2.3.3 Check Output reads 0 MW.
 
 **2.4 Set auxiliary feed to AUTO so it holds the steam generator's water level.** (Secondary tab)

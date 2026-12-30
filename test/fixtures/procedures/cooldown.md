@@ -87,7 +87,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **2.12 Check the spray is shut now that the plant is cold.** (Primary tab)
 
-- 2.12.1 If OFF is not lit under SPRAY, press it.
+- 2.12.1 Primary tab: if OFF is not lit under SPRAY, press it.
 
 **2.13 Confirm the plant is in Mode 5, Cold Shutdown.** (Primary tab and Safety tab, diagram)
 
