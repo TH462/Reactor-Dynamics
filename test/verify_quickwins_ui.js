@@ -467,8 +467,8 @@ function ck(name, ok, detail) {
       if (nb ? r.height < 11.5 * sc || r.height > 14.5 * sc : Math.abs(r.height - 14 * sc) > 1.5) shrunk++;                       // visuals unchanged; the column's lowest boxes are 26 high, 12 an arrow
       var up = b.parentNode.firstChild === b, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       // 24 screen px zone: probe the far end of it, 11 px beyond the visual edge, and 11 px to the right
-      var yFar = up ? r.top - 10.5 : r.bottom + 10.5, sl6 = b.closest('.cc-slot'); if (sl6 && !up && b.closest('.pp-box') === sl6.lastElementChild) yFar = Math.min(yFar, sl6.getBoundingClientRect().bottom - 1.5);   // the last box of a page: to the page's end, below it nothing can be pressed (2026-12-27; 19 px at 1366x768)
-      if (hit(cx, yFar, b) !== b) bad.push('v ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down')); if (hit(r.right + 5, cy, b) !== b) bad.push('h ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
+      /* in the panel an arrow is up to 19.4 x 13.5 px since it is 24 px wider at small windows (2026-12-30), so 24 px of zone end less than 11 px past it: the far end is taken from its other edge */ var yFar = nb ? up ? Math.max(r.top - 10.5, r.bottom - 23.2) : Math.min(r.bottom + 10.5, r.top + 23.2) : up ? r.top - 10.5 : r.bottom + 10.5, sl6 = b.closest('.cc-slot'); if (sl6 && !up && b.closest('.pp-box') === sl6.lastElementChild) yFar = Math.min(yFar, sl6.getBoundingClientRect().bottom - 1.5);   // the last box of a page: to the page's end, below it nothing can be pressed (2026-12-27; 19 px at 1366x768)
+      if (hit(cx, yFar, b) !== b) bad.push('v ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down')); if (hit(nb ? Math.min(r.right + 5, r.left + 23.2) : r.right + 5, cy, b) !== b) bad.push('h ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
       if (hit(cx, cy, b) !== b) bad.push('c ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
     }
     // negative control: no other board button's centre may be swallowed by a zone
