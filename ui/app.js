@@ -4354,9 +4354,12 @@
   var startTop = false, startTouch = -Infinity, startWait = null, START_READ_MS = 10000;
   function startTouched(e) {
     var log = $('instrLog'), t = e.target; if (!log || !log.querySelector('.start-list') || !(t === log || t === log.parentNode || log.contains(t))) return;
-    if (e.type !== 'scroll' || Date.now() - startTouch < START_READ_MS) startTouch = Date.now();   // a scroll alone may be the page's own
+    if (e.type !== 'scroll' || Date.now() - startTouch < START_READ_MS) {   // a scroll alone may be the page's own
+      startTouch = Date.now(); clearTimeout(startWait); startWait = setTimeout(startCurInView, START_READ_MS + 20);   // the way back starts here: no step need tick for it
+    } else if (log.matches(':hover')) startOwe = true;   // scrolled under a mouse: owed until the pointer leaves the list
   }
   ['touchstart', 'touchmove', 'touchend', 'scroll'].forEach(function (k) { document.addEventListener(k, startTouched, { capture: true, passive: true }); });
+  document.addEventListener('mouseout', function (e) { var log = startOwe && $('instrLog'); if (log && log.contains(e.target) && !(e.relatedTarget && log.contains(e.relatedTarget))) setTimeout(function () { if (startOwe) startCurInView(); }, 0); });   // a stopped clock paints nothing
   var startSeen = false, startOwe = false, startTell = false;   // startTell: the closing line has just come (a melted core ends the list with steps still open), so it is shown once before the step is
   function startListMoved() {
     var log = $('instrLog');

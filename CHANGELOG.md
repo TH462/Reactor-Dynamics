@@ -44,7 +44,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   first closed 32 min late, and then the step stayed open and the opening step came undone. The limit is 9 kg: closed at 7 to 10 kg, the plant stays at 2,226 to 2,233 psi (15.3 to 15.4 MPa) for ten hours with no safety valve lift.
 - **A restarted list opens at its Start button, and on a touch screen a check-off does not move the list** until ten seconds after the last touch.
 - **The list keeps one type size.** It shrank until the whole list fitted, and again when the accident started: 11.5, 11, 11.5 px. Now it is 12 px and the list scrolls; the step that is due, and at the end the result, stays in view, but not while the pointer is on the list.
-- **The step that waits for the hydrogen alarm lights that alarm** while it stands in the alarm list.
+- **The step that is due comes back into view after you scroll the list yourself**: ten seconds after the last touch, or when the mouse leaves the list. It stayed away until the next step checked off.
+- **Pointing at the step that waits for the hydrogen alarm lights that alarm** while it stands in the alarm list.
 
 ## [1.12.2-rc1] — 2026-12-29
 

@@ -91,7 +91,7 @@
     t = t.replace(RE, function (m, a, n, at) {
       var pre = t.slice(0, at) + a, rest = t.slice(at + m.length), start = /(?:^|[.!?:]["”)]?\s+)(?:<b>|\*\*)?$/.test(pre), name = NAMES[n];
       if (/^ (?:alarm|High|Low|Rate)\b/.test(rest) || (n === 'Injection' && /\b(?:Pressure|Safety|Seal) $/.test(pre)) || (n === 'Spray' && /\bContainment $/.test(pre))) return m;
-      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? at\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
+      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? (?:at|near)\b| has (?:fallen|risen)\b| keeps (?:falling|rising)\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
     t = low ? t : cap(t); if (tick) t = t.replace(/(^|; |; then )[Tt]he (?=BORON target )/g, '$1'); cache[key] = t; return t;

@@ -329,9 +329,25 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var due = function (n) { return tp.evaluate(function (n) { var s = RD.__dev.service(); s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n); };
   await due(9); await tp.waitForTimeout(700); var h0 = await at();
   var bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), cdp = await tc.newCDPSession(tp);
-  await cdp.send('Input.synthesizeScrollGesture', { x: bx.x, y: bx.y, yDistance: 4000, speed: 8000, gestureSourceType: 'touch' }); await tp.waitForTimeout(300); var h1 = await at();
+  /* real touches, strokes of 300 px: on Linux one gesture of 4,000 px from Input.synthesizeScrollGesture moved nothing (MEASURED 2026-12-30, the list stood at 849 px) */
+  var drag = async function () { for (var n = 0; n < 6; n++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bx.x, y: bx.y }] });
+    for (var d = 30; d <= 300; d += 30) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: bx.x, y: bx.y + d }] }); await tp.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } };
+  await drag(); await tp.waitForTimeout(300); var h1 = await at();
   await due(10); await tp.waitForTimeout(2500); var h2 = await at(); await tp.waitForTimeout(9500); var h3 = await at();
   ck('on touch: the list dragged to its top stands there when a step ticks, and the due step comes into view ten seconds after the finger', h0.seen && h0.top > 0 && h1.top < h0.top && h2.top === h1.top && h2.row === 10 && !h2.seen && h3.seen, JSON.stringify([h0, h1, h2, h3]));
+  /* SCROLLED AWAY WITH NO STEP TICKING (play test of 1.12.3-rc1: still away after 25 s): the finger itself starts the ten seconds. INJECTION, by hand: the setTimeout out of startTouched in ui/app.js -> red. */
+  await drag(); await tp.waitForTimeout(2500); var i1 = await at(); await tp.waitForTimeout(9500); var i2 = await at();
+  ck('on touch: dragged to its top and no step ticks, the due step comes back by itself', !i1.seen && i2.seen, JSON.stringify([i1, i2]));
+  await tc.close();
+  /* THE SAME UNDER A MOUSE, on a stopped clock: the list stands while the pointer is on it and the due step comes back when it leaves. INJECTIONS, by hand: the `startOwe = true` out of startTouched, or the mouseout listener out -> red. */
+  tc = await b.newContext({ viewport: { width: 1024, height: 600 } }); tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
+  await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
+  await tp.waitForTimeout(500); if (await tp.isVisible('#missionOverlay')) await tp.click('#missionClose');
+  await tp.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await tp.waitForSelector('[data-sl-start]');
+  await tp.mouse.move(5, 5); await due(10); await tp.waitForTimeout(700); var m0 = await at();
+  bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; });
+  await tp.mouse.move(bx.x, bx.y); await tp.mouse.wheel(0, -4000); await tp.waitForTimeout(1500); var m1 = await at(); await tp.mouse.move(5, 5); await tp.waitForTimeout(500); var m2 = await at();
+  ck('under a mouse: scrolled to its top the list stands, and the due step comes back when the pointer leaves', m0.seen && !m1.seen && m1.top < m0.top && m2.seen, JSON.stringify([m0, m1, m2]));
   await tc.close();
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
