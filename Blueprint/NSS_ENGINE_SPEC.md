@@ -1,9 +1,9 @@
 # NS Savannah engine spec (NSS)
 
-**Status: DRAFT 3, 2026-12-30. For Tim's review. DESIGN ONLY, nothing is built.**
+**Status: DRAFT 3, decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
-**Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 are still open. Two later points are ruled (1.1).
+**Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
 
 **Source record:** `Blueprint/NS_SAVANNAH.md`. "§18.3" below means section 18.3 there; "Part 2 §6" means that part's own section 6. The record keeps old values beside corrections. **Where it and this spec differ, this spec wins.** Do not take a number from the record without checking here first.
 **Proof:** `node tools/nss_checks.js` runs the numbers below on the repo's own water properties. "CHECK" marks a result from it. It is a small check model, not the engine and not a gate. **It shares its inputs with this spec, so agreement shows the arithmetic is consistent, not that the ship behaved that way.**
@@ -39,9 +39,9 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 
 ---
 
-## 1. Decisions for Tim
+## 1. Decisions, ruled
 
-Each has a recommendation. **With no reply the build follows the recommendation.** The review of 2026-12-30 agreed with all seven; its changes are worked in.
+**All seven recommendations below are accepted** *(OWNER RULING, 2026-12-29: "they look good.")*, in answer to "Do you accept all seven recommendations, or do you want to change any?"
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
