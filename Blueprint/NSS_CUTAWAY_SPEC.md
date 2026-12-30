@@ -1,6 +1,6 @@
 # NS Savannah cutaway spec (NSS)
 
-**Status: DRAFT 1, 2026-12-30, waits for Tim. DESIGN ONLY, nothing is built.** Issue #975.
+**Status: APPROVED by Tim 2026-12-30** *("I approve the cutaway spec with the changes from your message.")* **DESIGN ONLY, nothing is built.** Issue #975.
 A picture of the whole plant, cut open, that the player can run the ship from, the way the SLS-100 is played.
 *(OWNER, 2026-12-30: "I would like to be able to play using this diagram similar to the SLS-100")*
 
@@ -9,9 +9,9 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 
 ---
 
-## 1. Decisions for Tim
+## 1. Decisions, all settled 2026-12-30
 
-| # | Question | Recommendation | Why |
+| # | Question | Ruled | Why |
 |---|---|---|---|
 | C1 | One plant with two boards? | **Yes: cutaway and console run the same plant.** Switch at any time, nothing resets | Learn on the cutaway, then sit down at the real console |
 | C2 | Which opens first? | **Learning opens the cutaway, Industry the console.** The game remembers the last one used | A new player sees the plant before 154 windows |

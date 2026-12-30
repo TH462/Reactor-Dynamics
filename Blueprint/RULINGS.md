@@ -131,6 +131,8 @@ and a quote.
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
+- **NS Savannah: the cutaway spec is approved**, C1 to C6, the layout and the rod groups (`NSS_CUTAWAY_SPEC.md`). Playable,
+  like the SLS-100. No 3D core in version 1; a coarse core map may follow. *(OWNER RULING, 2026-12-30: "I approve the cutaway spec with the changes from your message.")*
 - **NS Savannah: the engine spec and the panel spec are approved** (`NSS_ENGINE_SPEC.md`, `NSS_PANEL_SPEC.md`, draft 4).
   *(OWNER RULING, 2026-12-30: "Yes", to approving both as they stand.)* Left out of version 1 with it: starting water solid,
   losing the control room, and fire, collision or sinking. Building still waits for the current PWR (2026-12-24).

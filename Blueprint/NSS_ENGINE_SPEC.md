@@ -970,4 +970,6 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 
-**After this:** the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
+**First to add later: a coarse core map**, a few rings and layers instead of one point *(recommended to Tim 2026-12-30; version 1 stays simple)*. It would let rod worth follow the rod pattern (S6c misses by 32 cents, S6b by up to 66) and let the cutaway show a true power shape.
+
+**After this:** the cutaway spec, `NSS_CUTAWAY_SPEC.md` (approved 2026-12-30), and the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
