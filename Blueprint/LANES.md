@@ -409,6 +409,8 @@ The guard matches the **whole** command: its first version compared only the wor
 `-c` setting could have sent the branch to `main`. Force, delete, tags, `:main` and `-c` still ask, and
 so does a push to `main` later in the same line. The guard stops accidents. It is not proof against a
 command built to get round it. After changing it, run `node test/run_push_guard.js`.
+The settings start it by its full path (`${CLAUDE_PROJECT_DIR}`): with a relative path it did not run at
+all from a subfolder, and the push went through unchecked.
 
 **A cloud session reads these files from the branch it starts on,** normally `main`. A change here
 reaches new sessions only after it is merged and released.

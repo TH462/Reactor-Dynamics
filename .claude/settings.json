@@ -5,7 +5,7 @@
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
-          { "type": "command", "command": "node tools/hook_guard_push_merge.js", "timeout": 15 }
+          { "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/tools/hook_guard_push_merge.js\"", "timeout": 15 }
         ]
       }
     ],
