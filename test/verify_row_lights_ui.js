@@ -16,7 +16,9 @@ async function open(eng, w, h, o) {
 /* ---- ROWS ---- */
 async function rows(eng, start, tab, o) {
   var p = await open(eng, 1728, 1000, Object.assign({ start: start }, o)); if (tab) await p.evaluate(function (t) { RD.BoardCards.show(t); }, tab);
-  var r = await p.evaluate(async function (id) {
+  var r = await p.evaluate/* GitHub has Chromium alone: there the checks for Safari's engine run in Chromium, and the log says so. RD_NO_WEBKIT=1 tries it here */
+async function safari(PW) { if (!process.env.RD_NO_WEBKIT && require('fs').existsSync(PW.webkit.executablePath())) return PW.webkit.launch(); console.log("SKIPPED  WebKit is not installed here: the checks named Safari's engine or webkit run in Chromium"); return PW.chromium.launch({ args: ['--mute-audio'] }); }
+(async function (id) {
     var all = [], out = []; RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (q) { all = all.concat(q.rows); });
     for (var i = 0; i < all.length; i++) {
       var e = document.querySelector('[data-sl-row="' + i + '"]'); e.hidden = false; e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await new Promise(function (d) { setTimeout(d, 140); });
@@ -67,7 +69,7 @@ async function speed(eng, w, h, board, inj) {
 }
 var ALL = '1\u00d7 5\u00d7 10\u00d7 25\u00d7 60\u00d7 600\u00d7 3600\u00d7', spOk = function (o, ph) { return o.L === ALL && o.air >= 5 && !o.rows && o.hints === '10,60,60,60' && (ph ? o.keys === '25' : /^25,60,600,3600$/.test(o.keys)) && !o.errs.length; };
 (async function () {
-  BR.chromium = await PW.chromium.launch({ args: ['--mute-audio'] }); BR.webkit = await PW.webkit.launch(); var r, two = function (f) { return Promise.all([f('chromium'), f('webkit')]); };
+  BR.chromium = await PW.chromium.launch({ args: ['--mute-audio'] }); BR.webkit = await safari(PW); var r, two = function (f) { return Promise.all([f('chromium'), f('webkit')]); };
   r = await two(function (e) { return rows(e, 'three_mile_island', 'emergency'); });
   ['Chromium', "Safari's engine"].forEach(function (n, i) { var b = rowsBad(r[i]); ck(n + ': Three Mile Island, every row lights; a machine with its pipes; the tab of its key is filled cyan, open or not', !b.length && r[i].r.length > 15, b); ck(n + ': the 3 min row lights the injection pump and its pipes', eccs(r[i]), [r[i].r[3].mach, r[i].r[3].pipes]); ck(n + ': the hydrogen row lights the alarm list, the hydrogen reading, the pump, the block valve and both keys', h2row(r[i]), r[i].r[16]); });
 var q0 = await open('chromium', 1366, 768), ids = await q0.evaluate(function () { return Object.keys(RD.FREE_PLAY_STARTS).filter(function (k) { return RD.FREE_PLAY_STARTS[k].list; }); }); await q0.context().close();

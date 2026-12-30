@@ -8,6 +8,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
 
+- **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
 - **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
   in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
 - **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
@@ -121,7 +122,7 @@ Everything of 1.12.1 and 1.12.2 is in it. The new board stands behind `?board=ne
 - **STOP under ECCS, STOP under AUX FEED, CLOSE beside AFW and ISOLATE under RHR ask CONFIRM?** while that cooling runs, so a click meant for another tab cannot stop it. Starting it takes one press.
 - The buttons for control by hand all read **MANUAL** (three read MAN).
 - A click on the block valve in the drawing opens its own card.
-- **Settings, Control tabs: By activity | By system**, kept per browser. By system the tabs are Reactor, Coolant, Turbine side and Safety cooling, and every card stands in one of them. The walkthroughs, the Procedures tab, the Instructor, the accident starts, the scanner and the manual
+- **Settings, Control tabs: By activity | By system**, kept per browser. (Gone again since 2026-12-29: by system only, with other names, above.) By system the tabs are Reactor, Coolant, Turbine side and Safety cooling, and every card stands in one of them. The walkthroughs, the Procedures tab, the Instructor, the accident starts, the scanner and the manual
   name the tabs in use, also when it is changed in the middle of a walkthrough: one table (`ARR` in `ui/board_col.js`), one mechanism (`place()` in `ui/board_tab_words.js`).
 
 ### For 1.13, not 1.12 — every reading beside its own part (2026-12-28)
