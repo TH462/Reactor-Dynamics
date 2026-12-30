@@ -189,7 +189,7 @@
   function letters(e) {
     if (!on || !el || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !LETTER.hasOwnProperty(e.key.toLowerCase())) return; var t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) || (RD.PhoneView && RD.PhoneView.active())) return;
-    if ([].some.call(document.querySelectorAll('[role="dialog"]:not(.bg-large), .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
+    if ([].some.call(document.querySelectorAll('[role="dialog"]:not(.bg-large):not(.pp-pop), .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys; a part's own pop-up (ui/board_parts.js) is a piece of the panel
     var k = LETTER[e.key.toLowerCase()]; show(open !== k ? k : before || null);   // the letter of the open tab: back to the one before it, so that S, S or P, P swaps between two
   }
   /* WHAT EACH CONTROL ACTS ON (owner, 2026-12-25: "when hovering over a control to highlight the physical thing it's controlling."): a machine or pipe by its id, or a piece
