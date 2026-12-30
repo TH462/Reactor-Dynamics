@@ -54,7 +54,7 @@ var PR_RULE = 'OWNER RULE: merging a pull request moves `main` (a release) or `d
   'owner-gated (2026-07-31 never-merge, 2026-09-14 never-push). Approve here only if he has asked.';
 
 var LANE = /^(workbench|backshop)$/i;
-var PREFIX = /^(&|env|command|time|nohup|exec|sudo|builtin)$/i;
+var PREFIX = /^(&|env|command|time|nohup|exec|sudo|builtin|then|do|else|\{)$/i;
 var SHELL = /^(bash|sh|zsh|dash|powershell|pwsh|cmd)(\.exe)?$/i;
 
 function out(decision, reason) {
@@ -258,9 +258,10 @@ function scan(cmd, ctx) {
 
     if (g.verb === 'push') {
       /* One cloud-session branch passes (owner, 2026-12-30: "Add the document checks, git commit and pushes to this
-       * branch to the allowed list"). Exact spellings only, so a force, a tag or a second refspec still asks;
-       * `continue`, not return, so the rest of a chain is still checked. Remove when the branch is merged. */
-      if (/^(-u )?origin claude\/nice-newton-n90msw$/.test(g.args.join(' '))) continue;
+       * branch to the allowed list"). The WHOLE raw command must match, so a force, a tag, a second refspec or a
+       * `-c` setting that redirects the push still asks; `continue`, not return, so the rest of a chain is still
+       * checked. Remove when the branch is merged. */
+      if (/^git push (-u )?origin claude\/nice-newton-n90msw$/.test(segs[s])) continue;
       if (g.args.some(function (a) { return a === '--all' || a === '--mirror' || a === '--branches'; })) return { d: 'deny', r: LANE_RULE };
       if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
         var pt = pushTargets(g.args);
@@ -275,7 +276,7 @@ function scan(cmd, ctx) {
         var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || a === '-f' || a === '--force' || /^--force-with-lease/.test(a) || /^\+/.test(a); });
         var dests = pt.dests.slice();
         if (pt.needsHead) dests.push(ctx.checkedOut || branchOf(dir) || '');
-        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) return null;
+        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) continue;   // not return: the rest of the chain is still checked
       }
       return { d: 'ask', r: PUSH_RULE };
     }

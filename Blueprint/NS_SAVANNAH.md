@@ -3231,6 +3231,6 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 - **Cold leg valve: beside the vessel,** level with the inlet nozzle. About 5 ft of pipe between them.
 - **Hot leg valve: out by the boiler.** The pipe leaves the vessel, drops 4.7 ft, runs around and only then meets the valve: about 30 ft of pipe.
 - With 12.56 in pipe (§14.5) that is about 5 and 26 ft³ on the reactor side of each loop.
-- The two loops are the same shape, turned half a turn. The pressurizer stands on the inlet side of one of them.
+- The two loops are the same shape, turned half a turn. The pressurizer stands on the inlet side of the starboard one; its surge line joins that hot leg about 20 ft from the vessel, before the valve.
 
 **Largest break, Figure 17:** peak 173 psig at about 25 s, 366 °F at about 35 s; 50 psig at about 5,000 s; a second, lower peak near 67 psig at about 40,000 s. EOP 1 (§17.5) puts the pressure peak at about 1 min. Both agree on 173.

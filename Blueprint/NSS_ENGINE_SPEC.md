@@ -276,9 +276,9 @@ No ship test of either path is in hand.
 | Thin, reactor: shields, core barrel | 42,400 Btu/°F | pass 1 | 15 s [estimate] |
 | Boiler tubes, **per loop** | 1,300 Btu/°F [derived], 812 tubes of 3/4 in | boiler tubes node | 1 s or less |
 | Thick, reactor: vessel, plenums | 40,000 Btu/°F | upper plenum | 120 s [estimate] |
-| Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg | 120 s [estimate] |
+| Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg **beyond the gate valve** | 120 s [estimate] |
 
-- The per loop lumps go with the loop when it is shut (4.6).
+- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F [estimate, wall 3/4 in]; count it out of the 10,000.
 - **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
 - The boiler shells are inside the 105,000 if the source counted boilers, and really follow steam temperature. Left in the primary lumps until their weight is known: a lead for T1.
 - CHECK used two lumps, 45,000 and 60,000, both on the reactor side.
@@ -304,7 +304,10 @@ Letdown, surge line, makeup, spray supply and emergency cooling all join on the 
 | Pump leg and inlet, 32.8 | 5: the valve is beside the vessel | 28 |
 | **Total** | **31** | **124 (3.51 m³)** |
 
-With a loop shut, its 26 ft³ of hot leg is a **dead end full of reactor water**. It has no flow and cools slowly.
+**Split the hot leg node at the valve,** 26 and 15 ft³. With a loop shut, the 26 ft³ has **no loop flow**, but it is not dead:
+- **Port:** letdown and the emergency cooling suction still draw through it, up to where they join. The place is not known; the letdown side is disputed (§28.5). 20 gpm would change the whole 26 ft³ in about 10 minutes.
+- **Starboard:** the surge line joins about 20 ft from the vessel. Surges move the water up to there.
+- Only the pipe past the last connection stands still. It cools slowly.
 
 **When both gate valves of a loop are shut**
 1. Move that loop's nodes, steel and mass into their own conservation system. Total mass and energy before and after must match exactly.
