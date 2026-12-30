@@ -49,6 +49,11 @@ if (require.main === module) (async function () {
         await p.evaluate(view, v); var r = await p.evaluate(measure, v === 'reactor'), was = r.cut; r.cut = was.length; if (LIST) was.forEach(function (c) { console.log('   ', c.join(' | ')); });
         ck(at + v + ': every line whole, 13 px or more, keys of 44 px inside the strip, 100 px or more for an open tab or card', !was.length && !r.out && r.font >= 13 && r.key >= 44 && (v === 'rest' || r.slot >= 100), [r, was.slice(0, 3)]);
       }
+      if (z[0] === 320) {   // the same lines in SI: "413 psi" is "2.85 MPa" there and one line lost its last word (review of 1.13, 2026-12-30)
+        await p.evaluate('window.US = LINES; LINES = US.map(function (l) { return Object.assign({}, l, { t: RD.UnitText.si(l.t) }); }); 1'); await p.evaluate(view, 'rest'); r = await p.evaluate(measure, false); var other = await p.evaluate('LINES.filter(function (l, i) { return l.t !== US[i].t; }).length');
+        ck(at + 'in SI units: every line whole', !r.cut.length && other > 100, [r.n, other, r.cut.slice(0, 3)]); await p.evaluate('LINES = US; 1');
+        await p.evaluate("window.KEEP = LINES; LINES = [Object.assign({}, KEEP[0], { t: 'Leave the spray on. Wait for Primary pressure to read below 2.85 MPa, then press Continue at once.' })]; 1"); r = await p.evaluate(measure, false); await p.evaluate('LINES = KEEP; 1'); ck('INJECTED ' + at + 'the line that was cut in SI: noticed', r.cut.length === 1, r.cut);
+      }
       /* nothing moves: the strip, its keys and the rods stand where they stood, whatever the line says and when Continue lights */
       await p.evaluate(view, 'rest'); var still = await p.evaluate(places); ck(at + 'the strip, its keys and the plant stand still from a short line to the longest and to Continue lit', still.length === 1, still);
       if (z[0] !== 360 && z[0] !== 390 || z[1] === 664) { await p.context().close(); continue; }

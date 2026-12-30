@@ -53,7 +53,7 @@ var MERGE_RULE = 'This rewrites or re-points develop (a reset, rebase or forced 
 var PR_RULE = 'OWNER RULE: merging a pull request moves `main` (a release) or `develop`. Both are ' +
   'owner-gated (2026-07-31 never-merge, 2026-09-14 never-push). Approve here only if he has asked.';
 
-var LANE = /^(workbench|backshop)$/i;
+var LANE = /^(workbench|backshop)$/i, LANE_SRC = /^(workbench|backshop)([~^@].*)?$/i;
 var PREFIX = /^(&|env|command|time|nohup|exec|sudo|builtin)$/i;
 var SHELL = /^(bash|sh|zsh|dash|powershell|pwsh|cmd)(\.exe)?$/i;
 
@@ -158,15 +158,16 @@ function stripPrefixes(t) {
 }
 function parseGit(t) {
   if (!t.length || !baseIs(t[0], 'git')) return null;
-  var i = 1, dir = null;
+  var i = 1, dir = null, conf = false;
   while (i < t.length && t[i][0] === '-') {
     if (t[i] === '-C') { dir = t[i + 1] || null; i += 2; continue; }
-    if (t[i] === '-c') { i += 2; continue; }
+    if (t[i] === '-c') { conf = true; i += 2; continue; }
+    if (/^--config-env/.test(t[i])) conf = true;
     if (/^-C.+/.test(t[i])) { dir = t[i].slice(2); i++; continue; }
     i++;   // --no-pager, --git-dir=…, etc.
   }
   if (i >= t.length) return null;
-  return { verb: t[i].toLowerCase(), args: t.slice(i + 1), dir: dir ? normPath(dir) : null };
+  return { verb: t[i].toLowerCase(), args: t.slice(i + 1), dir: dir ? normPath(dir) : null, conf: conf };
 }
 function positionals(args) { return args.filter(function (a) { return a[0] !== '-'; }); }
 
@@ -183,15 +184,16 @@ function pushTargets(args) {
     pos.push(a);
   }
   var refspecs = pos.slice(1);           // pos[0] is the remote (or absent)
-  var dests = [], needsHead = refspecs.length === 0;
+  var dests = [], srcs = [], needsHead = refspecs.length === 0;
   refspecs.forEach(function (r) {
     var s = r.replace(/^\+/, '');
     var dst = s.indexOf(':') >= 0 ? s.slice(s.indexOf(':') + 1) : s;
+    srcs.push((s.indexOf(':') >= 0 ? s.slice(0, s.indexOf(':')) : s).replace(/^(refs\/)?heads\//, ''));
     if (!dst) return;                     // `src:` = delete; the generic push rule still asks
     if (dst === 'HEAD') { needsHead = true; return; }
     dests.push(dst.replace(/^refs\/heads\//, ''));
   });
-  return { dests: dests, needsHead: needsHead };
+  return { dests: dests, srcs: srcs, needsHead: needsHead };
 }
 
 function scan(cmd, ctx) {
@@ -262,14 +264,16 @@ function scan(cmd, ctx) {
       if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
         var pt = pushTargets(g.args);
         if (pt.dests.some(function (d) { return LANE.test(d); })) return { d: 'deny', r: LANE_RULE };
-        if (pt.needsHead) {
+        if (pt.srcs.some(function (x) { return LANE_SRC.test(x); })) return { d: 'deny', r: LANE_RULE };   // a lane under another name is still the lane
+        if (pt.needsHead || pt.srcs.some(function (x) { return /^(HEAD|@)(?![\w-])/.test(x); })) {
           var cur = ctx.checkedOut || branchOf(dir);
           if (cur && LANE.test(cur)) return { d: 'deny', r: LANE_RULE };
         }
         /* develop passes (owner, 2026-12-12, superseding 2026-09-14's never-push: "push develop whenever it is
          * ready" — RULINGS.md). A non-force push whose every destination is develop needs no prompt; until
          * 2026-12-19 this still asked, and a night of work sat at the prompt waiting for a yes already given. */
-        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) || a === '--force' || /^:/.test(a) || /^--force-with-lease/.test(a) || /^\+/.test(a); });
+/* only options known to be harmless pass: git takes any shortening (--tag pushes every tag, --del deletes), so a list of the forbidden ones has holes (review, 2026-12-30). A `+ref` or `:ref` is a force or a delete, and `git -c` may set push.followTags. */
+        var forced = g.conf || g.args.some(function (a) { return a[0] === '-' ? !/^(-u|--set-upstream|-q|--quiet|-v|--verbose|--progress|--porcelain|--no-verify|-n|--dry-run)$/.test(a) : /^[:+]/.test(a); });
         var dests = pt.dests.slice();
         if (pt.needsHead) dests.push(ctx.checkedOut || branchOf(dir) || '');
         /* tmp/... passes too (owner, 2026-12-30: "Yes make the change"): the hand-over branches between the Mac and a cloud session. Nothing is released from them. A force or a delete still asks. */
