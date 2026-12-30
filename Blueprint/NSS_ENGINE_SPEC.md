@@ -695,9 +695,9 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Kind | Gauge and alarm channels |
 |---|---|
 | `pneumatic`, their alarms go false without air [sourced] §20.4 | pressurizer pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
-| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels **except** the cooling water surge tank and the diesel tanks |
+| `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels **except** the cooling water surge tank, the diesel tanks and the rod oil tank |
 | `electric` [sourced] | boiler level **recorder** behind the console |
-| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, cooling water surge tank and diesel tank levels (their alarms are not among the thirteen), all electrical meters, control air pressure, radiation |
+| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, cooling water surge tank, diesel tank and rod oil tank levels (their alarms are not among the thirteen), all electrical meters, control air pressure, radiation |
 
 - **Readings the panel needs beside the plain ones:** current of each pump; carriage position apart from rod position; startup rate of each counting channel; accumulator gas of each rod; the reason a pump start was refused, as a code.
 - **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read, named, certain, guess). Panel spec 6.2 and 6.2a have the rows.

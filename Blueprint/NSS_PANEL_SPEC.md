@@ -302,7 +302,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Control air pressure | not read. Must pass 70 psig | E [estimate], or its own loss could not be seen | 5 | 2 |
 | Rod group dials, 5 | 0 to 58 in [estimate] | E | 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
-| Tank levels, a row | not read | P | 5 | 2 |
+| Tank levels, a row | not read | P, except diesel tanks and rod oil: E | 5 | 2 |
 
 **Checked against the engine spec:**
 - **Steam flow fits:** 307,400 lb/hr at 80 MW is 154 thousand per boiler, on a scale to 160. Just.
@@ -412,7 +412,7 @@ Nobody has read these forty. Filled by the ruling on P5 (section 1). **26 are fi
 All work from engine step 2; window 4 follows channels 5 to 11 there and the rest from step 3.
 - **The hover text says what is a guess:** "Our best guess. This window has not been read." Named windows say "Named in the ship's procedures; its place is our guess." The alarm table carries `origin: read / named / certain / guess`.
 - **When a photo is read, the ship's window wins** and replaces ours, place and all.
-- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window, the deaerator's (84) with an estimated low set point (6.2). Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39.
+- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window, the deaerator's (84) with an estimated low set point (6.2). Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39. Window 58, shield tank low, is still open (E 9).
 - **Why 14 stay blank:** no further gap was found in what the engine models. The ship had blanks too: window 75 was empty in 2012.
 
 ### 6.3 What these set points would do in our plant
