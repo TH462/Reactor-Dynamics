@@ -145,9 +145,10 @@ function boot() {
   var okKey = function (r) { var k = r.keyStuck, b = r.keyOpen, c = r.keyShut; return k[0] === 'open_porv_manual' && k[3] && b[0] === 'open_porv_manual' && b[2] > 3 && b[3] && c[0] === 'close_porv' && c[2] === 0 && !c[3]; };
   /* every valve worked from the drawing: drawn open and drawn shut (d), its indication agreeing or the other way round. A real mouse click on it, then on its key.
    * Block and accumulator valve have one field for both. -> [order by the click, tab open, section marked, key inside the mark, key's word, order by the key] */
-  var VALVES = { porv: ['bdVlvPorv', 'emergency', 'porv', 'close_porv', 'open_porv_manual'], imrpp99kx2y: ['bdVlvMsiv', 'emergency', 'msiv', 'close_msiv', 'open_msiv'],
-    imrpp2g2m8k: ['bdVlvAfw', 'emergency', 'afwv', 'set_afw_block:false', 'set_afw_block:true'], imrppb3kuav: ['bdVlvBlock', 'emergency', 'block', 'close_block_valve', 'open_block_valve'],
-    imrppxt2aqd: ['bdVlvAccum', 'cooldown', 'accum', 'close_accumulator_valve', 'open_accumulator_valve'] };
+  /* The tabs go by system since 2026-12-29 (Reactor, Primary, Secondary, Safety): the relief and block valves on Primary, the main steam and auxiliary feed valves on Secondary, the accumulators' on Safety. Before, the first four were asked on Safety and the last on Cooldown. */
+  var VALVES = { porv: ['bdVlvPorv', 'coolant', 'porv', 'close_porv', 'open_porv_manual'], imrpp99kx2y: ['bdVlvMsiv', 'steam', 'msiv', 'close_msiv', 'open_msiv'],
+    imrpp2g2m8k: ['bdVlvAfw', 'steam', 'afwv', 'set_afw_block:false', 'set_afw_block:true'], imrppb3kuav: ['bdVlvBlock', 'coolant', 'block', 'close_block_valve', 'open_block_valve'],
+    imrppxt2aqd: ['bdVlvAccum', 'emergency', 'accum', 'close_accumulator_valve', 'open_accumulator_valve'] };
   var oneField = { imrppb3kuav: 1, imrppxt2aqd: 1 };
   async function realDiscs(p) {
     var o = {};
