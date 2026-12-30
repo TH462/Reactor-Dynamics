@@ -386,7 +386,7 @@ CHECK: 541 cents from 96 to 506 °F. The ship measured 563. CHECK: 3.43 cents/°
 |---|---|---|
 | Stroke in use | 58 in (1.47 m) | [sourced] |
 | Speed | 5 to 15 in/min | [sourced] §26.9; the switch positions are not known |
-| Scram | 0.24 s delay, then two-thirds in within 1.0 s of the signal, all in by 1.6 s | [sourced] §12.3 and Part 3 §6 |
+| Scram | 0.24 s delay, then **two-thirds in at 0.5 s** from the signal, all in by 1.6 s. The licence limit is 1.0 s for two-thirds: use that for the accident studies, which assumed slow rods | [sourced] §42.1 tests, §12.3 and Part 3 §6; [derived] that the tests timed two-thirds |
 | After a scram | carriages run in over about 4 min; **no rod can be pulled until its carriage has come down to it** | [sourced] §17.2, §26.9 |
 | Fast insertion | full travel in about 4 min; the operator can stop it | [sourced] §13.6 |
 | Rods will not lift | below 600 psig primary | [sourced] §16.1 |
@@ -438,18 +438,18 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 | Item | Value | Tag |
 |---|---|---|
 | Vessel | 4 ft 6 in inside; 154 ft³ (4.36 m³); normally 92 steam, 62 water | [sourced] §15.2 |
-| Vessel length | **134 in (3.40 m) inside**, round heads. HAER sheet 16 scales to 138 in long and 54 in across, which confirms it. The printed 18 ft 11 in cannot be the inside length: a vessel that long inside would hold 277 ft³ | [derived] from the volume |
+| Vessel length | **134 in (3.40 m) inside**, round heads. HAER sheet 16 scales to 138 in long and 54 in across, which confirms it. The printed 18 ft 11 in is the **overall** size (§22.4) | [derived] from the volume |
 | Level | normal 27 in; 1 in = 1.33 ft³ in the cylinder. The ship's own plate says 10 gal/in, 1.34 ft³ (§34) | [sourced]; [derived], **confirmed** |
-| Heaters | 222 kW in five banks: 12, 12, 24, 40, 72 rods of 160. Bank 1 varies smoothly, the rest are on or off | [sourced] §27.3 |
+| Heaters | 222 kW in five banks: 12, 12, 24, 40, 72 rods of 160. Bank 1 varies smoothly, the rest are on or off | [sourced] §26.3 rods, §27.3 control |
 | Heaters cut out | below 6 in | [sourced] |
 | **Heater set points, on / off** | bank 1, 1745 / 1760 psig; bank 2, 1705 / 1735; bank 3, 1695 / 1733; bank 4, 1685 / 1729; bank 5, 1675 / 1729 | [sourced] §34, printed on the panel; on and off [derived] |
-| Vessel steel | 23,000 lb (10,500 kg), wall 3 5/8 in, heads 2 7/8 in | [sourced] §22.4 sizes; [derived] weight |
+| Vessel steel | 23,000 lb (10,500 kg), wall 3 5/8 in, heads 2 7/8 in | [sourced] §22.4 sizes; [derived] weight. The sea trial list gives 34,223 lb (15,520 kg) for the whole unit with heaters, valves and vents (§22.4), so the shell fits inside it |
 | Heat loss | about **8 kW** | [derived] from 1720 to 1555 psi in 4 h, steel following the water |
 | **Spray, all pumps at full speed** | **14 to 23 gpm (0.9 to 1.5 L/s)**; start at 18 | [derived] from 1700 to 1535 psi in 5 min. The range is how much steel follows in 5 minutes: none, or all. **Model the wall in layers, then set spray to meet T7** |
 | Spray drive | reactor pressure drop only, from the **starboard cold leg**. **Spray goes in proportion to vessel flow** (the driving head goes as flow squared). No pumps, no spray | [sourced] §26.3, §21.2 |
 | Spray with the pumps off | emergency cooling can feed the spray line, by branch DK-25 | [sourced] §21.2 |
 | Surge line | starboard hot leg, reactor side of the gate valve | [sourced] §21.2 |
-| Relief PR-3V, **set by the pressure controller**, so it reads a gauge | starts to open 1,930 psig (13.41 MPa), full open 2,000; shuts near 1,880 psig | [sourced] §19.2, §12.6 |
+| Relief PR-3V, **set by the pressure controller**, so it reads a gauge | starts to open 1,930 psig (13.41 MPa), full open 2,000; shuts near 1,880 psig. Replaced by a new valve in June 1966 (§42.4); same settings assumed [estimate] | [sourced] §19.2, §12.6 |
 | Safety, one in service | 2,000 psig (13.89 MPa); 18,000 lb/hr of steam | [sourced] |
 | Quench tank | 60 ft³ water; own relief at 50 psig **into containment** | [sourced] §19.2, §26.4 |
 
@@ -533,7 +533,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 | Turbine generators | 2 x 1,500 kW; about 2,000 kW used at sea, 1,300 in port | [sourced] |
 | Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
 | Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
-| Feed pumps | 2 steam, 735 gpm each, both needed at 80 MW; 1 electric port pump, 125 gpm | [sourced] |
+| Feed pumps | 2 steam, 735 gpm each, both needed at 80 MW; 1 electric port pump, 125 gpm. The main pumps were replaced in June 1966 (§42.4); new rating not found, keep 735. **The ship's most frequent fault:** give them a trip failure | [sourced] |
 | Feed temperature | 347 °F at 63.5 MW, 343 at 69. Below: fall in a straight line to 270 °F (deaerator outlet) at base load | [sourced], then [estimate] |
 | Deaerator | 5,000 gal at 269 °F: about 7.5 min of full feed. Level alarms at 108 and 80 in (§23.2); normal 94, midway [estimate] | [sourced]; [derived] |
 
@@ -854,6 +854,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | V2b | **Test** | Full astern to full ahead (§11) | dead in water 1:17 ±10 s, 840 ±85 ft; 112 rpm at 5:00 |
 | V3 | Fit | Sea trial runs | 20,236 shp at 69.5 MW, 22,318 at 75.7, ±2 % |
 | V4 | **Test** | Take-home motor | 8.2 knots at 38 rpm, ±3 % |
+| V5 | **Test** | Scram at sea from a false flux signal, then restart by the procedure (§42.2) | the plant must **allow** critical again at 23 min: rods can be pulled, xenon does not block it; the motor can be on in under 10 min |
 
 ### 11.5 Behavior a player must be able to see
 

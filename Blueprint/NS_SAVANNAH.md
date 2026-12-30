@@ -2336,7 +2336,7 @@ In the safety report cutaway the label "boiler risers" may also point at downcom
 
 ### 22.4 Pressurizer
 
-18 ft 11 in high, 4 ft 6 in inside, wall 3 5/8 in, heads 2 7/8 in (U 7.4).
+18 ft 11 in high, 4 ft 6 in inside, wall 3 5/8 in, heads 2 7/8 in (U 7.4). SA5 part 1 (printed V-47) calls 18 ft 11 in an overall dimension, and gives 34,223 lb for the system complete with heaters, safety valves and vents.
 The cutaway shows what a plain tank picture would miss: the surge pipe enters at the bottom into a tall **funnel** open at the top, with a second shell round it. The heaters stand in a ring round the funnel's foot, coming up through the bottom head. The spray pipe ends over the funnel.
 So surging water rises inside the funnel rather than mixing straight into the heated water. *(Reading of the drawing; the text does not explain it.)*
 
@@ -3704,3 +3704,49 @@ Pressurizer vent flow gauge; buttons for the pressurizer vent WL-1V, the tank ve
 ### 41.7 Watch crew (chief engineer's memo, job_descriptions.pdf)
 
 Reactor Operator, Auxiliary Operator and Steam Plant Operator, all licensed Third Assistant Engineers, under a Senior Watch Engineer. Agrees with §24.3. **In an emergency the Reactor Operator stays at the console** unless the senior officer orders otherwise, and must shut down by hand if the safety system fails to.
+
+## 42. First year of commercial service, August 1965 to August 1966 (added 2026-12-30)
+
+**Source:** Maritime Administration, *Technical, Operational and Economic Report on the N.S. Savannah, First Year of Experimental Commercial Operation*, pages 2-12 to 2-25 and 6-1 to 6-2. Archived in `procedures_site/`.
+
+### 42.1 How she ran
+
+| Item | Value |
+|---|---|
+| Distance; voyages; days at sea and in port | about 72,000 miles; 7; 168 and 197 |
+| Load changes | **more than 700** in the year |
+| Highest power; highest usable | 72 MWt; 74 MWt |
+| Full power hours | about 3,400, a use factor of 0.39 |
+| Average power | printed 19 MWt. **Does not fit:** 0.39 of 74 is 29 MWt. Not resolved |
+| Reactor critical; planned down; unplanned down | 81, 15 and 4 % of the time |
+| **Scrams** | **26. Six above 10 % power, one at sea** |
+| Rod insertion time in tests | **0.48 to 0.52 s**; limit 1 s. The limit is for two-thirds of the stroke (§12.3), so the test times are read the same way [derived]. No failure to scram |
+| Containment leak at 60 psig, five tests | 0.5 to 0.8 % a day; limit 1.2 |
+| Fuel failures; rod drive failures | none; none |
+
+### 42.2 The one scram at sea (voyage 6)
+
+Channel 9 was noisy and had been taken out for repair. While it was being put back, high voltage was put on the signal lead of one of the other two level safety channels, and the reactor scrammed. **Take-home motor engaged in less than 10 minutes; reactor critical again about 23 minutes after the scram.** A ready-made scenario, and proof that xenon did not block a quick restart.
+
+### 42.3 What went wrong
+
+- **Main feed pumps:** repairs on one or both on every voyage, mostly bearings and governors.
+- **Boiler chlorides:** ten times over 1 ppm, three over 5, highest 28.75. Blamed on the No. 1 sea water evaporator running unsteadily, so the crew shut or tripped the evaporators ahead of load changes and heavy weather.
+- **Desurger tanks:** two of three bulged; heater control and alarm had failed.
+- Pressurizer heaters: 4 of 160 replaced. One rod hydraulic pump: sheared coupling.
+- The containment nitrogen was purged 13 times for entry and repair. Leaking air lines inside were a regular cause.
+
+### 42.4 What the June 1966 outage changed
+
+| Changed | From, to |
+|---|---|
+| **Relief PR-3V** | air operated and leaking, to a new pilot operated valve |
+| **Main feed pumps** | both replaced by smaller ones, run from the console through a logic panel. Their controls still needed work in December 1966 |
+| Auxiliary feed piping | removed; the port feed pump keeps that duty |
+| Scram circuits | parallel circuits added |
+| Port steam stop SS-4V | new design; starboard done the year before |
+| Reactor space ventilation | recirculation mode added |
+| Water chemistry | chloride analyzer, salinity and pH meters moved to the laboratory beside the control room |
+| Reserve feed water | No. 4 center ballast tank converted, 150 tons |
+
+So papers on PR-3V or the feed pumps may describe either fit: check the date. **"Pilot operated" does not date a paper:** 1260 already used the words in 1963. Whether the new valve still needed control air, and still followed the pressure controller, is not known.
