@@ -38,14 +38,18 @@ const seg=[['pump leg and inlet  ',1.36,496],['pass 1 (shields) ',4.15,496],['pa
 let V=0,M=0;for(const [n,t,T] of seg){const m=8.63e6/3600*t,v=m/rho(T,P);V+=v;M+=m;console.log('  ',n.padEnd(26),f1(v),'ft3',Math.round(m),'lb')}
 console.log('   total',f1(V),'ft3',Math.round(M),'lb; UFSAR 1290 to 1375 less 62 pressurizer water. boiler tubes by geometry (812 x 25 ft x 0.606 in, two):',f1(2*812*25*Math.PI/4*(.606/12)**2));
 /* 3b: drum from SA1 Figure 23 (scans 161 to 164): 55.7 in outside, 144 in straight, 2:1 ends. Level zero is 2.8 in below center (midpoint of the nozzle pairs).
+ * Wall 1.85 in is scaled from HAER sheet 15.
  * 227 ft3 operating and 355 full leave 128 ft3 of steam space, which fixes the gauge level that 227 belongs to. */
 {const rf=p=>W.rho_l_sat(f2c(Tsat(p)))*.062428,r8=rf(490),r2=rf(655);console.log('\n3b BOILER DRUM and contents at constant mass: 490 psia and +2.0 in at 80 %, 655 psia and -9.5 in at 20 %');
-for(const wall of [1.5,2,2.5]){const D=(55.7-2*wall)/12,R=D/2,Lc=12;
+for(const wall of [1.5,1.85,2.5]){const D=(55.7-2*wall)/12,R=D/2,Lc=12;
  const V=h=>Lc*(R*R*Math.acos(1-h/R)-(R-h)*Math.sqrt(Math.max(0,h*(D-h))))+Math.PI*h*h*(1.5*D-h)/6,A=h=>Lc*2*Math.sqrt(h*(D-h))+Math.PI*h*(D-h)/2,at=g=>R+(g-2.8)/12;
  const h0=bis(h=>V(D)-V(h)-128,.01,D-.01),steam=(g,m,r)=>f1(227+V(at(g))-V(h0)-m/r);
  console.log('   wall',wall,'in: drum',Math.round(V(D)),'ft3; 227 ft3 is at gauge',f1((h0-R)*12+2.8),'in; surface',Math.round(A(at(2))),'to',Math.round(A(at(-9.5))),'ft2, mean',f1((V(at(2))-V(at(-9.5)))/11.5*12)+'; feed lost at 80 MW, +2 to -11.5 in takes',Math.round((V(at(2))-V(at(-11.5)))*r8/(153700/3600)),'s');
  for(const m of [8500,9700])console.log('     ',m,'lb: steam',steam(-9.5,m,r2),'ft3 at 20 %,',steam(2,m,r8),'at 80 %')}
  console.log('   open surface only 40 ft2: feed lost takes',Math.round(13.5*40/12*r8/(153700/3600)),'s')}
+/* 3c: hand balance of loop natural circulation. Boiler center 1.0 ft above core center (HAER 15, 16); losses are the pump network's, without the stopped pump. */
+{const b=(rho(500,P)-rho(516,P))/16/rho(508,P),lb=60/7.4805*rho(508,P);console.log('\n3c NATURAL CIRCULATION through both loops, pumps off (thousand gpm law, 100 % = 9.38e6 lb/hr)');
+for(const [dz,k] of [[1,1],[1,3],[.5,1],[1.5,1]])console.log('   height',dz,'ft, loss x'+k+':',[.8,2,4].map(Q=>{const dT=q=>Q*MW/(q*1000*lb*1.18),q=bis(q=>dz*b*dT(q)-k*(.661*q*q/4+.097*q*q),1e-3,5);return Q+' MW '+f1(q*1000*lb/9.38e4)+' %, rise '+Math.round(dT(q))+' F'}).join(' | '))}
 console.log('\n4 KINETICS, inhour, 1260 beginning of life');
 const lam=[3.0890,1.1566,.3057,.1134,.0306,.0125],bet=[.000354,.001,.002958,.001431,.001543,.000223],B=bet.reduce((a,b)=>a+b),L=2.7e-5;
 for(const [c,d] of [[8,.21],[16,.55],[24,1.05]]){const w=bis(w=>L*w+bet.reduce((s,b,i)=>s+b*w/(w+lam[i]),0)-c/100*B,1e-6,.5);console.log('  ',c,'cents ->',f2(w*60/Math.LN10),'dpm  (ship',d+')')}
@@ -90,6 +94,12 @@ for(const [a,b,k] of cases){const r=solve(a,b,p);console.log('  ',k.padEnd(4),'t
 {const [H0,a,KL,KV]=p,q=(h0,Q)=>{const h=h0-KV*Q*Q;return h>0?Math.sqrt(h/(a+KL)):0};let lo=0,hi=40;for(let i=0;i<80;i++){const Q=(lo+hi)/2;(q(H0,Q)+q(H0/4,Q)>Q)?lo=Q:hi=Q}console.log('   NOT FITTED: 1 full + 1 half in the other loop ->',Math.round(1000*q(H0,lo)),'gpm on the full one (ship: watch 7,000 to 7,250 there)')}
 {const r3=solve(2,1,p),r4=solve(2,2,p),fr=[r3[0]/r4[0],r3[1]/r4[1]],cp=1.18,ua=x=>3.2e6/(.643+.357*Math.pow(x,-.8)),g=fr.map(x=>x*(1-Math.exp(-ua(x)/(4.69e6*x*cp))));console.log('   three pumps, both boilers on one header: power split',(100*g[0]/(g[0]+g[1])).toFixed(1)+'/'+(100*g[1]/(g[0]+g[1])).toFixed(1),' (test steam split 113/93 = 54.9/45.1)')}
 {const d=[[.5,60],[1,35],[2,20],[3,13],[5,7],[9,3]];let b=[99];for(let T=.3;T<1.5;T+=.005){const m=Math.max(...d.map(([t,q])=>Math.abs(100/(1+t/T)-q)));if(m<b[0])b=[m,T]}console.log('   COASTDOWN by inertia and flow loss alone, 1/(1+t/T): best T',b[1].toFixed(2),'s, worst miss',b[0].toFixed(1),'points')}
+/* The ship's recorded coastdown (RST Fig. 9) against the design curve read through a lagged differential pressure gauge */
+{const d=[[0,100],[.5,60],[1,35],[2,20],[3,13],[4,9.5],[5,7]],s=[[.5,97],[1,86],[1.5,72],[2,63],[3,50],[4,39],[5,30]];
+const run=T=>{let y=1,k=0;const o=[];for(let i=1;i<=1000;i++){const q=at(d,i*.005)/100;y+=.005*(q*q-y)/T;if(k<s.length&&i*.005>=s[k][0]-1e-9){o.push(100*Math.sqrt(y));k++}}return o};
+let b=[99];for(let T=.5;T<4;T+=.05){const o=run(T),m=Math.max(...o.map((v,i)=>Math.abs(v-s[i][1])));if(m<b[0])b=[m,T,o]}
+console.log('   COASTDOWN on the gauge: lag',b[1].toFixed(2),'s gives',b[2].map(v=>v.toFixed(0)).join(' '),'  ship',s.map(v=>v[1]).join(' '),'  worst',b[0].toFixed(1),'points')}
+{const full=solve(2,2,p)[2],h=[p[0]/4,p[1],p[2],p[3]];console.log('   SHIP FLOWS, %: one per loop',(100*solve(1,1,p)[2]/full).toFixed(1),'(58.5)  four at half',(100*solve(2,2,h)[2]/full).toFixed(1),'(54.5)  one per loop at half',(100*solve(1,1,h)[2]/full).toFixed(1),'(30.8)')}
 
 })();
 

@@ -991,7 +991,7 @@ The NRC lists them all at https://www.nrc.gov/licensing-applications/new-reactor
 | Low primary flow | under 3000 gpm (RST: per loop), or all pump current lost | - |
 | Drive hydraulic supply | below 2700 psig | - |
 | Power lost | 2-phase drive, solenoid scram valve or safety system power | - |
-| "Insertion of one control rod" | as read; meaning needs the page | - |
+| Scram insertion of one control rod | page read 2026-12-29 (TS p 24, item 13): one rod scramming alone scrams the reactor | - |
 
 The ship set its trips tighter than the limits. **For the sim, use the ship's setting as the trip and the TS value as the limit.** The Start-mode gap (40 vs 16 MW) is wide; check both pages.
 The loss-of-flow scram was kept, which answers the open question in section 1.
@@ -1372,6 +1372,8 @@ Xenon (Figure 8): 1.80 % at equilibrium, peak 1.94 % about 4 h after shutdown, a
 | Power, no scram, % | 50 | 25 | 14 | 9 | 6 | 5 |
 
 Canned pumps have almost no inertia: half the flow is gone in under a second. Scram delay 0.5 s. Expected peak clad temperature 625 F. With no scram the core outlet reaches saturation in about 3 s.
+**This is the design calculation. The ship's recorder showed a slower fall** (RST Figure 9, p 128, curve): 97 % at 0.5 s, 86 at 1, 63 at 2, 50 at 3, 39 at 4, 30 at 5, 17 at 6, 0 at 6.3. Derived: the design curve through a gauge with a 1.6 s lag gives nearly the same trace, so the recorder may have been slow, not the flow.
+**Ship's measured flows, % of full at 508 F** (RST Table VI-D1, p 127): one pump per loop 58.5; four at half speed 54.5; one per loop at half speed 30.8. Full flow there: 9.67 million lb/hr, from pump head and the maker's curve.
 
 **Pump combinations (Table VI p 46; flow from Figure 17, curve)**
 
@@ -2326,7 +2328,9 @@ U-shaped heat exchanger lying flat, steam drum above, joined by 13 risers and 8 
 | Nozzles | 8 in steam, two 3 in safety valves, 4 in feedwater, 12 x 16 in manway |
 
 Tubes: 812, 3/4 in. Risers: twelve 8 in and one 6 in. Downcomers: 6 in (U 8.1.3.1).
-**Steam drum size (Derived, scaled from the printed dimensions on scans 161, 162 and 164, 2026-12-29):** outside diameter about 55.7 in, straight part 144 in between the end welds, ends about 15 in deep. No wall thickness or inside detail is given.
+**Steam drum size (Derived, scaled from the printed dimensions on scans 161, 162 and 164, 2026-12-29):** outside diameter about 55.7 in, straight part 144 in between the end welds, ends about 15 in deep. No wall thickness or inside detail is given there. HAER sheet 15 shows a wall of about 1.85 in (Derived, scaled).
+**Heights (Derived, scaled from HAER sheets 15 and 16, good to about 0.5 ft), above the outside bottom of the reactor vessel:** inlet nozzles 3.6 ft; core center 11.9; exchanger center 12.9; pump casings and pressurizer bottom 16.5; outlet nozzles 17.6; drum center 24.4.
+**Pumps off:** 1260 section 6.5.1 (PDF pp 79 to 81) describes natural circulation inside the vessel: up through both fuel passes, down through the control rod channels. Second-pass flow reverses at 5 to 6 s.
 **Likely level taps (Derived):** three pairs of small unlabeled nozzles on the drum head, 12.5 in above and 18.1 in below its centerline, so 30.6 in apart with the midpoint 2.8 in below center.
 In the safety report cutaway the label "boiler risers" may also point at downcomers. Trust the counts above.
 
