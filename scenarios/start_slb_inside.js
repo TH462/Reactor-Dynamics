@@ -54,7 +54,7 @@
         { head: 'Keep cooling until containment pressure falls', rows: [
           // STEAM GENERATOR LEVEL, seeds 42 / 7 / 123 (2026-12-27): LOW 2:04-2:10, CRITICAL LOW 4:44-5:00, bottom 6.1-6.2 % at 11:55-13:15, back at 33 % by 30 min; the pumps give their full flow from 2 min.
           // MEASURED 2:06 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
-          ['2 min', 'Leave auxiliary feed running.', 'It feeds the steam generator, which cools the core. The break boils water away faster than the pump adds it, so Steam gen. level falls to about 6 % near 12 min. Steam Generator Level Critical Low alarms near 5 min.',
+          ['2 min', 'Leave auxiliary feed running: do not press STOP under Auxiliary feed.', 'It feeds the steam generator, which cools the core. The break boils water away faster than the pump adds it, so Steam gen. level falls to about 6 % near 12 min. Steam Generator Level Critical Low alarms near 5 min.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
           // MEASURED: peak 48.9 psig (0.439 MPa abs) at 7:23-7:24, both seeds; the row ticks at 48.8 psig (0.438 MPa abs) on the
           // flat top (critic: it ticked at 49 psig, 2 min early). #960 (2026-12-18), MEASURED A/B on one tree: dump positioner
@@ -76,7 +76,7 @@
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
           // MEASURED 18:39-18:45, seeds 42 / 7 / 1 / 3 (2026-12-23). Earlier: 20:03 at 35 psig (0.343 MPa absolute); 23.4 at 30 min, 19.6 at 35 min. (#799, 0 psig start; was 27:27)
           // The break's steam, 2026-12-27, seeds 42 / 7: 27 % of full steam flow at 1 min, 1.6 % at the tick.
-          ['19 min', 'Containment pressure is under 35 psig and falling.', 'The break gives little steam now.',
+          ['19 min', 'Containment pressure is under 35 psig and falling.', 'The steam generator has cooled down, so the break gives little steam now.',
             { done: { id: 'low', p: 'containment_pressure_mpa', max: 0.34264, after: 'fall' }, hl: ['Containment Pressure', 'SG Level'] }]] }],
       /* MEASURED 2026-12-27, seeds 42 / 7 / 123: coolant temperature 580 degF at the break, 290 at 18:49, 287 at 20 min, 267 at 30 min. AFW blocked at 10 min: 659 degF at 2 h 30 min. */
       end: 'Only auxiliary feed gives water to the steam generator. If you block it at 10 min, the plant heats up past 600 °F within 2½ hours.',
