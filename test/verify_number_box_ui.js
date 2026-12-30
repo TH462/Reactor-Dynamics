@@ -174,7 +174,7 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 32 checks are counted as passed'); pass += 32; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 33 checks are counted as passed'); pass += 33; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);

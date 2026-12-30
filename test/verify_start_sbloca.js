@@ -28,7 +28,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
-    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the list is in its one type size, button up', f.ok, f.note);
     ck(T + 'the button heads the list, under the small-break LOCA title', /^Start the break$/.test(await text('.sl-start')) && /Small-break LOCA/.test(await p.textContent('#instructorCard')));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var n = 0; RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { n += x.rows.length; });
@@ -44,7 +44,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
     f = await fit();
-    ck(T + 'the button counts down and the list still fits', /^Starting in [1-5] s$/.test(t1 || '') && f.ok, t1 + ' ' + f.note);
+    ck(T + 'the button counts down and the type keeps its size', /^Starting in [1-5] s$/.test(t1 || '') && f.ok, t1 + ' ' + f.note);
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
     await p.waitForTimeout(800);
     var cs = await text('#clock');
@@ -53,7 +53,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 95) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
     await TABS.settled(p); await p.waitForTimeout(800);
-    f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
+    f = await TABS.whole(p, true); ck(T + 'with the break running the type keeps its size, and every step is in sight in its turn', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 95 seconds the five event rows are checked, and neither step', on === '0,1,2,3,5', on);
     var dead = await p.evaluate(function () { var out = [];
@@ -81,8 +81,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     if (process.env.INJECT === 'range_breaks') await p.addStyleTag({ content: '.sl-nb { white-space: normal !important; }' });
     var rng = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.sl-nb'), function (e) { return /–/.test(e.textContent); }).map(function (e) { return e.getClientRects().length + (e.getBoundingClientRect().right > e.closest('td').getBoundingClientRect().right ? ' out' : ''); }).join(); });
     ck(T + 'a range of times stands on one line in its cell', rng === '1', rng);
+    var deep = await TABS.late(p);
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    var back = await TABS.button(p); ck(T + 'a reset from the last step opens the list at its top, the button in sight', back.ok && deep > 0, 'scrolled ' + deep + ' px before; ' + back.note);
+    await p.setViewportSize(vp);
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
     ck(T + 'Reset puts the button back', /^Start the break$/.test(await text('.sl-start') || ''), await text('.sl-top'));
     ck(T + 'no page errors', !errs.length, errs[0]);

@@ -1,6 +1,6 @@
 /* verify_start_tmi2.js — the Three Mile Island free-play start in the page (#934), at 1440x900 and
- * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the WHOLE list shows without scrolling in every state of its
- * button, the button counts down and starts the accident, the failures read ACTIVE, the free-play
+ * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the list keeps one type size in every state of its
+ * button and the due step is in sight, the button counts down and starts the accident, the failures read ACTIVE, the free-play
  * debrief never replaces the list, the list closes and comes back, Reset puts the button back.
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
@@ -14,7 +14,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
   for (var vp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-    var p = await b.newPage({ viewport: vp }), T = vp.width + 'x' + vp.height + ': ', errs = [];
+    var c0 = await b.newContext({ viewport: vp }), p = await c0.newPage(); if (+process.env.RD_SLOW) await (await c0.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.RD_SLOW });   // RD_SLOW=8: as on GitHub's machines
+    var T = vp.width + 'x' + vp.height + ': ', errs = [];
     p.on('pageerror', function (e) { errs.push(e.message); });
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
@@ -45,7 +46,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
-    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the list is in its one type size, button up', f.ok, f.note);
     ck(T + 'the button heads the list', /^Start the accident$/.test(await text('.sl-start')) &&
        await p.evaluate(function () { return document.querySelector('.sl-start').getBoundingClientRect().bottom <= document.querySelector('.sl-h').getBoundingClientRect().top; }));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
@@ -53,7 +54,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps, from AUTO under HEATER on\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -73,14 +74,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var t1 = await text('.sl-start'); await p.waitForTimeout(700); var t2 = await text('.sl-start');
     ck(T + 'pressed on a stopped clock it says to press Play, and holds', /press Play/.test(t1 || '') && t1 === t2, t1 + ' / ' + t2);
     ck(T + 'a pressed button cannot be pressed again', await p.evaluate(function () { return document.querySelector('.sl-start').disabled; }));
-    f = await fit(); ck(T + 'the list still fits while it counts down', f.ok, f.note);
+    f = await fit(); ck(T + 'the type keeps its size while it counts down', f.ok, f.note);
     await p.click('#playBtn');
     await p.waitForTimeout(1500); var cd = await clk();
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
     await p.waitForTimeout(500); var cs = await clk();
     ck(T + 'the clock counts down T-, then T+ from the start of the accident, and the button goes', /^T-00:00:0[1-5]$/.test(cd || '') && /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cd + ' / ' + cs);
     await p.waitForTimeout(6000);
-    f = await fit(); ck(T + 'the list still fits with the accident running', f.ok, f.note);
+    f = await TABS.whole(p, true); ck(T + 'with the accident running the type keeps its size, and every step is in sight in its turn', f.ok, f.note);
     ck(T + 'the debrief does not replace the list, and raises no toast', await p.evaluate(function () {
       var t = document.getElementById('coachToast');
       return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
@@ -94,7 +95,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
       return out; });
-    dead = (await TABS.dark(p, dead)).join();
+    ck(T + 'the row that waits for the hydrogen alarm points at that alarm, the pump and the block valve (owner 2026-12-29: "What pump? No alarms or pumps were highlighted")', ['PORV Block Valve', 'Containment Hydrogen Alarm', 'Reactor Coolant Pumps (RCP)'].every(function (l) { return dead.indexOf(l) >= 0; }), dead.join());
+    /* the alarm's tile stands only while it sounds: here a tile of that name is put in the alarm list. INJECTION: the label out of ui/highlight_bus.js -> red */
+    var h2 = await p.evaluate(function () { var t = document.createElement('div'); t.className = 'alarm-tile'; t.setAttribute('data-ack', 'ctmt_h2_hi'); document.getElementById('alarmStack').appendChild(t); var ok = RD.Highlight.resolve('Containment Hydrogen Alarm') === t; t.remove(); return ok && !!RD.PWR_PROTECTION.alarms.filter(function (a) { return a.id === 'ctmt_h2_hi' && a.label_learning === 'Containment Hydrogen Above Flammability Limit'; }).length; });
+    ck(T + 'and the alarm it names is the plant\'s, under that name', h2);
+    dead = (await TABS.dark(p, dead.filter(function (l) { return l !== 'Containment Hydrogen Alarm'; }))).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
@@ -108,19 +113,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
     await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(window.__sn = sn); });
     await TABS.drew(p); await p.waitForTimeout(400);
-    var vtxt = await text('.sl-end'), vf = await fit();
-    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    var vtxt = await text('.sl-end'), vf = await p.evaluate(function () { var e = document.querySelector('.sl-end').getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); return { ok: e.top >= g.top - 1 && e.bottom <= g.bottom + 1, note: Math.round(e.bottom - g.bottom) + ' px past the edge' }; });
+    ck(T + 'with the last step checked the end line gives the verdict, and it is in sight', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
     ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
-    // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
-    // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
+    // A WIDE SYSTEM FONT (CI's, some players'): the list gets longer, never smaller. Arial widened by letter-spacing, because Verdana is not on every machine.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
-    await p.evaluate(function () { document.querySelector('.start-list').removeAttribute('data-fit'); });
-    await p.waitForTimeout(1000);
+    await p.waitForTimeout(600);
     f = await fit();
-    var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
-    ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
+    ck(T + 'a wide system font keeps the type size too', f.ok, f.note);
     await wide.evaluate(function (e) { e.remove(); });
     // SCRAMMED FITS ITS BUTTON (owner's playtest 2026-12-15: "the new smaller scram button has the text spill over it when
     // scrammed"). MEASURED before the fit, at 1440: SCRAMMED overhung both edges by 0.9 px on the default fonts and 13.1 px
@@ -142,16 +144,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
     // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
     var flips = await p.evaluate(function () { return new Promise(function (res) {
-      var real = RD.Perf.summary, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
-      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
+      var real = RD.Perf.summary, now = Date.now, base = now(), one = false, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
+      /* THE CLOCK OF THE HOLD GOES 0.1 s PER VERDICT, so six verdicts are 0.6 s of its 3 s and the badge may not change once, on any machine. A verdict comes with a redraw, and GitHub's machines gave 3 in 30 s of the wall
+       * (run 52674669011; RD_SLOW=8 gives the same here). It ends on a calm verdict, so nothing is left counting for the next check. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
+      Date.now = function () { if (one) { one = false; return base + n * 100; } return now(); };   // only the reading that follows a verdict: the redraw is paced by this clock too
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; one = true; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
       var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
-      /* ENOUGH VERDICTS, NOT A FIXED 2.5 s (2026-12-27, GitHub run 52106090196: a slow machine gave 3 verdicts in it, for 4 or more). The badge may change once in 3 s, so `may` grows with the
-       * time taken, and the ride goes on until the verdict has turned at least three times more often than that. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
-      var look = setInterval(function () { var ms = performance.now() - t0, may = Math.floor(ms / 3000); if (ms < 2500 || (n < may + 4 && ms < 30000)) return;
-        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, may: may }); }, 100); }); });
-    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch <= flips.may && flips.n >= flips.may + 4, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.may + ' allowed');
+      /* the list puts the speed back to 1x at its events, and at 1x there is no verdict: the speed is set again, and the test sends the broadcasts */
+      var look = setInterval(function () { var v = RD.__dev.service(), s; if ((n < 6 || n % 2) && performance.now() - t0 < 150000) { s = v._assembleWithInstructor(); if (s.metadata.time_acceleration > 1) v._broadcast(s); else v.handleCommand({ action: 'set_speed', value: 10 }); return; }
+        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; Date.now = now; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, ms: Math.round(performance.now() - t0) }); }, 50); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch === 0 && flips.n >= 6, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.ms + ' ms');
     // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
     // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
     // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).
@@ -161,7 +165,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var real = RD.Perf.summary, on = true, el = document.getElementById('ffRate'), t0 = performance.now(), tRed = null, tOut = null;
       RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); x.interval_ms = { p95: on ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 2 });   // 2x: the plant clock stays under the save check's T+00:00:59 below
-      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad');
+      var tAll = performance.now();
+      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad'), v = RD.__dev.service();
+        /* back at 1x by an event of the list there is no verdict: the speed is set again and the measurement starts anew (60 s at most) */
+        if (v._assembleWithInstructor().metadata.time_acceleration <= 1 && performance.now() - tAll < 60000) { v.handleCommand({ action: 'set_speed', value: 2 }); on = true; tRed = tOut = null; t0 = performance.now(); return; }
         if (on && bad && tRed === null) { tRed = t; on = false; t0 = performance.now(); }
         else if (!on && !bad && tOut === null) tOut = t;
         if ((on && t > 6000) || (!on && (tOut !== null || t > 6000))) { clearInterval(iv); RD.Perf.summary = real;
@@ -175,11 +182,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
+    var clk0 = await clk(), secs = function (x) { return String(x || '').replace(/^T\+/, '').split(':').reduce(function (a, q) { return a * 60 + +q; }, 0); };   // a slow machine saves later than one minute: the clock is compared with the one at the save
     var save = await p.evaluate(function () { window.dispatchEvent(new Event('pagehide'));
       return JSON.stringify((JSON.parse(localStorage.getItem('rd_autosave') || '{}')).snapshot || null); });
+    var deep = await TABS.late(p);
     // RESET from the menu
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    var back = await TABS.button(p); ck(T + 'a reset from the last step opens the list at its top, the button in sight', back.ok && deep > 0, 'scrolled ' + deep + ' px before; ' + back.note);
+    await p.setViewportSize(vp);
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
     ck(T + 'Reset puts the button back, and the tag', /^Start the accident$/.test(await text('.sl-start') || '') && await tagAt() === 'covers quoted', await text('.sl-top'));
     // another start: no list
@@ -191,7 +202,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // a save of the running accident, loaded on that other plant: the list is back, and Reset is this start
     await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(save) }).catch(function (e) { errs.push('load: ' + e.message); });
     await p.waitForTimeout(800);
-    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:00:\d\d$/.test(await clk() || ''), await clk());
+    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:0\d:\d\d$/.test(await clk() || '') && secs(await clk()) >= secs(clk0) && secs(await clk()) < secs(clk0) + 60, [clk0, await clk()].join(' then '));
     await p.click('#mainMenuBtn');
     ck(T + 'and Reset names this start', /Three Mile Island/.test(await text('#mpSession .m-note') || ''), await text('#mpSession .m-note'));
     // the start asks before it replaces a plant that has run, then starts fresh
@@ -306,6 +317,58 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
   ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
   ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
+  await sp.close();
+  /* ON TOUCH A TICK DOES NOT TAKE THE LIST FROM UNDER THE READER (review of 1.12.3-rc1: scrolled up to read, a tick took the list 565 px down). A finger drags it, the next step comes due, the list stands; ten seconds after the
+   * finger the due step comes into view, on a stopped clock too. INJECTION, by hand: the `rest` line out of startCurInView in ui/app.js -> red. */
+  var tc = await b.newContext({ viewport: { width: 1024, height: 600 }, hasTouch: true, isMobile: true }), tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
+  await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
+  await tp.waitForTimeout(500); if (await tp.isVisible('#missionOverlay')) await tp.click('#missionClose');
+  await tp.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await tp.waitForSelector('[data-sl-start]');
+  var at = function () { return tp.evaluate(function () { var l = document.getElementById('instrLog'), b = l.parentNode, c = document.querySelector('.sl-cur'), r = c && c.getBoundingClientRect(), g = l.getBoundingClientRect();
+    return { top: Math.round(l.scrollTop + b.scrollTop), row: c ? +c.getAttribute('data-sl-row') : -1, seen: !!r && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, b.getBoundingClientRect().bottom, innerHeight) + 1 }; }); };
+  var due = function (n) { return tp.evaluate(function (n) { var s = RD.__dev.service(); s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n); };
+  await due(9); await tp.waitForTimeout(700); var h0 = await at();
+  var bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), cdp = await tc.newCDPSession(tp);
+  /* real touches, strokes of 300 px: on Linux one gesture of 4,000 px from Input.synthesizeScrollGesture moved nothing (MEASURED 2026-12-30, the list stood at 849 px) */
+  var drag = async function () { for (var n = 0; n < 6; n++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bx.x, y: bx.y }] });
+    for (var d = 30; d <= 300; d += 30) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: bx.x, y: bx.y + d }] }); await tp.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } };
+  await drag(); await tp.waitForTimeout(300); var h1 = await at();
+  await due(10); await tp.waitForTimeout(2500); var h2 = await at(); await tp.waitForTimeout(9500); var h3 = await at();
+  ck('on touch: the list dragged to its top stands there when a step ticks, and the due step comes into view ten seconds after the finger', h0.seen && h0.top > 0 && h1.top < h0.top && h2.top === h1.top && h2.row === 10 && !h2.seen && h3.seen, JSON.stringify([h0, h1, h2, h3]));
+  /* SCROLLED AWAY WITH NO STEP TICKING (play test of 1.12.3-rc1: the due step still away after 25 s): it comes back thirty seconds after the finger, not after ten, which is less than a long step takes to read. Beside it, in their own
+   * windows, three lists that must not move (review of 1.12.3): a tap where the due step is in sight, a finished list dragged to its top, and a finger that rests on the list for 33 s. INJECTIONS, by hand, in ui/app.js: the setTimeout out of
+   * startTouched -> the first red; the in-sight test out of startBack -> the second; its verdict test out, startUi.cur's row replaced by the end -> the third; startHolds always false -> the fourth. */
+  var swipe = async function (c, x, y, n) { for (var k = 0; k < n; k++) { await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y }] });
+    for (var d = 30; d <= 300; d += 30) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x, y: y + d }] }); await new Promise(function (r) { setTimeout(r, 16); }); } await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } };
+  var look = function (p) { return p.evaluate(function () { var l = document.getElementById('instrLog'), b = l.parentNode, e = document.querySelector('.sl-cur') || document.querySelector('.sl-end.sl-verdict'), r = e && e.getBoundingClientRect(), g = l.getBoundingClientRect();
+    return { top: Math.round(l.scrollTop + b.scrollTop), seen: !!r && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, b.getBoundingClientRect().bottom, innerHeight) + 1, end: !!document.querySelector('.sl-end.sl-verdict') }; }); };
+  var side = async function (n, act) { var c = await b.newContext({ viewport: { width: 1024, height: 600 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); }); await p.waitForTimeout(500); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
+    await p.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await p.waitForSelector('[data-sl-start]');
+    await p.evaluate(function (n) { var s = RD.__dev.service(), m = document.querySelectorAll('[data-sl-row]').length; n = n < 0 ? m : n; s.stop(); s._checkStartRows = function () {}; s.startScript.armed_at = s.simTime; s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); }, n);
+    await p.waitForTimeout(700); var g = await p.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; }), q = await c.newCDPSession(p); await act(q, g.x, g.y, p); await p.waitForTimeout(300);
+    var a = await look(p); await p.waitForTimeout(33000); var z = await look(p); await c.close(); return [a, z]; };
+  var still = await Promise.all([
+    (async function () { await drag(); await tp.waitForTimeout(12500); var a = await at(); await tp.waitForTimeout(20000); return [a, await at()]; })(),
+    side(16, async function (q, x, y, p) { await p.evaluate(function () { var c = document.querySelector('.sl-cur'), l = document.getElementById('instrLog'); [l, l.parentNode].forEach(function (b) { if (b.scrollHeight > b.clientHeight + 1) b.scrollTop += c.getBoundingClientRect().bottom + 2 - b.getBoundingClientRect().bottom; }); });   /* the step is the last thing in sight: only the one after it is not */
+      await q.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y + 60 }] }); await q.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }),
+    side(-1, function (q, x, y) { return swipe(q, x, y, 12); }),
+    side(10, async function (q, x, y) { await swipe(q, x, y, 6); await q.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y }] }); })]);
+  ck('on touch: dragged to its top and no step ticks, the list stands for twelve seconds, and the due step is back after thirty', !still[0][0].seen && still[0][1].seen, JSON.stringify(still[0]));
+  ck('...a tap where the due step is in sight moves nothing', still[1][0].seen && still[1][1].top === still[1][0].top, JSON.stringify(still[1]));
+  ck('...a finished list dragged to its top stands there', still[2][0].end && !still[2][0].seen && still[2][1].top === still[2][0].top, JSON.stringify(still[2]));
+  ck('...and so does the list under a finger that rests on it', !still[3][0].seen && still[3][1].top === still[3][0].top, JSON.stringify(still[3]));
+  await tc.close();
+  /* THE SAME UNDER A MOUSE, on a stopped clock: the list stands while the pointer is on it and the due step comes back when it leaves. INJECTIONS, by hand: the `startAway = true` out of startTouched, or the mouseout listener out -> red. */
+  tc = await b.newContext({ viewport: { width: 1024, height: 600 } }); tp = await tc.newPage(); await tp.goto(URL); await tp.waitForSelector('#mainMenuBtn');
+  await tp.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); });
+  await tp.waitForTimeout(500); if (await tp.isVisible('#missionOverlay')) await tp.click('#missionClose');
+  await tp.evaluate(function () { document.querySelector('#tabbar [data-tab="instructor"]').click(); }); await tp.waitForSelector('[data-sl-start]');
+  await tp.mouse.move(5, 5); await due(10); await tp.waitForTimeout(700); var m0 = await at();
+  bx = await tp.evaluate(function () { var g = document.getElementById('instrLog').getBoundingClientRect(); return { x: g.left + g.width / 2, y: g.top + 30 }; });
+  await tp.mouse.move(bx.x, bx.y); await tp.mouse.wheel(0, -4000); await tp.waitForTimeout(1500); var m1 = await at(); await tp.mouse.move(5, 5); await tp.waitForTimeout(500); var m2 = await at();
+  ck('under a mouse: scrolled to its top the list stands, and the due step comes back when the pointer leaves', m0.seen && !m1.seen && m1.top < m0.top && m2.seen, JSON.stringify([m0, m1, m2]));
+  await tc.close();
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

@@ -165,7 +165,7 @@ Volumes are **derived from the 1260 transit times** at 8.63 million lb/hr. No dr
 
 | Node, in flow order | 1260 name | Transit at 4 pumps, s | Volume | Notes |
 |---|---|---|---|---|
-| Pump leg and inlet, per loop | boiler outlet to 1st pass | 1.36 | 32.8 ft³ (0.93 m³) each | **contains** suction, both pumps, check valves, cold leg gate valve, inlet |
+| Pump leg and inlet, per loop | boiler outlet to 1st pass | 1.36 | 32.8 ft³ (0.93 m³) each | **contains** suction, both pumps, check valves, cold leg gate valve, inlet. **Two nodes, 28 and 5 ft³, split at the gate valve** (4.6) |
 | Pass 1, shields | 1st pass | 4.15 | 200 ft³ (5.66 m³) | up; mixing volume for the two loops |
 | Pass 2, outer 16 elements | 2nd pass | 0.62 | 24.5 ft³ (0.69 m³) | **down** |
 | Turn, lower plenum | 2nd to 3rd pass | 3.38 | 145 ft³ (4.11 m³) | |
@@ -278,7 +278,7 @@ No ship test of either path is in hand.
 | Thick, reactor: vessel, plenums | 40,000 Btu/°F | upper plenum | 120 s [estimate] |
 | Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg **beyond the gate valve** | 120 s [estimate] |
 
-- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F [estimate, wall 3/4 in]; count it out of the 10,000.
+- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in], both with the 120 s lag. Count both out of the 10,000, which leaves about 9,535 beyond the valves.
 - **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
 - The boiler shells are inside the 105,000 if the source counted boilers, and really follow steam temperature. Left in the primary lumps until their weight is known: a lead for T1.
 - CHECK used two lumps, 45,000 and 60,000, both on the reactor side.
@@ -861,7 +861,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 | Step | Build | Tests |
 |---|---|---|
-| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, each hot leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
+| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, each hot and cold leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
 | **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
 | **3. Finish** | Controllers, the other failures, starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
 

@@ -93,13 +93,57 @@ function baseIs(tok, name) {
   return b === name || b === name + '.exe';
 }
 
+/* Before anything is split: join continued lines, drop comments, and drop heredoc bodies. Text in those is not a
+ * command, and one apostrophe in it opens a "quote" that hides every later line (review, 2026-12-30). It must be
+ * quote-aware: a commit message ending in `#975"` is not a comment, and dropping that line dropped the push after it.
+ * A heredoc fed to a shell keeps its body, because there the text IS commands. */
+function clean(cmd) {
+  var o = '', q = null, ends = [];
+  for (var i = 0; i < cmd.length; i++) {
+    var c = cmd[i], n = cmd[i + 1], p = cmd[i - 1];
+    if (c === '\\' && q !== '\'') {
+      var nl = /^\\\r?\n/.exec(cmd.slice(i, i + 3));
+      if (nl) { o += ' '; i += nl[0].length - 1; continue; }
+      if (n === '"' || n === '\'' || n === '\\') { o += c + n; i++; continue; }
+    }
+    if (c === '\n' && ends.length) {
+      var rest = cmd.slice(i + 1).split('\n'), at = 0, all = ends.every(function (w) {
+        while (at < rest.length && rest[at].trim() !== w) at++;
+        return at++ < rest.length;
+      });
+      ends = [];
+      if (all) i += rest.slice(0, at).join('\n').length;      // the newline itself is kept below
+      o += '\n'; if (all && cmd[i + 1] === '\n') i++;
+      continue;
+    }
+    if (c === '<' && n === '<' && cmd[i + 2] !== '<' && p !== '<' &&
+        (!q || (q === '"' && /\$\([^)]*$/.test(o.slice(o.lastIndexOf('"')))))) {
+      var h = /^<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(cmd.slice(i, i + 80));
+      if (h) {
+        var from = cmd.lastIndexOf('\n', i) + 1, to = cmd.indexOf('\n', i);
+        if (!/(^|[\s;|&(\/])(bash|sh|zsh|dash|ssh)(\s|$)/.test(cmd.slice(from, to < 0 ? cmd.length : to))) ends.push(h[2]);
+        i += h[0].length - 1; continue;
+      }
+    }
+    if (q) { if (c === q) q = null; o += c; continue; }
+    if (c === '"' || c === '\'') { q = c; o += c; continue; }
+    if (c === '#' && (i === 0 || /[\s;&|(]/.test(p))) {
+      while (i + 1 < cmd.length && cmd[i + 1] !== '\n') i++;
+      continue;
+    }
+    o += c;
+  }
+  return o;
+}
+
 // ---- quote-aware splitting and tokenizing ---------------------------------------------------
 // Segments: split at &&, ||, |, ;, newline and a LONE & (not `2>&1`, `&>`, `<&`), outside quotes.
 function splitSegments(cmd) {
   var segs = [], cur = '', q = null;
   for (var i = 0; i < cmd.length; i++) {
     var c = cmd[i], n = cmd[i + 1], p = cmd[i - 1];
-    if (q) { cur += c; if (c === q && p !== '\\') q = null; continue; }
+    if (q) { cur += c; if (c === q && (q === '\'' || p !== '\\')) q = null; continue; }
+    if (c === '\\' && (n === '"' || n === '\'')) { cur += c + n; i++; continue; }
     if (c === '"' || c === '\'') { q = c; cur += c; continue; }
     if (c === '\n' || c === ';') { segs.push(cur); cur = ''; continue; }
     if (c === '|') { segs.push(cur); cur = ''; if (n === '|') i++; continue; }
@@ -124,6 +168,7 @@ function tokenize(seg) {
       if (c === q) { q = null; continue; }
       cur += c; continue;
     }
+    if (c === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\'')) { cur += seg[++i]; continue; }
     if (c === '"' || c === '\'') { q = c; had = true; continue; }
     if (/\s/.test(c)) { if (cur || had) t.push(cur); cur = ''; had = false; continue; }
     cur += c;
@@ -151,7 +196,7 @@ function stripPrefixes(t) {
   var i = 0;
   while (i < t.length) {
     if (PREFIX.test(t[i])) { i++; continue; }
-    if (/^timeout$/i.test(t[i])) { i++; while (i < t.length && (t[i][0] === '-' || /^[0-9.]+[smhd]?$/.test(t[i]))) i++; continue; }
+    if (/^timeout$/i.test(t[i])) { i++; while (i < t.length && (t[i][0] === '-' ? (/^-[sk]$/.test(t[i]) && i++, true) : /^[0-9.]+[smhd]?$/.test(t[i]))) i++; continue; }
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t[i])) { i++; continue; }   // env assignment (bare or after `env`)
     break;
   }
@@ -194,7 +239,7 @@ function pushTargets(args) {
     if (s[0] === ':') deletes = true;      // `:dst` deletes dst on the remote
     if (!dst) return;
     if (dst === 'HEAD') { needsHead = true; return; }
-    dests.push(dst.replace(/^refs\/heads\//, ''));
+    dests.push(dst.replace(/^refs\/heads\//, '').replace(/\)+$/, ''));      // `( … develop)`
   });
   return { dests: dests, needsHead: needsHead, deletes: deletes };
 }
@@ -255,9 +300,11 @@ function scan(cmd, ctx) {
       if (forceIdx >= 0 && /^develop$/i.test(g.args[forceIdx + 1] || '')) return { d: 'ask', r: MERGE_RULE };
       // Track the checked-out BRANCH for later segments — only when it really is a ref, so that
       // `git checkout CLAUDE.md && git merge foo` still resolves the live branch.
+      var mk = g.args.findIndex(function (a) { return /^(-b|-c|-B|-C|--create|--force-create)$/.test(a); });
+      if (mk >= 0 && g.args[mk + 1]) { ctx.checkedOut = g.args[mk + 1]; continue; }      // a new branch, not the old one
       var b = pos[0];
       if (b && g.args.indexOf('--') < 0 && forceIdx < 0 && g.args.indexOf('-b') < 0 && g.args.indexOf('-c') < 0 &&
-          isRef(dir, b)) ctx.checkedOut = b;
+          (isRef(dir, b) || isRef(dir, 'refs/remotes/origin/' + b))) ctx.checkedOut = b;
       continue;
     }
 
@@ -268,7 +315,7 @@ function scan(cmd, ctx) {
        * checked. */
       if (/^git push (-u )?origin claude\/[A-Za-z0-9][A-Za-z0-9._\/-]*( 2>&1)?$/.test(segs[s])) continue;
       if (g.args.some(function (a) { return a === '--all' || a === '--mirror' || a === '--branches'; })) return { d: 'deny', r: LANE_RULE };
-      if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
+      if (!g.args.some(function (a) { return /^-[a-zA-Z]*d/.test(a) || /^--del/.test(a); })) {
         var pt = pushTargets(g.args);
         if (pt.dests.some(function (d) { return LANE.test(d); })) return { d: 'deny', r: LANE_RULE };
         if (pt.needsHead) {
@@ -317,7 +364,7 @@ function scan(cmd, ctx) {
 function decide(input) {
   var cmd = input && input.tool_input && input.tool_input.command;
   if (typeof cmd !== 'string' || !cmd.trim()) return null;
-  cmd = cmd.replace(/\\\r?\n/g, ' ').replace(/^[ \t]*#.*$/gm, '');   // joined lines; a comment's apostrophe opens no quote
+  cmd = clean(cmd);
   var cwd = (input.cwd && typeof input.cwd === 'string') ? normPath(input.cwd) : process.cwd();
   return scan(cmd, { cwd: cwd, checkedOut: null });
 }

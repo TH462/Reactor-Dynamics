@@ -31,14 +31,16 @@ var PRESS = { afw: { action: 'set_afw_block', open: true }, stop: { action: 'set
   restart: { action: 'set_hpi', active: true }, vent: { action: 'open_block_valve' }, heat: { action: 'set_heater', auto: true }, on: { action: 'set_rcp', running: true }, let: { action: 'set_letdown', open: true } };
 var ACT = { 4: ['afw', 480], 5: ['stop', 480], 7: ['off', 4380], 10: ['block', 8280], 11: ['restart', 12000], 12: ['stop'], 13: ['restart'], 14: ['vent'], 15: ['on'], 16: ['block'], 17: ['heat'], 18: ['stop'], 19: ['on'], 20: ['let'] };
 ck('the follower knows every step of the player\'s', rows.every(function (r, i) { return !r[3].act === !ACT[i]; }));
-function ride(seed, gap, extra) {
+if (process.env.INJECT === 'old_gas') { rows[16][3].cue[0].any[0].max = 6.6; rows[16][3].done.and.any[0].max = 6.6; }   // the shut row's limit until 1.12.3-rc1
+function ride(seed, gap, extra, late, brief) {
   var s = new RD.SimulationService({ seed: seed }), z; s.selectPlant('pwr2', 'three_mile_island', null);
   while (s.simTime < 2) s.advanceCycles(1);
   s.attentionStops = false; s.handleCommand({ action: 'begin_start_script' }); s.timeAcceleration = 60;
-  var t0 = s.simTime + 5, last = -9999, log = [], end = null, R = { low: Infinity, p0: Infinity, p1: 0, cav: false };
+  var t0 = s.simTime + 5, last = -9999, shut = null, log = [], end = null, R = { low: Infinity, p0: Infinity, p1: 0, cav: false };
   for (var t = 15; t <= 90000; t += 15) {
     while (s.simTime < t0 + t) z = s.advanceCycles(1);
     var ts = z.true_state, ins = z.instruments, done = z.metadata.start_script.done || [], met = function (c) { return RD.startCondMet(c, ts, ins, null, t); }, cur = -1;
+    if (shut && shut.ok === undefined) { shut.ok = done.indexOf(16) >= 0 && done.indexOf(14) >= 0; if (brief) break; }
     while (extra.length && t >= extra[0][0]) s.handleCommand(PRESS[extra.shift()[1]]);
     for (var k = 0; k < rows.length && cur < 0; k++) {
       var o = rows[k][3];
@@ -47,8 +49,8 @@ function ride(seed, gap, extra) {
       cur = k;
     }
     if (cur >= 0) end = null;
-    if (cur >= 0 && ACT[cur] && t >= (ACT[cur][1] || 0) && t >= last + gap && [].concat(rows[cur][3].cue || []).every(met)) {
-      s.handleCommand(PRESS[ACT[cur][0]]); last = t; log.push(cur + ' at ' + t / 60);
+    if (cur >= 0 && ACT[cur] && t >= (ACT[cur][1] || 0) + (cur === 10 ? (late || 0) * 60 : 0) && t >= last + gap && (brief && cur === 16 ? ins.ctmt_h2 >= 4.1 : [].concat(rows[cur][3].cue || []).every(met))) {
+      s.handleCommand(PRESS[ACT[cur][0]]); last = t; log.push(cur + ' at ' + t / 60); if (cur === 16 && !shut) shut = { h2: ins.ctmt_h2, gas: ts.rcs_h2_kg, t: t / 60 };
     }
     if (cur < 0 && end === null) { end = t; R = { low: Infinity, p0: Infinity, p1: 0, cav: false, lifts: ins.safety_lift_count, verdict: RD.startVerdict(RD.FREE_PLAY_STARTS.three_mile_island.list, ts, ins, done) }; }
     if (end !== null) {
@@ -57,7 +59,7 @@ function ride(seed, gap, extra) {
       if (t >= end + 18000) break;
     }
   }
-  R.end = end; R.lifts = ins.safety_lift_count - R.lifts; R.log = log.join(', '); R.rows = log.map(function (x) { return +x.split(' ')[0]; });
+  R.shut = shut; R.end = end; R.lifts = ins.safety_lift_count - R.lifts; R.log = log.join(', '); R.rows = log.map(function (x) { return +x.split(' ')[0]; });
   return R;
 }
 function stable(R) { return R.end !== null && /the plant is stable/.test(R.verdict || '') && !R.cav && R.lifts === 0 && R.low > 25 && R.p0 > 2150 && R.p1 < 2300; }
@@ -70,5 +72,12 @@ ck('ten minutes between presses: cold water over the gas asks for the pump befor
  *    (dark to 25 h, seed 42). INJECTION: `pump_running` dropped from the open row's cue -> red (end never). */
 var C = ride(42, 60, [[18000, 'on']]), v7 = +((/(?:^|, )14 at ([\d.]+)/.exec(C.log) || [])[1]);
 ck('RCP ON pressed at 5 h: the block valve step still comes due at 7 h 30 min, and the list ends stable', stable(C) && v7 >= 450 && v7 <= 452, txt(C));
+/* D, E. THE BLOCK VALVE SHUT LATE (review of 1.12.3-rc1): the row says to shut the opened valve at the hydrogen alarm, so a press there ticks it and leaves the opening ticked. D, 17 min late: the alarm comes with more gas left than on time.
+ * E, 32 min late: it stands already when the valve is opened. Both press at the gauge's 4.1 %, lit card or not, and stop at the tick; MEASURED by hand to ten hours past the end, seeds 42 / 7: 2,226-2,233 psi, no lift. INJECTION: INJECT=old_gas -> both red. */
+function shutTxt(R) { return R.shut ? 'shut at ' + R.shut.t + ' min, hydrogen ' + R.shut.h2.toFixed(2) + ' %, ' + R.shut.gas.toFixed(1) + ' kg left' : 'never shut'; }
+var D = ride(7, 15, [], 17, true);
+ck('block valve 17 min late: shut at the hydrogen alarm, the step ticks and the opening stays ticked', !!D.shut && D.shut.ok && D.shut.h2 >= 4.1 && D.shut.h2 < 4.2, shutTxt(D));
+var E = ride(42, 15, [], 32, true);
+ck('block valve 32 min late: the alarm stands at the opening, the valve is shut again at once, the step ticks and the opening stays ticked', !!E.shut && E.shut.ok && E.shut.t < 455, shutTxt(E));
 console.log('\n' + pass + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -4193,7 +4193,7 @@
     if (!slEl || slEl.getAttribute('data-sl-id') !== slId) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
-      startUi.go = null;
+      startUi.go = null; startTop = true;
       var rowN = 0;
       cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
@@ -4205,6 +4205,7 @@
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
+    var ready = s.metadata.start_script.armed_at == null; if (ready && !startUi.ready) startTop = true; startUi.ready = ready;   // a reset, or a rewind to before the press
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
     var done = s.metadata.start_script.done || [], sst = s.metadata.start_script, flat = [];
@@ -4230,7 +4231,7 @@
     var moved = false, litN = curN >= 0 && startHeld(flat[curN][3], s) ? -1 : curN;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
-      /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
+      /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, so it does not lengthen the list for the rest. */
       var hide = !!(flat[n][3] && flat[n][3].quiet) && n !== curN;
       if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
@@ -4241,18 +4242,17 @@
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
       }
     });
-    if (moved) fitStartList(cur.querySelector('.start-list'), true);
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
     var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
     if (ss.armed_at != null && nRows && curN < 0 && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
       var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
-      fitStartList(cur.querySelector('.start-list'), true);
+      moved = true;
     }
     /* THE CURRENT STEP'S FEEDBACK LINE *(OWNER, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we
-     * never added them to the scenarios. We should add that to the")*. The list is a whole checklist that is fitted to
-     * the tab, not one card per step, so a line per row would not fit: ONE line at the foot of the list is about the
+     * never added them to the scenarios. We should add that to the")*. The list is a whole checklist,
+     * not one card per step, so a line per row would crowd it: ONE line at the foot of the list is about the
      * CURRENT row (the cyan one, `curN`), the same 11 px `.fb-step` line a walkthrough step ends with, led by the
      * current row's cyan gutter bar, which is what says "this step" (Fable taste pass, 2026-12-16). It is drawn
      * from the start press until the last row checks, when the list's own rating takes the same place. Since 2026-12-21 it
@@ -4276,13 +4276,12 @@
           stepFbHtml(slId + '.' + (srNo == null ? 'side' : srNo + 1), 'scenario_step', list.title + ' — ' + (srNo == null ? 'side step' : 'step ' + (srNo + 1)) + ': ' + srWords) + '</div>';
         if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
       }
-      if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
     }
     /* THE VERDICT replaces the end line once the list's last step is done (RD.startVerdict; layman pass 2026-12-15) */
     var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
-    if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); fitStartList(cur.querySelector('.start-list'), true); }
-    fitStartList(cur.querySelector('.start-list'));
-    if (curN !== startUi.cur) { startUi.cur = curN; startCurInView(); startCurGlow(true); } else startCurGlow(false);
+    if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); moved = true; startTell = !!verdict; }
+    if (curN !== startUi.cur) { startUi.cur = curN; moved = true; startCurGlow(true); } else startCurGlow(false);
+    if (moved || startOwe || startTop || !startSeen) startListMoved();
   }
   /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
    * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
@@ -4344,42 +4343,55 @@
     if (e.target.closest && e.target.closest('[data-sl-row]') && !(to && to.closest && to.closest('[data-sl-row]'))) startRowGlow({ target: document.body });
   });
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
-  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
-  /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
-   * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
-   * until it fits. Re-fitted when the list's head changes (a run of digits does not count) and when the
-   * tab's size changes: the paint keys on CONTENT only, so it reads no layout (offsetWidth/Height forced
-   * one every paint, #935 item 8), and the window `resize` listener plus a ResizeObserver on #instrLog
-   * pass `force`. */
-  var fitObserved = false, fitBusy = false;
-  function fitStartList(el, force) {
-    var log = $('instrLog');
-    if (!el || !log) return;
-    if (!fitObserved && typeof ResizeObserver === 'function') {
-      fitObserved = true;
-      new ResizeObserver(function () {
-        if (!fitBusy) fitStartList(document.querySelector('.start-list'), true);
-      }).observe(log);
-    }
-    var key = (startUi.go || '').replace(/\d+/g, '0');
-    if (!force && el.getAttribute('data-fit') === key) return;
-    if (!log.offsetHeight) return;   // not laid out (the tab is hidden): no key is set, so the next paint or the observer tries again
-    el.setAttribute('data-fit', key);
-    fitBusy = true;
-    for (var px = 12; px >= 10; px -= 0.5) {
-      el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
-      /* and 30 px to spare (text review 2026-12-15): a list that fits by a hair in one font overruns in another, and
-       * verify_start_slb asks for 30 px under Verdana; past the 10 px floor the plain fit is all there is. */
-      if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
-    }
-    /* A long list beside the new board on a small window (Three Mile Island at 1366x768, 71 px too long at 10 px): it scrolls whatever the type, so the type stays readable and the current step is kept in view */
-    if (log.scrollHeight > log.clientHeight + 1) el.style.fontSize = '11px';
-    fitBusy = false; startCurInView();
+  /* ONE TYPE SIZE, AND A LIST THAT MAY SCROLL (owner's playtest, 2026-12-29: "When I started the accident, the font size in the scenario tab shrank."; "a lot of these steps are a little vague
+   * trying to be concise"). Until then the type stepped down, 12 to 10 px, until the whole list fitted its tab, and was fitted again whenever the tab changed: MEASURED on the 1.13 board at
+   * 1728x1000, 12 px with the button up, 11.5 counting down, 10 with the accident running ("Needs attention" had come under the list). Now the size is the stylesheet's and never changes, and the
+   * step that is due is kept in view instead: when the step changes, when the list's own height does, and when the tab does (it opens, the window is resized). Not while the pointer is on the list, which is being read
+   * then; `owe` brings the step into view once it has left. */
+  /* A LIST THAT IS NEW, OR BACK AT ITS START BUTTON, IS READ FROM ITS TOP (`startTop`; review of 1.12.3-rc1: a restart at step 20 kept the old scroll and left the button 1,219 px above the tab).
+   * ON TOUCH NO POINTER RESTS ON THE LIST (same review: a tick at the first steps took the list from under the reader): the list is being read for START_READ_MS after the last touch or the last
+   * scroll that a touch began, a flick's run-out included; then the due step comes into view, by a timer because a stopped clock paints nothing. */
+  /* THE PLAYER'S OWN SCROLL IS UNDONE TOO, LATER (play test of 1.12.3-rc1: with no step ticking the due step stayed away for good): START_AWAY_MS after the last touch, long enough for the longest step (126 words), or when the
+   * mouse leaves the list. Only a due step that is out of sight comes back: a list that has ended, or one that shows its step, stands (review of 1.12.3, 2026-12-30). A finger that rests on the list holds it. */
+  var startTop = false, startTouch = -Infinity, startWait = null, startFinger = false, startAway = false, START_READ_MS = 10000, START_AWAY_MS = 30000;
+  function startTouched(e) {
+    if (e.type === 'touchend' || e.type === 'touchcancel') startFinger = startFinger && !!e.touches.length;
+    var log = $('instrLog'), t = e.target; if (!log || !log.querySelector('.start-list') || !(t === log || t === log.parentNode || log.contains(t))) return;
+    if (e.type === 'touchstart') startFinger = true;
+    if (e.type !== 'scroll' || Date.now() - startTouch < START_READ_MS) {   // a scroll alone may be the page's own
+      startTouch = Date.now(); clearTimeout(startWait); startWait = setTimeout(startBack, (startOwe ? START_READ_MS : START_AWAY_MS) + 20);
+    } else if (log.matches(':hover')) startAway = true;   // under a mouse: until the pointer leaves the list
   }
+  function startHolds() { return startFinger && Date.now() - startTouch < 120000; }   // a repaint may take the element under the finger away, and its touchend with it
+  /* the way back after a scroll of the player's own; a change of the list that had to wait (`startOwe`) goes first */
+  function startBack() {
+    var log = $('instrLog'), tr = log && log.querySelector('.start-list [data-sl-row="' + startUi.cur + '"]'); startAway = false; if (startOwe) return startCurInView();
+    if (!tr || log.querySelector('.sl-end.sl-verdict')) return; if (startHolds()) { clearTimeout(startWait); startWait = setTimeout(startBack, START_READ_MS); return; }
+    var r = tr.getBoundingClientRect(); if ([log, log.parentNode].some(function (box) { var g = box.getBoundingClientRect(); return box.scrollHeight > box.clientHeight + 1 && (r.top < g.top - 1 || r.bottom > g.bottom + 1); })) startCurInView();
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'scroll'].forEach(function (k) { document.addEventListener(k, startTouched, { capture: true, passive: true }); });
+  document.addEventListener('mouseout', function (e) { var log = (startOwe || startAway) && $('instrLog'); if (log && log.contains(e.target) && !(e.relatedTarget && log.contains(e.relatedTarget))) setTimeout(function () { if (startOwe || startAway) startBack(); }, 0); });   // a stopped clock paints nothing
+  var startSeen = false, startOwe = false, startTell = false;   // startTell: the closing line has just come (a melted core ends the list with steps still open), so it is shown once before the step is
+  function startListMoved() {
+    var log = $('instrLog');
+    if (log && !startSeen) { startSeen = true; if (typeof ResizeObserver === 'function') new ResizeObserver(function () { startCurInView(); }).observe(log); }
+    startCurInView();
+  }
+  /* the step that is due, with the one after it where there is room; the closing line once no step is left. The desktop's list scrolls in #instrLog, the phone's in the pane round it */
   function startCurInView() {
-    var log = $('instrLog'), tr = log && log.querySelector('.start-list .sl-cur'); if (!tr || log.scrollHeight <= log.clientHeight + 1 || log.matches(':hover')) return;
-    var r = tr.getBoundingClientRect(), g = log.getBoundingClientRect(), next = tr.nextElementSibling, low = (next || tr).getBoundingClientRect().bottom;   // with the step after it
-    if (r.top < g.top + 4) log.scrollTop -= g.top + 4 - r.top; else if (low > g.bottom - 4) log.scrollTop += low - g.bottom + 4;
+    var log = $('instrLog'), list = log && log.querySelector('.start-list'); startOwe = false; if (!list) return;
+    if (startTop && log.offsetHeight) { startTop = false; startTouch = -Infinity; startFinger = startAway = false; log.scrollTop = 0; log.parentNode.scrollTop = 0; }   // a shut tab cannot be scrolled: the observer comes back
+    var end = list.querySelector('.sl-end.sl-verdict'), tr = startUi.cur >= 0 && !(startTell && end) ? list.querySelector('[data-sl-row="' + startUi.cur + '"]') : end; if (!tr) return;
+    if (log.matches(':hover') && !(window.matchMedia && matchMedia('(hover: none)').matches)) { startOwe = true; return; }   // a touch leaves :hover behind it
+    var rest = startTouch + START_READ_MS - Date.now(); if (startHolds()) { startOwe = true; clearTimeout(startWait); startWait = setTimeout(startBack, START_READ_MS); return; } if (rest > 0) { startOwe = true; clearTimeout(startWait); startWait = setTimeout(startBack, rest + 20); return; }
+    if (!log.offsetHeight) return;   // the tab is shut: the observer comes back when it opens
+    startTell = false;
+    [log, log.parentNode].forEach(function (box) {
+      if (box.scrollHeight <= box.clientHeight + 1) return;
+      var r = tr.getBoundingClientRect(), g = box.getBoundingClientRect(), next = tr.nextElementSibling, low = (next && !next.hidden && tr.nodeName === 'TR' ? next : tr).getBoundingClientRect().bottom;
+      if (low - r.top > g.height - 8) low = r.bottom;
+      if (r.top < g.top + 4) box.scrollTop -= g.top + 4 - r.top; else if (low > g.bottom - 4) box.scrollTop += Math.min(low - g.bottom + 4, r.top - g.top - 4);
+    });
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
