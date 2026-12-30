@@ -132,3 +132,10 @@ html.bp-on .pv-set-old { display: none !important; }   /* the older layout's flo
 .app.pv.bp.bp-cover { --pv-panel-top: calc(134px + var(--sat)); }
 .bp-head .bp-why { display: none; flex: 1 1 0; min-width: 0; margin: 0 8px; font: 500 12.5px/15px var(--cc-font, sans-serif); color: #ffd166; } .bp-cover .bp-head .bp-why { display: block; }
 .app.bp.bp-cover #cklRun .ckl-head { display: flex !important; }   /* the step's number: the line that says it is under the card */
+/* an accident list's step on the same line: one key beside its number, not three */
+.bp-stage:not(.bp-side, .bp-beside) .bp-strip.bp-list .bp-line .bp-lt { margin-right: 74px; }
+/* ...beside a small plant: the words have the whole height, and the Chart key comes back with a closed tab. With the chart open its key closes it, so it stays, and the line is the short words alone */
+.bp-beside .bp-strip.bp-strip.bp-list .bp-line { height: calc(var(--bp-dh) - 4px); font-size: 12.5px; line-height: 15px; -webkit-line-clamp: 8; } .bp-beside .bp-list .bp-chart:not(.bp-on) { display: none; }
+.bp-beside .bp-strip.bp-strip.bp-list:has(.bp-chart.bp-on) .bp-line { height: calc(var(--bp-dh) - 47px); font-size: 12px; -webkit-line-clamp: 4; } .bp-beside .bp-list:has(.bp-chart.bp-on) .bp-lt { display: none; }
+@media (max-width: 349px) and (orientation: portrait) { .bp-clock { font-size: 11.5px; letter-spacing: -.05em; }
+  .cc.cc-small .bp > .cc-pin .cc-title { font-size: 12.5px !important; } .bp > .cc-pin [data-sec="Control rods"] .bd-value { font-size: 13px !important; } .cc.cc-small .cc-panel.bp > .cc-pin .cc-hold .bd-btn { font-size: 11.5px !important; letter-spacing: -.02em; padding: 0 !important; } }   /* 320 px: "T+00:0" was all there was room for, and a step says "At 8 min"; the rods' name on two lines pushed the lower tabs 12 px off the screen */

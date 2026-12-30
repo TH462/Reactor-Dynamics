@@ -4323,6 +4323,16 @@
   /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
    * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
   function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0').replace(/(\d+\u00a0min)\u00a0(\d+\u00a0s)$/, '$1</span> <span class="sl-nb">$2') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too; "1 min 20 s" may take two, or its width narrows every row (151 px longer list)
+  /* THE DUE STEP ON THE PHONE'S STEP LINE (owner, 2026-12-29: "a very short version of the actions the player should do ... "when x is y press z""): the row's own `line` (scenarios/start_*.js), never cut from the full step by code; a tap opens
+   * the list. Null when no list is open. `tab`: where the button stands */
+  function startPhoneLine() {
+    var s = latest, d = startDef(s); if (!d || ui.scenario || startHidden(s) || (s.instructor || {}).checklist) return null;
+    var list = d.list, sst = s.metadata.start_script, flat = []; list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+    if (sst.armed_at == null) return { head: 'Scenario', text: 'Tap here and press ' + list.button + '.' };
+    var n = RD.startCurRow(s, flat); if (n < 0) return { head: 'Scenario finished', text: 'Tap here for the result.' };
+    var o = flat[n][3], due = RD.startRowDue(flat[n]), since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
+    return { head: (o.act ? 'Your step, ' : 'Watch, ') + flat[n][0], tab: o.tab || '', text: o.line, row: n, act: !!o.act, late: due != null && since > due };
+  }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -4359,14 +4369,7 @@
      * step then) and none once every row is checked. Any row, event or action: the list reads as a story and the
      * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
      * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
-    var curN = -1;
-    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
-     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
-     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
-     * steps after the damage, on a core the player saved). */
-    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
-      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
-    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
+    var curN = RD.startCurRow(s, flat);
     var moved = false, litN = curN >= 0 && startHeld(flat[curN][3], s) ? -1 : curN;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
@@ -15969,7 +15972,7 @@
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
-        clock: phoneClock, goBack: cklGoBack,
+        clock: phoneClock, goBack: cklGoBack, startLine: startPhoneLine,
         cover: function (c) { if (c) { var ran = service.running; pauseSim('covered'); if (ran) { latest = service.assembleSnapshot(); render(latest); } }   /* one more picture, as openModal does: none comes while the plant stands, and the card has just been turned to */
           else if (pausedFor('covered')) releaseHold('covered'); },   // a hold of its own: closing the card lets go of nothing else (the player's pause, a walkthrough's, a window's)
         showGuide: function () { selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });

@@ -171,7 +171,7 @@
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
     if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); a.classList.toggle('bp-cover', covers(p)); fit(); var low = geo.side || geo.H < 600 && !covers(p); el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
-    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    if (A) A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; var now = document.querySelector('#instrCurrent tr.sl-cur'); if (now) { now.scrollIntoView({ block: 'center' }); window.scrollTo(0, 0); } }   // an accident list opens at the step that is due if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
     sight();
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
@@ -182,7 +182,7 @@
 
   function state() {
     if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || '');
+    put(el.clock, geo.W < 350 && !geo.side ? $('clock').textContent.replace('T+', '') : $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || '');
       /* the way back to the time warp, over the clock while the step's card is closed (the card has its own): the reason, then the plant's clock, and the button's words under it */
       var up = sheet !== 'instructor' && c.up || 0; el.up.hidden = !up; el.up.to = up; if (up) { var y = c.text.replace(/^Now \d+\u00d7: /, ''); put(el.upWhy, c.cls ? y.charAt(0).toUpperCase() + y.slice(1) : $('clock').textContent); put(el.upTo, 'Go back to ' + up + '\u00d7'); } }
   }
@@ -224,15 +224,17 @@
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
-    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); fit(); } var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
+    var w = step(), HK = RD.PhoneView.hook(), sl = !w && HK && HK.startLine ? HK.startLine() : null, ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!(w || sl)) { el.strip.classList.toggle('bp-step', !!(w || sl)); fit(); } el.strip.classList.toggle('bp-list', !!sl); var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
     if (w) {
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'), tb = w.s.querySelector('.ckl-line-tab'), op = !sheet && RD.BoardCards.state().open;   /* the tab the whole step is on, as the card's own line says it; left out while that tab is open, the line has little room */
       if (tb && op && tb.textContent.toLowerCase().indexOf(' ' + op + ' tab') >= 0) tb = null;
       put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total + (tb && !end ? tb.textContent : '') : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       var mm = end ? 'done' : ((/ckl-mark-(done|now)/.exec((w.s.querySelector('.ckl-line .ckl-mark') || {}).className) || [])[1] || ''), bad = !!w.s.querySelector('.ckl-line .ckl-line-out'); if (el.bad !== bad) { el.bad = bad; el.lx.classList.toggle('ckl-cond-out', bad); } if (el.mk !== mm) { el.mk = mm; el.lm.innerHTML = RD.CklShort.markSvg(mm); }   // the card's own mark
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
+    } else if (sl) {   // an accident list's due step: its time, the tab its button stands on (left out while that tab is open), its short words
+      if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var opn = !sheet && RD.BoardCards.state().open; put(el.lt, sl.head + (sl.tab && sl.tab.toLowerCase() !== String(opn || '').replace(/^(primary|inventory)$/, function (q) { return q === 'primary' ? 'primary pressure' : 'primary inventory'; }) ? ', ' + sl.tab + ' tab' : '')); put(el.lx, sl.text);
     } else { if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : title('instructor') === 'Scenario' ? ['Scenario', 'Tap here for its steps.'] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
-    el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
+    el.line.classList.toggle('bp-warn', sl ? !!sl.late : !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && !sl && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }
 

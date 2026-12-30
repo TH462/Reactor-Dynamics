@@ -1,7 +1,8 @@
-/* verify_phone_cover_ui.js: a card that covers the plant on a phone stops the plant  (ui/board_phone_cards.js; owner, 2026-12-29).
+/* verify_phone_cover_ui.js: a card that covers the plant on a phone stops the plant, and the short line of an accident list (ui/board_phone_cards.js; owner, 2026-12-29).
  * Every panel at 320x568, 393x659 and 734x343: the plant stands still exactly while most of its rectangle is not in sight. What is in sight is measured here, point by point, not asked of the page.
  *      Closed again, the plant runs at the speed it had; the player's own pause stays one; SCRAM, Play and a tab's key uncover it; a failure pressed in the card is taken at once; a window over the card, a rewind, a turned
  *      phone and a tab in the background leave no hold behind. Desktop and a tablet have none of it.
+ * Then every short line of the five lists (`line`, scenarios/start_*.js): two lines at most at 320 and 390 px, whole in every other view; the bar shows the due step's; a tap opens the list at that step.
  * Each with its defect put back (INJECTED). Run: node test/verify_phone_cover_ui.js [chromium|webkit]   --shots=<folder>: pictures too */
 'use strict';
 var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&board=', pass = 0, fail = 0, SHOTS = (process.argv.filter(function (a) { return /^--shots=/.test(a); })[0] || '').slice(8);
@@ -60,7 +61,31 @@ async function scram(p) {
   for (var i = 0; i < 2; i++) { var r = await p.evaluate(function () { var q = document.querySelector('.cc-top .bd-scram').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); await p.mouse.click(r[0], r[1]); await wait(250); }
   await wait(500); return a === false && await p.evaluate(function () { return P.run() && !RD.BoardPhone.sheet() && P.seen() > 50 && RD.__dev.service().engine.getTrueState().scrammed === true; });
 }
+/* B. each line in the bar itself: how many lines it takes, and whether every letter is in sight, clear of the keys */
+function lay(o) {
+  var L = [], X = document.querySelector('.bp-lx'), H = document.querySelector('.bp-lt'), S = document.querySelector('.bp-strip'), out = [], R = document.createRange(), max = 0; Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (q) { q.rows.forEach(function (r) { L.push([id, (r[3].act ? 'Your step, ' : 'Watch, ') + r[0] + (r[3].tab && r[3].tab.toLowerCase() !== o.own ? ', ' + r[3].tab + ' tab' : ''), (r[3].line || '') + (o.add || '')]); }); }); });
+  L.forEach(function (l) { H.textContent = l[1]; X.textContent = l[2]; [H, X].forEach(function (e, k) { if (!e.getClientRects().length) return; R.selectNodeContents(e); var tops = []; [].forEach.call(R.getClientRects(), function (c) { if (!tops.some(function (t) { return Math.abs(t - c.top) < 5; })) tops.push(c.top); }); var b = R.getBoundingClientRect(), s = S.getBoundingClientRect(), K = [].filter.call(S.querySelectorAll('.bp-key'), function (q) { return q.getClientRects().length; }).map(function (q) { return q.getBoundingClientRect(); });
+    if (k) max = Math.max(max, tops.length); if (k && o.two && tops.length > 2 || !l[2] || b.bottom > s.bottom + 1 || b.top < s.top - 1 || b.right > s.right + 1 || K.some(function (q) { return [].some.call(R.getClientRects(), function (c) { return c.left < q.right - 1 && c.right > q.left + 1 && c.top < q.bottom - 2 && c.bottom > q.top + 2; }); })) out.push([l[0], tops.length, k ? l[2] : l[1]]); }); });
+  return { n: L.length, most: max, out: out, font: parseFloat(getComputedStyle(X).fontSize) };
+}
+async function partB(b, eng) {
+  for (var z of [[320, 568], [390, 844], [393, 659], [734, 343]]) {
+    var p = await open(b, z, 'three_mile_island'), nm = eng + ' ' + z.join('x') + ', ', up = z[0] < z[1]; await p.evaluate(function () { P.v.attentionStops = false; P.go(1); document.querySelector('.bp-line').click(); }); await shot(p, z, 'list_before_the_start');
+    var st = await p.evaluate(async function () { var c = document.querySelector('[data-sl-start]'); c.click(); await new Promise(function (d) { setTimeout(d, 500); }); return [RD.BoardPhone.sheet(), P.run(), document.querySelector('.bp-lt').textContent, document.querySelector('.bp-lx').textContent]; });
+    ck(nm + 'Start the accident uncovers the plant, which runs, and the bar says what to watch first', (up ? st[0] === null : true) && st[1] && /^Watch, 0 s/.test(st[2]) && /^Watch the main feed pumps/.test(st[3]), st);
+    st = await p.evaluate(async function () { P.go(1); P.view(''); P.v.timeAcceleration = 10; while (P.v.simTime < 500) P.v.tick(); P.v.timeAcceleration = 1; await new Promise(function (d) { setTimeout(d, 500); }); var rows = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (q) { rows = rows.concat(q.rows); }); return [document.querySelector('.bp-lt').textContent, document.querySelector('.bp-lx').textContent, rows[4][3].line]; });
+    ck(nm + 'at 8 min the bar has the due step, its time, its tab and its own short line', /^Your step, 8 min, Secondary tab$/.test(st[0]) && st[1] === st[2], st); await shot(p, z, 'due_step');
+    if (up) { var cl = await p.evaluate(function () { var c = document.querySelector('.bp-clock'), r = document.createRange(); r.selectNodeContents(c); return [c.textContent, +(r.getBoundingClientRect().right - document.querySelector('.bp-time').getBoundingClientRect().right).toFixed(1)]; }); ck(nm + 'the clock the step\'s time is read on is whole', /^(T\+)?00:08:\d\d$/.test(cl[0]) && cl[1] <= 0.5, cl); }
+    if (up) { await p.evaluate(function () { P.view('secondary'); }); await wait(300); await shot(p, z, 'due_step_with_its_tab'); await p.evaluate(function () { P.view(''); }); }
+    var bx = await p.evaluate(function () { var q = document.querySelector('.bp-lx').getBoundingClientRect(); return [q.left + 20, q.top + 8]; }); await p.mouse.click(bx[0], bx[1]); await wait(300);
+    st = await p.evaluate(function () { var r = document.querySelector('tr.sl-cur'), q = r && r.getBoundingClientRect(), f = q && document.elementFromPoint(q.left + q.width / 2, q.top + 12), g = q && document.elementFromPoint(q.left + q.width / 2, q.bottom - 6); return [RD.BoardPhone.sheet(), !!(f && r.contains(f)), !!(g && r.contains(g)), r && r.textContent.slice(0, 60), P.run()]; }); ck(nm + 'a tap opens the list with that step ' + (up ? 'whole ' : '') + 'in sight', st[0] === 'instructor' && st[1] && (st[2] || !up) && st[4] === !up, st); await shot(p, z, 'full_step');
+    await p.evaluate(function () { P.view('menu'); }); await wait(200); await shot(p, z, 'menu'); await p.evaluate(function () { P.go(1); document.getElementById('playBtn').click(); });
+    for (var k of ['', 'secondary', 'chart']) { await p.evaluate(function (q) { P.view(q); }, k); await wait(150); var r = await p.evaluate(lay, { two: !k && up, own: k }); ck(nm + (k || 'at rest') + ': all ' + r.n + ' short lines ' + (!k && up ? 'on two lines at most, 13 px or more' : 'whole, 12 px or more'), !r.out.length && r.font >= (k ? 12 : 13) && r.n === 64, [r.most, r.font, r.out]); }
+    if (z[0] === 320) { await p.evaluate(function () { P.view(''); }); await wait(150); r = await p.evaluate(lay, { two: true, add: ' The plant needs the lost water back.' }); ck('INJECTED ' + nm + 'one more sentence in each line: noticed', r.out.length > 5, r.out.length); }
+    ck(nm + 'no page error', !p.errs.length, p.errs); await p.context().close();
+  }
+}
 (async function () {
-  var pw = require('playwright'), only = process.argv[2]; for (var e of ['chromium', 'webkit']) { if (/^(chromium|webkit)$/.test(only) && only !== e) continue; var b; try { b = await pw[e].launch(e === 'chromium' ? { args: ['--mute-audio'] } : {}); } catch (x) { console.log('skip ' + e + ': not installed'); continue; } await partA(b, e); await b.close(); }
+  var pw = require('playwright'), only = process.argv[2]; for (var e of ['chromium', 'webkit']) { if (/^(chromium|webkit)$/.test(only) && only !== e) continue; var b; try { b = await pw[e].launch(e === 'chromium' ? { args: ['--mute-audio'] } : {}); } catch (x) { console.log('skip ' + e + ': not installed'); continue; } await partA(b, e); await partB(b, e); await b.close(); }
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });
