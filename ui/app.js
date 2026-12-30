@@ -15828,7 +15828,7 @@
       (startDef(latest) && !startHidden(latest)));
   }
   /* The phone's speed key and the line under its clock, from the service's own clock. */
-  var PHONE_NOTE = { scram: 'Now 1×: reactor trip', core_damage: 'Now 1×: fuel rods near damage', fuel_melt: 'Now 1×: fuel near melting', trip_limit: 'Now 1×: trip limit', failure: 'Now 1×: equipment failure', alarm: 'Now 1×: new alarm',
+  var PHONE_NOTE = { scram: 'Now 1×: reactor trip', core_damage: 'Now 1×: core too hot', fuel_melt: 'Now 1×: fuel may melt', trip_limit: 'Now 1×: trip limit', failure: 'Now 1×: equipment failure', alarm: 'Now 1×: new alarm',
     transient: 'Now 60×: plant changing fast', warp_locked: '60× is the limit now', hold: 'Held at 1× for now' };
   function phoneClock() {
     var run = !!service.running, rate = service.timeAcceleration || 1, t = '', up = run && latest ? cklOffer(latest) : 0;   // `up`: the walkthrough card's "Go back to 60×", for a phone whose card is closed
