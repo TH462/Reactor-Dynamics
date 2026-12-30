@@ -3750,3 +3750,30 @@ Channel 9 was noisy and had been taken out for repair. While it was being put ba
 | Reserve feed water | No. 4 center ballast tank converted, 150 tons |
 
 So papers on PR-3V or the feed pumps may describe either fit: check the date. **"Pilot operated" does not date a paper:** 1260 already used the words in 1963. Whether the new valve still needed control air, and still followed the pressure controller, is not known.
+
+## 43. Makeup path, and the emergency switchboard (added 2026-12-30)
+
+**Sources:** UFSAR Rev V printed pp 96 to 97; the staff's combined primary drawing T/SML-J-407, with a line added by hand; EOP 8; emergency switchboard wiring BS-5-J-238 (Westinghouse, last change April 1962, reissued March 1964).
+
+### 43.1 Where makeup enters
+
+- **Normal makeup, SL-121V, goes into the boilers' primary outlet plenum, on the loop side of the gate valves.** The alternate, SL-6V, goes into the body of cold leg gate valve PS-6V, starboard, on the reactor side.
+- **Conflict:** the safety report says SL-121V feeds both boilers. The hand-drawn line goes to the port boiler only, and EOP 8 moves makeup to SL-6V only when the **port** loop is lost (§17.4). Two against one: treat it as port.
+- That is why the transfer exists: with the port loop shut, SL-121V fills a closed loop. What leaves it goes through the one-way bypass PR-10V to the reactor.
+- Balance: letdown 20 gpm, 10 in through the rod seals, so **10 gpm of makeup**.
+- Water once lost to charge pump and relief leaks: up to 1,200 gal a day, later 50 to 100.
+- Charge pump relief 2,250 psig; booster pump relief 150; seal surge tank gas 30 psig.
+
+### 43.2 Emergency switchboard
+
+| Item | Value |
+|---|---|
+| Feeds | port switchboard (P-400, breaker 52-A), starboard switchboard (P-401, 52-B), emergency diesel 300 kW, 0.8 power factor (EP-0400, 52-C) |
+| Controls on it | preference selector (port or starboard), auto or manual, transfer test, interlock release, diesel starting switch, voltage regulator |
+| Lamps | power available from port, from starboard; generator; ground lamps |
+| Meters | 0 to 800 A, 55 to 65 cycles, 0 to 400 kW, 0 to 600 V; battery 0 to 150 V, 0 to 75 A; battery charger 0 to 100 A |
+| Loads read | D1 (EP-401), D2 (EP-400), maneuvering throttle valve (EP-405), rectifiers, lighting, and on the direct current side the emergency cooling panel (EP-125) and the diesel's alarms |
+| Final bus, 120 V | normally alternating current; **goes to battery below 98 V, back at 114 V**, by automatic switch |
+| Battery charger | 100 A; trickle when full, back to high rate if the trickle passes 2 A |
+
+**So the board looks for power in this order:** the preferred main switchboard, the other one, then the diesel [derived from the selector and relays; the schematic BS-5-J-244 is not on the site].

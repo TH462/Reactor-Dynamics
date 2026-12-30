@@ -293,7 +293,9 @@ No ship test of either path is in hand.
 | Port loop | boiler tubes, both pumps, pipe between PS-3V and PS-4V | shares the reactor side **unless both its gate valves are shut** |
 | Starboard loop | the same, between PS-5V and PS-6V | same rule |
 
-Letdown, surge line, makeup, spray supply and emergency cooling all join on the **reactor side** (§21.2). Shutting a loop never cuts them off.
+Letdown, surge line, alternate makeup SL-6V, spray supply and emergency cooling all join on the **reactor side** (§21.2). Shutting a loop never cuts them off.
+
+**Normal makeup SL-121V does not** [sourced] §43.1: it enters the port boiler's outlet plenum, on the **loop side**. With the port loop shut it fills the closed loop, which passes water to the reactor only through PR-10V. The crew must move makeup to SL-6V by hand.
 
 **Volumes, per loop** [derived], of 155 ft³ in all. Valve places from SA1 Figure 15 and HAER sheet 16 (§33), good to about 3 ft³:
 
@@ -563,6 +565,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - After a scram the generators run on the boilers' stored steam for several minutes, drawing about 15 % of normal steam.
 - Emergency diesel carries: two primary pumps at half speed, one containment fan, emergency cooling, heater banks 1 and 2.
 - Low speed pump feeds: board D1 has P1 and P3, D2 has P2 and P4. **Losing one board still leaves one pump in each loop.**
+- **Emergency switchboard** [sourced] §43.2: fed from the port or the starboard main switchboard, whichever is chosen, then the other, then the emergency diesel [derived]. Its 120 V final bus goes to battery below 98 V and back at 114 V.
 - Below 1,500 kW of capacity the rule is shut down and cut load.
 - Primary pumps have no automatic bus transfer.
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
@@ -577,7 +580,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 |---|---|
 | Letdown (PP) | 20 gpm normal, 45 hot ceiling. Takes 1.2 MW out of the primary at 20. From the **port hot leg** (disputed, §28.5; make the connection data) |
 | Buffer seals (SL) | two of three charge pumps at half speed; seal pressure 60 psi over primary; about 1 gpm per rod, half into the primary. **Net of letdown and seal inflow sets the makeup** |
-| Makeup | SL-121V, on pressurizer level, set 27 in. **Fresh water into the system: about 4 gpm lasting, at 270 °F** [sourced] §38.4, from the deaerator to the seal surge tank. A bigger leak drains the surge tank |
+| Makeup | SL-121V, on pressurizer level, set 27 in, into the port boiler outlet; alternate SL-6V, by hand, into the starboard cold leg (4.2, §43.1). **Fresh water into the system: about 4 gpm lasting, at 270 °F** [sourced] §38.4, from the deaerator to the seal surge tank. A bigger leak drains the surge tank |
 | Surge tank SL-T1 | the first tank to tell on a leak. Normal level 47 in [estimate], between its alarms at 40 and 55 |
 | Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank |
 | Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, on loss of all main power, or by button. Then run from the bridge deck panel. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
