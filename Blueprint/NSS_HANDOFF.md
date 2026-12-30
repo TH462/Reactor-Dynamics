@@ -9,8 +9,8 @@
 
 | File | State |
 |---|---|
-| `NSS_ENGINE_SPEC.md` | draft 4. Tim accepted all seven decisions in section 1 on 2026-12-29. **The version in `develop` is older:** the changes of 2026-12-30 are on the branch |
-| `NSS_PANEL_SPEC.md` | **draft 4.** The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
+| `NSS_ENGINE_SPEC.md` | **approved 2026-12-30** (draft 4). Tim accepted all seven decisions in section 1 on 2026-12-29. **The version in `develop` is older:** the changes of 2026-12-30 are on the branch |
+| `NSS_PANEL_SPEC.md` | **approved 2026-12-30** (draft 4). The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
 | `NSS_DOWNLOADS.md`, `tools/nss_fetch_sources.js` | every source, and the script that gets list A (2.6 GB) |
 | `tools/nss_fetch_scan_pages.py` | single pages out of the 280 to 500 MB scans, about 1 MB each |
 | `NS_SAVANNAH.md`, `tools/nss_checks.js` | source record; check model (`node tools/nss_checks.js`, 1 s) |
@@ -26,7 +26,7 @@
 3. **The NSS database.** All of list A is being fetched on the Mac since 2026-12-30. Plan at the end of `NSS_DOWNLOADS.md`.
 4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. **Then one full review against the source pages:** one serious error (steam stops do not shut on isolation), four medium, fixed; record section 47. Panel 4 is in record section 45, the 1965 pump change in 46.
 5. **Operating manual, built 2026-12-30 at Tim's request before approval:** `python3 -I tools/nss_manual.py` writes it to the archive on the Mac (`operating_manual/`), never into the repo: rights are not settled. Outline, our two chapters and the mismatch list are in `nss_manual/`. The walk-through changed both specs; the list says what.
-   **Waiting on Tim:** approval of both specs. The full review Tim asked for is done. Pump make and P7 are ruled.
+   **Both specs approved by Tim 2026-12-30.** Building waits until the current PWR is finished. Pump make and P7 are ruled.
 6. **Waiting on the release:** this work is on local branch `lane/nss-spec`. It goes into `develop` after pull request 980 is in `main` and the cloud session has merged its branch.
 7. Then: open points in engine spec section 13 and panel spec section 10.
 

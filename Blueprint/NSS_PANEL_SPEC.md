@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`); waits for Tim's approval. Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: APPROVED by Tim, 2026-12-30 (draft 4). Independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`). Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 

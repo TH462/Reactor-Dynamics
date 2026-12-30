@@ -1,6 +1,6 @@
 # NS Savannah engine spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`); waits for Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
+**Status: APPROVED by Tim, 2026-12-30 (draft 4). Independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`). Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
 **Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
@@ -969,4 +969,4 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 
-**After this:** the panel spec, `NSS_PANEL_SPEC.md` (draft 4, 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
+**After this:** the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.

@@ -131,6 +131,9 @@ and a quote.
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
+- **NS Savannah: the engine spec and the panel spec are approved** (`NSS_ENGINE_SPEC.md`, `NSS_PANEL_SPEC.md`, draft 4).
+  *(OWNER RULING, 2026-12-30: "Yes", to approving both as they stand.)* Left out of version 1 with it: starting water solid,
+  losing the control room, and fire, collision or sinking. Building still waits for the current PWR (2026-12-24).
 - **NS Savannah panel: P1 to P6 settled** (`NSS_PANEL_SPEC.md` section 1): flat console, 1965 look, starboard on the left,
   a phone for outside jobs, lamp test only for systems not modeled; **the unread alarm windows are filled with our best guess,
   not left blank** (6.2a). *(OWNER RULING, 2026-12-30: "We could leave those windows blank until we figure out what they say.
