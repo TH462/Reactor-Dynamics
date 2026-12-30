@@ -97,7 +97,8 @@ function ride(seed, o) {
     var z = step(t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
     if (blocked && restart === null && t > o.block + 60) r.subTile = Math.max(r.subTile == null ? -1 : r.subTile, Math.abs(sub));
     if (o.start && restart === null && t >= o.start) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
-    if (restart !== null && stop2 === null && tile >= 100 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
+    if (o.until && restart !== null && t > restart + 60 && o.until(q.assembleSnapshot())) break;
+    if (!o.noStop && restart !== null && stop2 === null && tile >= 100 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (msiv === null && !ts.msiv_open) msiv = t;
     if (porv === null && ts.porv_open) porv = t;
@@ -212,6 +213,15 @@ function lit2(z) { return [].concat(ROWS[11][3].cue || []).every(function (c) { 
     return { ok: r.stop2 !== null && on && d.length === 12, t: seed + ': ' + mmss(r.stop2) + ' ' + tileLevel(z) + ' % ' + tileSub(z) + ' degF' + (on ? '' : ' DARK') + ' ' + d.length };
   });
   ck('the listed route on eight seeds: at the STOP the card is lit and the row ticks', out.every(function (x) { return x.ok; }), out.map(function (x) { return x.t; }).join('; '));
+})();
+
+/* 2f. A NOISY LEVEL GAUGE DOES NOT LOSE THE LAST STOP (review of 1.12.3: seeds 17 and 71 pressed at 100 % and 34 degF, no tick, and START opened again). At the lit card the gauge's next reading may be 2 points down (97.9 %, seed 46). The list is given
+ * the STOP with the gauge at 97 and at 90 %: it counts, it does not. INJECTION: INJECT=tight_level, the limit at 98.5 % -> red. */
+(function () {
+  if (process.env.INJECT === 'tight_level') ROWS[11][3].done.and[0].min = 98.5;
+  var q = ride(42, { end: 3000, block: 1200, start: 1500, noStop: true, until: function (z) { return lit2(z); } }).q, z = q.assembleSnapshot(), keep = q.startScript.done.slice();
+  var at = function (l) { q.startScript.done = keep.slice(); q._checkStartRows(Object.assign({}, z.true_state, { eccs_pumps_running: false }), Object.assign({}, z.instruments, { pzr_level: l }), q.simTime); return q.startScript.done.indexOf(11) >= 0; };
+  ck('STOP with the level gauge 3 points down from full counts, at 90 % it does not', keep.length === 11 && at(97) && !at(90), keep.length + ' rows before');
 })();
 
 /* THE STOP ROW LIGHTS WHEN STOP WORKS (gauntlet, 1.12.0-rc5: it lit at 4.0 min, and STOP was refused for 58 s more). `lit_when` on the row reads `eccs_stop_ready`; STOP is pressed
