@@ -24,15 +24,15 @@ exports.dark = async function (p, labels) {
     clear(); return out;
   }, labels);
 };
-/* The list whole in the window, nothing of it to scroll to. "Needs attention" stands UNDER the list and may be scrolled to: it takes no room from it. */
-exports.fit = function (p) { return p.evaluate(function () {
-  var l = document.querySelector('.start-list'), q = l.getBoundingClientRect(), log = document.getElementById('instrLog'), body = document.querySelector('#instructorCard .instr-body'), need = document.getElementById('ccNeed'), bad = [];
-  var extra = need && !need.hidden ? need.offsetHeight + parseFloat(getComputedStyle(need).marginTop) : 0, b = body.getBoundingClientRect(), g = log.getBoundingClientRect();
-  if (log.scrollHeight > log.clientHeight) bad.push('#instrLog'); if (body.scrollHeight - extra > body.clientHeight + 1 || body.scrollTop > 0) bad.push('.instr-body'); if (q.top < g.top - 0.5 || q.right > g.right + 0.5) bad.push('cut');
-  var room = Math.min(innerHeight, b.bottom) - q.bottom; if (room < 0) bad.push('window');
-  return { ok: !bad.length && q.height > 200, room: Math.round(room), h: Math.round(q.height), px: parseFloat(l.style.fontSize || getComputedStyle(l).fontSize), bad: bad.join(' '), note: Math.round(q.height) + ' px ' + bad.join(' ') };
+/* THE LIST, SINCE 2026-12-29 (owner: "When I started the accident, the font size in the scenario tab shrank."; the steps "a little vague trying to be concise"): one type size, the stylesheet's 12 px, in every state, and a list
+ * longer than its tab scrolls. Asked: that size, no part cut at the side, and the step that is due whole in sight (nothing is asked while none is). Before, it asked that all of it fitted. `gone`: what is wrong. */
+exports.fit = async function (p) { if (process.env.INJECT === 'shrink') await p.evaluate(function () { document.querySelector('.start-list').style.fontSize = '11px'; }); return p.evaluate(function () {
+  var l = document.querySelector('.start-list'), q = l.getBoundingClientRect(), log = document.getElementById('instrLog'), g = log.getBoundingClientRect(), b = log.parentNode.getBoundingClientRect(), bad = [], px = parseFloat(getComputedStyle(l.querySelector('td b')).fontSize);
+  if (px !== 12) bad.push(px + ' px type'); if (q.height < 200) bad.push('not drawn'); if (q.right > g.right + 0.5 || log.scrollWidth > log.clientWidth + 1) bad.push('cut at the side');
+  var c = l.querySelector('.sl-cur'), r = c && c.getBoundingClientRect(); if (r && (r.top < Math.max(g.top, b.top) - 1 || r.bottom > Math.min(g.bottom, b.bottom, innerHeight) + 1)) bad.push('step ' + c.getAttribute('data-sl-row') + ' out of sight');
+  return { ok: !bad.length, px: px, h: Math.round(q.height), note: Math.round(q.height) + ' px in ' + Math.round(g.height) + (bad.length ? ': ' + bad.join(', ') : '') };
 }); };
-/* 1366x768: the side panel is 334 px wide there (476 on the classic board), so a long list has to scroll. Then every step, when its turn comes, is whole in sight without a touch. Returns the rows that are not.
+/* Every step, when its turn comes, is whole in sight without a touch, however long the list. Returns the rows that are not.
  * stuck: the list cannot be scrolled by the page (the injection). */
 exports.steps = async function (p, stuck) {
   await p.hover('#mainMenuBtn'); return p.evaluate(async function (stuck) {
@@ -46,9 +46,21 @@ exports.steps = async function (p, stuck) {
     if (stuck) delete log.scrollTop; s._broadcast(s.assembleSnapshot()); if (was) s.start(); await new Promise(function (r) { setTimeout(r, 150); }); return out;
   }, !!stuck);
 };
-/* The two together: whole with `room` px to spare (on the default board at every size, as 1.12.0-rc3 asked), or, on the new board where the list is longer than the panel, no smaller than 11 px; at 1366 px wide either way every step in sight in its turn. */
-exports.whole = async function (p, room) { var f = await exports.fit(p), w = p.viewportSize().width, cards = await p.evaluate(function () { return !!(RD.BoardCards && RD.BoardCards.state().on); }); if (!cards || w >= 1440) { f.ok = f.ok && f.room >= (room || 0); return f; } var fits = f.ok;
-  await exports.settled(p); var stuck = process.env.INJECT === 'no_scroll', off = await exports.steps(p, stuck); f.ok = (fits || f.px >= 11) && !off.length; f.note = f.h + ' px at ' + f.px + ' px type, ' + f.room + ' px room' + (fits ? '' : ': scrolls') + '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };
+/* The state as it is, and with `turns` every step in its turn (INJECT=no_scroll: a list that never scrolls by itself). */
+exports.whole = async function (p, turns) { await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var f = await exports.fit(p); if (!turns) return f; await exports.settled(p); var off = await exports.steps(p, process.env.INJECT === 'no_scroll');
+  f.ok = f.ok && !off.length; f.note += '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };
+
+/* A RESET FROM A LATE STEP (review of 1.12.3-rc1: the restarted list kept the old scroll, "Start the accident" 1,219 px above the tab). `late`: the plant's own list, on its tab, in a window low enough that every list scrolls, with only its last
+ * step open; returns how far it has scrolled. `button`: whether the button's box lies inside #instrLog and the window. Asked before any click on the tab, which scrolls by itself. INJECTION, by hand: `startTop` never set in ui/app.js -> red in all four. */
+exports.late = async function (p) {
+  await p.click('#tabbar [data-tab="instructor"]'); await p.setViewportSize({ width: p.viewportSize().width, height: 520 }); await p.hover('#mainMenuBtn');
+  await p.evaluate(function () { var s = RD.__dev.service(), n = document.querySelectorAll('[data-sl-row]').length; s._checkStartRows = function () {}; s.startScript.done = Array.from({ length: n - 1 }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); });
+  await exports.settled(p); await p.waitForTimeout(500); return p.evaluate(function () { var l = document.getElementById('instrLog'); return Math.round(l.scrollTop + l.parentNode.scrollTop); });
+};
+exports.button = async function (p) { await p.waitForFunction(function () { return !!document.querySelector('.sl-start:not([disabled])'); }, null, { timeout: 10000 }).catch(function () {}); await p.waitForTimeout(500);
+  return p.evaluate(function () { delete RD.__dev.service()._checkStartRows; var b = document.querySelector('.sl-start'), r = b && b.getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); if (!r) return { ok: false, note: 'no button' };
+    return { ok: r.height > 0 && r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, innerHeight) + 1, note: 'button ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' in ' + Math.round(g.top) + '-' + Math.round(g.bottom) }; });
+};
 
 /* WAIT FOR THE PICTURE, NOT FOR A TIME (2026-12-26: GitHub's slow runner measured verify_board_leaders 300 ms after a redraw that had not come). 10 s at most; the check that follows then says what is wrong.
  * settled: the board has drawn the plant as it stands now.  drew: the board has drawn the very snapshot the test broadcast and kept in window.__sn. */
