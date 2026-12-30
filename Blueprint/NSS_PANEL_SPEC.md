@@ -21,7 +21,7 @@ The control room console: what is on it, what each part shows or does, and which
 | P5 | Alarm windows 1 to 39 and 41 could not be read | **Settled: all are read** (6.2a), so no guess is needed | Ruled as "best guess" and done that way first. Full-size photos then gave the real words |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
 | P7 | *(OWNER RULING, 2026-12-30: "I agree")* Real controls whose system version 1 does not have (waste gas, steering gear), and buttons whose label nobody can read | **Draw them under a clear cover marked "not simulated".** They cannot be pressed; the hover text says why | Keeps the whole console on view with no dead switch and no blank |
-| P8 | The two wells on the desk of panel 3 *(OWNER RULING, 2026-12-30: "I agree with all three.")* | **Two open wells, empty, as the 1964 photo shows them.** No data display. Replaces "the desk data display working" in P2 | Record §36: the wells were empty that day, and nothing in hand says what a display would show |
+| P8 | The two wells on the desk of panel 3 *(OWNER RULING, 2026-12-30: "Add the display")* | **A working data display in both wells** (3.3b). Replaces the empty wells ruled earlier the same day | Record §48: photos in service show it fitted. What it read is our inference |
 | P9 | The 1966 main feed pumps (same ruling) | **A setup option.** At start: the original pumps, started by phone. With the option: the start buttons work, and the two status windows and LIGHT TEST are drawn | §46. Capacity of the new pumps is not known: keep 650 gpm [estimate] |
 
 ---
@@ -60,7 +60,7 @@ Left to right, as the operator stands facing aft (§23.3).
 |---|---|---|---|
 | **1 Left wing** | 21 rod position dials in the pattern of the core (rows of 3, 5, 5, 5, 3) | 21 rod switches, in rows of 6, 5, 5, 5. Which rod is where is not known; by group is an [estimate] | reactor operator |
 | **2 Left corner** | mimic: purification and buffer seals (ion exchangers, filters, charge pumps, seal flow); containment cooling and pressure | hand and automatic stations: purification flow PP-6V and PP-8V, cooling CW-29V, primary makeup, spray, surge tank; pressurizer and relief | reactor operator |
-| **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; nuclear meters, Scram, Start-Run | two empty wells (P8), rate meters, rod controls, Fast Insertion | **reactor operator** |
+| **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; nuclear meters, Scram, Start-Run | data display (3.3b), rate meters, rod controls, Fast Insertion | **reactor operator** |
 | **4 Right center** | mimic: turbines, condenser, feed train | telegraph, throttles, astern guard; **secondary system controls** (Figure 13): steam stops, feed regulators, steam dump [the group is sourced, these three in it derived] | **watch officer** |
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
 | **6 Right wing** | startup recorder; emergency cooling lamps; ventilation; waste gas | emergency cooling button; waste gas vents; stack blower; acknowledge and test | - |
@@ -184,7 +184,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 - **Middle:** PRESSURIZER LEVEL SELECTOR 1 / 2; REACTOR PRESS. SELECT No. 1 / No. 2; the single rod dial with a lamp; **FAST INSERT** (red collar); the five group dials, A to E, a lamp each.
 - **Front:** pump **current selectors** P4 and P3 (not pump switches, §41.1); the 22-place rod dial selector; ROD CONTROL; ROD CONTROL; GROUP SELECTION; current selectors P2 and P1.
 - **Right end:** ANNUNCIATOR ACKNOWLEDGE and TEST, and LAMP TEST below them [sourced] §45.1.
-- Two blank plates at the back: **two open, empty wells** (P8).
+- Two blank plates at the back: **the data display** (3.3b, P8).
 
 **Desk, panel 4, left half, one framed plate** [sourced] §36, §45.1: STEERING GEAR VALVE POSITIONER MASTER SWITCH; lamps and buttons of the two steering gear motors; the two throttle levers, **ASTERN behind, AHEAD in front**, each with a CLOSE and an OPEN lamp; a CLOSE button and a **FAST CLOSE / NORMAL** knob on each side; two THROTTLE OPERATION meters, AHEAD VALVE at the left and ASTERN VALVE at the right; **FAST INSERTION OR SCRAM THROTTLE VALVE RESET** button; lamps for ahead valve position and astern valve position; ASTERN GUARDIAN VALVE, open and close, with lamps.
 **Desk, panel 4, right half:** four hand and automatic stations and one more gauge with two strips.
@@ -200,9 +200,9 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Panel 3, outer dial at each side of the reactor | **Coolant temperature difference,** hot less cold, starboard and port | **[sourced] §41.1** | corrects our guess of cold leg; piped to both legs |
 | Panel 3, dial at each side of the pressurizer | **Reactor outlet temperature,** starboard and port | **[sourced] §41.1** | - |
 | Panel 3, top of the stack at each outer edge | **Primary loop temperature** (cold leg), starboard and port | **[sourced] §41.1** | gone without a plate today; there in the 1960 photo |
-| Panel 3, square plate right of the pressurizer, no pipe | **Nothing: bare panel** | photo §48 | two photos taken in service show no gauge there. Relief line temperature goes to the panel log |
+| Panel 3, square plate right of the pressurizer, no pipe | **Nothing: bare panel** | photo §48 | two photos taken in service show no gauge there. Relief line temperature goes to the data display (3.3b) |
 | Panel 3, window in the reactor | **not a blank:** chart recorder, reactor power, 0 to 150 megawatts, two pens | **read** | scale plate (§34). Which two signals is not known: nuclear power and heat balance power [estimate] |
-| Panel 3 desk, large and small plate | **two open wells, empty** (P8) | photo | the 1964 photo (§36); the 1964 drawing plans a data display there (§27.2) |
+| Panel 3 desk, large and small plate | **data display** (3.3b, P8) | photo §48 that it was there; its readings are inferred | empty in the 1964 photo (§36), fitted in three others |
 | Panel 5, large disc | **ship's clock,** showing plant time and the speed-up | good | a photo in service (§48) shows the lower half of a round, light dial with hour marks and a hand |
 | Panel 6, plate under the recorder | **Nothing: bare panel** | photo §48 | a photo in service shows only the startup recorder. Our guess of a second recorder was wrong for that date |
 
@@ -210,6 +210,27 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 - **Hot minus cold** has its own dials (above).
 - **Scales** [estimate]: average 450 to 550 °F, outlet and loop 0 to 600 °F, difference 0 to 50 °F.
 - **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine. Cover, P7.
+
+### 3.3b The data display (P8)
+
+**Known** (record §48, §27): dark windows, a round knob or lamp, small lamps and rows of keys. The 1964 console drawing calls it "Digital display; engineroom data" and shows four figures, 1725. **All else here is [estimate],** and the hover text says so.
+
+| Part | Does |
+|---|---|
+| Large well, left window | number and name of the chosen reading |
+| Large well, right window | its value, four figures, and the unit |
+| Knob | steps through the list |
+| Keys, one per group | jump to the group: reactor, seals and purification, containment, steam and feed |
+| Small well, two small windows with a key each | the key holds the reading now shown, so two can be watched while a third is looked up |
+
+- **What it lists:** every reading in the engine that has no gauge on the six panels, among them letdown temperature after the coolers, seal water temperature, cooling water temperature, dome and lower containment temperature, drain well levels, relief line temperature. First in the list: reactor outlet pressure and average temperature, which have gauges too, as the drawing's 1725 suggests.
+- **It reads instruments, never the truth.** A failed instrument shows its failed value here as on a gauge.
+- **It only shows.** No alarm, trip or control uses it, and choosing a reading sends no command to the engine.
+- **It goes dark** when the electric instruments lose power.
+- **At start:** reactor outlet pressure in the large well, the two small windows empty.
+- **Learning view:** the full name and one line on what the reading tells you.
+- **Phone:** one card with the three values; tap to choose from the list.
+- **Build:** step 2, with the other gauges.
 
 ### 3.4 Phone screens and small windows
 
@@ -265,7 +286,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | PRESSURIZER TEMP. switch | not read | none | cover, P7: only one temperature channel is known (§40.1) | - |
 | Primary makeup, other route, SL-6V | station: hand only [estimate] | **new** `makeup_alt` | used when the port loop is lost, with SL-121V shut (§17.4) | 2 |
 | Purification temperature CW-39V | station: hand, auto | **new** `purif_temp` | purification temperature | 2 |
-| Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature (panel log), pressure | 2 |
+| Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature (data display), pressure | 2 |
 | Containment isolation: OPEN | push; place not read, panel 5 desk [estimate] | **new** `isolation_reset` | eleven pairs of lamps go from amber to green (§37.4); refused while the signal is in [estimate] | 2 |
 | Isolation bypass, for a false signal | off, on; in the safety cabinets [estimate] | **new** `isolation_bypass` | "isolation system bypassed" lamps, panel 2 [sourced] §34.2 | 2 |
 | Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
@@ -413,7 +434,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 - **The rate scram, 2.8, is well on the 4 decade scale.**
 - **A Learning gauge the ship did not have:** none is added. The Learning view adds words, colored bands and the truth overlay.
 
-**Readings with no gauge of their own** go to the panel log: the ship's data display was drawn but its wells were empty in 1964 (P8).
+**Readings with no gauge of their own** go to the data display (3.3b). The panel log keeps the alarms and events.
 
 ---
 
@@ -625,7 +646,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Scales of four gauges on panel 4, and the right one in the condenser | names mostly settled (§45) | a photo taken square on |
 | Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
 | Panel 6 desk: the acknowledge, test and waste gas pairs are known (§41.4, §44.3); two or three pairs are not | the rest not built | a photo of the panel 6 desk |
-| What the data display showed. **It was fitted:** three photos in service show it (§48), the 1964 photo and one other show empty wells | not built (P8); **put to Tim again 2026-12-30** | the Operating Manual; a sharper photo of the desk |
+| What the data display showed. **It was fitted:** three photos in service show it (§48), the 1964 photo and one other show empty wells | built, readings inferred (3.3b) | the Operating Manual; a sharper photo of the desk |
 | One power meter or three: photos in service show **one**, with four lamps and three buttons; by 2010 there are channels 8 to 10 | three | the date of the change |
 | Color of the gauge frames: green in the photos in service, blue in 2010 | open | a dated color photo |
 | Which button is emergency cooling | [estimate] | photo of the panel 6 desk |

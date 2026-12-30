@@ -146,6 +146,8 @@ and a quote.
 - **NS Savannah: normal sea power 70 MW, 80 is the limit to push to; the two desk wells of panel 3 are drawn empty, no data display;
   the 1966 main feed pumps are a setup option** (`NSS_ENGINE_SPEC.md` 1.1, `NSS_PANEL_SPEC.md` P8, P9).
   *(OWNER RULING, 2026-12-30: "I agree with all three.")* The second changes "data display working" in P2.
+- **NS Savannah: the two desk wells hold a working data display** (`NSS_PANEL_SPEC.md` P8, 3.3b). *(OWNER RULING, 2026-12-30:
+  "Add the display")* Replaces the empty wells of the row above, after photos in service showed it fitted.
 - **NS Savannah panel: no blank plates.** Each gets what it most likely held, marked as inferred (`NSS_PANEL_SPEC.md` 3.3a);
   windows 5 to 18 are filled too. Changes P2. *(OWNER RULING, 2026-12-30: "Don't leave the panels blank try to infer what they
   may have been")*
