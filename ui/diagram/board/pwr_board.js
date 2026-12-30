@@ -1230,7 +1230,7 @@
    * jumped where it met the next one. The bent one is moved along until its marks meet the other's. */
   function carryMarks() {
     var ends = {};
-    pipeFlow.forEach(function (rec) { if (rec.flowEl) [rec.fromKey, rec.toKey].forEach(function (k, i) { if (k) (ends[k.split('/')[0]] = ends[k.split('/')[0]] || []).push({ rec: rec, end: i, p: ports[k] }); }); });
+    pipeFlow.forEach(function (rec) { if (rec.flowEl) [rec.fromKey, rec.toKey].forEach(function (k, i) { if (k) (ends[k.split('/')[0]] = ends[k.split('/')[0]] || []).push({ rec: rec, end: i, p: ports[k], leg: k.split('/')[1] }); }); });
     function out(e) {   // how far out from its joint a mark stands, along the pipe
       var j = pipeEnd(e.rec.flowEl, e.rec.pts, e.end), h = (e.rec.d < 10 ? 20 : 14) + (j.drawn < 0 ? -100 : 100) * j.w;
       return { u: j.atEnd ? j.len - h : h, up: j.atEnd ? -1 : 1, drawn: j.drawn };
@@ -1239,9 +1239,11 @@
     for (pass = 0; pass < 3; pass++) left.forEach(function (id) {
       var L = ends[id];
       L.forEach(function (a, i) { L.slice(i + 1).forEach(function (b) {
+        /* a passage with bends inside the machine (letdown in the regenerative heat exchanger: both nozzles point up): the machine says how long it is */
+        var I = comps[id] && comps[id].inst, way = I && I.through && I.through[a.leg] && I.through[a.leg][0] === b.leg ? I.through[a.leg][1] : 0;
         var ux = Math.abs(a.p.y - b.p.y) < 0.6, uy = Math.abs(a.p.x - b.p.x) < 0.6;
-        if (ux === uy || !/^(left|right)$/.test(a.p.dir) === ux || !/^(left|right)$/.test(b.p.dir) === ux || a.p.dir === b.p.dir || a.rec === b.rec) return;
-        var m = b.rec.pts.length > 2 && !moved[b.rec.id] ? b : a, o = m === b ? a : b, x = out(m), y = out(o), P = x.up !== y.up && !(RD.BoardChoice && RD.BoardChoice.classic) ? 100 : 50, off = (((-(y.u + Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)) - x.u) % P) + P) % P;   // the bubbles' pattern repeats every 100, where both are drawn the same way
+        if (a.rec === b.rec || !way && (ux === uy || !/^(left|right)$/.test(a.p.dir) === ux || !/^(left|right)$/.test(b.p.dir) === ux || a.p.dir === b.p.dir)) return;
+        var m = b.rec.pts.length > 2 && !moved[b.rec.id] ? b : a, o = m === b ? a : b, x = out(m), y = out(o), P = way || x.up !== y.up && !(RD.BoardChoice && RD.BoardChoice.classic) ? 100 : 50, off = (((-(y.u + (way || Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y))) - x.u) % P) + P) % P;   // the bubbles' pattern repeats every 100, where both are drawn the same way
         if (off < 0.05 || off > P - 0.05 || moved[m.rec.id]) return;
         moved[m.rec.id] = true;
         var el = m.rec.flowEl, turn = off * x.up * (x.drawn < 0 ? -1 : 1);

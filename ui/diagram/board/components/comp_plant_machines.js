@@ -207,9 +207,9 @@
       return [h('defs', null, h('linearGradient', { id: id + 'St', x1: 0, y1: 0, x2: 0, y2: 1 }, [['0', '#5f7482'], ['.22', '#8a9fad'], ['.6', '#566975'], ['1', '#2c3b46']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); }))),
         h('rect', { x: 0.6, y: 0.6, width: W - 1.2, height: H - 1.2, rx: rx, fill: 'url(#' + id + 'St)', stroke: HI, strokeWidth: 1 })];
     };
-    E.done = function (kids, update) {
+    E.done = function (kids, update, through) {   // through: port -> [the port its water leaves by, px between the two], for a passage that is not one straight line
       var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-machine': cfg.comp, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', display: 'block' } }, kids);
-      return { el: h('div', { style: { position: 'absolute', inset: 0 } }, svg), update: update || function () {}, destroy: function () {},
+      return { el: h('div', { style: { position: 'absolute', inset: 0 } }, svg), update: update || function () {}, destroy: function () {}, through: through,
         legEls: function (n) { return ends[n]; },
         joinPipe: function (n, j) { var q = ends[n]; if (!q) return false; q.key = ''; q.lines.forEach(function (l) { S.seat(l[0], l[1], j, l[2]); }); },
         paintLeg: function (n, s) { var q = ends[n]; if (!q) return; var k = JSON.stringify(s); if (q.key === k) return; q.key = k; if (q.was !== s.bore) { q.was = s.bore; q.paint(s); } q.lines.forEach(function (l) { S.follow(l[0], s); }); } };
@@ -224,7 +224,7 @@
       E.end('let-in', [[xa, 0], [xa, L], [m, L]], 4, function (s) { let_.set(0, s.bore); bore[0].setAttribute('stroke', s.bore); }), E.end('let-out', [[xb, 0], [xb, L], [m, L]], 4, function (s) { let_.set(1, s.bore); bore[1].setAttribute('stroke', s.bore); }),
       E.line('M0,' + y + ' H' + W, EDGE, 7.4), E.line('M0,' + y + ' H' + W, '#8ea4b3', 6.2), E.line('M0,' + y + ' H' + W, EDGE, 4.8), E.line('M0,' + y + ' H' + W, chg.url, 4, { 'data-role': 'hx-tube' }),
       E.end('chg-in', [[W, y], [m, y]], 4, function (s) { chg.set(0, s.bore); }), E.end('chg-out', [[0, y], [m, y]], 4, function (s) { chg.set(1, s.bore); }),
-      E.port('chg-in', W, y, 'right', 'small', false), E.port('chg-out', 0, y, 'left', 'small', true), E.port('let-in', xa, 0, 'up', 'small', false), E.port('let-out', xb, 0, 'up', 'small', true)]);
+      E.port('chg-in', W, y, 'right', 'small', false), E.port('chg-out', 0, y, 'left', 'small', true), E.port('let-in', xa, 0, 'up', 'small', false), E.port('let-out', xb, 0, 'up', 'small', true)], null, { 'let-in': ['let-out', 2 * L + xb - xa], 'let-out': ['let-in', 2 * L + xb - xa] });
   } };
   RD.BoardComps['Feedwater Heater'] = { build: function (cfg, env) {
     var E = exchanger(cfg, env), h = E.h, W = E.W, H = E.H, y = cfg.tubeY, m = W / 2, IN = 3.4, X = 11, x1 = W - X, c = E.grad('T', x1 - 1, X + 1), B = H - IN, tubes = [0, -1, 1].map(function (k) { return y + k * (y - IN - 5.4); }), steam = env.StdPipe.STEAM, was = null;
