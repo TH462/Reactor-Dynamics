@@ -118,12 +118,12 @@ function all() {
     if (!i) {
       var on = function () { return N.evaluate(function () { var s = RD.BoardCards.state(); return s.open + '/' + s.page + '/' + document.querySelector('.cc-tab.cc-open').getAttribute('data-tab'); }); };
       await N.evaluate(function () { T.fresh(); RD.BoardCards.show('coolant'); }); var A = [await on()]; await N.click('[data-tab="reactor"].cc-tab'); A.push(await on()); await N.click('[data-tab="reactor"].cc-tab'); A.push(await on());
-      var f = await N.evaluate(function () { var r = document.querySelector('.pwr-board-stage').getBoundingClientRect(), k = r.width / 2400; return [r.left + 1290 * k, r.top + 520 * k]; }); await N.mouse.click(f[0], f[1]); await N.mouse.move(5, 5); A.push(await on());
+      var f = await N.evaluate(function () { var r = document.querySelector('.pwr-board-stage').getBoundingClientRect(), k = r.width / 2400; return [r.left + 1230 * k, r.top + 640 * k]; }); await N.mouse.click(f[0], f[1]); await N.mouse.move(5, 5); A.push(await on());
       ck('TABS: one is always open; a press on a tab opens it, a press on the open one or on a free place leaves it', A.join() === 'coolant/coolant/coolant,reactor/reactor/reactor,reactor/reactor/reactor,reactor/reactor/reactor', A);
       r = await N.evaluate(async function () { var w = function () { return new Promise(function (d) { setTimeout(d, 120); }); }, t = document.querySelector('[data-item="imrsg8b7b9o"]'), q = function () { return [].map.call(document.querySelectorAll('.cc-tab.cc-want'), function (e) { return e.textContent; }).join(); }, o = []; t.classList.add('ckl-step-glow'); await w(); o.push(q(), !!t.getClientRects().length); document.querySelector('.cc-tab.cc-want').click(); await w(); o.push(q(), !!t.getClientRects().length); t.classList.remove('ckl-step-glow'); return o; });
       ck('RING: on the tab while the control is shut, then on the control alone', JSON.stringify(r) === '["Primary",false,"",true]', r);
       await N.addStyleTag({ content: '[data-box="turbine"] { margin-top: 400px !important; }' }); r = await N.evaluate(panel, Object.keys(TABLE)); ck('INJECTED a box 400 px lower -> PANEL sees what is cut off', r.cut.length > 0, r.cut.slice(0, 2));
-      var X = await open('', 1600, 1000, ['board_col.js', "'ltd', 'blocks', 'cond']", "'ltd', 'blocks']"]); await X.evaluate(boot); r = await X.evaluate(panel, Object.keys(TABLE)); ck('INJECTED the condenser\'s box in no tab -> PANEL goes red', X.swapped === 1 && !okPanel(r), r.lost); await X.close();
+      var X = await open('', 1600, 1000, ['board_col.js', "'msiv', 'cond']", "'msiv']"]); await X.evaluate(boot); r = await X.evaluate(panel, Object.keys(TABLE)); ck('INJECTED the condenser\'s box in no tab -> PANEL goes red', X.swapped === 1 && !okPanel(r), r.lost); await X.close();
     }
     await N.close();
   }

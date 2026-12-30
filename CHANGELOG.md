@@ -9,6 +9,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
 
 - **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
+- **Each valve card of the control panel says Open or Shut** beside its OPEN or CLOSE key, the accumulators ARMED or ISOLATED: by the indication that names the key, for the relief valve its light.
+- **Pointing at a tab lights the machines of its system again.** Primary, Secondary and Safety had lit none, or the wrong ones, since the tabs were sorted by system.
+- **The tab that lights is the one to go to**: Secondary when no feedwater reaches the steam generator, a red Safety before another system's yellow, and Safety for the alarm "RHR not aligned".
 - **A card that covers the plant pauses it** (phone, new board; owner, 2026-12-29). Held upright, the steps and the menu take the whole height between the gauges and the tabs, and the plant stands still until it is
   in sight again; it goes on at the speed it had. A pause of the player's own stays. SCRAM acts at once and closes the card.
 - **Short lines for the five accident lists** (phone, new board). The bar under the plant shows the step that is due in one or two lines, "When x is y, press z"; a tap opens the full step.
