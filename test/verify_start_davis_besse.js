@@ -107,8 +107,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_running.png') });
+    var deep = await TABS.late(p);
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    var back = await TABS.button(p); ck(T + 'a reset from the last step opens the list at its top, the button in sight', back.ok && deep > 0, 'scrolled ' + deep + ' px before; ' + back.note);
+    await p.setViewportSize(vp);
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
     ck(T + 'Reset puts the button back', /^Start the incident$/.test(await text('.sl-start') || ''), await text('.sl-top'));
     ck(T + 'no page errors', !errs.length, errs[0]);
