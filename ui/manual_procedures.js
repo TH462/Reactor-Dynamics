@@ -5869,7 +5869,8 @@
    *   a number      a gauge with noise: ticked at the row's own number, let go at this one, at least five sigma away; OUTPUT's 1 MW is about 3.3 sigma, and there the five readings in a row that a row needs to let go keep it steady
    *   a sentence    it stays, and why
    * Key: step, then the reading, with the sign of the comparison where a step has two, and the number where it has two with one sign. Bands ("~") hold by themselves; `moves` and presses without a reading stay. */
-  var START = 'a start condition; the step itself changes it', PEAK = 'the step goes on to undo it', EVENT = 'it happened; the later checks hold what matters';
+  var START = 'a start condition; the step itself changes it', PEAK = 'the step goes on to undo it', EVENT = 'it happened; the later checks hold what matters',
+    DOSE = 'the line for a wrong Boron target sets it lower again: checked as true now, the card asked for the dose again every 10 minutes after 200 minutes away, and the reactor tripped (2026-12-29)';
   RD.CKL_NOW = {
     pwr_heatup: { 1: { tavg_c: START, pressure_mpa: START, rcp_running: START, control_bank_steps: START, shutdown_bank_steps: START, pump_flow_pct: 85 }, 2: { 'shutdown_bank_steps>': EVENT, 'shutdown_bank_steps>=': true },
       3: { turbine_tripped: true, mwe_output: 1 }, 4: { afw_pump_running: true }, 5: { steam_dump_off_mode: true, steam_dump_valve_pct: 2 }, 6: { letdown_open_lit: true }, 7: { spray_auto: true },
@@ -5883,7 +5884,7 @@
     pwr_hold_power: { 1: { rod_speed_slow: true, power_pct: 95, mwe_output: 98.5, boron_target_ppm: true }, 2: { boron_status_hold: true }, 3: { 'tavg_c<': PEAK, 'tavg_c>=': EVENT }, 4: { boron_target_ppm: true, boron_status_hold: true },
       5: { boron_target_ppm: true, boron_status_hold: true, mwe_output: 98.5 } },
     pwr_grid_day: { 1: { load_rate_mwe_min: true }, 3: { boron_status_hold: true }, 5: { mwe_output: 98.5 }, 6: { boron_status_hold: true }, 7: { mwe_output: 98.5 } },
-    pwr_lower_power: { 1: { boron_target_ppm: true }, 2: { boron_target_ppm: true, power_pct: 82, load_rate_mwe_min: true }, 3: { boron_target_ppm: true, power_pct: 72, load_rate_mwe_min: true }, 4: { boron_target_ppm: true, power_pct: 47, load_rate_mwe_min: true }, 5: { boron_target_ppm: true, steam_dump_c7: true, load_rate_mwe_min: true } },
+    pwr_lower_power: { 1: { boron_target_ppm: true }, 2: { power_pct: 82, load_rate_mwe_min: true }, 3: { boron_target_ppm: DOSE, power_pct: 72, load_rate_mwe_min: true }, 4: { boron_target_ppm: DOSE, power_pct: 47, load_rate_mwe_min: true }, 5: { boron_target_ppm: DOSE, steam_dump_c7: true, load_rate_mwe_min: true } },
     pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
     pwr_cooldown: { 1: { boron_ppm: 877.5 }, 2: { pressure_mpa: 13.64 }, 3: { lo_press_blocked: true, si_trip_blocked: true, eccs_auto_off: true }, 4: { steam_dump_press_mode: true, tavg_c: 175.8 }, 5: { pressure_mpa: 12.25 }, 6: { heater_auto: true, pressure_mpa: 11.18 },
       7: { accumulator_valve_open: true }, 8: { pressure_mpa: 2.88 }, 9: { rhr_valve_open: true }, 10: { pump_flow_pct: 60, afw_auto_off: true }, 11: { pressure_mpa: 'the spray has done its work; the pressure may rise a little when it goes off', spray_demand_pct: true, tavg_c: 93.6 },
