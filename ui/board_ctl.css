@@ -277,3 +277,5 @@
 .cc.pp.cc-small .cc-tag[data-tag="imsgunuyvon"]:has(> .pp-set.pp-other) > .cc-copy:not(.pp-st):not(.pp-set) { display: none; }   /* a low window: one line under the name */
 .cc.pp.cc-small .cc-tag[data-tag="bdAdvPct"][data-tag] > .pp-set { grid-area: 2 / 1 / 3 / 5; margin-left: 0; }
 .cc.pp:not(.cc-small) .cc-tag[data-tag="imrmstovyli"]:has(.pp-st:not([hidden])) .cc-copy * { letter-spacing: -0.7px; } .cc.pp:not(.cc-small) .cc-tag[data-tag="imrmstovyli"]:has(.pp-st:not([hidden])) .cc-copy > :is(.pp-set, .pp-st) { margin-left: 4px; }   /* AUTO and HOLDING: its frame ends before that of Feed flow */
+/* THE TAG COVERS THE STATE TOO: while it hangs over the auxiliary feed valve the key's word is hidden, because it would say which way the valve is (tagHeld, ui/diagram/board/pwr_board.js); the word beside it said just that (review, 2026-12-30). The panel and the phone's row */
+.pp-box:has(.bd-tag-held) .pp-state, .cc-row:has(.bd-tag-held) .cc-copy[data-rd="=imrpp2g2m8k"] { visibility: hidden; }
