@@ -1,6 +1,6 @@
 /* verify_start_tmi2.js — the Three Mile Island free-play start in the page (#934), at 1440x900 and
- * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the WHOLE list shows without scrolling in every state of its
- * button, the button counts down and starts the accident, the failures read ACTIVE, the free-play
+ * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the list keeps one type size in every state of its
+ * button and the due step is in sight, the button counts down and starts the accident, the failures read ACTIVE, the free-play
  * debrief never replaces the list, the list closes and comes back, Reset puts the button back.
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
@@ -45,7 +45,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
-    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the list is in its one type size, button up', f.ok, f.note);
     ck(T + 'the button heads the list', /^Start the accident$/.test(await text('.sl-start')) &&
        await p.evaluate(function () { return document.querySelector('.sl-start').getBoundingClientRect().bottom <= document.querySelector('.sl-h').getBoundingClientRect().top; }));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
@@ -73,14 +73,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var t1 = await text('.sl-start'); await p.waitForTimeout(700); var t2 = await text('.sl-start');
     ck(T + 'pressed on a stopped clock it says to press Play, and holds', /press Play/.test(t1 || '') && t1 === t2, t1 + ' / ' + t2);
     ck(T + 'a pressed button cannot be pressed again', await p.evaluate(function () { return document.querySelector('.sl-start').disabled; }));
-    f = await fit(); ck(T + 'the list still fits while it counts down', f.ok, f.note);
+    f = await fit(); ck(T + 'the type keeps its size while it counts down', f.ok, f.note);
     await p.click('#playBtn');
     await p.waitForTimeout(1500); var cd = await clk();
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
     await p.waitForTimeout(500); var cs = await clk();
     ck(T + 'the clock counts down T-, then T+ from the start of the accident, and the button goes', /^T-00:00:0[1-5]$/.test(cd || '') && /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cd + ' / ' + cs);
     await p.waitForTimeout(6000);
-    f = await fit(); ck(T + 'the list still fits with the accident running', f.ok, f.note);
+    f = await TABS.whole(p, true); ck(T + 'with the accident running the type keeps its size, and every step is in sight in its turn', f.ok, f.note);
     ck(T + 'the debrief does not replace the list, and raises no toast', await p.evaluate(function () {
       var t = document.getElementById('coachToast');
       return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
@@ -94,7 +94,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
       return out; });
-    dead = (await TABS.dark(p, dead)).join();
+    ck(T + 'the row that waits for the hydrogen alarm points at that alarm, the pump and the block valve (owner 2026-12-29: "What pump? No alarms or pumps were highlighted")', ['PORV Block Valve', 'Containment Hydrogen Alarm', 'Reactor Coolant Pumps (RCP)'].every(function (l) { return dead.indexOf(l) >= 0; }), dead.join());
+    /* the alarm's tile stands only while it sounds: here a tile of that name is put in the alarm list. INJECTION: the label out of ui/highlight_bus.js -> red */
+    var h2 = await p.evaluate(function () { var t = document.createElement('div'); t.className = 'alarm-tile'; t.setAttribute('data-ack', 'ctmt_h2_hi'); document.getElementById('alarmStack').appendChild(t); var ok = RD.Highlight.resolve('Containment Hydrogen Alarm') === t; t.remove(); return ok && !!RD.PWR_PROTECTION.alarms.filter(function (a) { return a.id === 'ctmt_h2_hi' && a.label_learning === 'Containment Hydrogen Above Flammability Limit'; }).length; });
+    ck(T + 'and the alarm it names is the plant\'s, under that name', h2);
+    dead = (await TABS.dark(p, dead.filter(function (l) { return l !== 'Containment Hydrogen Alarm'; }))).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
@@ -108,19 +112,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
     await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(window.__sn = sn); });
     await TABS.drew(p); await p.waitForTimeout(400);
-    var vtxt = await text('.sl-end'), vf = await fit();
-    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    var vtxt = await text('.sl-end'), vf = await p.evaluate(function () { var e = document.querySelector('.sl-end').getBoundingClientRect(), g = document.getElementById('instrLog').getBoundingClientRect(); return { ok: e.top >= g.top - 1 && e.bottom <= g.bottom + 1, note: Math.round(e.bottom - g.bottom) + ' px past the edge' }; });
+    ck(T + 'with the last step checked the end line gives the verdict, and it is in sight', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
     ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
-    // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
-    // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
+    // A WIDE SYSTEM FONT (CI's, some players'): the list gets longer, never smaller. Arial widened by letter-spacing, because Verdana is not on every machine.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
-    await p.evaluate(function () { document.querySelector('.start-list').removeAttribute('data-fit'); });
-    await p.waitForTimeout(1000);
+    await p.waitForTimeout(600);
     f = await fit();
-    var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
-    ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
+    ck(T + 'a wide system font keeps the type size too', f.ok, f.note);
     await wide.evaluate(function (e) { e.remove(); });
     // SCRAMMED FITS ITS BUTTON (owner's playtest 2026-12-15: "the new smaller scram button has the text spill over it when
     // scrammed"). MEASURED before the fit, at 1440: SCRAMMED overhung both edges by 0.9 px on the default fonts and 13.1 px
@@ -306,6 +307,27 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
   ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
   ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
+  await sp.close();
+  /* ONE TYPE SIZE ON EVERY BOARD (owner, 2026-12-29: "When I started the accident, the font size in the scenario tab shrank."). MEASURED before the fix: the 1.13 board 12 px with the button up, 11.5 counting down, 10 with the
+   * accident running; the board players have 11.5, 11, 11.5; the phone up to 12, then 11. INJECTIONS: INJECT=shrink, INJECT=no_scroll (test/card_tabs.js); the old ui/app.js -> red. */
+  for (var c of [['the new board', 1728, 1000], ['the new board', 1366, 768], ['the phone', 390, 780]]) {
+    var ph = c[1] < 500, np = await b.newPage({ viewport: { width: c[1], height: c[2] }, isMobile: ph, hasTouch: ph }), N = c[0] + ', ' + c[1] + 'x' + c[2] + ': ';
+    await np.goto(URL.replace('&channel=public', '') + '&board=new'); await np.waitForSelector('#mainMenuBtn', { state: 'attached' }); await np.waitForTimeout(900);
+    if (await np.isVisible('#missionOverlay')) await np.evaluate(function () { document.getElementById('missionClose').click(); });
+    await np.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'three_mile_island' }); }); await np.waitForTimeout(700);
+    if (ph) await np.tap('.bp-line'); else await np.click('#tabbar [data-tab="instructor"]');
+    await np.waitForSelector('.start-list', { state: 'visible' }); await np.waitForTimeout(500);
+    var look = function () { return np.evaluate(function () { var l = document.querySelector('.start-list'), e = document.querySelector('.sl-cur'), r = e && e.getBoundingClientRect(), g = document.getElementById('instrLog'), q = g.getBoundingClientRect(), b = g.parentNode.getBoundingClientRect(), t = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { px: getComputedStyle(l.querySelector('td b')).fontSize, seen: !r || (r.top >= Math.max(q.top, b.top) - 1 && r.bottom <= Math.min(q.bottom, b.bottom, innerHeight) + 1 && !!t && e.contains(t)), cur: e && e.getAttribute('data-sl-row'), wide: l.scrollWidth > l.clientWidth + 1 }; }); };
+    var a = [await look()]; if (SHOT) await np.screenshot({ path: path.join(SHOT, 'new_' + c[1] + '_before.png') });
+    await np.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'begin_start_script' }); }); await np.waitForTimeout(500); a.push(await look());
+    var on = async function (min, cmds) { await np.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60; a[1].forEach(function (x) { s.handleCommand(x); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(window.__sn = s.assembleSnapshot()); }, [min, cmds]);
+      await TABS.drew(np); await np.waitForTimeout(500); var o = await look(); if (process.env.INJECT === 'shrink') o.px = '10px'; a.push(o); if (SHOT) await np.screenshot({ path: path.join(SHOT, 'new_' + c[1] + '_' + min + 'min.png') }); };
+    await on(1, []); await on(9, [{ action: 'set_afw_block', open: true }]); await on(20, [{ action: 'set_hpi', active: false }]); await on(80, [{ action: 'set_rcp', running: false }]); await on(145, []); await on(205, [{ action: 'close_block_valve' }]);
+    ck(N + 'the type is 12 px before the accident, counting down, and all through it', a.every(function (o) { return o.px === '12px' && !o.wide; }), a.map(function (o) { return o.px; }).join(' '));
+    ck(N + 'the step that is due is whole in sight each time, down to START at 3 h 20 min', a.every(function (o) { return o.seen; }) && a[a.length - 1].cur === '11', a.map(function (o) { return o.cur + (o.seen ? '' : ' out of sight'); }).join(', '));
+    await np.close();
+  }
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

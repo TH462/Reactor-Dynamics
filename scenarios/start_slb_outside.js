@@ -70,7 +70,7 @@
           ['4–7 min', 'Steam pressure rises, and Steam to air, the valve to the open air, opens by itself.', 'The core still makes heat, and its steam has no other way out. Steam Generator Pressure High alarms.',
             { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
           // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
-          ['from 14 min', 'Auxiliary feed holds Steam gen. level near 35 %.', 'It replaces the water that leaves as steam.',
+          ['from 14 min', 'Auxiliary feed holds Steam gen. level near 35 %.', 'The steam generator loses water as steam through Steam to air, and auxiliary feed replaces it.',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
           // THE HEATER PRESS HAS ITS OWN ROW (Fable's writing review 2026-12-27: the order to press stood last in the 34 min reason). `quiet`: drawn only while it is the current
           // step, as Three Mile Island's letdown row: with the valve shut at 1 min the heaters never leave AUTO and the row checks itself unseen with the feed row.
