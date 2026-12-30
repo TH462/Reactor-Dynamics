@@ -60,7 +60,7 @@ Left to right, as the operator stands facing aft (§23.3).
 | **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; nuclear meters, Scram, Start-Run | data display, rate meters, rod controls, Fast Insertion | **reactor operator** |
 | **4 Right center** | mimic: turbines, condenser, feed train | telegraph, throttles, astern guard; **secondary system controls** (Figure 13): steam stops, feed regulators, steam dump [the group is sourced, these three in it derived] | **watch officer** |
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
-| **6 Right wing** | startup recorder; emergency cooling lamps; ventilation; waste gas | emergency cooling button; other switches not read | - |
+| **6 Right wing** | startup recorder; emergency cooling lamps; ventilation; waste gas | emergency cooling button; waste gas vents; stack blower; acknowledge and test | - |
 
 **Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). **154 windows in eleven blocks.** 151 to 154 are at the far left, ahead of 1.
 
@@ -136,11 +136,11 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | **Scram**, then **Start-Run** | 28, 94; 31, 92 | numbered on the sheet |
 | Power meters, 3 | 46, 51, 55 at 94 | channels 8, 9, 10 |
 | Large round gauge; small meter with two lamps beside it | 64, 29; 70, 28 | main steam pressure; **steam dump valve position** [sourced] |
-| Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | not known |
-| Main condenser, two tall gauges in it | 84, 45 | hotwell level and vacuum [estimate] |
-| Feed pumps, 3 | 69, at 60, 69, 78 | two main, one port |
-| Deaerator, twin gauge | 80, 67 | level and pressure [estimate] |
-| Five more tall gauges | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | not known. One is condensate pump pressure (§25.3). The one at 75, 60 sits on the feed pump suction line |
+| Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | **gland seal pressure** [sourced] §45; high pressure turbine exhaust [derived] |
+| Main condenser, two tall gauges in it | 84, 45 | left, vacuum [derived]; right, hotwell level [estimate] (§45) |
+| Feed pumps, 3, a pair of buttons each; the main two also have a status window each and a LIGHT TEST button [sourced] §45 | 69, at 60, 69, 78 | two main, one port |
+| Deaerator, twin gauge | 80, 67 | level and pressure [sourced] §45 |
+| Five more tall gauges (§45) | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | condensate pump pressure [derived]; **deaerator outlet temperature**; port feed pump pressure; low pressure heater drain pump pressure; condensate line before the low pressure heater, pressure [estimate] |
 | **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | the two **station selectors** (§25.3 has one on each side). Which is which is not known |
 
 **Panel 2** (percent of its own upright)
@@ -354,7 +354,11 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Intermediate cooling: pressure; flow | 0 to 100 psig; 0 to 700 gpm (units inferred) | P*; P | 2 | 2 |
 | Intermediate cooling: inlet; outlet temperature | 0 to 400; 0 to 200 °F | E | 2 | 2 |
 | Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read). Alarms electric | P; P; P | 2 | 2 |
-| Deaerator level | not read | P* | 4 [estimate] | 2 |
+| Deaerator level; pressure | **0 to 120 in** (34 gal/in); **0 to 60 psig** [sourced] §45 | P*; P | 4 | 2 |
+| Main feed temperature; pressure | **0 to 500 °F; 0 to 1,000 psig** [sourced] §45 | E; P | 4 | 2 |
+| Deaerator outlet temperature | **0 to 500 °F** [sourced] §45 | E | 4 | 2 |
+| Port feed pump; heater drain pump discharge | **0 to 1,500; 0 to 200 psig** [sourced] §45 | P | 4 | 2 |
+| Gland seal pressure; high pressure turbine exhaust; condenser vacuum | not readable. Build 0 to 5 psig; 0 to 100 psig; 0 to 30 in of mercury [estimate] | P | 4 | 2 |
 | Control air pressure | **0 to 150 psig** [sourced] §44.2 | P [sourced]; its low alarm is electric | 5 | 2 |
 | Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
@@ -566,16 +570,16 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Item | Now | What would settle it |
 |---|---|---|
 | Numbers of windows 10, 73, 108, 153; words of 148 | the rest are read (6.2a) | Operating Manual Volume 2; a photo from the 1960s |
-| Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
+| Scales of the temperature meters put back in 3.3a | [estimate]; names are settled (§41.1) | a photo from the 1960s |
 | Left ROD CONTROL handle and rod speed positions; temperature reset button | left handle taken as speed; 5 to 15; reset not built | CRD-86; Operating Manual |
-| eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |
+| Scales of four gauges on panel 4, and the right one in the condenser; which telegraph selector is which | names mostly settled (§45) | a photo taken square on |
 | Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
-| Panel 6 switches | emergency cooling only | same |
+| Panel 6 desk: the acknowledge, test and waste gas pairs are known (§41.4, §44.3); two or three pairs are not | the rest not built | a photo of the panel 6 desk |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
-| What the plates of 3.3a really held | inferred | a photo of the control room at sea, 1962 to 1970; a sharper copy of the factory photo |
+| The plates of 3.3a that are still inferred: data display, clock, second recorder on panel 6 | inferred | a photo of the control room at sea, 1962 to 1970 |
 | Which button is emergency cooling | [estimate] | photo of the panel 6 desk |
 | Seal to reactor pressure difference: where it is shown | not found | a photo of panels 2 and 3, desk included |
-| Which gauges were pneumatic | mostly settled, record §40; boilers and cooling water open | drawings SC-48-314, 319 |
+| Which gauges were pneumatic | mostly settled, record §40; boilers and cooling water open | drawings SC-48-314, 319 (not on the procedures site) |
 | Alarm sequence, first out, horn | common practice | Operating Manual Volume 2 (alarm responses) |
 | 1965 alarm set points | the later tags | "Set point list standard" (`NSS_DOWNLOADS.md` list C) |
 | Normal pump current | 321 A, worked out (6.3) | pump nameplate; a photo of the gauges at power |

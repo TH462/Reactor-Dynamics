@@ -902,7 +902,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Boiler heat transfer: flow or load | flow | more steady points at four pumps and part load |
 | Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
 | Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
-| Pressurizer steel | 23,000 lb | vessel drawing |
+| Pressurizer steel | 23,000 lb shell, from the wall sizes; the whole unit is 34,223 lb with heaters and valves (§22.4) | vessel drawing |
 | Steel per loop | 10,000 Btu/°F plus tubes; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end, both with a 30 s lag | pipe and pump weights |
 | Pump seizure without cooling | at the time limits, §28.2 | not found |
 | Gate valve trips the pumps of its own loop only | yes | EOP 1; wiring diagram |
@@ -927,9 +927,12 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Pump head at half speed | a quarter of full speed; the ship's flow says about 9 % more flow | half speed pump curve |
 | High pressure trip votes | single | same |
 | Rod speed switch positions | 5 to 15 in/min | close photo |
-| Letdown side | port, disputed | containment panorama, SOP 5100 |
+| Letdown side | port, disputed. The staff's combined drawing also shows it on the **port hot leg, reactor side** (T/SML-J-407) | containment panorama |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
 | Alarm windows | all read (§23.2). Open: the numbers of 10, 73, 108 and 153, and the words of 148 | the set point list; Operating Manual Volume 2 |
+| Relief PR-3V and feed pumps after the June 1966 refit | old settings and 735 gpm kept (§42.4) | papers dated after 1966 |
+| Makeup SL-121V | port boiler only; the safety report says both (§43.1) | drawing SL-37 as revised |
+| Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | **in hand:** PS-09 Figure II (record §37.1). Not a plant effect: draw it as a limit band on a trend, for the heatup scenario | Figure III, for fewer pumps |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |

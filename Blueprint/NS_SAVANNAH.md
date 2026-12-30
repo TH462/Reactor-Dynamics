@@ -3818,3 +3818,25 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - **Seven lamps, EMERGENCY COOLING SYSTEM:** DK-4V, DK-32V, DK-20V, DK-19V (?), DK-21V, pumps DK-P1 and DK-P2. The same five valves and two pumps that start by themselves (§17.6).
 - **Reactor space ventilation:** RS-79V, 40V (?), 82V, 81V, 80V, closed and open; mode NORMAL or RECIRCULATE, lamps and buttons. This is the 1966 change (§42.4). Exhaust fan selector: P1 run and P2 standby, the reverse, or both run.
 - Desk: the waste gas pairs of §41.4; ACKNOWLEDGE and TEST.
+
+## 45. Panel 4 read at full size (added 2026-12-30)
+
+**Source:** procedures site photos `2023 controls` and `2023 bucky_owens_controlroom`, enlarged. "Line" means the name is worked out from the pipe the gauge hangs on.
+
+| Gauge | Name | Scale |
+|---|---|---|
+| Above the high pressure turbine | plate: **GLAND SEAL PRESSURE** | not readable, 0.1 a division |
+| Right of the turbines | line: high pressure turbine exhaust, the crossover | not readable |
+| In the main condenser, left; right | not readable. Left has 1 a division and right 10, so left fits **vacuum in inches** [derived]; the right one is open | - |
+| After the high pressure heater, twin | printed: **MAIN FW TEMP; MAIN FW PRESS** | 0 to 500 °F; 0 to 1,000 psi (prints 0 to 10, times 100) |
+| Port feed pump discharge | printed: PRESSURE, PSIG x 10 | 0 to 1,500 psig |
+| Between deaerator and feed pumps | printed: **DEAERATING HTR OUTLET** | 0 to 500 °F |
+| In the deaerator, twin | plate: LEVEL; PRESSURE | 0 to 120 in, **34 gal per inch**; 0 to 60 psig |
+| Condensate pump discharge line | line: condensate pump pressure | not readable |
+| Low pressure heater drain pumps, discharge | printed: PRESSURE | 0 to 200 psig |
+| Condensate line between air ejector and low pressure heater | not readable | 0 to 200 |
+
+- **Pumps on the mimic:** main feed 1 and 2 (button pairs, **a dark status window for each**, NO. 1 and NO. 2 FEED PUMP STATUS INDICATOR, and a LIGHT TEST button: the 1966 logic panel, §42.4); port feed pump (button pair); condensate 1 and 2 (lamps only; their buttons are on panel 5); low pressure heater drain pumps 1 and 2 (button pairs).
+- **Order of the feed train on the mimic:** condenser, condensate pumps, main air ejector, low pressure heater, deaerator, feed pumps, high pressure heater, boilers. The heater drain pumps send their water into the line to the deaerator.
+- The port feed pump joins the main line through a check valve.
+- §25.3 names a gauge beside the telegraph as condensate pump pressure, 0 to 200. Two gauges there have that scale; which one was meant is not settled.
