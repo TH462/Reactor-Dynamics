@@ -415,7 +415,8 @@
     svgKids.push(h('g', { clipPath: 'url(#' + gid + 'WetClip)' }, riseG), hotGo.g);
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
-    svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', clipPath: NEW ? 'url(#' + gid + 'PoolRise)' : null, d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
+    svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
+    if (NEW) R.corium.setAttribute('clip-path', 'url(#' + gid + 'PoolRise)');   // it rises
     // ---- standardized connectors + uniform circulation flow ----
     // Drawn inside a scale(1/s) group with coordinates pre-multiplied by s, so every
     // diameter/dash renders at constant canvas px (watchScale pattern from the source).

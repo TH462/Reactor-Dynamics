@@ -384,6 +384,18 @@ function runSuite(D, rec, quiet) {
   var dmOxBack = D.stepDamage(dmOx, 0.02, { cladTemp_c: 320, fuelTemp_c: 300 });
   ckT('...and cooling that core does not clear it', dmOxBack.fuel_damaged === true && oxAt !== null, '');
 
+  /* ---- THE RECORD THE DRAWING READS (2026-12-29): nought at each limit, growing past it, never falling ---- */
+  var dR = D.createDamage({}), sh = function (c, f, u, k, n) { var q; for (var i = 0; i < (n || 1); i++) q = D.stepDamage(dR, 1, { cladTemp_c: c, fuelTemp_c: f, uncovered: u, debris_kJ: k }); return q.shares; };
+  var s0 = sh(1190, 1190, 0.6, 0, 100), s1 = sh(1210, 1210, 0.7), s2 = sh(1400, 1400, 0.72, 0, 20), s3b = sh(1210, 1210, 0.5), s3 = sh(1100, 1100, 0.9), s4 = sh(1850, 1700, 0.72), s5 = sh(1850, 2300, 0.72), s6 = sh(400, 400, 0), s7 = sh(1850, 2827, 1, 0), s8 = sh(1850, 2827, 1, 6e5), s9 = sh(300, 300, 0, 0);
+  ckT('damage starts at nought where the limit is crossed, over the length that stood uncovered', s0.damaged_core_frac === 0 && s0.clad_damage_share === 0 && s1.damaged_core_frac === 0.7 && s1.clad_damage_share < 0.001, JSON.stringify(s1));
+  ckT('...it grows with the oxide, and only past the limit does the length grow', s2.clad_damage_share > 0.05 && s2.damaged_core_frac === 0.72 && s3b.damaged_core_frac === 0.72 && s3.damaged_core_frac === 0.72, JSON.stringify([s2, s3]));
+  ckT('...the cladding\'s melting starts at nought and follows the fuel\'s highest temperature', s2.clad_melt_share === 0 && s4.clad_melt_share === 0 && s5.clad_melt_share > 0.4 && s5.clad_melt_share < 0.7 && s5.fuel_melt_share === 0, JSON.stringify([s4, s5]));
+  ckT('...the fuel\'s starts at nought at its own limit and follows the heat held in it', s7.fuel_melt_share === 0 && s8.fuel_melt_share === 0.4, JSON.stringify([s7, s8]));
+  ckT('...and none of them falls when the core is cooled', JSON.stringify(s6) === JSON.stringify(s5) && JSON.stringify(s9) === JSON.stringify(s8), JSON.stringify([s6, s9]));
+  var oldS = { geom: dR.geom, rated_thermal_kW: dR.rated_thermal_kW, w_mg_cm2: 0.1 * dR.w_mg_cm2, fuel_damaged: false, clad_melted: false, melted: false, destruction_cause: 'none' }, oldM = Object.assign({}, oldS, { fuel_damaged: true, clad_melted: true, melted: true });
+  var o1 = D.stepDamage(oldS, 1, { cladTemp_c: 350, fuelTemp_c: 400 }).shares, o2 = D.stepDamage(oldM, 1, { cladTemp_c: 350, fuelTemp_c: 400 }).shares;
+  ckT('an older save without the record loads: a whole core is whole, a melted one is melted the whole way', o1.damaged_core_frac === 0 && o1.clad_damage_share === 0 && o1.fuel_melt_share === 0 && o2.damaged_core_frac === 1 && o2.clad_melt_share === 1 && o2.fuel_melt_share === 1, JSON.stringify([o1, o2]));
+
   /* ---- THE 50.46 CRITERIA ARE COMPUTED, NOT JUST QUOTED ------------------------------------ */
   head('10 CFR 50.46  [all three criteria are dimensionless or a temperature, so all are checkable]');
   ck('the peak-clad limit carried is the sourced 2200 degF', D.LIM.pct_limit_f, DOC.pct_f, 0, 'degF');
@@ -478,6 +490,12 @@ var MUTATIONS = [
   ['the DAMAGE latch reads the FUEL temperature instead of the clad',
    '    if (drivers.cladTemp_c >= pct_c) dm.fuel_damaged = true;',
    '    if (drivers.fuelTemp_c >= pct_c) dm.fuel_damaged = true;'],
+  ['the drawing\'s damage counts oxide from zero, so it opens part-way (2026-12-29)', 'dm.ox_at_damage = ox; dm.damaged_len = unc;', 'dm.ox_at_damage = 0; dm.damaged_len = unc;'],
+  ['the damaged length follows the water, so a refilled core heals', 'unc > dm.damaged_len) dm.damaged_len = unc;', 'true) dm.damaged_len = unc;'],
+  ['the damaged length grows on a cooled core', "else if (clad >= (LIM.pct_limit_f - 32) * 5 / 9 && unc", 'else if (unc'],
+  ['the melted cladding shrinks as the fuel cools', 'if (fuel > dm.fuel_max_c) dm.fuel_max_c = fuel;', 'dm.fuel_max_c = fuel;'],
+  ['the melted fuel shrinks as its heat leaves', 'dv.debris_kJ > dm.melt_heat_kJ)', 'dv.debris_kJ != null)'],
+  ['an older save is not migrated', 'if (dm.damaged_len === undefined) {', 'if (false) {'],
   ['the oxidation criterion never latches (#892 re-armed)',
    '    if (w1 / w_max >= LIM.oxidation_frac) dm.fuel_damaged = true;', ''],
   ['the oxidation latch fires at criterion 3 (1 %)',
