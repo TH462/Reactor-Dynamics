@@ -264,3 +264,4 @@
 .cc.pp:not(.cc-small) .cc-tag[data-tag="imsgt6qmdgx"]:not(.pp-bare):has(.pp-other) { min-width: 86px !important; }   /* its frame holds the word behind the name too */
 .cc.pp.cc-small .cc-tag[data-tag="imsgunuyvon"]:has(> .pp-set.pp-other) > .cc-copy:not(.pp-st):not(.pp-set) { display: none; }   /* a low window: one line under the name */
 .cc.pp.cc-small .cc-tag[data-tag="bdAdvPct"][data-tag] > .pp-set { grid-area: 2 / 1 / 3 / 5; margin-left: 0; }
+.cc.pp:not(.cc-small) .cc-tag[data-tag="imrmstovyli"]:has(.pp-st:not([hidden])) .cc-copy * { letter-spacing: -0.7px; } .cc.pp:not(.cc-small) .cc-tag[data-tag="imrmstovyli"]:has(.pp-st:not([hidden])) .cc-copy > :is(.pp-set, .pp-st) { margin-left: 4px; }   /* AUTO and HOLDING: its frame ends before that of Feed flow */
