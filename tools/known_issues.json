@@ -1,5 +1,5 @@
 {
-  "_note": "The list on known-issues.html, most likely to be met first. After an edit: node tools/check_known_issues.js --write. `issue`: number on GitHub. `text`: what the player sees, one plain sentence. `meanwhile`: optional, what to do until it is fixed. `fixed_in`: optional, only once the fix is built; the page then says 'Fixed in the next version', and run_known_issues is red when that version is the released one: take the entry out. `not_listed`: open bugs a player does not see, each with the reason, so the tool stops asking.",
+  "_note": "The list on known-issues.html, most likely to be met first. After an edit: node tools/check_known_issues.js --write. `issue`: number on GitHub. `text`: what the player sees, one plain sentence. `meanwhile`: optional, what to do until it is fixed. `fixed_in`: optional, only once the fix is built; the page then says 'This is fixed in the next version', and run_known_issues is red when that version is the released one: take the entry out. `not_listed`: open bugs a player does not see, each with the reason, so the tool stops asking.",
   "issues": [
     {
       "issue": 922,

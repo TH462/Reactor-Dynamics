@@ -1233,6 +1233,13 @@ function pinChannel(ch) {
 
   // The player's window (no `mmode` in the URL) offers Free Play, Scenarios and Walkthroughs
   // (#816); the campaign and scenario areas are reachable only through the door.
+  /* the two addresses the website links to are a player's window too (2026-12-29: both showed Campaign and Instructor scenarios) */
+  for (var door of ['walkthroughs', 'accidents']) {
+    b = await build('public', SHELL.replace('mmode=free', 'mmode=' + door));
+    var offered = await menuCats(b.page);
+    ck('from the website, ?mmode=' + door + ' offers what a player is offered', offered.length >= 3 && offered.indexOf('campaign') < 0 && offered.indexOf('scenarios') < 0, offered.join());
+    await b.ctx.close();
+  }
   b = await build('dev', SHELL.replace('&mmode=free', ''));
   await b.page.click('#mainMenuBtn');
   var tabsPlain = await menuCats(b.page);
