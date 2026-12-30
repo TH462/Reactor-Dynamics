@@ -48,7 +48,7 @@ function txt(R) { return (R.stop || 'the list ends at ' + (R.end / 60).toFixed(0
 var OPEN2 = rows[14][3].line, two = function (t) { var at = function (p, h) { return read(t, { 'Primary pressure': p }, h * 3600); }, a = [at(1990, 4), at(2010, 4), at(1990, 7.4), at(1990, 7.6)]; return a.map(function (q) { return q.say ? '?' : q.now ? 'open' : 'wait'; }).join(' '); };
 ck('the block valve is opened at 7 h 30 min or over 2,000 psi, not before', two(OPEN2) === 'wait open wait open', two(OPEN2));
 ck('INJECTED 200 psi for 2,000: noticed', two(OPEN2.replace('2,000', '200')) !== 'wait open wait open' && /2,000/.test(OPEN2));
-/* 20 °F: the coolant pump must stay clear of boiling, and `cav` asks the pump itself. It was 25; on Linux seed 7 dips to 23.9 °F at 8 h 29 min and climbs again, before and after the lines of 1.13 (MEASURED 2026-12-30 on both) */
+/* 20 °F is where the Low Subcooling Margin alarm stands (11.1 °C, pwr_control.js): the plant stays above it. `cav` asks the pump itself. It was 25; on Linux seed 7 dips to 23.9 °F at 8 h 29 min and climbs again, before and after the lines of 1.13 (MEASURED 2026-12-30 on both) */
 (ONLY ? [ONLY] : [42, 7]).forEach(function (sd) { var R = ride(sd); ck('seed ' + sd + ': the short lines alone lead to a stable plant', !R.stop && R.end !== null && /the plant is stable/.test(R.verdict || '') && !R.cav && R.lifts === 0 && R.low > 20 && R.p0 > 2150 && R.p1 < 2300, txt(R)); });
 if (!ONLY) {
   var B1 = {}, B2 = {}, B3 = {}; B1[12] = rows[12][3].line.replace('1,300', '3,100'); B2[5] = 'At 8 min, stop the pumps.'; B3[10] = rows[10][3].line.replace('CLOSE', 'OPEN');

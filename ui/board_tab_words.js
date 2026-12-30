@@ -101,7 +101,7 @@
       put.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (p) { q = q.slice(0, p[0]) + p[2] + q.slice(p[1]); }); return q;
     }).join('');
   }
-  function text(s) { if (typeof s !== 'string' || !/[A-Z"]/.test(s)) return s; var t = tab(s.replace(/\bTRIP is lit on the Turbine tab\. Press LATCH\b/g, 'TRIP is lit. On the Turbine tab, press LATCH')), low = /^[a-z]/.test(s); SAID.forEach(function (r) { t = t.replace(r[0], r[1]); }); t = low ? t : t.replace(/(^|[.!?] )(the|press)\b/g, function (m, a, b) { return a + up(b); }); return place(t); }
+  function text(s) { if (typeof s !== 'string' || !/[A-Z"]/.test(s)) return s; var t = tab(s.replace(/\bTRIP is lit on the Turbine tab\. Press LATCH\b/g, 'TRIP is lit. On the Turbine tab, press LATCH')), low = /^[a-z]/.test(s); SAID.forEach(function (r) { t = t.replace(r[0], r[1]); }); t = t.replace(/ \(\)/g, ''); t = low ? t : t.replace(/(^|[.!?] )(the|press)\b/g, function (m, a, b) { return a + up(b); }); return place(t); }
   /* the boxes the actions of a step press, type in or read */
   function boxes(st, most) { var o = {}; (st.do || []).forEach(function (d) { if (most && (d.sd || d.block)) return; [d.t, d.line, d.t_1m, d.t_num].forEach(function (t) { if (!t) return; t.replace(/\b(?:Leave|Do not) [^.]*/g, '').split(/(?:[.;]|, then) /).forEach(function (q) { var b = boxOf(q); if (b && RD.BoardCol.TOP.indexOf(b) < 0) o[b] = 1; }); }); }); return Object.keys(o); }
   function step(st) {
