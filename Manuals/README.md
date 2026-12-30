@@ -1,4 +1,4 @@
-# Reactor⚛️Dynamics — PWR Operator’s Manual
+# Reactor Dynamics — PWR Operator’s Manual
 
 **Revision:** 39  
 **Date:** 2026-12-29  

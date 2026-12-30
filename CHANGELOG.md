@@ -34,6 +34,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 Everything of 1.12.1, 1.12.2 and 1.12.3 is in it; 1.12.3's own entry comes with its release. The new board stands behind `?board=new` until it becomes the default.
 
+### The logo (2026-12-30)
+
+- **The atom sign gives way to a drawn logo: the simulator's own reactor vessel, two rods, three fuel bars, hot water above cold, the blue glow.** Owner: "1 is still the best". `tools/brand_mark.js` draws it once and writes it into the eleven site pages, the online manual, the simulator and the two app icons; the browser tab has a simpler one with a single rod. `run_brand_mark.js` (10 checks) holds every copy to the source.
+
 ### For 1.13, not 1.12 — tabs by system, the phone pauses behind a card, the core's damage in stages (2026-12-30)
 
 - **The control panel has four tabs by system: Reactor, Primary, Secondary, Safety** (new board, desktop; owner, 2026-12-29). They stand in one row and never move; the keys are R, P, S and E. Pointing at a tab says what it holds. The choice "By activity" is gone.
