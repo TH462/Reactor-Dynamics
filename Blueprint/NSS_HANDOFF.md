@@ -3,13 +3,13 @@
 **Delete this file when its list is done.** Design only: the engine and panel get built after the current PWR is finished (owner ruling, `RULINGS.md`). Issue #975.
 
 **The Mac session has the design now; the cloud session has stopped editing it.** The files are on branch `claude/nice-newton-n90msw`, which contains `develop` up to 92c3ffa0.
-**The cloud session still merges that branch into `develop`,** which Tim approved on 2026-12-30 once two test runs are green: 52797886438 (`develop`, 1.12.3-rc1) and 52800309300 (the branch, full suite). Until then, start from the branch in a lane of your own and do not push to it.
+Both are now in `develop`: start from there.
 
 ## Where things stand
 
 | File | State |
 |---|---|
-| `NSS_ENGINE_SPEC.md` | **approved 2026-12-30** (draft 4). Tim accepted all seven decisions in section 1 on 2026-12-29. **The version in `develop` is older:** the changes of 2026-12-30 are on the branch |
+| `NSS_ENGINE_SPEC.md` | **approved 2026-12-30** (draft 4). Tim accepted all seven decisions in section 1 on 2026-12-29. |
 | `NSS_PANEL_SPEC.md` | **approved 2026-12-30** (draft 4). The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
 | `NSS_DOWNLOADS.md`, `tools/nss_fetch_sources.js` | every source, and the script that gets list A (2.6 GB) |
 | `tools/nss_fetch_scan_pages.py` | single pages out of the 280 to 500 MB scans, about 1 MB each |
@@ -27,7 +27,7 @@
 4. **Both specs are draft 4,** reviewed 2026-12-30 by two fresh reviewers, three rounds; every finding fixed, and the last round's fixes were not re-read by them. **Then one full review against the source pages:** one serious error (steam stops do not shut on isolation), four medium, fixed; record section 47. Panel 4 is in record section 45, the 1965 pump change in 46.
 5. **Operating manual, built 2026-12-30 at Tim's request before approval:** `python3 -I tools/nss_manual.py` writes it to the archive on the Mac (`operating_manual/`), never into the repo: rights are not settled. Outline, our two chapters and the mismatch list are in `nss_manual/`. The walk-through changed both specs; the list says what.
    **Both specs approved by Tim 2026-12-30.** Building waits until the current PWR is finished. Pump make and P7 are ruled.
-6. **Waiting on the release:** this work is on local branch `lane/nss-spec`. It goes into `develop` after pull request 980 is in `main` and the cloud session has merged its branch.
+6. **In `develop` since 2026-12-30:** the cloud branch first, then `lane/nss-spec`, after release 1.12.3. Both sessions can work from `develop` now.
 7. Then: open points in engine spec section 13 and panel spec section 10.
 
 ## Changed in the engine spec on 2026-12-30
