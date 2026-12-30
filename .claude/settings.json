@@ -97,8 +97,8 @@
       "Bash(node tools/find_source.js *)",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(git push origin claude/nice-newton-n90msw)",
-      "Bash(git push -u origin claude/nice-newton-n90msw)"
+      "Bash(git push origin claude/*)",
+      "Bash(git push -u origin claude/*)"
     ]
   }
 }

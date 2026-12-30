@@ -93,7 +93,8 @@ and a quote.
   set you up so you don't keep asking for permission. Then we need to document how we did that so future sessions
   don't have to figure it out again."; the same day: "they stop your work and I can't always give permission right
   away when I'm away from the phone.")* The how is `LANES.md` §10. Allowed by name that day: the document checks,
-  `git commit`, and pushes to `claude/nice-newton-n90msw`.
+  `git commit`, and pushes to the session's branch, then widened to every
+  `claude/` branch. *(OWNER RULING, 2026-12-30: "Pushes to any Claude branch should go through without asking")* Force pushes, tags, `main` and any other branch still ask.
 
 ## Design criteria, curriculum and the premise
 

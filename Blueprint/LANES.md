@@ -119,7 +119,7 @@ case where the owner is present to answer in seconds.
 replacing 2026-07-31's "never merge unless I say so". Merge finished, gated lane work; re-run the
 gates it touches on the merged tree. Check the other trees first: a clean `git status` elsewhere
 does not mean nobody is mid-change on `develop`. A reset or rebase that rewrites `develop` still
-asks (`tools/hook_guard_push_merge.js`). Pushing is unchanged: only when he says so (§5, CLAUDE.md).
+asks (`tools/hook_guard_push_merge.js`). `develop` is pushed whenever it is ready (2026-12-12, CLAUDE.md).
 
 ## 5. The lanes are LOCAL — never push them
 
@@ -400,13 +400,15 @@ is offered. It runs most commands without asking. An agent cannot turn it on. Cl
 1. `permissions.allow` in `.claude/settings.json`: exact commands, or a fixed start with ` *`. Never
    `node *`, `python3 *`, `bash *` or `curl *`: each one allows anything at all.
 2. `tools/hook_guard_push_merge.js`. **It overrides the list.** On 2026-12-30 the push was on the list
-   and still asked, because the guard asks for every branch but `develop`.
+   and still asked, because the guard asked for every branch but `develop`. A guard question is asked in
+   Auto mode too.
 
-**A new cloud branch** (`claude/<name>`) needs both, and his word for it: the two push spellings in
-the list, and the branch name in the guard's exception. The exception must match the **whole**
-command: the first version compared only the words after `push`, and a `-c` setting could have sent
-the branch to `main`. Test it by piping commands into the guard, as its header shows: the plain push
-passes; force, tags, `:main`, `-c` and a chained push to `main` still ask.
+**Pushes to any `claude/` branch pass both** (owner, 2026-12-30: "Pushes to any Claude branch should go
+through without asking"), spelled `git push origin claude/<name>` or `git push -u origin claude/<name>`.
+The guard matches the **whole** command: its first version compared only the words after `push`, and a
+`-c` setting could have sent the branch to `main`. Force, delete, tags, `:main` and `-c` still ask, and
+so does a push to `main` later in the same line. The guard stops accidents. It is not proof against a
+command built to get round it. After changing it, run `node test/run_push_guard.js`.
 
 **A cloud session reads these files from the branch it starts on,** normally `main`. A change here
 reaches new sessions only after it is merged and released.

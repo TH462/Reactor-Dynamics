@@ -171,7 +171,7 @@ Volumes are **derived from the 1260 transit times** at 8.63 million lb/hr. No dr
 | Turn, lower plenum | 2nd to 3rd pass | 3.38 | 145 ft³ (4.11 m³) | |
 | Pass 3, inner 16 elements | 3rd pass | 0.77 | 27.6 ft³ (0.78 m³) | up |
 | Upper plenum | 3rd pass to reactor outlet | 7.32 | 363 ft³ (10.28 m³) | bypass rejoins here |
-| Hot leg, per loop | reactor outlet to boiler tubes | 1.66 | 41.2 ft³ (1.17 m³) each | contains the hot leg gate valve and the boiler inlet head |
+| Hot leg, per loop | reactor outlet to boiler tubes | 1.66 | 41.2 ft³ (1.17 m³) each | contains the hot leg gate valve and the boiler inlet head. **Build it as two nodes, 26 and 15 ft³, split at the valve** (4.6) |
 | Boiler tubes, per loop | boiler tubes | 1.78 | 43.5 ft³ (1.23 m³) each | CHECK: 812 tubes of 25 ft give 40.7 ft³ |
 | Boiler outlet head, per loop | tube outlet to boiler outlet | 1.56 | 37.7 ft³ (1.07 m³) each | |
 | **Total** | | 22.60 | **1,070 ft³ (30.30 m³)** | |
@@ -861,7 +861,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 | Step | Build | Tests |
 |---|---|---|
-| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
+| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, each hot leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
 | **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
 | **3. Finish** | Controllers, the other failures, starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
 
@@ -887,7 +887,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
 | Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
 | Pressurizer steel | 23,000 lb | vessel drawing |
-| Steel per loop | 10,000 Btu/°F plus tubes | pipe and pump weights |
+| Steel per loop | 10,000 Btu/°F plus tubes; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end, both with the 120 s lag | pipe and pump weights |
 | Pump seizure without cooling | at the time limits, §28.2 | not found |
 | Gate valve trips the pumps of its own loop only | yes | EOP 1; wiring diagram |
 | Water carried along by the ship | 8 % of her mass | V2, V2b |

@@ -1583,6 +1583,10 @@ var BASELINES = {
   // forward to clear a red — it retires the gate.
   'run_session_labels.js': { code: 0, score: '8checks 0failed' },
 
+  // The push guard: what passes, asks and is refused (2026-12-30). 17 of the 41 rows fail against the guard
+  // as it stood before that day.
+  'run_push_guard.js': { code: 0, score: '41checks 0failed' },
+
   // The prose gate for player-facing text (2026-09-03) — the rules in
   // Blueprint/STYLE_GUIDE.md that a regex can decide, over the live PWR2 checklist
   // pool, the PWR alarm labels and Manuals/*.md. Every check was at ZERO when written,
