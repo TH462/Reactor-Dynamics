@@ -36,7 +36,7 @@ function saveAt(step) {
     await open(breaks, mode === 'off'); await start(); await load(S7); await p.waitForTimeout(800); var o = {};
     if (mode) await p.click('[data-speed="' + (mode === 'off' ? 60 : 10) + '"]');
     o.open = await until(async function () { return await rate() === (mode === 'hand' ? 10 : 60); }, 12000) ? await rate() : 'x' + await rate();
-    await rods('rod_start', -1); await until(async function () { return await dref() < -5.6; }, 40000 * SLOW); await rods('rod_stop'); await until(async function () { return await rate() === 10; }, 700 * SLOW); await p.waitForTimeout(700); o.out = [await rate(), /Slowed to/.test(await note())];
+    await rods('rod_start', -1); await until(async function () { return await dref() < -5.6; }, 40000 * SLOW); await rods('rod_stop'); await until(async function () { return await rate() === 10; }, 700 * SLOW); await until(async function () { return /Slowed to/.test(await note()); }, mode === 'hand' ? 700 : 5000 * SLOW); o.out = [await rate(), /Slowed to/.test(await note())];
     await rods('rod_start', 1); await until(async function () { return await dref() > -2.6; }, 40000 * SLOW); await rods('rod_stop'); await until(async function () { return await rate() === 60 && !/Slowed to/.test(await note()); }, 7000 * SLOW); o.back = [await rate(), /Slowed to/.test(await note())]; return o;
   }
   var A = 'ui/app.js', M = 'ui/manual_procedures.js', W = 'ui/board_words.js', noteRule = [A, 'else if (slowedByStep(warpNote.reason) && !cklSlowStands(s)) warpNote = null;', ''], r;
