@@ -14,7 +14,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
   for (var vp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-    var p = await b.newPage({ viewport: vp }), T = vp.width + 'x' + vp.height + ': ', errs = [];
+    var c0 = await b.newContext({ viewport: vp }), p = await c0.newPage(); if (+process.env.RD_SLOW) await (await c0.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.RD_SLOW });   // RD_SLOW=8: as on GitHub's machines
+    var T = vp.width + 'x' + vp.height + ': ', errs = [];
     p.on('pageerror', function (e) { errs.push(e.message); });
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
@@ -142,16 +143,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
     // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
     var flips = await p.evaluate(function () { return new Promise(function (res) {
-      var real = RD.Perf.summary, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
-      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
+      var real = RD.Perf.summary, now = Date.now, base = now(), one = false, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
+      /* THE CLOCK OF THE HOLD GOES 0.1 s PER VERDICT, so six verdicts are 0.6 s of its 3 s and the badge may not change once, on any machine. A verdict comes with a redraw, and GitHub's machines gave 3 in 30 s of the wall
+       * (run 52674669011; RD_SLOW=8 gives the same here). It ends on a calm verdict, so nothing is left counting for the next check. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
+      Date.now = function () { if (one) { one = false; return base + n * 100; } return now(); };   // only the reading that follows a verdict: the redraw is paced by this clock too
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; one = true; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
       var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
-      /* ENOUGH VERDICTS, NOT A FIXED 2.5 s (2026-12-27, GitHub run 52106090196: a slow machine gave 3 verdicts in it, for 4 or more). The badge may change once in 3 s, so `may` grows with the
-       * time taken, and the ride goes on until the verdict has turned at least three times more often than that. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
-      var look = setInterval(function () { var ms = performance.now() - t0, may = Math.floor(ms / 3000); if (ms < 2500 || (n < may + 4 && ms < 30000)) return;
-        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, may: may }); }, 100); }); });
-    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch <= flips.may && flips.n >= flips.may + 4, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.may + ' allowed');
+      /* the list puts the speed back to 1x at its events, and at 1x there is no verdict: the speed is set again, and the test sends the broadcasts */
+      var look = setInterval(function () { var v = RD.__dev.service(), s; if ((n < 6 || n % 2) && performance.now() - t0 < 150000) { s = v._assembleWithInstructor(); if (s.metadata.time_acceleration > 1) v._broadcast(s); else v.handleCommand({ action: 'set_speed', value: 10 }); return; }
+        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; Date.now = now; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, ms: Math.round(performance.now() - t0) }); }, 50); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch === 0 && flips.n >= 6, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.ms + ' ms');
     // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
     // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
     // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).
@@ -161,7 +164,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var real = RD.Perf.summary, on = true, el = document.getElementById('ffRate'), t0 = performance.now(), tRed = null, tOut = null;
       RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); x.interval_ms = { p95: on ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 2 });   // 2x: the plant clock stays under the save check's T+00:00:59 below
-      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad');
+      var tAll = performance.now();
+      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad'), v = RD.__dev.service();
+        /* back at 1x by an event of the list there is no verdict: the speed is set again and the measurement starts anew (60 s at most) */
+        if (v._assembleWithInstructor().metadata.time_acceleration <= 1 && performance.now() - tAll < 60000) { v.handleCommand({ action: 'set_speed', value: 2 }); on = true; tRed = tOut = null; t0 = performance.now(); return; }
         if (on && bad && tRed === null) { tRed = t; on = false; t0 = performance.now(); }
         else if (!on && !bad && tOut === null) tOut = t;
         if ((on && t > 6000) || (!on && (tOut !== null || t > 6000))) { clearInterval(iv); RD.Perf.summary = real;
@@ -175,6 +181,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
+    var clk0 = await clk(), secs = function (x) { return String(x || '').replace(/^T\+/, '').split(':').reduce(function (a, q) { return a * 60 + +q; }, 0); };   // a slow machine saves later than one minute: the clock is compared with the one at the save
     var save = await p.evaluate(function () { window.dispatchEvent(new Event('pagehide'));
       return JSON.stringify((JSON.parse(localStorage.getItem('rd_autosave') || '{}')).snapshot || null); });
     // RESET from the menu
@@ -191,7 +198,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // a save of the running accident, loaded on that other plant: the list is back, and Reset is this start
     await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(save) }).catch(function (e) { errs.push('load: ' + e.message); });
     await p.waitForTimeout(800);
-    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:00:\d\d$/.test(await clk() || ''), await clk());
+    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:0\d:\d\d$/.test(await clk() || '') && secs(await clk()) >= secs(clk0) && secs(await clk()) < secs(clk0) + 60, [clk0, await clk()].join(' then '));
     await p.click('#mainMenuBtn');
     ck(T + 'and Reset names this start', /Three Mile Island/.test(await text('#mpSession .m-note') || ''), await text('#mpSession .m-note'));
     // the start asks before it replaces a plant that has run, then starts fresh
