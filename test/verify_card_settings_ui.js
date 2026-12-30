@@ -3,6 +3,7 @@
  *   SETTING  beside every machine with an AUTO key stands its setting: the word of the lit key, whatever Readings says, quiet on the usual setting and white and heavy on another; nothing on it overlaps.
  *   LINES    every pointer line ends on a part and crosses no word; the heaters' line ends on the heater rods.
  *   CHECK VALVE  the flap in the injection pipe lies shut while the pump turns against a higher pressure and swings open with the first water.
+ *   LETDOWN  its marks go through the heat exchanger in step: a mark that reaches the middle goes on at once on the other side.
  * Every check is proved on a page whose rule is broken in the file on its way to the browser.
  * Run: node test/verify_card_settings_ui.js [part of a check's name]
  */
@@ -55,6 +56,10 @@ async function valve(A) { var s = RD.__dev.service(), o = [], D = RD.PwrBoardDri
 async function trickle(A) { var o = [], D = RD.PwrBoardDriver; for (var g of A) { var f; H.run(0.1); await H.paint(function (n) { [n.instruments, n.true_state].forEach(function (q) { ['hpi_flow', 'hpi_flow_normalized'].forEach(function (k) { if (k in q) q[k] = g / 1.6 * 0.02 * 0.224; }); }); f = D.pipeFlow('pms3ytv6lm2', n); }); o.push(g + ' gpm ' + (f.active && f.speed > 0 ? 'marks ' + f.speed.toFixed(2) : 'none')); } return o; }
 /* 3 min into Three Mile Island auxiliary feed says AUTO and HOLDING: its frame and that of Feed flow, px between them */
 async function frames() { H.say(true); RD.__dev.service().handleCommand({ action: 'begin_start_script' }); H.run(178); await H.paint(); await H.paint(); var q = function (i) { return H.st().querySelector('[data-tag="' + i + '"]').getBoundingClientRect(); }; return [H.st().querySelector('[data-tag="imrmstovyli"]').textContent, Math.round(q('imrsgkz4lq0').left - q('imrmstovyli').right)]; }
+/* where the marks of letdown stand on both sides of the exchanger's middle: px from a mark that reaches it to the one that goes on */
+async function letdown() { H.run(1); await H.paint(); RD.__dev.service().start(); await new Promise(function (q) { setTimeout(q, 1500); }); var L = [].filter.call(H.st().querySelectorAll('[data-item="pvRegen"] polyline[data-dash-w]'), function (e) { return e.__dress && /,0( |$)/.test(e.getAttribute('points').trim()); }), n = 0, at = 0;
+  L.forEach(function (e) { var D = e.__dress, len = 0, i, h = D.marks[0].head - D.base - D.run; for (i = 1; i < D.pts.length; i++) len += Math.hypot(D.pts[i][0] - D.pts[i - 1][0], D.pts[i][1] - D.pts[i - 1][1]); if (D.pts[0][1] === 0) at += h - len; else n += h; }); var off = ((at - n) % 100 + 100) % 100; RD.__dev.service().stop(); return { lines: L.length, off: Math.min(off, 100 - off) }; }
+function inStep(o) { return o.lines === 2 && o.off < 1; }
 /* name, start, window, in the page, its argument, what is right, [file, text, broken] ... */
 var L = [
   ['SETTING 1728x1000', 'hot_full_power', [1728, 1000], setting, HOT, same(HOTW), ['board_cards.js', 'n = k; [].forEach.call(b.childNodes', 'n = 0; [].forEach.call(b.childNodes'], ['board_ctl.js', 'if (t.set) { y = true;', 'if (t.set) {'], ['board_ctl.css', '.cc.pp .cc-tag .pp-set.pp-other { color: #ffffff; }', ''], ['board_ctl.css', '> .pp-set.pp-set, .cc.pp .cc-tag[data-tag="bdAdvPct"]:not(.pp-bare)', '> .none, .none']],
@@ -65,6 +70,8 @@ var L = [
   ['CHECK VALVE, cooldown system running: its water passes it', 'cold_shutdown', [1728, 1000], valve, { at: [5] }, same(['open running none still'])],
   ['FRAMES: auxiliary feed with two words ends before Feed flow', 'three_mile_island', [1728, 1000], frames, 0, function (o) { return /AUTO/.test(o[0]) && /HOLDING/.test(o[0]) && o[1] >= 7; }, ['board_ctl.css', '.cc-copy * { letter-spacing: -0.7px; } .cc.pp:not(.cc-small) .cc-tag[data-tag="imrmstovyli"]:has(.pp-st:not([hidden])) .cc-copy > :is(.pp-set, .pp-st) { margin-left: 4px; }', '.none {}']],
   ['TRICKLE: from 0.2 gpm the injection pipe has marks, at a crawl', 'hot_full_power', [1728, 1000], trickle, [0, 0.1, 0.3, 1, 60], function (o) { return /none/.test(o[0]) && /none/.test(o[1]) && /marks 0.10/.test(o[2]) && /marks 0.10/.test(o[3]) && parseFloat(o[4].split('marks ')[1]) > 0.4; }, ['pwr_board_wiring.js', "key === 'eccs' ? INJECT_STEPS", "key === 'none' ? INJECT_STEPS"]],
+  ['LETDOWN 1728x1000', 'hot_full_power', [1728, 1000], letdown, 0, inStep, ['comp_plant_machines.js', "null, { 'let-in': ['let-out', 2 * L + xb - xa]", "null, { 'none': ['let-out', 2 * L + xb - xa]"]],
+  ['LETDOWN 1366x768', 'hot_full_power', [1366, 768], letdown, 0, inStep],
   ['SETTING, cold plant: its own usual ones are quiet', 'cold_shutdown', [1728, 1000], setting, [[true], [false]], same([COLD, COLD]), ['board_cards.js', '5: COLD', '5: {}']]
 ];
 (async function () {
