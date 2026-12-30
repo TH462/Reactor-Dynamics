@@ -34,6 +34,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 Everything of 1.12.1, 1.12.2 and 1.12.3 is in it; 1.12.3's own entry comes with its release. The new board stands behind `?board=new` until it becomes the default.
 
+### The new board's frames and the computer's font (2026-12-30)
+
+- **The new board's frames no longer run through the letters on Windows and Linux: each computer's own font is drawn on the line the board was made for** (`macLine` in `ui/board_ctl.js`). `verify_reading_boxes_ui.js` measures the letters from their drawn pixels (74). That ruler found three frames on the Mac within 0.13 px of their letters; they have more room now.
+
 ### The walkthrough clock on a slow computer (2026-12-30)
 
 - **When a walkthrough slows to 10× for a rod move, the line under the speed buttons says why, and the speed you pressed comes back afterwards, on a slow computer too.** The reason was lost when the reading left its range in the last plant-second before a screen update, which is nearly always the case on a slow computer and can happen on a fast one. The line then read "The walkthrough set the speed to 10× for the next action." `InstructorLayer.consumeWatchDrop` asks the rules before it hands the drop over; An alarm, a failure or a refused speed in the same broadcast keeps its own reason. `run_grid_day.js` has four checks more (41).
