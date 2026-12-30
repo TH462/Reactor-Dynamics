@@ -786,13 +786,41 @@ The core is the same one tested in 1962, so the measured physics still applies. 
 
 ## 9. Request text
 
-> I am requesting a copy, scanned if possible, of the N.S. Savannah Nuclear Power Plant Operating Manual, Babcock & Wilcox report BAW-600-0048, 15 April 1960,
-> Volumes 1 to 3 (TRID accession 00027578 to 00027580). Volume 2, Operating Procedures, is the priority. I would also like the N.S. Savannah Control Rod Drive
-> System training manual (First Atomic Ship Transport, June 1967) and the N.S. Savannah Safety Assessment, Revision III, October 1968. The purpose is a free
-> educational simulator of the ship's plant. If you do not hold these, please tell me who does.
+**Rewritten 2026-12-30, at Tim's request. Tim sends it; no session ever does.**
 
-Send to: the Maritime Administration N.S. Savannah program; the N.S. Savannah Association (president@ns-savannah.org, from https://www.ns-savannah.com/);
-the NRC Public Document Room for docket 50-238.
+**To savannah@dot.gov. Subject: N.S. Savannah: request for four technical documents**
+
+> Hello,
+>
+> I am building a free educational simulator of the N.S. Savannah's reactor and engine plant, and I want it to behave as the ship did. I have read the papers in your
+> online library and the reports that OSTI has scanned. The documents below are not online anywhere I can find. Does the ship's library or the program hold any of
+> them, and could I get a scan or arrange to see them?
+>
+> 1. **Nuclear Power Plant Operating Manual**, Babcock & Wilcox, BAW-600-0048, 15 April 1960. Volume 2, Operating Procedures, matters most; then Volume 1.
+> 2. **N.S. Savannah Reactivity Manual**, MacKinney and Ball, BAW-1187, 1960. It is only 23 pages.
+> 3. **Zero Power Test, Core I**, BAW-1202, July 1960, and **Extended Zero Power Tests**, BAW-1203, Volumes II to IV. I have Volume I.
+> 4. **Anything on the digital data display** once fitted in the main control room desk, which showed engine room readings: a manual, a drawing, a list of
+>    what it showed, or a clear photograph.
+>
+> If you can only look for one, please make it Volume 2 of the Operating Manual. If you do not hold these, I would be grateful to know who might.
+>
+> Thank you for your time and for looking after the ship.
+>
+> [your name]
+
+**Short version, for the N.S. Savannah Association** (president@ns-savannah.org, from https://www.ns-savannah.com/)
+
+> Hello,
+>
+> I am building a free educational simulator of the N.S. Savannah's reactor and engine plant. Do you, or any former crew you know, have the 1960 Babcock & Wilcox
+> Operating Manual (BAW-600-0048, above all Volume 2, Operating Procedures), the Reactivity Manual (BAW-1187), or the zero power test reports (BAW-1202, and BAW-1203
+> Volumes II to IV)? I would also love to hear from anyone who remembers the digital display in the control room desk: what did it show, and how was it used?
+>
+> Thank you,
+> [your name]
+
+**If both say no:** the Department of Commerce Library, Main Commerce Building, Washington, which the TRID catalog names as holding the Operating Manual (3435 to 3437); the NRC Public
+Document Room, docket 50-238. **Left out to keep it short:** the 1967 rod drive training manual and Safety Assessment Revision III. Ask for them once someone answers.
 
 **Not opened in this pass:** GitHub issue #975 comments (reader rate limit), the Scribd book, BOOKLET and DATA in full, and any page image.
 

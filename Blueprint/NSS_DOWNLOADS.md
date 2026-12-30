@@ -84,7 +84,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 
 ## List C: ask for these
 
-Write to MARAD (marad.history@dot.gov) or the Savannah Association (https://www.ns-savannah.com/). A draft letter to MARAD already exists.
+Write to the ship's program (savannah@dot.gov) or the Savannah Association (https://www.ns-savannah.com/). **Both letters are ready in `NS_SAVANNAH.md` section 9,** for Tim to send.
 
 | Document | Why |
 |---|---|
