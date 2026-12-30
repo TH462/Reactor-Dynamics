@@ -65,6 +65,8 @@ class Remote(io.RawIOBase):
 
 def find(node, k):
     """Page k by the page tree's own counts. Listing all pages would read the whole file."""
+    if node.get('/Count') == len(node['/Kids']):  # only pages here: go straight to it
+        return node['/Kids'][k].get_object()
     for kid in node['/Kids']:
         kid = kid.get_object()
         tree = kid.get('/Type') == '/Pages'
@@ -81,7 +83,7 @@ print(root.get('/Count'), 'pages')
 for p in PAGES:
     if p < 1:
         sys.exit('Pages count from 1')
-    top = page = find(root, p - 1) if root.get('/Count') != len(root['/Kids']) else root['/Kids'][p - 1].get_object()
+    top = page = find(root, p - 1)
     while '/Resources' not in top:
         top = top['/Parent'].get_object()
     objects = top['/Resources'].get_object().get('/XObject')

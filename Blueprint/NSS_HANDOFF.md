@@ -10,19 +10,18 @@
 | File | State |
 |---|---|
 | `NSS_ENGINE_SPEC.md` | draft 3, reviewed twice. Tim accepted all seven decisions in section 1 on 2026-12-29. Already in `develop` |
-| `NSS_PANEL_SPEC.md` | **draft 2.** One review of draft 1, worked in; the changes themselves are not reviewed. **Six decisions in section 1 wait for Tim** (P1 to P6) |
+| `NSS_PANEL_SPEC.md` | **draft 3.** The console is measured. **Six decisions in section 1 wait for Tim** (P1 to P6) |
 | `NSS_DOWNLOADS.md`, `tools/nss_fetch_sources.js` | every source, and the script that gets list A (2.6 GB) |
 | `tools/nss_fetch_scan_pages.py` | single pages out of the 280 to 500 MB scans, about 1 MB each |
 | `NS_SAVANNAH.md`, `tools/nss_checks.js` | source record; check model (`node tools/nss_checks.js`, 1 s) |
 
 ## Next, in this order
 
-1. **Read alarm windows 1 to 39 and 41, and the gauge scales** marked [estimate] in panel spec section 5. Try the Commons control room photos (`node tools/nss_fetch_sources.js --only photos_control_room --to FOLDER`, 69 MB). The record says windows 1 to 39 were only sharp enough to count in the photos already read, so look for other angles too.
-2. **HAER sheet 18** (the console at 3/4 in to 1 ft; `archive.org/details/ma55haer2007`): true shape of all six panels, and places for panels 2, 5, 6 and the desks. Update panel spec 3.3.
-3. **Normal primary pump current.** If above 250 A, windows 41 to 44 would be lit all the time (panel spec 6.3).
-4. **Carry panel spec section 9 into the engine spec:** the new commands (E 8), the readings, `pneumatic` or `electric` for each reading (E 9), the engine interface at the end of step 2 instead of step 3 (E 12), and the fans, boards and oil pressures. The interface move changes a ruled three-step plan only in its contents, but tell Tim.
-5. **Independent review of panel spec draft 2,** then give Tim P1 to P6 with recommendations.
-6. After that: other open points in engine spec section 13. SA1 Figures 15 to 18 (containment drawings with dimensions) would firm up the heights.
+**Done by the remote session 2026-12-30:** HAER sheet 18 measured (panel spec 3.3, `nss_console_flat.png`); pump current worked out, windows 41 to 44 are a low alarm (6.3); every window placed on its panel (3); panel spec section 9 carried into the engine spec; the electrical one-line diagram found and read (record section 32.2).
+
+1. **Independent review of panel spec draft 3** and of the engine spec changes, then give Tim P1 to P6 with recommendations.
+2. **Alarm windows 1 to 39 and 41, and the gauge scales** marked [estimate] in panel spec section 5. **Waits for photos of panels 1 and 2:** Wikimedia Commons refuses the cloud address (error 429). On the Mac with internet: `node tools/nss_fetch_sources.js --only photos_control_room --to FOLDER`, 69 MB, or Tim attaches them.
+3. After that: other open points in engine spec section 13. SA1 Figures 15 to 18 (containment drawings with dimensions) would firm up the heights.
 
 ## Good to know
 

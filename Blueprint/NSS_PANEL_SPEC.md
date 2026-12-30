@@ -1,10 +1,10 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 2, 2026-12-30. For Tim's review. DESIGN ONLY, nothing is built.** Issue #975. One outside review of draft 1; its findings are worked in.
+**Status: DRAFT 3, 2026-12-30. For Tim's review. DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
-**Sources for the console:** photos from 2012 and 2026, McCready's 1964 console drawing, the 1960 floor plan, the ship's own procedures (§23, §25 to §30). **Nobody has read every label.** What was not read is in section 10, never guessed in the text.
+**Sources for the console:** the measured drawing of 2010 (HAER DC-64, sheet 18), photos from 2012 and 2026, McCready's 1964 console drawing, the 1960 floor plan and factory photo, the ship's own procedures (§23, §25 to §30). **Nobody has read every label.** What was not read is in section 10, never guessed in the text.
 
 ---
 
@@ -18,7 +18,7 @@ With no reply the build follows the recommendation.
 | P2 | Which look? | **1965:** alarm strip fitted, the center data display working, no tape, pencil or tags | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
-| P5 | Alarm windows 1 to 39 and 41 could not be read | **Draw them blank** until read. Radiation shows on its own cabinet panel | A made-up window would look like a fact |
+| P5 | Alarm windows 1 to 39 and 41 could not be read | **Draw them blank** until read. 18 sit over panel 1 and 22 over panel 2. Radiation shows on its own cabinet panel | A made-up window would look like a fact. A sharp photo of panels 1 and 2 would end this |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
 
 ---
@@ -55,14 +55,24 @@ Left to right, as the operator stands facing aft (§23.3).
 
 | Panel | Upright | Desk | Who stands here |
 |---|---|---|---|
-| **1 Left wing** | 21 rod position dials in the pattern of the core (rows of 3, 5, 5, 5, 3) | 21 rod switches, in rows by group: A, B, C, D, E, then X | reactor operator |
+| **1 Left wing** | 21 rod position dials in the pattern of the core (rows of 3, 5, 5, 5, 3) | 21 rod switches, in rows of 6, 5, 5, 5. Which rod is where is not known; by group is an [estimate] | reactor operator |
 | **2 Left corner** | mimic: purification and buffer seals (ion exchangers, filters, charge pumps, seal flow); containment cooling and pressure | hand and automatic stations: purification flow PP-6V and PP-8V, cooling CW-29V, primary makeup, spray, surge tank; pressurizer and relief | reactor operator |
 | **3 Left center** | mimic: starboard boiler (left), reactor and pressurizer, port boiler (right), four pumps, four gate valves; data display | nuclear meters, rate meters, rod controls, Start-Run, Fast Insertion, Scram | **reactor operator** |
 | **4 Right center** | mimic: turbines, condenser, feed train | telegraph, throttles, astern guard; **secondary system controls** (Figure 13): steam stops, feed regulators, steam dump [the group is sourced, these three in it derived] | **watch officer** |
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
 | **6 Right wing** | reactor power recorder; waste gas | emergency cooling button; other switches not read | - |
 
-**Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). Windows 40 to 146 are known; 1 to 39 sit over panels 1 and 2.
+**Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). **146 windows in eleven blocks:**
+
+| Panel | Blocks | Windows |
+|---|---|---|
+| 1 | 9 wide | 1 to 18 |
+| 2 | 5, 5, 5 wide | 19 to 28, 29 to 38, 39 to 48 |
+| 3 and 4 | 9, 7, 9 wide | 49 to 66, 67 to 80, 81 to 98 |
+| 5 | 5, 5, 5 wide | 99 to 108, 109 to 118, 119 to 128 |
+| 6 | 9 wide | 129 to 146 |
+
+The blocks are [sourced], HAER sheet 18; the numbers on them are [derived] by counting from the left. Two checks hold: the count comes to 146, the highest number ever read, and the block 67 to 80 is the rod block, which the photos show lit as one group (§23.2). **Windows 40 to 48 therefore sit over panel 2, not over the boilers they speak of.**
 
 **Beside the console, opened from the strip** (§26.1): **auxiliary cabinet A**, port end, which holds the outlet temperature COINCIDENCE / SINGLE switch [sourced] §16.2; auxiliary panel B, starboard end; instrument and safety cabinets (port), with the channel tests [estimate]; radiation cabinets (starboard); ventilation panel (starboard, back corner), contents not read; the **boiler level recorder behind the console**, which keeps working when air is lost (§20.4); **the phone** (P4).
 
@@ -82,34 +92,84 @@ Each dial: 0 to 58 in withdrawn [the travel is sourced, the dial scale an estima
 
 Figure 13 (Safety Assessment I, scan 118, read 2026-12-30) names them: rod control; purification and buffer seal; primary, secondary and pressurizing; propulsion; electrical distribution; auxiliary. The two center panels are flat and side by side. The corners and wings turn toward the operator.
 
-### 3.3 Where the gauges sit, center and right corner
+### 3.3 The console, measured
 
-**From the 1960 factory photo**, Bailey Meter Company, Safety Assessment I scan 130, read 2026-12-30. No label on it can be read. **Shapes and places are [sourced]; what each one shows is [derived]** from §23, §27 and §28 unless marked. Across and down are percent of the two center panels taken together, from the top left; good to about 2.
+**Picture: [`nss_console_flat.png`](nss_console_flat.png), all six uprights drawn flat, to scale.** Use it as the base for the drawing. Made from HAER DC-64 sheet 18 (Brooks and Walker, 2010, National Park Service, no known copyright limits; credit it), read 2026-12-30. The slanted view was turned back to flat; the center panels were done from both views and agree to 1 %.
+**Places are [sourced]. No label can be read on it, so what an item shows is [derived]** from §23, §27, §28 and the flow diagrams unless marked.
+
+| Upright | Wide | High |
+|---|---|---|
+| 1 and 6, wings, each | 2.5 ft (0.77 m) | 4.9 ft (1.51 m), all six |
+| 2 and 5, corners, each | 4.6 ft (1.39 m) | |
+| 3 and 4 together | 9.0 ft (2.74 m) | |
+| **All six in a row** | **23.2 ft (7.06 m)** | |
+
+So on a screen the row is about 4.7 times as wide as it is high.
+
+**2010 against 1960.** The factory photo (Bailey Meter Company, Safety Assessment I scan 130) was taken before the alarm strip was fitted. The strip took the top 17 %, and everything below moved down and closer together: *down now = 17 + 0.82 x down in 1960*. With that rule the seven heights compared land within 2 of their place on the sheet. What changed:
+
+| 1960 | 2010 | Build |
+|---|---|---|
+| Three round dials, stacked, at each side edge | two round dials, and a tall gauge on the loop line where the top one was | **2010.** Two pump currents for each loop, and the loop flow on its own line [derived]. This settles draft 2's guess |
+| Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | blank plates, until a label is read |
+| One power meter and an empty square | three power meters, channels 8 to 10 | three |
+| Two holes, two open boxes | telegraph, shaft gauge and others fitted | 2010 |
+
+**Center panels** (across, down in percent of panels 3 and 4 together, from the top left)
 
 | Item | Across, down | Shows |
 |---|---|---|
-| Starboard boiler, black cone; level gauge in its top | 12, 40; 11, 31 | boiler level |
-| Port boiler, same | 46, 40; 46, 31 | boiler level |
-| Tall gauges above the starboard boiler, 2 | 11 and 16, 13 | steam flow, pressure [estimate] |
-| Tall gauges above the port boiler, 3 | 49, 7; 46 and 49, 18 | same, and one more, not known |
-| Pressurizer, black dome; gauge with four pointers on top | 30, 36; 30, 26 | level and pressure [estimate] |
-| Round dials each side of the pressurizer; tall gauge at its left | 20 and 36, 36; 24, 35 | not known. The dials are blank plates today |
-| Reactor, large black block | 28, 61 | |
-| Round dials beside the reactor, 2 each side, and 1 below | 15, 20, 36, 41 at 60; 28, 79 | not known. Blank plates today |
-| Twin gauge right of the reactor | 36, 71 | shield tank temperature and level (§28.3) |
-| Three round dials, stacked, at each side edge | 3 and 54, at 61, 70, 79 | pump currents and loop flow [estimate]: two pumps and one flow for each loop would make three |
-| Lamps in rows between the boilers and reactor | - | gate valves and pumps, a pair or three for each |
-| Two pistol switches | 2 and 5, 94 | not known |
-| Counting meters, 3, with lamps above and buttons below | 14, 20, 26 at 94 | channels 1 and 2; 3 and 4; 5 to 7. Lamps: 2, 3, 4 |
-| Power meter, 4 lamps above, 3 buttons below; empty square beside it | 46, 93; 50, 93 | channels 8 to 10. **One meter in 1960, three later** (§27.2). Draw three |
-| Large round gauge | 65, 13 | main steam pressure |
-| Twin white-bar gauge in a black turbine shape | 85, 34 | high and low pressure turbine [estimate] |
-| Two round holes; two large boxes, open | 71 and 87, 90; 79 and 95, 87 | telegraph, shaft speed, recorders: not fitted yet |
+| Steam line and feed line, starboard: tall gauges | 11, 27; 16, 27 | steam flow; feed flow (they sit on those lines) |
+| Same, port: three tall gauges | 48, 23; 45, 32; 48, 32 | steam flow, feed flow and one more, not known |
+| Boilers, starboard and port; twin gauge in the top of each | 11, 42; 45, 42 | level and pressure |
+| Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure [estimate]; heater banks 1 to 5, a pair each |
+| Twin gauge left of the pressurizer | 23, 46 | not known. The shield tank gauge that §28.3 puts **right of the reactor** is not on this sheet: check on a photo |
+| Reactor, with the data display in it | 27, 67 | |
+| Loop flow, starboard and port, tall | 6, 67; 50, 67 | |
+| Pump currents, starboard and port, round, 2 each | 2.5, 74 and 82; 53, 74 and 82 | |
+| Pumps, two for each loop, with three lamps each | 10 and 45, at 72 and 80 | |
+| Gate valves, four, three lamps or buttons each | 18, 60; 36, 60; 18, 78; 39, 78 | hot leg above, cold leg below |
+| Pistol switches, 2 | 5, 92; 8, 92 | not known |
+| Counting meters, 3; lamps above (2, 3, 4), buttons below | 13, 19, 24 at 93 | channels 1 and 2; 3 and 4; 5 to 7 |
+| **Scram**, then **Start-Run** | 28, 94; 31, 92 | numbered on the sheet |
+| Power meters, 3 | 46, 51, 55 at 94 | channels 8, 9, 10 |
+| Large round gauge | 64, 29 | main steam pressure |
+| Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | not known |
+| Main condenser, two tall gauges in it | 84, 45 | hotwell level and vacuum [estimate] |
+| Feed pumps, 3 | 69, at 60, 69, 78 | two main, one port |
+| Deaerator, twin gauge | 80, 67 | level and pressure [estimate] |
+| Round plate; **telegraph** lever; round plate; **shaft speed** | 69, 78, 86, 95 at 92 | the plates are not known |
 
-- **Desk, panel 3:** three rate meters under the counting meters, one more below them; then **five dials in a row, one for each rod group A to E** (§23.4).
-- **Desk, panel 4:** throttle quadrant with two slots, under the first round hole.
-- **Panel 5:** a large dark dial, top left, not known; the bus mimic; **four round dials under it**, two generators and two diesels; along the bottom **ten tall gauges** with two to four pointers each (tank levels, §27.2) and twelve lamps at their left.
-- **Panel 1:** the 21 dials in rows of 3, 5, 5, 5, 3, as in 3.1.
+**Panel 2** (percent of its own upright)
+
+| Item | Across, down |
+|---|---|
+| Letdown coolers, 2 (round), four valves; three valves side by side below; flow gauge | 9 and 29, 32; 11 to 28, 46; 19, 59 |
+| Ion exchangers, 3 (domed), six valves | 49, 69, 89 at 32 |
+| Filters, 2 (square), with one gauge between them: pressure drop | 58 and 80, 50; 64, 54 |
+| Seal surge tank with a gauge of three pointers | 14, 80 |
+| Booster pumps, 2; charge pumps, 3, each with a pistol switch and seven lamps | 24 and 36, 81; 47, 58, 69 at 81 |
+| Tall gauges: on the lines, 7; a twin and a triple beside them | see the picture |
+| Bottom row: 1, 2, 4 and 4 pointers | 6, 18, 31, 85 at 94 |
+
+**Desk, panel 2:** six pistol switches in a row at the back; **ten hand and automatic stations** of the Bailey kind in two rows of five; two single-strip stations; two large push buttons; about twenty small buttons. Six stations are named (section 4.2 and §23.3); **the other four are not.**
+
+**Panel 5**
+
+| Item | Across, down |
+|---|---|
+| Large blank disc | 18, 29: a dark dial in 1960, gone by 2010 |
+| Bus mimic: emergency bus at the top, two main bus sections in the middle | 40 to 60, 24; 30 to 88, 60 |
+| Four round dials under the main bus; two more between them | 33, 48, 71, 85 at 73; 40 and 77, 67. **Two generators and two diesels; the two between are bus volts** [estimate] |
+| Three breaker switches | 40, 60, 77 at 84 |
+| Ten tall gauges, one to three pointers each | 29 to 97, 94 |
+| Lamps, three columns | 3 to 25, 70 to 98 |
+
+**Desk, panel 5:** two hand and automatic stations, three single-strip stations, two selector knobs, five pistol switches, and about thirty pairs of buttons.
+**Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate at the bottom right. Desk: six labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
+**Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above. Two are known (In, Disengage); the third is not. Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
+**Desk, panel 3:** three rate meters; one more dial below them; the five group dials with a lamp each; **Fast Insertion** at the left (numbered on the sheet); a large dial knob at the front left; four pistol switches; two blank plates where the data display was.
+**Desk, panel 4:** one framed plate with two throttle levers in the middle, a meter at each side; then four hand and automatic stations at the right.
 
 ### 3.4 Phone screens and small windows
 
@@ -220,7 +280,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Primary pressure | not read. Use 0 to 2,500 psig [estimate] | P* | 3 | 2 |
 | Pressurizer level | not read. Must pass 12 and 43 in. Use 0 to 60 in [estimate] | P* | 3 | 2 |
 | Loop flow, 2 | 0 to 125 % (unit inferred) | P* | 3 | 2 |
-| Pump current, 4 | 0 to 600 A, crowded at the top | E | 3 | 2 |
+| Pump current, 4 | 0 to 600 A, crowded at the top. Reads about 320 at full speed, 70 at half (6.3) | E | 3 | 2 |
 | Boiler level, 2 | -15 to +15 in, zero in the middle | P* | 3 | 2 |
 | Boiler pressure, 2 | 0 to 1,000 psig | P | 3 | 2 |
 | Steam flow and feed flow, each boiler | 0 to 160 thousand lb/hr (inferred) | P | 3 | 2 |
@@ -273,7 +333,7 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 
 | Window | Alarm | Set | Step |
 |---|---|---|---|
-| 42 to 44 (and 41 when read) | abnormal pump current: P4, P1, P2 (P3) | 250 A | 2 |
+| 42 to 44 (and 41 when read) | abnormal pump current: P4, P1, P2 (P3) | **below 250 A with the pump at full speed** [the 250 is sourced, the rest derived, 6.3] | 2 |
 | 45, 65 / 46, 66 | boiler level high / low, starboard and port | +14 / -11.5 in | 2 |
 | 47, 63 | boiler pressure high | 750 psig | 2 |
 | 48, 64 | steam flow high, each | 142,000 lb/hr | 2 |
@@ -314,7 +374,21 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 | Hot shutdown is close to the boiler pressure alarm | 731 psia is 716 psig, 34 under the 750 alarm |
 | Loop flow alarm, 42 % | one pump per loop at full speed gives 58.5 % and four at half 54.5: both clear. **One per loop at half speed, 30.8 %, alarms both loops** |
 | One loop running always alarms the idle loop | expected |
-| Pump current alarm, 250 A | **normal current is in neither document.** If a full speed pump draws more, windows 41 to 44 are lit too. Find it before building |
+| **Pump current alarm, 250 A, must be a low alarm** | a full speed pump draws about 320 A, so a high alarm at 250 would be lit all the time. Worked out below |
+
+**Pump current** [derived]. The primary system takes 1,024 kW at sea (§14.4). The heater banks take 222.8 of it: 16.7, 16.7, 33.4, 56, and 50 twice (electrical one-line diagram, §32.2). That leaves **200 kW for each pump at full speed**, on a 450 V bus.
+
+| Power factor | Current |
+|---|---|
+| 0.95 | 270 A |
+| **0.80** [estimate, use this] | **321 A** |
+| 0.75 | 342 A |
+| 1.00, not possible for a motor | 257 A |
+
+- So no full speed pump can draw as little as 250 A in normal running. The window says "abnormal", not "high". **Read it as: a pump that should be at full speed is not drawing its load.**
+- A second line agrees: stopping two pumps takes 460 kW off the generators (§14.4), 230 kW each, 369 A at 0.80.
+- **At half speed** the motor is 50 hp (§32.2): about 70 A [estimate]. A plain low alarm would then be lit for every half speed pump, in port and all through startup. Block it unless Full is selected [estimate]. The ship's own logic is not known.
+- Cold water is heavier: expect up to about a quarter more current during heatup. The gauge, 0 to 600 A, has room.
 
 ### 6.4 Radiation cabinets
 
@@ -345,7 +419,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel alone; port to sea and back; EOP 2, 4 and 8 played through |
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
 
-**Stage B needs the engine interface, which E 12 has in step 3.** Recommendation: move the interface to the end of step 2 (section 9).
+**Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
 **Waste gas** (panel 6) has no engine system and is not in a stage. Blank plate.
 
 **Checks to write with it**
@@ -358,6 +432,8 @@ The panel needs readings, protection and real systems, so it starts when engine 
 ---
 
 ## 9. What the engine spec must add
+
+**Carried over 2026-12-30:** E 5.9, E 8, E 9, E 10, E 12. This list stays as the reason for them.
 
 | Need | For |
 |---|---|
@@ -384,9 +460,10 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Pump card beside Start-Run | use the table in E 6 | sharper photo |
 | Panel 6 switches | emergency cooling only | same |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
-| Seven round dials removed after 1960 | places known (3.3), labels not | a sharper copy of the factory photo; HAER sheet 18 |
+| Seven round dials removed after 1960 | places known (3.3), labels not | a sharper copy of the factory photo |
+| Third lamp of each rod dial; the other four stations on the panel 2 desk; which button is emergency cooling | not built, or [estimate] | photos of panels 1, 2 and 6 |
+| Which side of the reactor and pressurizer the shield tank gauge is on | either | a photo of panel 3 |
 | Which gauges were pneumatic | section 5 | instrument list; Operating Manual |
 | Alarm sequence, first out, horn | common practice | Operating Manual Volume 2 (alarm responses) |
 | 1965 alarm set points | the later tags | "Set point list standard" (`NSS_DOWNLOADS.md` list C) |
-| Exact place of gauges on panels 2, 5 and 6 and the desks | center panels known to 2 % (3.3) | HAER sheet 18, 3/4 in to 1 ft: true shapes and places |
-| Normal pump current | not known | pump data; a photo of the gauges at power |
+| Normal pump current | 321 A, worked out (6.3) | pump nameplate; a photo of the gauges at power |

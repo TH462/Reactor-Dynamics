@@ -2360,7 +2360,7 @@ Each pump check valve has a small hole, so an idle loop leg stays warm by back f
 ### 22.7 Console drawing
 
 HAER 18 shows the console from both sides at 3/4 in to 1 ft, with six panels: A left wing, B left corner, C left center, D right center, E right corner, F right wing. Three reactor switches and three propulsion controls are numbered on it.
-Use it for true panel shapes and positions, and the 2026 photos for color, labels and scales.
+Use it for true panel shapes and positions, and the 2026 photos for color, labels and scales. **Measured in section 32.1.**
 
 ### 22.8 Cautions
 - HAER sheets 17 and 19 say rods scram by gravity and pumps move 2,000 gpm. Both are wrong: hydraulic scram, 5,000 gpm.
@@ -2473,7 +2473,7 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 145 | CO2 released, reactor space | - | yes |
 | 146 | High level, containment water | 3.5 in | yes |
 
-**Not seen: 1 to 39 and 41.** They sit over the left wing and corner, sharp enough only to count.
+**Not seen: 1 to 39 and 41.** They sit over the left wing (1 to 18) and corner (19 to 48), sharp enough only to count.
 **Do not copy window 75 as it is today.** In 2026 it reads "flux capacitor", a joke label. In 2012 it was blank.
 
 ### 23.3 The console, left to right
@@ -3181,3 +3181,34 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 | Level left to itself in that run | peaks about +11 in at 35 s; -13.5 in on the way down |
 | Feed valve | flow goes as valve curve times root of pressure drop |
 | Steam pressure at rated load | 472 psia |
+
+## 32. Console drawing and electrical one-line diagram, read at full size (added 2026-12-30)
+
+### 32.1 HAER sheet 18, the console
+**Source:** HAER DC-64 sheet 18 of 31, https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/sheet/00018a.tif (1.5 MB, 17,628 x 13,590). Places and sizes: `NSS_PANEL_SPEC.md` 3.3; flat picture: `nss_console_flat.png`.
+
+- **Alarm windows, counted:** 18, 30, 50, 30, 18 from left to right, **146 in all**. The highest number read on the photos is 146 (section 23.2).
+- Blocks on the center: 18, 14, 18. The middle one, counted from the left, is 67 to 80: the rod windows.
+- The sheet numbers six controls: Start-Run, Fast Insertion, Scram; telegraph, throttles, shaft speed.
+- **The sheet's words are loose about the reactor.** It says the left wing sets rods "prior to starting the reactor", and that Fast Insertion "partially inserted" rods for "fine operating adjustments". Section 13.6 and EOP papers say otherwise. Use it for shapes and places only.
+- The same folder holds the other sheets (change 18 to 01 to 31) and is open to scripts.
+
+### 32.2 Electrical one-line diagram, SA1 Figure 70, scans 419, 420 and 422
+**It was listed as missing. It is in Safety Assessment I.** Main bus 450 V in two sections.
+
+| Section 1 | Section 2 |
+|---|---|
+| turbine generator 1, diesel 1, shore connection | turbine generator 2, diesel 2 |
+| **primary pumps P1, P3 at full speed** | **primary pumps P2, P4 at full speed** |
+| normal feed of board D1 | normal feed of board D2 |
+
+| Board | Loads |
+|---|---|
+| D1; other feed from the emergency bus, automatic | P1, P3 at half speed; fan CC-P1, 7.5 hp; emergency canned pump DK-P2, 15 hp; emergency makeup DK-P3, 3 hp; heater circuit |
+| D2; same | P2, P4 at half speed; fan CC-P2, 7.5 hp; emergency sea water pump DK-P1, 7.5 hp; heater circuit |
+
+- **Heater banks:** 1, 16.7 kW; 2, 16.7 (first digit blurred); 3, 33.4; 4, 56; 5A and 5B, 50 each. Total 222.8, against 222.5 in section 11: agrees. Banks 1 and 2 share a transfer switch and a saturable reactor, which is how one bank varies smoothly.
+- Primary pump motors: **50 hp at half speed.** The full speed figure is blotted out on both scans. The papers say 230 hp (UFSAR) or 300 hp (V-51); V-51 gives 37.5 hp at half speed.
+- **Differs from McCready's 1965 page** (section 27.3), which has DK-P2 on D2. The later page wins for the ship of 1965.
+- Other motors, hp: main circulating pump 150; condensate 40; port feed pump 100; intermediate cooling, fresh 40 and sea 25; instrument air compressors 20; booster pumps 10; take home motor 750; three rod hydraulic pumps 20 each.
+- Full speed load of one primary pump [derived]: (1,024 - 222.8) / 4 = **200 kW**.

@@ -44,6 +44,9 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 
 **Already fetched 2026-12-29** (the script skips them): both Safety Assessment V parts, the Technical Specifications, and the eight files of 1 MB or less.
 
+**Commons limits shared cloud addresses:** the three photo sets were refused there on 2026-12-30 (error 429). Fetch them on the Mac.
+**HAER drawings are also at the Library of Congress,** open to scripts, 1 to 2 MB each: `https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/sheet/00018a.tif` is sheet 18.
+
 **One page out of a huge scan:** `python3 -I tools/nss_fetch_scan_pages.py URL FOLDER CAP_MB PAGE,PAGE` pulls about 1 MB a page. It needs `pypdf`.
 
 ## List B: open in a browser
@@ -91,7 +94,7 @@ Write to MARAD (marad.history@dot.gov) or the Savannah Association (https://www.
 | Engineers Operating Manual (3019); Kinetics Instrumentation manual (3087) | auxiliary systems; nuclear instruments |
 | Quarterly operations reports, 1962 to 1965 (3196, 3249, 3284) | real events and plant data |
 | Set point list standard | alarm points and their dates |
-| Drawing 3254-302-01, electrical one-line; primary pump section; steam drum internals | still missing for the engine |
+| Primary pump section; steam drum internals | still missing for the engine. The electrical one-line was found: Safety Assessment I, scans 419 to 422 |
 | The rest of McCready's 1965 notebook | one hand-drawn page for each system |
 
 ## Already on this Mac
