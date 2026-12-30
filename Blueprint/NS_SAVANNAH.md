@@ -3840,3 +3840,9 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - **Order of the feed train on the mimic:** condenser, condensate pumps, main air ejector, low pressure heater, deaerator, feed pumps, high pressure heater, boilers. The heater drain pumps send their water into the line to the deaerator.
 - The port feed pump joins the main line through a check valve.
 - §25.3 names a gauge beside the telegraph as condensate pump pressure, 0 to 200. Two gauges there have that scale; which one was meant is not settled.
+
+### 45.1 The propulsion desk and the telegraph (same photo, `2023 controls`)
+
+- **Telegraph selectors settled.** Left: ENGINE ORDER TELEGRAPH, **STATION IN CONTROL**, positions MAIN CONTROL CONSOLE, LOCAL THROT., others not readable. Right: ENGINE ORDER TELEGRAPH **TRANSMITTER**, which picks who sends the orders; positions not readable.
+- **Left of the telegraph:** lamp SHAFT TURNING GEAR; lamps STEERING GEAR MOTOR, PORT RUNNING and STBD RUNNING; GENERAL ALARM, one red push button or lamp.
+- **Desk, read:** ANNUNCIATOR ACKNOWLEDGE and TEST; LAMP TEST; GROUP SELECTOR; STEERING GEAR VALVE POSITIONER MASTER SWITCH; PROPULSION THROTTLE CONTROLS, two levers, ASTERN behind and AHEAD in front, CLOSE and OPEN lamps at each; CLOSE button and FAST CLOSE / NORMAL knob on each side; two meters THROTTLE OPERATION, AHEAD VALVE and ASTERN VALVE; FAST INSERTION OR SCRAM THROTTLE VALVE RESET; AHEAD VALVE POSITION, CLOSE and OPEN; ASTERN GUARDIAN VALVE, CLOSE and OPEN.

@@ -20,6 +20,7 @@ The control room console: what is on it, what each part shows or does, and which
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
 | P5 | Alarm windows 1 to 39 and 41 could not be read | **Settled: all are read** (6.2a), so no guess is needed | Ruled as "best guess" and done that way first. Full-size photos then gave the real words |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
+| P7 | **Proposed, not ruled:** real controls whose system version 1 does not have (waste gas, steering gear), and buttons whose label nobody can read | **Draw them under a clear cover marked "not simulated".** They cannot be pressed; the hover text says why | Keeps the whole console on view with no dead switch and no blank |
 
 ---
 
@@ -27,7 +28,7 @@ The control room console: what is on it, what each part shows or does, and which
 
 1. **The panel shows readings, never truth** (HR1, HR4). The truth overlay is a separate switch, off at start, and draws beside the gauge in its own color.
 2. **Commands go through the simulation service** (HR5). A switch shows where the player put it. A lamp shows what the plant did. They may disagree, and that is how a failure is found.
-3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then its place is a blank plate.
+3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then it sits under the cover of P7.
 4. **Every gauge is `pneumatic` or `electric`** (E 9). Losing control air drops every pneumatic gauge to the bottom of its scale. §30.4 says the gauges were "largely pneumatic"; which ones is now mostly sourced (record §40), marked in section 5.
 5. **Scales are the ship's** where read. A reading past the end of the scale pins there and does not show a number.
 6. **Units:** US first, as on the ship. The SI setting relabels the scale and changes no control.
@@ -86,8 +87,8 @@ Corrected 2026-12-30 from the color photos with the strip in them [sourced where
 | **Row 4** | E | B | A | B | D |
 | **Row 5** | | D | C | E | |
 
-Each dial: **"Rod travel, inches", 0 to about 70, a number every 5** [sourced] §34. Travel is 58 in, so a full-out rod stops well short of the end. Three lamps: amber **In**, blue **Out**, red **Disengage** (§34, §17.2).
-**Red plates CH 1 to CH 10 around the pattern show where the neutron detectors sit** (§34.3): a real teaching aid. Draw them.
+Each dial: **"Rod travel, inches", 0 to about 70, a number every 5 [estimate]** §34. Travel is 58 in, so a full-out rod stops well short of the end. Three lamps: amber **In**, blue **Out**, red **Disengage** (§34, §17.2).
+**Red plates CH 1 to CH 10 around the pattern show where the neutron detectors sit** (§34.3): a real teaching aid. Draw them. Nine of the ten places are known, one of those by an unread plate (3 or 5); the tenth is a guess.
 
 ### 3.2 Panels and their names
 
@@ -138,10 +139,12 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Large round gauge; small meter with two lamps beside it | 64, 29; 70, 28 | main steam pressure; **steam dump valve position** [sourced] |
 | Turbines, high and low pressure; tall gauges | 86, 31 and 85, 36; 87, 24 and 92, 27 | **gland seal pressure** [sourced] §45; high pressure turbine exhaust [derived] |
 | Main condenser, two tall gauges in it | 84, 45 | left, vacuum [derived]; right, hotwell level [estimate] (§45) |
-| Feed pumps, 3, a pair of buttons each; the main two also have a status window each and a LIGHT TEST button [sourced] §45 | 69, at 60, 69, 78 | two main, one port |
+| Feed pumps, 3, a pair of buttons each; the status windows and LIGHT TEST button there today belong to the 1966 pumps [derived] §42.4, §45: leave them off, P2 | 69, at 60, 69, 78 | two main, one port |
 | Deaerator, twin gauge | 80, 67 | level and pressure [sourced] §45 |
 | Five more tall gauges (§45) | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | condensate pump pressure [derived]; **deaerator outlet temperature**; port feed pump pressure; low pressure heater drain pump pressure; condensate line before the low pressure heater, pressure [estimate] |
-| **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | the two **station selectors** (§25.3 has one on each side). Which is which is not known |
+| **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | left, **station in control**; right, **transmitter**, who sends the orders [sourced] §45.1 |
+| Left of the telegraph: turning gear lamp; two steering gear motor lamps; GENERAL ALARM | about 63, 83 to 90 [estimate] | [sourced] §45.1. Steering lamps and general alarm: cover, P7 |
+| Main feed temperature and pressure, twin gauge | about 62, 60 [estimate], on the line after the high pressure heater | [sourced] §45 |
 
 **Panel 2** (percent of its own upright)
 
@@ -170,17 +173,18 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Ten tall gauges, one to three pointers each; names and scales in §44.2 | 29 to 97, 94 |
 | Three columns: **eleven containment isolation valves, two lamps each** (CW-201V, 202V, 203V, 205V to 210V, PP-57V, SA-45V); six pairs of buttons below, sea water and condensate pumps (§44.2) | 3 to 25, 70 to 98 |
 
+**Under those lamps, button pairs** (§44.2): main scoop injection valve, main circulating water overboard valve, main circulating pump, condensate pumps 1 and 2, and one not read (P7).
 **Desk, panel 5:** two hand and automatic stations, three single-strip stations, two drum level selectors (which level instrument each boiler uses), five pistol switches, and about 24 pairs of buttons or lamps.
-**Panel 6** [sourced] §44.3**:** **startup recorder** (channels 1 to 5), 8 to 70 across, 30 to 55 down; at its right five ventilation valves and the NORMAL / RECIRCULATE mode, lamps and buttons; below them **seven emergency cooling lamps**, DK-4V, 32V, 20V, 19V, 21V, P1, P2; exhaust fan selector; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
+**Panel 6** [sourced] §44.3**:** **startup recorder** (channels 1 to 5), 8 to 70 across, 30 to 55 down; at its right five ventilation valves, lamps and buttons (the NORMAL / RECIRCULATE mode beside them came in 1966: leave it off, P2); below them **seven emergency cooling lamps**, DK-4V, 32V, 20V, 19V, 21V, P1, P2; exhaust fan selector; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
 **Desk, panel 3** [sourced] record §36, read from photos up to 11,000 pixels wide. Left to right:
 - **Back row:** PRESSURIZER TEMP. switch; PRESSURE selector No. 1 / No. 2; three rate meters, -0.4 to 4 decades per minute: channels 1 and 2, 3 and 4, 5 to 7, with their lamps and buttons.
 - **Middle:** PRESSURIZER LEVEL SELECTOR 1 / 2; REACTOR PRESS. SELECT No. 1 / No. 2; the single rod dial with a lamp; **FAST INSERT** (red collar); the five group dials, A to E, a lamp each.
 - **Front:** pump **current selectors** P4 and P3 (not pump switches, §41.1); the 22-place rod dial selector; ROD CONTROL; ROD CONTROL; GROUP SELECTION; current selectors P2 and P1.
-- **Right end:** ANNUNCIATOR ACKNOWLEDGE and TEST, and LAMP TEST below them.
+- **Right end:** ANNUNCIATOR ACKNOWLEDGE and TEST, and LAMP TEST below them [sourced] §45.1.
 - Two blank plates at the back: the **data display** and its point selector (3.3a).
 
-**Desk, panel 4, left half, one framed plate** [sourced] §36: STEERING GEAR VALVE POSITIONER MASTER SWITCH; lamps and buttons of the two steering gear motors; the two throttle levers, **ASTERN behind, AHEAD in front**, each with a CLOSE and an OPEN lamp; a CLOSE button and a **FAST CLOSE / NORMAL** knob on each side; two THROTTLE OPERATION meters, AHEAD VALVE at the left and ASTERN VALVE at the right; **FAST INSERTION OR SCRAM THROTTLE VALVE RESET** button; lamps for ahead valve position and astern valve position; ASTERN GUARDIAN VALVE, open and close, with lamps.
+**Desk, panel 4, left half, one framed plate** [sourced] §36, §45.1: STEERING GEAR VALVE POSITIONER MASTER SWITCH; lamps and buttons of the two steering gear motors; the two throttle levers, **ASTERN behind, AHEAD in front**, each with a CLOSE and an OPEN lamp; a CLOSE button and a **FAST CLOSE / NORMAL** knob on each side; two THROTTLE OPERATION meters, AHEAD VALVE at the left and ASTERN VALVE at the right; **FAST INSERTION OR SCRAM THROTTLE VALVE RESET** button; lamps for ahead valve position and astern valve position; ASTERN GUARDIAN VALVE, open and close, with lamps.
 **Desk, panel 4, right half:** four hand and automatic stations and one more gauge with two strips.
 
 ### 3.3a What the blank plates held
@@ -203,7 +207,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 - **Lamp at an average temperature meter:** lit when the T average selector has chosen it, so exactly one is lit [derived].
 - **Hot minus cold** has its own dials (above).
 - **Scales** [estimate]: average 450 to 550 °F, outlet and loop 0 to 600 °F, difference 0 to 50 °F, relief line 0 to 600 °F.
-- **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine (section 8).
+- **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine. Cover, P7.
 
 ### 3.4 Phone screens and small windows
 
@@ -230,7 +234,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Rod switches, 21 | in / off / out [estimate]; can lock a rod out | `set_rod`, `rod_lockout` | a rod more than 1/2 in off its group shows on the dial | 2 |
 | **Rod dial selector** | round knob, 22 places: OFF, A1 to A4, B1 to B4, C1 to C4, D1 to D4, E1 to E4, X | **new** `rod_dial_select` | the single dial above it, 0 to 70 in with one lamp, shows the chosen rod [derived] | 2 |
 | Manual / Auto | amber, green (inferred, §28.3) | **new** `rod_mode` | Auto is the "design intent" option, off at start (E 1) | 3 |
-| Average temperature selector | starboard, plant, port | `tavg_select` | the meter changes to that loop | 2 |
+| Average temperature selector | starboard, plant, port | `tavg_select` | the green lamp moves to the chosen dial of the three, and control uses that one | 2 |
 | Average temperature reset | push | none yet | what it reset is not known. **Not built** until it is | - |
 | Channel buttons | one for each channel, below its meter; a lamp for each above | **new** `channel_select` | the meter shows that channel, not the higher of the group | 2 |
 | Channels 1, 2 high voltage | on, off | `channel_hv` | meter falls to zero. Off by hand between 10 and 100 counts on 3 and 4 (§17.1) | 2 |
@@ -242,11 +246,16 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 |---|---|---|---|---|
 | Pumps P1 to P4 | **on the mimic beside each pump: STOP, HALF, FULL push buttons** [sourced] §41.1 | `pump` | current, loop flow; refused if the interlock is not met, **and the panel says which condition** (Learning) or shows no start (Industry) | 2 |
 | Pump current selectors, 4 | desk, P4 and P3 at the left end of panel 3, P2 and P1 at its right: off, low, high speed windings. **They only choose what the pump's dial reads** | **new** `pump_meter_select` | wrong winding chosen: the dial reads zero with the pump running [estimate] | 2 |
-| Gate valves, 4 | open, stop [estimate], close | `gate_valve` | hot leg takes 1 min, cold leg 4; both lamps lit while it moves | 2 |
+| Gate valves, 4 | open, stop [sourced] §41.1, close | `gate_valve` | hot leg takes 1 min, cold leg 4; both lamps lit while it moves | 2 |
 | Heater banks 1 to 5 | off, on, auto; bank 1 varies smoothly | `heater_bank` | a pair of lamps for each bank. **On / off, psig, printed at the lamps** [sourced]; which row is which [derived]: bank 1, 1745 / 1760; 2, 1705 / 1735; 3, 1695 / 1733; 4, 1685 / 1729; 5, 1675 / 1729 | 2 |
 | Spray | hand, auto | `spray` | pressure falls; nothing with pumps off, unless emergency cooling feeds it through DK-25 (E 5.5) | 2 |
 | Relief isolation PR-2V | open, shut | `relief_block` | | 2 |
-| Pressurizer level selector; primary pressure selector | No. 1, No. 2, each | **new** `pzr_level_select`, `pressure_select` | which gauge channel is read | 2 |
+| PRESSURIZER LEVEL SELECTOR; PRESSURE selector; REACTOR PRESS. SELECT | No. 1, No. 2, each | **new** `pzr_level_select`, `pressure_select`, `reactor_pressure_select` | which transmitter the gauge and controller read | 2 |
+| PRESSURIZER TEMP. switch | not read | none | cover, P7: only one temperature channel is known (§40.1) | - |
+| Primary makeup, other route, SL-6V | station: hand only [estimate] | **new** `makeup_alt` | used when the port loop is lost, with SL-121V shut (§17.4) | 2 |
+| Purification temperature CW-39V | station: hand, auto | **new** `purif_temp` | purification temperature | 2 |
+| Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature, pressure | 2 |
+| Containment isolation: OPEN | push; place not read, panel 5 desk [estimate] | **new** `isolation_reset` | eleven pairs of lamps go from amber to green (§37.4); refused above 5 psig [estimate] | 2 |
 | Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
 | Letdown | flow setting | `letdown` | 20 gpm normal | 2 |
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
@@ -260,11 +269,16 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
 | Telegraph | Finished With Engine, Stand By, Stop, Slow, Half, Full, ahead and astern. **No Dead Slow** | **new** `telegraph_answer` | bell until answered [estimate]. Two dark red lamps, **THROTTLE WRONG DIRECTION**, when lever and order disagree (§25.3) | 2 |
-| Station selectors, 2 | which station has control; which bridge gives orders | **new** `station_select` | | 3 |
+| Station selectors, 2 | left: main control console, local throttle, others not read; right: which station sends the orders | **new** `station_select` | | 3 |
 | Throttles, 2 levers | **ahead in front, astern behind** | `throttle` | full travel 27 s ahead, 19 s astern; the other must be shut first | 2 |
 | **Throttle reset after a scram or fast insertion** | push | **new** `throttle_reset` | the throttle will not open until pressed [derived from the label: a scram or fast insertion shuts it] | 2 |
-| Throttle fast close, 2 | normal, fast close; a CLOSE button beside each | **new** `throttle_fast_close` | valve shuts at the emergency rate, 9 s [estimate] | 2 |
-| Emergency throttle | - | `throttle_emergency` | 9 s | 2 |
+| Throttle fast close, 2 | normal, fast close; a CLOSE button beside each | `throttle_emergency` | valve shuts at the emergency rate, 9 s [estimate] | 2 |
+| Main scoop injection, overboard valve; main circulating pump; condensate pumps 1, 2 | open, close; stop, start | `valve {tag}`, **new** `circ_pump`, `condensate_pump` | vacuum, condensate pressure | 2 |
+| Drum level transfer, 2 | SEA, PORT, STBD [sourced] §44.2 | **new** `drum_level_select` | which level instrument that boiler uses | 2 |
+| Bus voltmeter 1 or 2; shore ammeter | switches | panel only: they pick a published reading | the dial | 2 |
+| Diesel emergency start and synchronize | NORMAL, START [sourced] §44.2 | `diesel`, both at once | both on line in 10 s | 2 |
+| Take-home motor | off, from diesel 1, from diesel 2. By phone: the console has lamps only | **new** `take_home` | two feed lamps, clutch lamp; 8.2 knots at 38 rpm | 2 |
+| Ventilation valves, 5; exhaust fan selector | open, close; P1 runs, P2 runs, both | `valve {tag}`, **new** `exhaust_fan` | window 144 | 2 |
 | Astern guard valve | open, shut | `astern_guard` | opens before astern steam | 2 |
 | Steam stops, port and starboard | open, close | `steam_stop` | shut in 0.5 s | 2 |
 | Steam dump | hand; opens in 16 s | `dump` | | 2 |
@@ -290,7 +304,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 |---|---|---|
 | Check or restart fan A-105-1 | about an hour after it stops, the rod drive oil motors trip | §27.4 |
 | Hand transfer of board B-109-2 | that fan waits for it (manual is inferred, §27.3) | §27.3 |
-| Move primary makeup from SL-121V to SL-6V | when the port loop is lost | §17.4 |
+| Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §41.7, §42.2 |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
 | Cross connect service air, NI-8V | repairs only, never with the reactor running | §20.4 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |
@@ -333,7 +347,10 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Total steam flow | **0 to 320 thousand lb/hr** [sourced] §34 | P* | 3 | 2 |
 | Main steam pressure, large round | 0 to 1,000 psig | P | 4 | 2 |
 | Shaft speed, with revolution counter | 120 astern to 120 ahead | E | 4 | 2 |
-| Condensate pump pressure | 0 to 200, unit not given | P | 4 | 2 |
+| Condensate pump pressure; condensate before the low pressure heater | not readable, build 0 to 200 psig [estimate]; 0 to 200, unit not read | P | 4 | 2 |
+| Condenser hotwell level | not readable, build 0 to 40 in [estimate] | P | 4 | 2 |
+| Steam dump valve position; throttle valve position, ahead and astern | 0 to 100 % [estimate] | E [estimate] | 4 | 2 |
+| Pressurizer vent flow | not read, build 0 to 1 cubic foot per minute [estimate] (§41.4) | P [estimate] | 6 | 2 |
 | Generators / diesels | 0 to 3,000 / 0 to 1,500 kW | E | 5 | 2 |
 | Bus voltage / shore feeder | 0 to 600 V / 0 to 1,000 A | E | 5 | 2 |
 | Filter pressure drop | 0 to 30 psi | P | 2 | 2 |
@@ -343,6 +360,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Purification: flow; filter effluent flow | 0 to 60 gpm each | P* | 2 | 2 |
 | Purification: pressure; temperature | 0 to 200 psig; 0 to 200 °F | P | 2 | 2 |
 | Water conductivity, in and out | 0 to 50; 0 to 5 micromho per cm (unit inferred) | E | 2 | 2 |
+| **Fixed readings**, no model behind them: water conductivity, humidity, gland seal pressure | normal value, falls with air if P | | | 2 |
 | Flow from primary makeup pump PD-P2 | 0 to 50 gpm | P | 2 | 2 |
 | Seal surge tank: level; pressure; temperature | **0 to about 70 in; 0 to 200 psig; 0 to 200 °F.** Holds alarms 40 and 55 | P*; P; P | 2 | 2 |
 | Booster pump discharge | 0 to 150 psig | P* | 2 | 2 |
@@ -355,14 +373,14 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Intermediate cooling: inlet; outlet temperature | 0 to 400; 0 to 200 °F | E | 2 | 2 |
 | Effluent condensing tank: level; pressure; temperature | 0 to 40; 0 to 100 psig; 0 to 400 °F (tank name partly read). Alarms electric | P; P; P | 2 | 2 |
 | Deaerator level; pressure | **0 to 120 in** (34 gal/in); **0 to 60 psig** [sourced] §45 | P*; P | 4 | 2 |
-| Main feed temperature; pressure | **0 to 500 °F; 0 to 1,000 psig** [sourced] §45 | E; P | 4 | 2 |
-| Deaerator outlet temperature | **0 to 500 °F** [sourced] §45 | E | 4 | 2 |
+| Main feed temperature; pressure | **0 to 500 °F; 0 to 1,000 psig** [sourced] §45 | P [sourced] §40.1 | 4 | 2 |
+| Deaerator outlet temperature | **0 to 500 °F** [sourced] §45 | P [sourced] §40.1 | 4 | 2 |
 | Port feed pump; heater drain pump discharge | **0 to 1,500; 0 to 200 psig** [sourced] §45 | P | 4 | 2 |
 | Gland seal pressure; high pressure turbine exhaust; condenser vacuum | not readable. Build 0 to 5 psig; 0 to 100 psig; 0 to 30 in of mercury [estimate] | P | 4 | 2 |
 | Control air pressure | **0 to 150 psig** [sourced] §44.2 | P [sourced]; its low alarm is electric | 5 | 2 |
 | Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
-| Tank levels, a row | scales in §44.2 | P, except diesel tanks and rod oil: E | 5 | 2 |
+| Tank levels, a row | scales in §44.2 | P, except containment drain tank, diesel tanks and rod oil: E | 5 | 2; waste and drain tanks 3 |
 
 **Checked against the engine spec:**
 - **Steam flow fits:** 307,400 lb/hr at 80 MW is 154 thousand per boiler, on a scale to 160. Just.
@@ -410,6 +428,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 | 61 / 62 | outlet pressure high / low | 1,915 / 1,585 psig | 2 |
 | 59 | abnormal pump combination | any mix not in §18.3 [estimate]; the ship's logic is not known | 2 |
 | 68, 69, 70 | SCRAM; scram connector removed; fast insertion | - | 2 |
+| 75 | RADIATION MONITOR [estimate] | any of the 13 channels over its limit (6.4) | 2 |
 | 72, 74, 77, 78 | accumulator gas low; oil level low; oil header lost; hydraulic supply | 2,900 psig; 10 in; 2,700; 2,900 psig | 2 |
 | 79, 80 | rod motor hot; rod power low | 356 °F; 102 V | 2 |
 | 81 / 82 | total steam flow high / low | 275,000 / 15,000 lb/hr | 2 |
@@ -427,7 +446,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 **Window 84,** abnormal deaerator level, has both sides on its tag: high 108 in, low 80 in. EOP 4 and EOP 3 need the low side.
 **No number on the tag:** 10, 73, 108, 153. 10 gets 130 °F [estimate]; the others stay dark until one is found.
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
-**Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
+**Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 71, 76, 99 to 102, 108. No step: 67.
 **Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 131 to 136, 145. 
 **Window 75: RADIATION MONITOR** [estimate]. Today's label is a museum joke (§23.2). The ship had one window for all 13 channels (§41.5) and its place is not known; the ruling is to infer, not to leave blanks. Hover text says it is our inference.
 
@@ -473,9 +492,9 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 - **33 and 34:** the lettering has faded; §17.7 names the alarms and PS-09 Figure II gives 450 °F (record §37). **A steam line break may not reach 450:** from 495.7 °F it drops about 15 °F in 15 s. Lit whenever the loop is cold.
 - **39 reads high, not low.** A broken seal takes more water, so this is a leak alarm.
 - **Letdown alarm 19 at 25 gpm** lights during a heatup, when letdown may run to 45 (§19.1). Expected.
-- **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, high radiation at the cabinets, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
-- The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10 and 32 only.
-- **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them, so these are electric [estimate]: 1 to 4, 6, 30, 32, 33, 34, 90. Window 58, shield tank low, is still open (E 9).
+- **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
+- The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10, 32 and 75.
+- **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them, so these are electric: 30, 33, 34 [sourced] §40.1; 1 to 4, 6, 32, 85, 86, 90, 93 to 96, 137, 139 [estimate]. Window 58, shield tank low, is still open (E 9).
 
 ### 6.3 What these set points would do in our plant
 
@@ -486,6 +505,8 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 | **Three windows are lit whenever she runs at full power**: 48, 64, 81 | 80 MW needs 307,400 lb/hr: 153,700 per boiler against alarms at 142,000 (48, 64), and 307,400 against 275,000 (81). Even the 1962 trial at 76 MW, 141 and 148 thousand, lights one side |
 | The likely reason | the tags may date from years when she sailed below full power [estimate]. **Use the tags and accept the lit windows until a 1965 value is found**; do not invent one |
 | Hot shutdown is close to the boiler pressure alarm | 731 psia is 716 psig, 34 under the 750 alarm |
+| **Window 51 can hardly light** | 650 °F needs about 2,190 psig, and the safeties open at 2,000 (637 °F). It is the ship's tag: keep it |
+| Window 86, 45 psig, cannot read the 10 psi oil header | it reads the pump discharge, about 50 psi (§41.6) [estimate] |
 | Loop flow alarm, 42 % | one pump per loop at full speed gives 58.5 % and four at half 54.5: both clear. **One per loop at half speed, 30.8 %, alarms both loops** |
 | One loop running always alarms the idle loop | expected |
 | **Pump current alarm, 250 A, must be a low alarm** | a full speed pump draws about 320 A, so a high alarm at 250 would be lit all the time. Worked out below |
@@ -507,7 +528,7 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 
 ### 6.4 Radiation cabinets
 
-13 channels, ranges and highest allowed alarms in §30.1. Not in windows 40 to 150. One panel: 13 meters, one lamp each, a selector for the sampled point of 10 and 11 that shows **where the Outside Man last set it**. Use the RM-83 channel numbers. Step 2 for channels 5 to 11, step 3 for the rest.
+13 channels, ranges and highest allowed alarms in §30.1. All 13 light window 75. One panel: 13 meters, one lamp each, a selector for the sampled point of 10 and 11 that shows **where the Outside Man last set it**. Use the RM-83 channel numbers. Step 2 for channels 5 to 11, step 3 for the rest.
 
 ---
 
@@ -535,7 +556,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
 
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
-**Waste gas** (panel 6) has no engine system and is not in a stage. Blank plate.
+**Waste gas** (panel 6) has no engine system and is not in a stage. Cover, P7. The same for the steering gear switch and buttons on panel 4.
 
 **Checks to write with it**
 - Every control sends a command the engine accepts, and every accepted command has a control, a phone job or a line saying why not.
@@ -552,7 +573,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `throttle_fast_close`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
@@ -572,7 +593,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 | Numbers of windows 10, 73, 108, 153; words of 148 | the rest are read (6.2a) | Operating Manual Volume 2; a photo from the 1960s |
 | Scales of the temperature meters put back in 3.3a | [estimate]; names are settled (§41.1) | a photo from the 1960s |
 | Left ROD CONTROL handle and rod speed positions; temperature reset button | left handle taken as speed; 5 to 15; reset not built | CRD-86; Operating Manual |
-| Scales of four gauges on panel 4, and the right one in the condenser; which telegraph selector is which | names mostly settled (§45) | a photo taken square on |
+| Scales of four gauges on panel 4, and the right one in the condenser | names mostly settled (§45) | a photo taken square on |
 | Meaning of the two pens in the reactor block recorder | [estimate] | Operating Manual. Panel 6 is settled (§44.3) |
 | Panel 6 desk: the acknowledge, test and waste gas pairs are known (§41.4, §44.3); two or three pairs are not | the rest not built | a photo of the panel 6 desk |
 | Data display point list | none | the Operating Manual, Volume 1 or 2 |
