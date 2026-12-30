@@ -28,7 +28,7 @@ The control room console: what is on it, what each part shows or does, and which
 
 1. **The panel shows readings, never truth** (HR1, HR4). The truth overlay is a separate switch, off at start, and draws beside the gauge in its own color.
 2. **Commands go through the simulation service** (HR5). A switch shows where the player put it. A lamp shows what the plant did. They may disagree, and that is how a failure is found.
-3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then it sits under the cover of P7.
+3. **No dead controls** (E 3.2). A control appears in the build step in which its system works. Until then it sits under the cover of P7 **if Tim accepts P7; if not, it is not drawn**. Every "cover, P7" below means this.
 4. **Every gauge is `pneumatic` or `electric`** (E 9). Losing control air drops every pneumatic gauge to the bottom of its scale. §30.4 says the gauges were "largely pneumatic"; which ones is now mostly sourced (record §40), marked in section 5.
 5. **Scales are the ship's** where read. A reading past the end of the scale pins there and does not show a number.
 6. **Units:** US first, as on the ship. The SI setting relabels the scale and changes no control.
@@ -143,7 +143,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Deaerator, twin gauge | 80, 67 | level and pressure [sourced] §45 |
 | Five more tall gauges (§45) | 93, 52; 75, 60; 62, 77; 82, 77; 94, 77 | condensate pump pressure [derived]; **deaerator outlet temperature**; port feed pump pressure; low pressure heater drain pump pressure; condensate line before the low pressure heater, pressure [estimate] |
 | **Telegraph** lever, with a round selector at each side; **shaft speed** | 78; 69 and 86; 95, all at 92 | left, **station in control**; right, **transmitter**, who sends the orders [sourced] §45.1 |
-| Left of the telegraph: turning gear lamp; two steering gear motor lamps; GENERAL ALARM | about 63, 83 to 90 [estimate] | [sourced] §45.1. Steering lamps and general alarm: cover, P7 |
+| Left of the telegraph: turning gear lamp (lit while the Outside Man has the turning gear on); two steering gear motor lamps; GENERAL ALARM | about 63, 83 to 90 [estimate] | [sourced] §45.1. Steering lamps and general alarm: cover, P7 |
 | Main feed temperature and pressure, twin gauge | about 62, 60 [estimate], on the line after the high pressure heater | [sourced] §45 |
 
 **Panel 2** (percent of its own upright)
@@ -224,7 +224,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
 | **Scram** | push, red collar | `scram` | window 68; 21 Disengage lamps at once; In lamps as rods bottom; Disengage out as carriages arrive, about 4 min | 2 |
-| **Scram reset** | push; the ship had one [sourced] Reactor Systems Tests p 51, its place not found. Put it in cabinet A, by the console [estimate] | **new** `scram_reset` | window 68 can clear; refused while a trip is still in, and the panel log says which | 2 |
+| **Scram reset** | push; the ship had one [sourced] Reactor Systems Tests PDF p 51, its place not found. Put it in cabinet A, by the console [estimate] | **new** `scram_reset` | window 68 can clear; refused while a trip is still in, and the panel log says which | 2 |
 | Bridge order to scram | red lamp | from the scenario | the bridge asks, the operator acts. Nothing moves by itself | 2 |
 | **Fast Insertion** | push, red collar | `fast_insert` | window 70; all rods drive in together, full travel about 4 min. The operator can stop it (§13.6), **new** `fast_insert_stop`; which control did it is not known | 2 |
 | **Start-Run** | pistol switch, red and blue lamps | `mode_switch` | with no pump at full speed, going to RUN scrams (E 6). The card beside it says, in short: to Start: switch to Start, then pumps to half; to Run: pumps to full, then switch to Run | 2 |
@@ -256,11 +256,12 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Primary makeup, other route, SL-6V | station: hand only [estimate] | **new** `makeup_alt` | used when the port loop is lost, with SL-121V shut (§17.4) | 2 |
 | Purification temperature CW-39V | station: hand, auto | **new** `purif_temp` | purification temperature | 2 |
 | Relief valve PR-3V | station: hand, auto | **new** `relief_valve` | relief line temperature, pressure | 2 |
-| Containment isolation: OPEN | push; place not read, panel 5 desk [estimate] | **new** `isolation_reset` | eleven pairs of lamps go from amber to green (§37.4); refused above 5 psig [estimate] | 2 |
+| Containment isolation: OPEN | push; place not read, panel 5 desk [estimate] | **new** `isolation_reset` | eleven pairs of lamps go from amber to green (§37.4); refused while the signal is in [estimate] | 2 |
+| Isolation bypass, for a false signal | off, on; in the safety cabinets [estimate] | **new** `isolation_bypass` | "isolation system bypassed" lamps, panel 2 [sourced] §34.2 | 2 |
 | Seal pressure valve SL-9V | hand, auto | **new** `seal_pressure` | seal to reactor pressure difference, 60 psi | 2 |
 | Letdown | flow setting | `letdown` | 20 gpm normal | 2 |
 | Charge pumps, 3; booster pumps, 2 | off, half [estimate], full; off, on | `charge_pump`, **new** `booster_pump` | seal flow, surge tank level. EOP 4 stops all of them, charge first | 2 |
-| Letdown isolation PP-1V to 4V; pressurizer vent WL-1V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
+| Letdown isolation PP-1V to 4V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
 | Makeup | hand, auto at 27 in | `makeup` | | 2 |
 | Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 15 min at full speed, 30 at half; card shows 4 and 20 for Westinghouse | 2 |
 | Emergency cooling | push, panel 6 | `emergency_cooling` | actuator lights go from white to green (§17.6). Then run from the bridge deck panel, by phone | 2 |
@@ -280,6 +281,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Diesel emergency start and synchronize | NORMAL, START [sourced] §44.2 | `diesel`, both at once | both on line in 10 s | 2 |
 | Take-home motor | off, from diesel 1, from diesel 2. By phone: the console has lamps only | **new** `take_home` | two feed lamps, clutch lamp; 8.2 knots at 38 rpm | 2 |
 | Ventilation valves, 5; exhaust fan selector | open, close; P1 runs, P2 runs, both | `valve {tag}`, **new** `exhaust_fan` | window 144 | 2 |
+| Pressurizer vent WL-1V, panel 6 [sourced] §41.4 | open, close | `valve {tag}` | vent flow gauge | 2 |
 | Astern guard valve | open, shut | `astern_guard` | opens before astern steam | 2 |
 | Steam stops, port and starboard | open, close | `steam_stop` | shut in 0.5 s | 2 |
 | Steam dump | hand; opens in 16 s | `dump` | | 2 |
@@ -305,7 +307,8 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 |---|---|---|
 | Check or restart fan A-105-1 | about an hour after it stops, the rod drive oil motors trip | §27.4 |
 | Hand transfer of board B-109-2 | that fan waits for it (manual is inferred, §27.3) | §27.3 |
-| Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §41.7, §42.2 |
+| Turning gear on or off | shaft must be stopped; throttles stay shut | §13.2 |
+| Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
 | Cross connect service air, NI-8V | repairs only, never with the reactor running | §20.4 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |
@@ -430,7 +433,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 | 61 / 62 | outlet pressure high / low | 1,915 / 1,585 psig | 2 |
 | 59 | abnormal pump combination | any mix not in §18.3 [estimate]; the ship's logic is not known | 2 |
 | 68, 69, 70 | SCRAM; scram connector removed; fast insertion | - | 2 |
-| 75 | RADIATION MONITOR [estimate] | any of the 13 channels over its limit (6.4) | 2 |
+| 75 | RADIATION MONITOR [estimate] | any channel in service over its limit (6.4); all 13 from step 3 | 2 |
 | 72, 74, 77, 78 | accumulator gas low; oil level low; oil header lost; hydraulic supply | 2,900 psig; 10 in; 2,700; 2,900 psig | 2 |
 | 79, 80 | rod motor hot; rod power low | 356 °F; 102 V | 2 |
 | 81 / 82 | total steam flow high / low | 275,000 / 15,000 lb/hr | 2 |
@@ -496,7 +499,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 - **Letdown alarm 19 at 25 gpm** lights during a heatup, when letdown may run to 45 (§19.1). Expected.
 - **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
 - The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10, 32 and 75.
-- **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them, so these are electric: 30, 33, 34 [sourced] §40.1; 1 to 4, 6, 32, 85, 86, 90, 93 to 96, 137, 139 [estimate]. Window 58, shield tank low, is still open (E 9).
+- **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them. **Rule: every other low alarm switch is electric,** whatever its gauge is: 30, 33, 34, 62, 129, 130 [sourced] §40.1; the rest [estimate]. Window 58 is open. Window 58, shield tank low, is still open (E 9).
 
 ### 6.3 What these set points would do in our plant
 
@@ -575,7 +578,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `isolation_bypass`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
