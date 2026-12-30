@@ -55,19 +55,19 @@
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:01. 0.62 in² = 4.0 cm².
-          ['0 s', 'A small coolant pipe breaks.', 'Water runs out of the loop into the containment. No alarm says that a pipe broke: the falling readings tell you.',
+          ['0 s', 'A small coolant pipe breaks.', 'This is a loss-of-coolant accident (LOCA). Water runs out of the loop, the pipes between the reactor and the steam generator, into the containment, the sealed building around them. No alarm says that a pipe broke: the falling readings tell you.',
             { done: { p: 'leak_flow', min: 1e-5 }, hl: ['Reactor Vessel'] }],
           // MEASURED: PRESSURIZER PRESSURE LOW at 0:01; level under 40 % at 0:13, all three seeds.
           ['15 s', 'Primary pressure and Pressurizer level fall.', 'Water leaves through the break. Pressurizer Pressure Low alarms.',
             { done: { p: 'pzr_level_pct', max: 40 }, hl: ['Plant Pressure', 'Pressurizer Level'] }],
           // MEASURED: the reactor trips at 0:22-0:25 (printed 25-35 s for the two together) on OVERTEMPERATURE DELTA-T (ot_delta_t), SI at 0:34 on LOW PRESSURIZER PRESSURE.
           // Ginna's analysis trips on low pressurizer pressure (UFSAR ch15 §15.6.4.1.3.4): the departure of DESIGN_COMPANION 8.55.
-          ['25–35 s', 'The reactor trips, then safety injection (ECCS) starts.', 'Water too hot for its pressure trips the reactor. Low pressure starts safety injection.',
+          ['25–35 s', 'The reactor trips, then safety injection (ECCS) starts.', 'The reactor trips because the water is now close to boiling at this lower pressure: the control rods drop in. Low pressure then starts safety injection, the pumps that replace the lost water.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           // MEASURED 0:34. Level shrinks 65 -> 39.9-40.7 %, just above the 28-38 % band the AFW valve feeds in (33 +/- 5 %, WTSM 19.0
           // step 15), then main feed's coast-down lifts it past 75 % (2:25). AFW delivers 0.000 all run.
           // One lumped steam generator stands for Ginna's two: the row says it in the singular.
-          ['35 s', 'The auxiliary feed pumps start.', 'They add no water yet: Steam gen. level dips to about 40 %, and they feed only below 38 %.',
+          ['35 s', 'The auxiliary feed pumps start.', 'They are the backup water supply for the steam generator. They add no water yet: Steam gen. level dips to about 40 %, and they feed only below 38 %.',
             { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
           // The rule (Ginna E-0 step 14): met at 0:52-0:58 (0:40-0:43 until #976); the route presses 30 s later. What the trip does here, MEASURED: level is back
           // over 10 % at 1 h 32 to 1 h 41 min (1 h 31 before #976; seeds 42 / 7 / 123 / 11 / 5) with the pumps off and never in 3 h with them on (the tile, 2026-12-27, seeds 42 / 7 / 123: under 2 % from 1 min to 1 h 30 min,
@@ -87,14 +87,14 @@
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Cooling lowers the pressure, so more water gets in. The dump cools the plant by 60 °F an hour. Near 15 min the break cools it faster, and then the dump may never open.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Steam dump lets steam out of the steam generator, and that cools the plant by 60 °F an hour. It works until Steam pressure is down to the number in Dump setting. Cooling lowers Primary pressure, so the pumps get more water in. From about 15 min the break itself cools the plant faster, so a dump set that late may never open.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
-          ['17 min', 'Primary pressure follows Steam pressure down.', 'Boiling water is as hot as pressure allows. As the steam generator cools it, pressure falls.',
+          ['17 min', 'Primary pressure follows Steam pressure down.', 'Boiling water is as hot as its pressure allows. When the steam generator cools it, the pressure falls.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 33:16-33:22 at 650 psig, which the board prints as 663-665 psi (it reads absolute). Ginna's analysis: 714.7 psia.
-          ['33 min', 'The accumulators inject.', 'Below about 665 psi, gas pushes water out of these tanks. Pressurizer level is 0 until about 1½ hours.',
+          ['33 min', 'The accumulators inject.', 'Below about 665 psi, gas pushes water out of these tanks. Pressurizer level reads 0 % until about 1½ hours.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // MEASURED 67:37-67:43 at 140 psig (1.066 MPa absolute); from 1 h 15 min to 3 h it stays 77-138 psig while steam falls to
           // 18. On the board (absolute, seeds 42 / 7 / 123, 2026-12-27): 154 psi at the tick, 106-129 psi from 1 h 30 min to 3 h, 119-121 at 2 h. The low-head pumps' curve starts at 200 psig, 215 psi on the board (pwr2_eccs LHSI, sourced there; the row had the number until 2026-12-27, no room) and carries most of the flow by 100.
@@ -106,7 +106,7 @@
           // checked. Subcooling alone passes 20 degF near 1 h 40 min on all 16 (98:49-99:43), for 216 to 321 s in all.
           // The board's ECCS STOP stops both pumps (owner 2026-12-09), so this is a row to watch, not a step: pressed here the core
           // uncovers about 1 h 40 min later (run_start_sbloca section 7).
-          ['1 h 40 min', 'Subcooling rises above 20 °F for a few minutes.', 'That is how far the water is below boiling. Do not press STOP under Safety injection: the break is still open, and without the pumps the water later falls below the top of the fuel.',
+          ['1 h 40 min', 'Subcooling rises above 20 °F for a few minutes.', 'The water is below boiling again for a short time. Do not press STOP under Safety injection: the break is still open, and without the pumps the water later falls below the top of the fuel.',
             { done: { id: 'back', p: 'subcooling_c', min: 11.12, after: 'acc' }, hl: ['Subcooling Margin', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end`. MEASURED: water in the plant 54 % at its lowest (30-60 min), 81-82 % at 1 h 40 min, 97-101 % at 2 h */
