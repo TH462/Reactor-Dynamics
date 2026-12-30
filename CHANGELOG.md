@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.3-rc1] — 2026-12-29
+## [1.12.3-rc1] — 2026-12-30
 
 ### The accident lists, after a playtest (2026-12-29)
 
@@ -48,7 +48,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Three Mile Island: the last five steps read ~10 h 45 min and ~12 h** (were ~10 h 30 min and ~11 h 45 min). Three more rides on the list's own times close the valve at 10 h 34, 11 h 8 and 11 h 16 and press the last STOP at 11 h 46, 12 h 22 and 12 h 26; a play test had 11 h 38 and 12 h 53. Manual ch7 the same.
 - **Pointing at the step that waits for the hydrogen alarm lights that alarm** while it stands in the alarm list.
 
-## [1.12.2-rc1] — 2026-12-29
+## [1.12.2] — 2026-12-30
 
 ### A new walkthrough, for 1.12.2: A Day on the Grid (2026-12-28)
 
