@@ -722,7 +722,7 @@ var MUTATIONS = [
   /* #965: hpi_active is critical, so emptying ANY_BOARD_ALARMS alone is now subsumed by the critical rule (it went BLIND);
    * the mutation takes the whole lit-board exception away instead */
   ['nothing drops the clock on a lit board again (safety injection and criticals ride)',
-   "if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;", "if (anyBoardOnly) continue;"],
+   "if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority] && row !== 'first') continue;", "if (anyBoardOnly) continue;"],
   /* #965 */
   ['a new critical alarm on a lit board rides again', "var ANY_BOARD_PRIORITIES = { critical: true };", "var ANY_BOARD_PRIORITIES = {};"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
