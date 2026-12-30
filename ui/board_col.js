@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}; if (RD.BoardChoice && RD.BoardChoice.classic || !RD.BoardCtl) return;
-  var OLD = /[?&]ctl=old\b/.test(location.search || ''), W = 195, LEAST = 0.846, KEY = 'RD_CTL_TAB';
+  var OLD = /[?&]ctl=old\b/.test(location.search || ''), W = 195, LEAST = 0.97, KEY = 'RD_CTL_TAB_SYS';
   function T(x, y, t) { return { x: x, y: y, t: t }; }
   function N(x, y, t) { return { x: x, y: y, t: t, name: 1 }; }   // the title of a card that has no line of its own for it: the same letters
   function C(y, t, id) { return { y: y, t: t, copy: id }; }   // a word and a reading at the right end
@@ -32,25 +32,22 @@
     chg: [55, 'CHARGING', 'P', [C(5, '', 'imsgti1p0rm'), ['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 29))],
     porv: [33, '', 'P', [N(5, 9, 'PORV'), ['bdVlvPorv', 47, 4, 44, 25]], 1], block: [33, '', 'P', [N(5, 3, 'BLOCK VALVE'), ['bdVlvBlock', 47, 4, 44, 25]], 1], msiv: [33, '', 'S', [N(5, 9, 'MSIV'), ['bdVlvMsiv', 47, 4, 44, 25]], 1], afwv: [33, '', 'S', [N(5, 3, 'AUX VALVE'), ['bdVlvAfw', 47, 4, 44, 25]], 1]   // name and key side by side: the texts say "beside MSIV". The two valves have two lines, in the diagram's words (Block valve, Auxiliary feed valve): "AFW" did not say that it is the valve of AUX FEED, and BLOCK is also a key of the TRIP BLOCKS list (writing review, 2026-12-28)
   };
-  /* TWO ARRANGEMENTS of the same boxes (owner, 2026-12-28: "Can we put a switch in the settings to swap the tabs between organizing controls by system and by plant activity?"). Settings, Control tabs; kept per browser (BY).
-   * Over the tabs, in both: the rods with SCRAM, and the load. Boron is under the tabs ("It's not set constantly; it's set once and then it takes a while to get to the set point."); the diagram always shows it.
-   * ORDER in a tab: what is worked most often or most urgently there first ("arrange the control clusters by priority"). Boron, where a tab has it, is first in the three tabs of normal running, so it lies at one place. The outside water is the last box of its tab.
-   * SAFETY: no key that stops something or lets water out (ECCS STOP, AUX FEED STOP, the AFW valve) lies within 8 px of the screen of a key that an accident asks for in another tab (SAME SPOT in test/verify_card_board_ui.js, in both). The orders were searched for it 2026-12-28: of all that keep it, the nearest to the order of use. LETDOWN left of AUX FEED is part of that. No order clears every key of the other tabs (searched too), so the four keys that stop running cooling ask CONFIRM? (TWICE in ui/diagram/board/pwr_board_wiring.js).
-   * BY SYSTEM every box stands in ONE tab. The fourth tab's id is 'emergency' in both: the alarm logic sends a player there when an accident has no better place */
-  var ARR = {
-    activity: { TABS: { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, first: 'power',
-      IN: { startup: ['boron', 'om', 'blocks', 'shut', 'feed', 'turbine', 'ltd', 'afw', 'dump'], power: ['boron', 'turbine', 'pzr', 'feed', 'rcp', 'ltd', 'blocks', 'cond'], cooldown: ['boron', 'pzr', 'dump', 'rhr', 'chg', 'ltd', 'afw', 'accum', 'rcp', 'blocks'], emergency: ['eccs', 'ltd', 'afw', 'msiv', 'afwv', 'porv', 'block', 'rcp', 'mg', 'dump', 'adv', 'chg', 'boron'] } },
-    system: { TABS: { reactor: 'Reactor', coolant: 'Coolant', steam: 'Turbine side', emergency: 'Safety cooling' }, LETTER: { r: 'reactor', c: 'coolant', t: 'steam', s: 'emergency' }, first: 'reactor',
-      IN: { reactor: ['boron', 'shut', 'om', 'blocks', 'mg'], coolant: ['pzr', 'porv', 'block', 'chg', 'rcp', 'ltd'], steam: ['turbine', 'feed', 'dump', 'adv', 'afwv', 'afw', 'msiv', 'cond'], emergency: ['eccs', 'rhr', 'accum'] } }
-  }, TOP = OLD ? ['rod', 'load', 'boron'] : ['rod', 'load'], BY = 'RD_CTL_BY', by = 'activity', TABS, IN;
-  try { if (!OLD && ARR.hasOwnProperty(localStorage.getItem(BY))) by = localStorage.getItem(BY); } catch (e) {}
-  if (OLD) ARR.activity.IN = { startup: ['pzr', 'dump', 'afw'], power: ['pzr', 'feed', 'cond'], cooldown: ['rhr', 'ltd', 'pzr'], emergency: ['eccs', 'chg', 'afw', 'porv', 'block', 'msiv', 'afwv', 'adv', 'dump'] };
+  /* THE FOUR TABS, by system (owner, 2026-12-29: "I dont think having the control tabs sorted by activity is right. if we do use the controls panel it should be sorted by system."; "can we find more proper terms for the control panel tabs? mostly turbine side bothers me").
+   * Every box stands in ONE tab. Over the tabs: the rods with SCRAM, and the load. Boron is under a tab ("It's not set constantly; it's set once and then it takes a while to get to the set point."); the diagram always shows it.
+   * ORDER in a tab: what is worked most often or most urgently there first ("arrange the control clusters by priority"). The outside water is the last box of its tab.
+   * SAFETY: no key that stops something or lets water out (ECCS STOP, AUX FEED STOP, the AFW valve) lies within 8 px of the screen of a key that an accident asks for in another tab (SAME SPOT in test/verify_card_board_ui.js). No order clears every key of the other tabs, so the four keys that stop running cooling ask CONFIRM? (TWICE in ui/diagram/board/pwr_board_wiring.js).
+   * The ids are older than the names. 'emergency' is where the alarm logic sends a player when an accident has no better place. Its key is E: S is Secondary, and A and M are the alarms and the manual (ui/app.js).
+   * SAYS: what a tab holds, for a player who points at it */
+  var TABS = { reactor: 'Reactor', coolant: 'Primary', steam: 'Secondary', emergency: 'Safety' }, LETTER = { r: 'reactor', p: 'coolant', s: 'steam', e: 'emergency' }, TOP = OLD ? ['rod', 'load', 'boron'] : ['rod', 'load'],
+    IN = { reactor: ['boron', 'shut', 'om', 'blocks', 'mg'], coolant: ['pzr', 'porv', 'block', 'chg', 'rcp', 'ltd'], steam: ['turbine', 'feed', 'dump', 'adv', 'afwv', 'afw', 'msiv', 'cond'], emergency: ['eccs', 'rhr', 'accum'] },
+    TELL = { reactor: 'the reactor itself: boron, shutdown rods, trip blocks and the power supply of the rods', coolant: 'the water loop through the reactor: pressurizer, relief valve, charging, coolant pump and letdown', steam: 'the steam and turbine half of the plant: turbine, feedwater, steam dump and steam valves', emergency: 'cooling for an accident or a shutdown: safety injection (ECCS), cooldown system (RHR) and accumulators' };
+  if (OLD) IN = { reactor: [], coolant: ['pzr', 'porv', 'block', 'chg', 'ltd'], steam: ['feed', 'dump', 'adv', 'afwv', 'afw', 'msiv', 'cond'], emergency: ['eccs', 'rhr'] };
   /* the old boxes: [the rectangle on the old board, what is left out, what is added] */
   var OUT = { feed: 'ims3wlt33dv ims3wv8ph9p ims3wm0d0bu imrsgkz4lq0', load: 'imrppilyy52 imrppim9gdg imrppeh5hkb imrppej8ulo' };
   var WAS = { rod: [330, 190, 195, 235, 'imrpk3wvydp|imrpny66npx'], load: [1455, 190, 195, 170], boron: [330, 430, 195, 115], pzr: [330, 550, 195, 235], feed: [1455, 505, 195, 140], dump: [1455, 365, 195, 135], afw: [1455, 650, 195, 60], cond: [1455, 715, 195, 70], rhr: [1060, 605, 90, 175], ltd: [1345, 605, 90, 117], eccs: [1155, 605, 90, 117], chg: [1250, 605, 90, 117] };
   var MACH = { 'Coolant pump': 'rcp', Pressurizer: 'pzr', Heaters: 'pzr', Spray: 'pzr', 'Relief valves': 'porv', 'Block valve': 'block', 'Main feed': 'feed', 'Auxiliary feed': 'afw', 'Main steam valve': 'msiv', 'Auxiliary feed valve': 'afwv', 'Steam dump': 'dump', 'Steam to air': 'adv', Turbine: 'turbine', Load: 'load', Condenser: 'cond', Charging: 'chg', Letdown: 'ltd', 'Safety injection': 'eccs', Accumulator: 'accum', 'Cooldown system': 'rhr', 'Control rods': 'rod', Boron: 'boron', 'Shutdown rods': 'shut', Trips: 'blocks', Neutrons: 'om', Core: 'rod' },
     SYS = { reactor: 'rod', primary: 'pzr', inventory: 'chg', secondary: 'feed', turbine: 'turbine' }, STATE = { eccs: ['Safety injection', 'imrle1mc0lk imrldymb837 imrldz0wqds'], afw: ['Auxiliary feed', 'imrmssr9ihq imrmssoa137'], feed: ['Main feed', 'imrsgjmrjfg imrsgjuh7l0 imrsgjwq1q0'], dump: ['Steam dump', 'imrppqg6mcc imrppquqg16 imrppqxggbj'], adv: ['Steam to air', 'bdAdvAuto bdAdvMan bdAdvClose'], turbine: ['Turbine', 'imro8ktzs3u imro8lddxi imro8len0oi'], chg: ['Charging', 'imrmtg3r8ez imrprbi6ui1 imrqn630s3b'], ltd: ['Letdown', 'imrmtimyxef imrmtin8wm3'], rhr: ['Cooldown system', 'ims3wg27iif ims3xfeye1q'], rcp: ['Coolant pump', 'imrsjy1m9g imrsjy59pnu'], pzr: ['Pressurizer', 'imro969lnex imro96ei9hd imro96h8lip imro8zestdm imro900yzeq imro901sddd'] };
-  var boxes = {}, of = {}, trip = false, page0;
+  var boxes = {}, of = {}, page0 = 'reactor';
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function frame(n, h, title, loop, half) { var b = mk('div', 'pp-box' + (half ? ' pp-half' : '')), f = b.appendChild(mk('div', 'bd-tile bd-card bd-loop-' + loop)); b.style.height = h + 'px'; b.setAttribute('data-box', n); f.style.cssText = 'left:0;top:0;width:100%;height:100%'; if (title) { var q = f.appendChild(mk('div', 'bd-box-title', title)); q.style.fontSize = '12px'; } boxes[n] = b; return b; }
   function lay(b, q, h) {   // a tile at its place in the box; its size where one is given
@@ -68,10 +65,8 @@
     });
     Object.keys(boxes).forEach(function (n) { h.host.appendChild(boxes[n]); }); return boxes;
   }
-  function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : L.indexOf(RD.BoardCol.at) >= 0 ? RD.BoardCol.at : (trip || b === 'chg') && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }   /* Charging: by the injection pumps, where the texts and the level alarms send a player */
-  function use(k) { by = k; var a = ARR[k], C = RD.BoardCol; TABS = a.TABS; IN = a.IN; page0 = a.first; if (C) { C.by = k; C.TABS = TABS; C.IN = IN; C.LETTER = a.LETTER; } }
-  use(by);
-  var said = '';   // the arrangement the texts were written for last. The walkthroughs, the Instructor's rules and the accident starts name this column's tabs: ui/board_tab_words.js. The Procedures tab asks there each time
+  function tabOf(b) { return TOP.indexOf(b) >= 0 ? 'top' : Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; })[0]; }
+  var said = false;   // the texts are written for this panel's tabs now. The walkthroughs, the Instructor's rules and the accident starts name them: ui/board_tab_words.js
   /* BORON SAYS WHAT IT DOES (2026-12-28: the owner lowered the load and the boron with it, the wrong way round, and nothing on the panel showed it). The plant's own word (boronStatusText) in plain letters with its effect.
    * A number typed and not entered yet says what it would do, half a second after the last key: "7" on the way to 700 says nothing. The sign is the plant's own (`dose_from` of the boron_conc channel): boron on its way counts, so 607 typed at 612 while 593 is
    * being worked toward says ADD, as Enter then does. MIXING: stopped, and what is in the pipes still comes. The boron goes in with the charging water: with the pump off or without power a number waits, and the card says so instead of HOLD.
@@ -97,26 +92,23 @@
   RD.BoardCol = {
     put: put,
     boron: boron, fitWord: fit, SAYS: { more: MORE, less: LESS, stuck: STUCK, injects: INJECTS },
-    /* off: this panel is gone (the window is a phone now), so the texts go back to the way they are written, which is the phone's (2026-12-29: a window made narrow kept "At power tab: press AUTO under SG FEED") */
+    /* off: this panel is gone (the window is a phone now), so the texts go back to the way they are written, which is the phone's (2026-12-29: a window made narrow kept this panel's names) */
     words: function (off) {
-      var B = RD.BoardTabWords; if (off) { if (said) { B.undo(); said = ''; } return; } if (said === by || !B || !RD.MANUAL_PROCEDURES) return; if (said) B.undo(); said = by; B.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) B.all(R); if (RD.FREE_PLAY_STARTS) B.all(RD.FREE_PLAY_STARTS, 'emergency');
+      var B = RD.BoardTabWords; if (off) { if (said) { B.undo(); said = false; } return; } if (said || !B || !RD.MANUAL_PROCEDURES) return; said = true; B.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) B.all(R); if (RD.FREE_PLAY_STARTS) B.all(RD.FREE_PLAY_STARTS);
     },
-    OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: ARR[by].LETTER, by: by, ARR: ARR, build: build, boxes: function () { return boxes; }, W: W,
+    OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: LETTER, TELL: TELL, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
-    home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },
+    home: function (id) { return of[id] ? tabOf(of[id]) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },
     /* WHICH TAB LIGHTS when a control is out of its normal state (decided 2026-12-26; before, every tab that held it lit): ONE at most, the one to go to. A light says "go there", and two lights say nothing. So not the open tab, where the control
      * is in sight: its box is framed in yellow or red instead. In an accident Emergency alone; otherwise the tab of the worst trouble, and the next one when that is dealt with. The Instructor's list names all of them */
     tone: function (T) { Object.keys(boxes).forEach(function (n) { ['y', 'r'].forEach(function (c) { boxes[n].classList.toggle('pp-is-' + c, T[n] === c); }); }); },
     /* a machine or system of the drawing -> its box and the tab to open */
-    where: function (k, m, page) { if (TABS[k] && !m) return { tab: k, box: null }; var b = MACH[m] || SYS[k]; if (!b) return null; var t = tabOf(b, page); return { tab: t === 'top' ? page : t, box: b }; },
-    tripped: function (y) { trip = y; },
-    /* Settings, Control tabs: at once, with the texts that name a tab */
-    arrange: function (k) { if (OLD || !ARR.hasOwnProperty(k) || k === by) return; try { localStorage.setItem(BY, k); } catch (e) {} use(k); RD.BoardCol.words(); if (RD.BoardCards && RD.BoardCards.arrange) RD.BoardCards.arrange(); if (RD.ProcView && RD.ProcView.units) RD.ProcView.units(); },
+    where: function (k, m, page) { if (TABS[k] && !m) return { tab: k, box: null }; var b = MACH[m] || SYS[k]; if (!b) return null; var t = tabOf(b); return { tab: t === 'top' ? page : t, box: b }; },
     fill: function (el, page, box) {
-      page0 = page; try { localStorage.setItem(KEY + (by === 'system' ? '_SYS' : ''), page); } catch (e) {} Object.keys(boxes).forEach(function (n) { if (TOP.indexOf(n) < 0) el.store.appendChild(boxes[n]); boxes[n].classList.remove('pp-mark'); }); put(el.slot, IN[page]);
+      page0 = page; try { localStorage.setItem(KEY, page); } catch (e) {} Object.keys(boxes).forEach(function (n) { if (TOP.indexOf(n) < 0) el.store.appendChild(boxes[n]); boxes[n].classList.remove('pp-mark'); }); put(el.slot, IN[page]);
       if (box && boxes[box]) { void boxes[box].offsetWidth; boxes[box].classList.add('pp-mark'); } if (RD.PwrBoard && RD.PwrBoard.cutZones) RD.PwrBoard.cutZones();   // the boxes have other neighbours now
     },
-    first: function () { try { var t = localStorage.getItem(KEY + (by === 'system' ? '_SYS' : '')); if (TABS[t]) return t; } catch (e) {} return page0; },
+    first: function () { try { var t = localStorage.getItem(KEY); if (TABS[t]) return t; } catch (e) {} return page0; },
     /* the size: the old board's own at the same window or larger, and at 1366x768 the largest at which every tab stands whole */
     base: function () { var s = OLD ? innerHeight * 0.000937 : Math.max(LEAST, innerHeight * 0.00101); return Math.round(W * Math.min(1.6, Math.max(LEAST, s)) + 8); },
     scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.setProperty('--zs', s.toFixed(4)); panel.style.width = W + 'px'; var H = Math.floor(col.clientHeight / s * 100) / 100; panel.style.height = H + 'px'; col.classList.toggle('pp-air', H > 950 && !OLD); }

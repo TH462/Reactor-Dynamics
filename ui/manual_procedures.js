@@ -569,7 +569,7 @@
   /* a wrong number typed (920 for 638) counts as raised, so the next step sends the player back: Hold Full Power's line, upward. MEASURED: the target stands at most 26 ppm over the water when it is typed as the card says */
   function LP_GAP(rows, by) { var g = HP_GAP(rows, by); ['t', 'proc', 'line'].forEach(function (k) { g[k] = g[k].replace(', subtract ' + by, ', add ' + by).replace('take ' + by + ' off ', 'add ' + by + ' to ').replace('Take ' + by + ' off ', 'Add ' + by + ' to '); }); g.t = 'Reactor tab: ' + g.t; g.line = 'Reactor tab: ' + g.line.replace(/^A/, 'a'); return g; }
   function LP_UP(by, n) { return { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: n }, drop: { p: 'boron_target_ppm', by: -Math.ceil(by / 2) }, hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'], tick: 'Boron target ' + by + ' ppm higher', wait_speed: 1, label: 'Boron target ' + by + ' ppm higher' }; }
-  function LP_RATE(rows) { return Object.assign(RP_RATE(rows), { proc: 'If RATE (how fast LOAD changes) on the At power tab does not read 2 MW/min, type 2 in it and press Enter.' }); }   /* 1 too: Raise Power ends at 1, and the way down would take 85 plant-minutes */
+  function LP_RATE(rows) { return Object.assign(RP_RATE(rows), { proc: 'If RATE (how fast LOAD changes) on the Secondary tab does not read 2 MW/min, type 2 in it and press Enter.' }); }   /* 1 too: Raise Power ends at 1, and the way down would take 85 plant-minutes */
   function LP_LOAD(mw, rows, why) { return Object.assign({ t: 'Type ' + mw + ' in Load and press Enter.' + (why ? ' ' + why : ''), hl: LO, rows: rows, until: { p: 'load_cmd_mwe', op: '~', v: mw, tol: 0.5 } }, why ? { line: 'Type ' + mw + ' in Load and press Enter.' } : {}); }
   function LP_RODS(mw, rows) { var at = { p: 'load_cmd_mwe', op: '~', v: mw, tol: 0.5 }; return [
     { t: 'If ΔREF is above +5.0, tap INSERT 5 times under Control rods on the Reactor tab.', hl: IN, n: -5, proc: 'If ΔREF reads above +5.0 at ' + mw + ' MW, tap INSERT 5 times under CONTROL.', rows: rows, when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, at], line: 'Reactor tab: ΔREF is above +5.0. Tap INSERT 5 times, then wait a plant-minute.' },
@@ -1146,7 +1146,7 @@
                    { id: 'turbine_trip', keeps_speed: true },
                    { id: 'hotwell_lvl_hi', when: 'on from the start', why: 'because the condenser still holds extra water from the steam dumped in the last cooldown.', if_on: true }],
           /* #863: the cold plant arrives with Cooler flow open (RHR carries its decay heat), so this is an action, no longer a check with a fix line */
-          do: [{ t: 'Primary inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', proc: 'Heatup, cooldown tab: type 0 in HX SPLIT (the share of the water that goes through the cooler) and press Enter, so the cooldown system (RHR) stops cooling the plant.', hl: HX, rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
+          do: [{ t: 'Primary inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', proc: 'Safety tab: type 0 in HX SPLIT (the share of the water that goes through the cooler) and press Enter, so the cooldown system (RHR) stops cooling the plant.', hl: HX, rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
                { t: 'Primary pressure tab: press OFF under Heaters, unless it is already lit.', line: 'Primary pressure tab: press OFF under Heaters.', hl: HO, rows: [1, 2], proves: [1], until: { p: 'heater_off_lit', op: '>', v: 0 } },
                { t: 'Leave the heaters off until Coolant temp reads 330 °F. With the heaters on sooner, the relief valve opens again and again.', line: 'Leave the heaters off until Coolant temp reads 330 °F.', hl: [], rows: [2] },
                { t: 'Primary pressure tab: press AUTO under Heaters.', hl: HA, rows: [3, 4], until: { p: 'heater_auto', op: '>', v: 0 } },
@@ -1540,7 +1540,7 @@
                    { id: 'turbine_trip', held: true },
                    { id: 'hotwell_lvl_hi', when: 'on from the start', why: 'because the condenser still holds extra water from the steam dumped in the last cooldown.', if_on: true }],
           do: [{ t: 'Check ISOLATE is lit under Cooldown system (RHR).', rows: [0] },
-               { t: 'Check Letdown reads above 0 gpm.', proc: 'Startup tab: check LETDOWN reads NORMAL, which means that water flows out.', rows: [1] },
+               { t: 'Check Letdown reads above 0 gpm.', proc: 'Primary tab: check LETDOWN reads NORMAL, which means that water flows out.', rows: [1] },
                { t: 'OPEN is not lit under Letdown. Press OPEN.', hl: LD, rows: [1], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],   /* layman #952 S-6 (2026-12-17): was "only through the orifices", a word no board label carries */
           wait_speed: 1, speed_text: true,
           accs: [
@@ -1745,8 +1745,8 @@
                { t: 'Reactor tab: check Source range is steady and Startup rate reads −0.02 to +0.02.', rows: [4, 5] },
                { t: 'Reactor tab: check Control rods read 0 and Boron target reads HOLD.', rows: [6, 7] },
                { t: 'Check Reactor power reads below 1 %.', rows: [8] },
-               { t: 'Primary inventory tab: check Accumulator reads ARMED and Water left 100 %.', proc: 'Heatup, cooldown tab: check the button beside ACCUMULATORS reads CLOSE, which means the valve is open. Check Accumulator Inventory on the Indications tab reads 100 %.', rows: [9, 10] },
-               { t: 'Accumulator reads ISOLATED. Press OPEN under Accumulator.', proc: 'Heatup, cooldown tab: if the button beside ACCUMULATORS reads OPEN, the valve is shut: press it.', hl: ['Accumulator valve'], rows: [9], fix: true, until: { p: 'accumulator_valve_open', op: '>', v: 0.5 } }],
+               { t: 'Primary inventory tab: check Accumulator reads ARMED and Water left 100 %.', proc: 'Safety tab: check the button beside ACCUMULATORS reads CLOSE, which means the valve is open. Check Accumulator Inventory on the Indications tab reads 100 %.', rows: [9, 10] },
+               { t: 'Accumulator reads ISOLATED. Press OPEN under Accumulator.', proc: 'Safety tab: if the button beside ACCUMULATORS reads OPEN, the valve is shut: press it.', hl: ['Accumulator valve'], rows: [9], fix: true, until: { p: 'accumulator_valve_open', op: '>', v: 0.5 } }],
         more_if: [{ p: 'power_pct', op: '>=', v: 0.05, own: true, say: 'If Reactor power reads above 0 %, stop. Check Control rods and Boron target.' }],
           hold: 60, wait_hint: false,   /* the replay must see the 30 s SOURCE RANGE window full: 2x (#809) */
           wait_speed: 10, speed_text: true,
@@ -1895,9 +1895,9 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Primary pressure tab: check Coolant flow reads 90 % or more.', proc: 'On the diagram: check Coolant flow reads 90 % or more. In a small window the percentage stands beside RCP on the Heatup, cooldown tab.', rows: [2] },   /* on the phone it stands on this tab only */
+               { t: 'Primary pressure tab: check Coolant flow reads 90 % or more.', proc: 'On the diagram: check Coolant flow reads 90 % or more. In a small window the percentage stands beside RCP on the Primary tab.', rows: [2] },   /* on the phone it stands on this tab only */
                { t: 'Reactor tab: check Startup rate reads −0.02 to +0.02.', rows: [3] },
-               { t: 'Check Shutdown rods read 627 of 627.', proc: 'Startup tab: check SHUTDOWN reads 627 of 627.', rows: [4] },
+               { t: 'Check Shutdown rods read 627 of 627.', proc: 'Reactor tab: check SHUTDOWN reads 627 of 627.', rows: [4] },
                { t: 'Primary inventory tab: check AUTO is lit under Safety injection.', proc: 'Emergency tab: check AUTO is lit under ECCS (the emergency cooling pumps).', rows: [5] }],
           past: { p: 'power_pct', op: '>', v: 1 },
           wait_speed: 1, speed_text: true,
@@ -3495,7 +3495,7 @@
           do: [{ t: 'Turbine tab: press LATCH.', rows: [0] },
                { t: 'Type 10 in Load and press Enter.', hl: LO, rows: [1], until: { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5 } },
                { t: 'Wait for Output to read 8 to 12 MW.', hl: [], rows: [1] },
-               { t: 'Secondary tab: when AUTO under Steam dump turns yellow, press it. Holds then reads Coolant temp.', proc: 'Startup tab: when Output reads 8 MW or more, press AUTO under STEAM DUMP, which is now yellow. STEAM DUMP then reads HOLDS TEMP.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [2] }],
+               { t: 'Secondary tab: when AUTO under Steam dump turns yellow, press it. Holds then reads Coolant temp.', proc: 'Secondary tab: when Output reads 8 MW or more, press AUTO under STEAM DUMP, which is now yellow. STEAM DUMP then reads HOLDS TEMP.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [2] }],
           /* MEASURED 2026-12-28, full stack, the typical route, seeds 42 / 7, and the newcomer: lowest Coolant temp 539.7 / 539.6 / 540, ΔREF -10.6 / -10.7 / -10.4, Pressurizer level 21.5 / 21.4 / 21, about 3 plant-minutes after LOAD 10; in the 45 plant-minutes after it, rods still: 540 to 544, -10 to -6, 21 to 29. Letdown stays open */
           proc_add: [{ proc: 'If Coolant temp falls to about 540 °F and Pressurizer level to about 21 %, leave the rods alone. This is normal: the turbine now takes more heat than the reactor makes, and cooler water takes up less room. ΔREF, the reading under SCRAM, falls to about −11.0. It shows how far Coolant temp is from the temperature that fits the load. The level may fall this far: letdown shuts by itself only below 17 %.' }],
           control: 'Turbine Load', target: 'Output near 10 MW',
@@ -3673,7 +3673,7 @@
         { text: 'Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.',
           do: [
             { t: 'Secondary tab: check AUTO is lit under Main feed.', rows: [0] },
-            { t: 'Reactor tab: press TRIP BLOCKS to open the list. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. Do not press the BLOCKED buttons: a press takes the block off.', proc: 'Startup tab: press TRIP BLOCKS to open the list. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. If a row reads BLOCK, press it once. Do not press a row that reads BLOCKED: a press takes the block off.', line: 'Reactor tab: press TRIP BLOCKS. Check that IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED. Do not press them.', hl: ['Trip Blocks'], look: { win: 'trip_blocks', open: true }, proves: [1, 2], rows: [1, 2] },
+            { t: 'Reactor tab: press TRIP BLOCKS to open the list. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. Do not press the BLOCKED buttons: a press takes the block off.', proc: 'Reactor tab: press TRIP BLOCKS to open the list. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. If a row reads BLOCK, press it once. Do not press a row that reads BLOCKED: a press takes the block off.', line: 'Reactor tab: press TRIP BLOCKS. Check that IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED. Do not press them.', hl: ['Trip Blocks'], look: { win: 'trip_blocks', open: true }, proves: [1, 2], rows: [1, 2] },
             { t: 'IR HIGH FLUX does not read BLOCKED. Press BLOCK on that row once.', card_only: true, hl: ['Trip Blocks'], rows: [1], fix: true, when: [{ p: 'ir_high_blocked', op: '<', v: 1 }, { p: 'power_pct', op: '>', v: 8 }] },
             { t: 'PR HIGH (LOW SETPT) does not read BLOCKED. Press BLOCK on that row once.', card_only: true, hl: ['Trip Blocks'], rows: [2], fix: true, when: [{ p: 'pr_low_setpoint_blocked', op: '<', v: 1 }, { p: 'power_pct', op: '>', v: 8 }] },
             { t: 'Press TRIP BLOCKS again to close the list.', hl: ['Trip Blocks'], look: { win: 'trip_blocks' }, rows: [2] },
@@ -3697,7 +3697,7 @@
             ROD_SLOW([0, 1, 2, 3], 'Reactor tab: press'),
             LP_RATE([1, 2, 3]),   /* 2 is where the box starts since 2026-12-28 */
             { t: 'Reactor tab: type 900 in Boron target and press Enter.', hl: BO, rows: [2, 3], until: { p: 'boron_target_ppm', op: '~', v: 900, tol: 0.5 } },
-            Object.assign(COND({ t: 'Wait for ΔREF, under Control rods, to read above +5.0.', rows: [3] }, 'Leave Load rate at 2 MW/min.', [1], true), { proves: [1, 3], proc: 'Wait for ΔREF, under Control rods, to read above +5.0. Leave RATE on the At power tab at 2 MW/min.' })
+            Object.assign(COND({ t: 'Wait for ΔREF, under Control rods, to read above +5.0.', rows: [3] }, 'Leave Load rate at 2 MW/min.', [1], true), { proves: [1, 3], proc: 'Wait for ΔREF, under Control rods, to read above +5.0. Leave RATE on the Secondary tab at 2 MW/min.' })
           ],
           control: 'Boron control', target: 'Boron target reads 900 ppm; Load rate 2; ΔREF above +5.0 °F',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }, hold: 420, wait_hint: false, accs_ordered: true, accs_from: { 3: [null, 0, 1, 2] },
@@ -4520,8 +4520,8 @@
         { text: 'Raise the boron once more and lower the load to 15 MW. Steady the temperature.',
           stand: LP_STAND(15),
           do: [Object.assign(LP_GAP([1, 2, 3], 15), { card_only: true }), LP_BORON([0], 15, true), LP_LOAD(15, [1]),
-               Object.assign(COND(BAND_WAIT([1, 2, 3], 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 15 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.'), 'Leave Load rate at 2 MW/min or less.', [8], true), { proc: 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes. Leave RATE on the At power tab at 2 MW/min or less.' })].concat(LP_RODS(15, [1, 2, 3, 4, 5, 6]), [
-               { t: 'Primary inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', proc: 'Heatup, cooldown tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [4, 6], when: [{ p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, { p: 'tavg_tref_dev_c', op: '<', v: 0 }, { p: 'control_bank_steps', op: '<', v: 618.5 }], line: 'Primary inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
+               Object.assign(COND(BAND_WAIT([1, 2, 3], 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes.', 'Wait for Output to read 15 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.'), 'Leave Load rate at 2 MW/min or less.', [8], true), { proc: 'Wait for Output to stay near 15 MW for 30 plant-seconds, with ΔREF in range. Leave Load alone for 2 plant-minutes. Leave RATE on the Secondary tab at 2 MW/min or less.' })].concat(LP_RODS(15, [1, 2, 3, 4, 5, 6]), [
+               { t: 'Primary inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', proc: 'Safety tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [4, 6], when: [{ p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, { p: 'tavg_tref_dev_c', op: '<', v: 0 }, { p: 'control_bank_steps', op: '<', v: 618.5 }], line: 'Primary inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
                { t: 'The rods are at 619 or higher, near the top. Reactor tab: lower Boron target by 10 ppm.', hl: BO, rows: [1, 2, 3, 4, 5, 6], fix: true, waits: true, line: 'Rods at 619 or higher. Reactor tab: lower Boron target by 10 ppm, then wait 10 plant-minutes.',
                  written: 'If Control rods read 619 or higher and ΔREF is still below −5.0, lower Boron target by 10 ppm.',
                  when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
@@ -4832,7 +4832,7 @@
                    { id: 'hotwell_lvl_hi', when: 'if the reactor ran in the last hours', why: 'because the steam dump is still carrying heat away, and its steam turns back to water in the condenser.', maybe: true },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because the reactor was shut down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           more_if: [{ p: 'sg_level_pct', op: '<', v: 40, own: true, say: 'If Steam gen. level reads about 36 %, that is normal. Auxiliary feed holds it there.' },   /* MEASURED 2026-12-26: 36 to 37 % from the menu, 60 % falling to 36 % after Shutdown Part 2 */
-                    { p: 'mfw_isolated', op: '>', v: 0, own: true, say: 'If RESTORE under Main feed is still amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.', proc: 'If RESTORE under SG FEED on the Startup tab is amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.' }],   /* MEASURED 2026-12-27, seeds 42 7 123: amber from the start to the end of step 14 after Shutdown Part 2, dark from the menu */
+                    { p: 'mfw_isolated', op: '>', v: 0, own: true, say: 'If RESTORE under Main feed is still amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.', proc: 'If RESTORE under SG FEED on the Secondary tab is amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.' }],   /* MEASURED 2026-12-27, seeds 42 7 123: amber from the start to the end of step 14 after Shutdown Part 2, dark from the menu */
           do: [{ t: 'Type 938 in Boron target and press Enter.', hl: BO, rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
                { t: 'Wait for "In the coolant" to read 880 ppm or more. The cooling starts after that.', rows: [1] }],
           control: 'Boron control', target: 'Boron target 938 ppm',
@@ -5354,7 +5354,7 @@
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because the reactor was shut down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'Primary pressure tab: press OFF under Reactor coolant pump. Coolant flow then falls below 50 %.', proves: [0], rows: [0] },
-               { t: 'Secondary tab: press STOP under Auxiliary feed, then CONFIRM? within 3 seconds if the button asks.', line: 'Secondary tab: press STOP under Auxiliary feed, then CONFIRM?', proc: 'Heatup, cooldown tab: press STOP under AUX FEED, then CONFIRM? within 3 seconds if the button asks.', proves: [1], rows: [1] },
+               { t: 'Secondary tab: press STOP under Auxiliary feed, then CONFIRM? within 3 seconds if the button asks.', line: 'Secondary tab: press STOP under Auxiliary feed, then CONFIRM?', proc: 'Secondary tab: press STOP under AUX FEED, then CONFIRM? within 3 seconds if the button asks.', proves: [1], rows: [1] },
                { t: 'Leave the spray on.', rows: [0, 1] }],
           control: 'RCP ON/OFF', target: 'Coolant flow falling; STOP lit under Auxiliary feed',
           cmd: { action: 'set_rcp', running: false }, hold: 60,
@@ -5567,7 +5567,7 @@
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because the reactor was shut down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'Check Coolant temp reads below 199 °F.', rows: [0] },
                { t: 'Primary pressure tab: check OFF is lit under Reactor coolant pump.', rows: [1] },
-               { t: 'Primary inventory tab: check Accumulator reads ISOLATED and Water left 100 %.', proc: 'Heatup, cooldown tab: check the button beside ACCUMULATORS reads OPEN, which means the valve is shut. Check Accumulator Inventory on the Indications tab reads 100 %.', rows: [2] },
+               { t: 'Primary inventory tab: check Accumulator reads ISOLATED and Water left 100 %.', proc: 'Safety tab: check the button beside ACCUMULATORS reads OPEN, which means the valve is shut. Check Accumulator Inventory on the Indications tab reads 100 %.', rows: [2] },
                { t: 'Primary inventory tab: check ALIGN is lit and Cooler flow reads above 0 %.', rows: [3, 4] }],
           wait_speed: 1, speed_text: true,
           /* LAYMAN 2026-12-20 S-2: SHUTDOWN ROD POSITION read 627 of 627 at Mode 5 and the reviewer thought a step was missed.
@@ -6028,7 +6028,7 @@
   function SD_LINES(rows, plain, top) {
     var press = 'Press WITHDRAW under Shutdown rods once.', at = function (v, more) { return [{ p: 'shutdown_rods_state', op: '~', v: v, tol: 0.1 }, { p: 'scrammed', op: '<', v: 1 }].concat(more && top ? [{ p: 'shutdown_bank_steps', op: '<', v: top }] : []); };
     return [
-      { t: 'Reactor tab: Shutdown rods are going in' + (plain ? '. They have to stay out. ' : ' and can trip the reactor. ') + press + ' They come back out by themselves.', proc: { goal: 'If the SHUTDOWN number is falling, or has stopped below 627', why: 'The shutdown rods must be all the way out, so they can drop in and stop the reactor at once.' + (plain ? '' : ' While they go in, the water cools, and the falling pressure can trip the reactor.'), t: 'Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.' }, line: 'Reactor tab: Shutdown rods are going in. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(1) },
+      { t: 'Reactor tab: Shutdown rods are going in' + (plain ? '. They have to stay out. ' : ' and can trip the reactor. ') + press + ' They come back out by themselves.', proc: { goal: 'If the SHUTDOWN number is falling, or has stopped below 627', why: 'The shutdown rods must be all the way out, so they can drop in and stop the reactor at once.' + (plain ? '' : ' While they go in, the water cools, and the falling pressure can trip the reactor.'), t: 'Reactor tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.' }, line: 'Reactor tab: Shutdown rods are going in. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(1) },
       { t: 'Reactor tab: Shutdown rods are not all the way out. ' + press + ' They go out by themselves.', line: 'Reactor tab: Shutdown rods are not all the way out. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(2, true) },
       { t: 'Reactor tab: Shutdown rods are going back out. Wait until they reach 627.', rows: rows, hl: [], fix: true, first: true, sd: 'out', when: at(3, true) }];
   }
