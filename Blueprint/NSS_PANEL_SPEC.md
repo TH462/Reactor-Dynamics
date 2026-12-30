@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47); waits for Tim's approval. Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`); waits for Tim's approval. Tim ruled on P1 to P9 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
@@ -127,7 +127,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Port boiler: tall gauge on its own steam pipe; tall gauge beside it | 45, 32; 48, 32 | steam flow; feed flow [estimate] |
 | Tall gauge on the main steam line, after the port boiler joins | 48, 23 | **total steam flow** |
 | Boilers, starboard and port; twin gauge in the top of each | 11, 42; 45, 42 | level and pressure |
-| Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure (wide), pressure (narrow), temperature [sourced] §34; heater banks 5 to 1, left to right, **white above, colored below, each with its own pressure printed** (4.2) |
+| Pressurizer; gauge with four pointers; ten lamps below it in two rows | 29, 43; 29, 39; 29, 47 | level, pressure (wide), pressure (narrow), temperature [sourced] §34; heater banks 5 to 1, left to right, **white above, colored below (banks 1 and 2 green, 3 to 5 amber [sourced] SOP 1101), each with its own pressure printed** (4.2) |
 | Twin gauge left of the pressurizer | 23, 46 | **reactor outlet pressure; pressurizer outlet temperature**, that is, the surge line [sourced] §34. The shield tank gauge is right of the reactor, low down, as §28.3 says |
 | Reactor, red block with a framed window in it | 27, 67 | the window is a **Westronics chart recorder, two pens, 0 to 150 megawatts** [sourced] §34 |
 | Loop flow, starboard and port, tall | 6, 67; 50, 67 | |
@@ -253,6 +253,14 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Heater banks 1 to 5 | off, on, auto; bank 1 varies smoothly | `heater_bank` | a pair of lamps for each bank. **On / off, psig, printed at the lamps** [sourced]; which row is which [derived]: bank 1, 1745 / 1760; 2, 1705 / 1735; 3, 1695 / 1733; 4, 1685 / 1729; 5, 1675 / 1729 | 2 |
 | Spray | hand, auto | `spray` | pressure falls; nothing with pumps off, unless emergency cooling feeds it through DK-25 (E 5.5) | 2 |
 | Relief isolation PR-2V | open, shut | `relief_block` | | 2 |
+| **Safety valve transfer PR-25V**, desk | PR-1V, PR-24V (right) [sourced] §44.1 | **new** `safety_select` | which safety is in service. Not to be swung hot unless forced | 2 |
+| **Spray stop PE-2V**, two buttons; **spray valve transfer** | open, close; PE-1V or PE-3V [sourced] §41.2 | `valve {tag}`, **new** `spray_select` | the way out of a spray valve stuck open | 2 |
+| **Primary makeup pump PD-P2**, desk [sourced] §44.1 | stop, start | **new** `makeup_pump` | flow gauge 0 to 50 gpm; waste tank level falls. Needed on every cooldown | 2 |
+| **Seal surge tank drain PD-32V**, desk | open, auto, closed [sourced] §40.2 | `valve {tag}` | tank level; waste tank level rises. By hand through a heatup | 2 |
+| **Seal return SL-8V** | open, close; place not read [estimate: panel 2 desk] | `valve {tag}` | seal return flow; it also shuts itself (E 6) | 2 |
+| **Containment cooling fans, 2**, desk, three buttons each [sourced] §44.1 | stop, start, and one not read | **new** `containment_fan` | containment temperature | 2 |
+| **Resin bed and filter valves**, on the mimic [sourced] §44.1 | open, close | `valve {tag}` | purification flow and pressure drop | 2 |
+| Desurger heaters, 3 | on, off | none | cover, P7: no model behind them. EOP 5 B8 shuts them off | - |
 | PRESSURIZER LEVEL SELECTOR; PRESSURE selector; REACTOR PRESS. SELECT | No. 1, No. 2, each | **new** `pzr_level_select`, `pressure_select`, `reactor_pressure_select` | which transmitter the gauge and controller read | 2 |
 | PRESSURIZER TEMP. switch | not read | none | cover, P7: only one temperature channel is known (§40.1) | - |
 | Primary makeup, other route, SL-6V | station: hand only [estimate] | **new** `makeup_alt` | used when the port loop is lost, with SL-121V shut (§17.4) | 2 |
@@ -266,7 +274,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Letdown isolation PP-1V to 4V; sampling SA-1V, 4V | close, open | **new** `valve {tag}` | lamps | 2 |
 | Makeup | hand, auto at 27 in | `makeup` | | 2 |
 | Cooling valve CW-29V; cooling pumps | hand, auto; on, off | `cw_pump`, **new** `cw_valve` | pump cooling flow. **Losing it starts the pump clock:** 15 min at full speed, 30 at half; the card also shows 4 and 20 for Westinghouse | 2 |
-| Emergency cooling | push, panel 6 | `emergency_cooling` | actuator lights go from white to green (§17.6). Then run from the bridge deck panel, by phone | 2 |
+| Emergency cooling | push, panel 6; **stop is a phone job** | `emergency_cooling` | actuator lights go from white to green (§17.6). Then run from the bridge deck panel, by phone | 2 |
 
 ### 4.3 Steam, ship and electrical, panels 4 and 5
 
@@ -289,7 +297,8 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Steam dump | hand; opens in 16 s | `dump` | | 2 |
 | Feed regulators, 2 | hand, auto | `feed_valve` | **the main hand skill:** level and the two flows side by side | 2 |
 | Feed pumps: 2 main, 1 port | port: stop, start. **Main: stop only [estimate]; the start is a phone job,** because the original pumps had no remote start [sourced] §46; with the 1966 option (P9) the start button works. In step 2 a running main pump holds its speed by itself: discharge pressure a fixed 100 psi over the boilers [estimate]; the speed controller of step 3 replaces that | `feed_pump` | both main pumps are needed at 80 MW | 2 |
-| Generator, bus and shore breakers | trip, close | `tg_breaker`, `shore_power` | mimic lights: white, generator running; blue, breaker closed (§17.6) | 2 |
+| Generator, bus tie and shore breakers | trip, close | `tg_breaker`, `valve {tag}` for the tie, `shore_power` | mimic lights: white, generator running; blue, breaker closed (§17.6) | 2 |
+| Drop loads that are not vital | trip; place not read [estimate: panel 5 desk] | **new** `shed_load` | window 143, bus amperes | 2 |
 | Blowdown; feed stops; chemical feed | open, close | `valve {tag}` | all three are shut when a loop is lost (§17.4) | 2 |
 | Diesels, 3 | stop, auto, start | `diesel` | on line in 10 s | 2 |
 | Service pumps, air compressors, evaporators | off, on, auto | **new** `service_pump`, `air_compressor`, `evaporator` | only those that change something a player can see | 2 |
@@ -313,11 +322,22 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Turning gear (jacking gear) on or off | used in startup and after shutdown [sourced] §13.2, §12.5; shaft stopped and throttles shut first [estimate] | §13.2, §12.5 |
 | Put the take-home motor on: open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
-| Cross connect service air, NI-8V | repairs only, never with the reactor running | §20.4 |
+| Cross connect service air, NI-8V | **always possible.** EOP 4 (air lost): for repairs only, not with the reactor running. EOP 5 (cooling water lost): done first, **before the scram**, because the compressors are about to stop | §20.4, EOP 5 B1 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |
 | Emergency switchboard: preferred side | which main switchboard feeds the vital boards first | §43.2 |
 | Move radiation channels 10 and 11 between their three points | a leak at a point nobody samples goes unseen | §30.1 |
-| Run emergency cooling from the bridge deck panel: DK-20V, makeup pump DK-P3 | the console only starts it | §17.6 |
+| Run emergency cooling from the bridge deck panel: DK-20V, makeup pump DK-P3 (31 gallons an hour), **stop** | the console only starts it | §17.6, EOP 3 C9 |
+| **Look for the leak or fault at {place}; isolate {unit}; mend {unit}** | the ship's answer to most failures. Times in E 10 | EOP 1, 3 to 6; most EFPs |
+| Work hand valve {tag}: SL-60V, SL-57V, PP-43V bypass, CW-31V, CW-140V, pump jacket valves CW-49V to 66V | the way round a failed regulator | EFP PP, SL, CW; EOP 5 |
+| Makeup by filter backflush, PP-49V and 50V | 30 gpm in a leak | §17.5 |
+| Auxiliary boiler on or off | ship's steam and vacuum with the reactor down | SOP 1101; EOP 1, 3 to 6 |
+| Raise steam: warm the lines, air ejector and vacuum, reducing stations, heat the deaerator | from cold to in port | SOP 1101, Reactor Start-up 6 |
+| Start or stop turbine generator 1 or 2 | needs vacuum, 250 psig and a warm deaerator | SOP 1101; 1961 chapter |
+| Warm the main engine | before the first bell | §13.2; SOP 1101 step 9 |
+| Rod drive jobs: open a rod's motor breaker, isolate its oil channel | a stuck or drifting rod | EFP CRD A, F |
+| Inert the containment | before 400 °F; he reports oxygen % | SOP 1101 step 25 |
+| Technician sets a test signal | the checks before startup: loop cold leg 75 °F off, level under 6 in | SOP 1101, 8f and warmup 1b |
+| Report: valve lineup, chemist's results, oxygen | he answers "normal" unless a scenario says otherwise | SOP 1101 |
 | Boric acid injection | about 5 hours | §26.7 |
 | Purge containment; stand by the purge valves | at least 1 hour before entry | §30.3 |
 
@@ -387,7 +407,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Control air pressure | **0 to 150 psig** [sourced] §44.2 | P [sourced]; its low alarm is electric | 5 | 2 |
 | Rod dials, 21, and group dials, 5 | 0 to about 70 in; group dials same look, not read | E | 1; 3 | 2 |
 | Boiler level recorder, behind the console | as the gauge | **E** [sourced] | cabinet | 2 |
-| Tank levels, a row | scales in §44.2 | P, except containment drain tank, diesel tanks and rod oil: E | 5 | 2; waste and drain tanks 3 |
+| Tank levels, a row | scales in §44.2 | P, except containment drain tank, diesel tanks and rod oil: E | 5 | 2, with waste tanks T2 and T3; the other waste and drain tanks 3 |
 
 **Checked against the engine spec:**
 - **Steam flow fits:** 307,400 lb/hr at 80 MW is 154 thousand per boiler, on a scale to 160. Just.
@@ -499,7 +519,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 - **33 and 34:** the lettering has faded; §17.7 names the alarms and PS-09 Figure II gives 450 °F (record §37). **A steam line break may not reach 450:** from 495.7 °F it drops about 15 °F in 15 s. Lit whenever the loop is cold.
 - **39 reads high, not low.** A broken seal takes more water, so this is a leak alarm.
 - **Letdown alarm 19 at 25 gpm** lights during a heatup, when letdown may run to 45 (§19.1). Expected.
-- **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
+- **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated, **seal cooler outlet hot, lower shield tank hot** (EOP 5), blowdown, drain, vent and seal return valves shut by isolation (EOP 1 C8), a heatup limit passed (E 6).
 - The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10, 32 and 75.
 - **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them. **Rule: every other low alarm switch is electric,** whatever its gauge is: 30, 33, 34, 62, 129, 130 [sourced] §40.1; the rest [estimate]. Window 58, shield tank low, is still open (E 9).
 
@@ -564,6 +584,8 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
 
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
+**Low pressures:** the gauges run 0 to 2,000 psig, too coarse for the 110 to 125 psig of a cold start. Use pressurizer temperature, 344 to 353 °F, and a **pressure and temperature chart** (PS-09 Figure II) in the heatup scenario.
+**Rod dials** must be readable to 1/2 in: SOP 1104 pulls that much at a time.
 **Waste gas** (panel 6) has no engine system and is not in a stage. Cover, P7. The same for the steering gear switch and buttons on panel 4.
 
 **Checks to write with it**
@@ -581,7 +603,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `isolation_bypass`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `isolation_bypass`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `safety_select`, `spray_select`, `makeup_pump`, `containment_fan`, `shed_load`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
@@ -589,7 +611,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | Engine interface at the end of step 2, not in step 3 | section 8 |
 | Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85 to 88, 93 to 96, 119, 144 |
 
-`inject_failure` and `set_instrument_failure` belong to the instructor's page and have no control here.
+`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor's page and have no control here.
 Alarm commands belong to the control layer, not the engine. The names are proposals.
 
 ---

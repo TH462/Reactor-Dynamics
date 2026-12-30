@@ -1,6 +1,6 @@
 # NS Savannah engine spec (NSS)
 
-**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47); waits for Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
+**Status: DRAFT 4, 2026-12-30, independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`); waits for Tim's approval. Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
 **Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
@@ -470,6 +470,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 | Heat transfer, UA | **3.2 million Btu/hr-°F (1.69 MW/K)** at full flow | [derived] from 1962 tests |
 | UA against flow | 1/UA = (1/UA0) × (0.643 + 0.357 × flow^-0.8) | [derived] from the 4 and 2 pump tests |
 | **Flow in that rule** | the loop's own flow over its rated flow, **never taken below 0.02**: a still loop keeps 11 % of UA. Without the floor UA goes to zero | [estimate] |
+| **UA when a boiler runs dry** | below the bottom of the level gauge, UA falls in proportion to the water left, to zero when empty. Steam flow and shaft speed then drop, as EOP 11 A2 and A3 say | [estimate] |
 | Water and steam below the surface, operating | 227 ft³ (6.43 m³) | [sourced] |
 | Water mass | **8,500 lb (3,860 kg)**; the same report also says 9,700 | [sourced], disputed. Why 8,500: see Level |
 | Volume, full | 355 ft³ (10.05 m³) | [sourced] |
@@ -538,6 +539,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 | Astern | guard valve opens first; ahead and astern can never both be open; design 8,000 shp at 53.5 rpm | [sourced] |
 | Turbine generators | 2 x 1,500 kW; about 2,000 kW used at sea, 1,300 in port | [sourced] |
 | Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
+| **Raising steam** (SOP 1101) | the deaerator has its own temperature: cold, heated to at least 212 °F before a generator starts, 269 °F running. Auxiliary boiler: gives ship's steam and holds vacuum with the reactor down. A generator needs vacuum and 250 psig; a main feed pump 200 psig. All started by phone: panel spec 4.5 | [sourced] SOP 1101; 1961 Standard Operations |
 | Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
 | Take-home motor | 750 hp, 440 V, on either diesel through a clutch on the high pressure side; turbine throttles shut first [estimate]. 716 kW on trial, so it takes nearly a whole diesel | [sourced] §44.2; UFSAR p 91 |
 | Feed pumps | 2 steam, **650 gpm each at working pressure** (§3; the 735 of the safety report is then the rating). Taken as the most each can deliver [derived], one carries about 79 MW, which fits the ship: both needed at 80, one enough at 69; 1 electric port pump, 125 gpm. The 1966 replacements are a setup option (1.1). **A main pump is started by hand in the engine room** [derived] §46: the source says only that it had no remote start. The console can stop it [estimate]. Until step 3 its speed holds discharge 100 psi over the boilers [estimate]. **The ship's most frequent fault:** give them a trip failure | [sourced] |
@@ -571,7 +573,8 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - Emergency diesel carries: two primary pumps at half speed, one containment fan, emergency cooling, heater banks 1 and 2.
 - Low speed pump feeds: board D1 has P1 and P3, D2 has P2 and P4. **Losing one board still leaves one pump in each loop.** Each board moves by itself to the emergency switchboard when its main section dies [sourced] §32.2.
 - **Emergency switchboard** [sourced] §43.2: fed from the port or the starboard main switchboard, whichever is chosen (`emergency_board_select`, port at start [estimate]), then the other, then the emergency diesel [derived]. Its 120 V final bus goes to battery below 98 V and back at 114 V.
-- Below 1,500 kW of capacity the rule is shut down and cut load.
+- Below 1,500 kW of capacity the rule is shut down and cut load. **Loads that are not vital drop by themselves when a generator is lost** (EOP 2 D; window 143); `shed_load` drops them by hand (EOP 1 C6). Which loads: 500 kW as one block [estimate].
+- **Throttle motors** are fed from the emergency switchboard: with all power lost the throttle waits for the emergency diesel (EOP 2 A3).
 - Primary pumps have no automatic bus transfer.
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
 - Heater banks 1 to 5: 16.7, 16.7, 33.4, 56 and 100 kW (two halves of 50) [sourced] §32.2.
@@ -585,11 +588,13 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 |---|---|
 | Letdown (PP) | 20 gpm normal, 45 hot ceiling. Takes 1.2 MW out of the primary at 20. From the **port hot leg** (disputed, §28.5; make the connection data) |
 | Buffer seals (SL) | two of three charge pumps at half speed; seal pressure 60 psi over primary; about 1 gpm per rod, half into the primary. **Net of letdown and seal inflow sets the makeup** |
-| Makeup | SL-121V, on pressurizer level, set 27 in, into the port boiler outlet; alternate SL-6V, by hand, into the starboard cold leg (4.2, §43.1). **Fresh water into the system: about 4 gpm lasting, at 270 °F** [sourced] §38.4, from the deaerator to the seal surge tank. A bigger leak drains the surge tank |
-| Surge tank SL-T1 | the first tank to tell on a leak. Normal level 47 in [estimate], between its alarms at 40 and 55 |
-| Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank |
-| Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, in RUN with no pump at full speed (section 6), on loss of all main power, or by button. Then run from the bridge deck panel. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
-| Control air (CA) | 90 to 100 psig, alarm 70. Loss: air valves close: **feed regulators**, letdown, makeup, seal return. Resin and filter bypasses, CW-29V and feed pump speed go open or high instead (§14.4, §20.4). Pneumatic **gauges fall to zero**; electric ones stay true (§20.4) |
+| Makeup | SL-121V, on pressurizer level, set 27 in, into the port boiler outlet; alternate SL-6V, by hand, into the starboard cold leg (4.2, §43.1). **Fresh water into the system: about 4 gpm lasting, at 270 °F** [sourced] §38.4, from the deaerator to the seal surge tank; **up to 10 gpm for a short time** (EOP 1: "5-10gpm") [estimate on "short"]. A bigger leak drains the surge tank |
+| **Makeup from the waste tanks** (`makeup_pump`, PD-P2 on the desk) | 4,100 gal at 50 gpm, by PD-35V [sourced] §17.5; the 1962 tests measured 41 gpm against pressure (Reactor Systems Tests PDF p 30): **use 41**. Goes in ahead of the resin beds. **Every cooldown needs it:** shrinkage near 508 °F at 45 °F/hr takes about 7 gpm [derived] |
+| Filter backflush as makeup | 30 gpm, from condensate, by PP-49V and 50V [sourced] §17.5; a phone job |
+| Surge tank SL-T1 | the first tank to tell on a leak. Normal level 47 in [estimate], between its alarms at 40 and 55. **Drain PD-32V** (open, auto, closed) to waste tanks T2 and T3 [sourced] §40.2: heating from 150 to 508 °F pushes out about 1,800 gal [derived], so their levels are needed in step 2. At 5 in the booster pumps trip; the charge pumps run on, and the operator stops them (EOP 6) |
+| Intermediate cooling (CW) | cools primary pumps, letdown, containment air, shield tank, **seal return coolers, control air compressors, rod oil coolers** [sourced] EOP 5. With cooling lost the air compressors stop, and air lasts 3 to 4 min |
+| Emergency cooling (DK) | 4 million Btu/hr (1.17 MW), at most 20 °F per hour. Starts when all pump current is lost, in RUN with no pump at full speed (section 6), on loss of all main power, or by button. Then run from the bridge deck panel: `emergency_cooling {start|stop, dk20v}` and makeup pump DK-P3, **31 gallons an HOUR** [sourced] DK-48, the final safety report and the pump's own data (Sea Trials PDF p 274). The 1961 chart prints "31 GPM": a misprint. Scale it with primary temperature. **Conflict:** EOP 11 says Scram also starts it; EOP 4 lists it as a separate step. Build it separate |
+| Control air (CA) | 90 to 100 psig, alarm 70; the standby compressor starts at 80, stops at 100 [sourced] CA-SSA-85. Loss: air valves close: **feed regulators**, letdown, makeup, seal return. Resin and filter bypasses, CW-29V, CW-39V, CW-129V, NI-5V, NI-7V and feed pump speed go open or high instead (§14.4, §20.4). Pneumatic **gauges fall to zero**; electric ones stay true (§20.4) |
 | Rod hydraulics | 3,075 psig normal; alarm 2,900; scram 2,700; each rod keeps one stroke in its accumulator, **gas pressure for each rod** (alarm 2,900 psig, window 72) |
 | Rod hydraulic pumps | three: running, standby (starts itself on low pressure), reserve. All three lost, or oil tank low from a leak: pressure falls and the reactor scrams [sourced] §38.2 |
 | Spares that start themselves | charge, booster, control air and rod oil pumps [sourced] §38.1. **All other spares are started by hand** |
@@ -646,18 +651,19 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 | Item | Rule |
 |---|---|
-| Rod withdrawal | needs 1.5 counts per second on source range, and 600 psig primary |
-| Pump start | all 21 rods bottomed, hot leg valve 80 % open, cold leg valve shut, loop within 75 °F of the core (waived above 450 °F). Then the cold leg valve must be half open within 165 s or the pump trips. Waived if its partner is running |
+| Rod withdrawal | needs 1.5 counts per second on **any of channels 1 to 4** [sourced] SOP 1101, and 600 psig primary. This also blocks the "Zero Lift" test below 600 psig (RC-04): left out |
+| Pump start | all 21 rods bottomed, hot leg valve 80 % open, cold leg valve shut, loop within 75 °F of the core (waived above 450 °F). **These four are waived if its partner is running, or if the pump already runs at full speed** (so full to half is never refused). Then the cold leg valve must be half open within 165 s or **every pump running in that loop trips: never waived.** SOP 1101 8e starts both pumps and expects both to trip |
 | **Single rods** | START: from the desk. **RUN: blocked at the desk**, "from rod control panel only" [sourced] licence Table 2, PDF p 35. In RUN `set_rod` goes by phone to that panel [estimate] |
 | Pump to full speed | already at half, or partner running; both valves open |
 | Gate valve starts to close | that loop's pumps stop [estimate on "that loop's"]. EOP 1 says only that closing them all stops all pumps, and that starts emergency cooling |
 | Heaters | off below 6 in |
-| Seal return SL-8V | shuts when seals are only 10 psi over primary |
+| Seal return SL-8V | shuts when seals are only **5 psi** over primary [sourced] SOP 1101, 1965; the older PP-21 says 10. The desk can also shut it |
 
 **Operator rules, not blocks.** The switch moves if the player moves it:
 - START to RUN: average temperature above 490 °F, and one pump at full speed first. With none, RUN reads a loss of flow and **scrams**.
 
-**Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 or 3 at half speed, **24**, but held to 16 by START; one loop with 2 at half speed, 20. The half speed figures are the card on the panel (§34); §18.3 allows 40 and 32. **Use the card: it is the lower.**
+**Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 or 3 at half speed, **24**, but held to 16 by START; one loop with 2 at half speed, 20, also held to 16 by START. The half speed figures are the card on the panel (§34); §18.3 allows 40 and 32. **Use the card: it is the lower.**
+**Heatup and cooldown limits** (operator limits, from SOP 1101, PS-09 and RC-04): primary 35 °F/hr heating, 45 cooling; pressurizer 70 °F/hr; spray only with less than 225 °F between primary and pressurizer; primary to steam under 100 °F; startup rate 1.0 decade per minute; hold 508 ±2 °F; containment inerted before 400 °F and before a second rod is out. The log warns when one is passed.
 **Alarm set points:** §23.2: all 154 windows, read from full-size photos. Panel spec 6.2 and 6.2a say which ones the engine drives.
 
 ---
@@ -681,8 +687,8 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 **Order in one step:** 1 actuators; 2 electrical; 3 loop flows, then the vessel paths; 4 kinetics on last step's temperatures; 5 fuel; 6 boilers; 7 conservation solve, zone by zone, pressurizer on the reactor side, then bypass, flush and gate valve flows between zones; 8 steam, turbine, ship; 9 auxiliaries and containment; 10 instruments; 11 publish.
 
-**Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `scram_reset`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id, open|stop|close}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency {ahead|astern, normal|fast_close}`, `astern_guard`, `steam_stop {side, open|close}`, `dump`, `feed_valve {side}`, `feed_pump {id, start|stop}` (a main pump starts only through `outside_man`, unless the 1966 option is set), `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id, off|half|full}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `set_instrument_failure`.
-**Added for the panel** (panel spec section 9): `rod_sequence`, `rod_lockout {id}`, `rod_mode {manual|auto}`, `fast_insert_stop`, `channel_select {channel}`, `pzr_level_select {1|2}`, `cw_valve`, `booster_pump {id}`, `valve {tag, open|close}`, `station_select`, `telegraph_answer {order}`, `service_pump {id}`, `air_compressor {id}`, `evaporator {id}`, `seal_pressure {auto|hand, position}`, `rod_dial_select {rod}`, `pressure_select {1|2}`, `pump_meter_select {id, off|low|high}`, `throttle_reset`, `reactor_pressure_select {1|2}`, `makeup_alt {position}`, `purif_temp {auto|hand, position}`, `relief_valve {auto|hand, position}`, `isolation_reset`, `isolation_bypass {on|off}`, `circ_pump {start|stop}`, `condensate_pump {id, start|stop}`, `drum_level_select {side, sea|port|stbd}`, `take_home {off|diesel1|diesel2}`, `exhaust_fan {p1|p2|both}`, `emergency_board_select {port|stbd}`, `outside_man {job}`. **In the control layer, not the engine:** `alarm_ack`, `alarm_silence`, `alarm_reset`.
+**Commands** (names are proposals): `set_rod_group {group, dir}`, `set_rod {id, dir}`, `rod_speed`, `scram`, `scram_reset`, `fast_insert`, `mode_switch {start|run}`, `pump {id, off|half|full}`, `gate_valve {id, open|stop|close}`, `tavg_select {port|stbd|plant}`, `hi_temp_logic {single|coincidence}`, `throttle {ahead|astern, position}`, `throttle_emergency {ahead|astern, normal|fast_close}`, `astern_guard`, `steam_stop {side, open|close}`, `dump`, `feed_valve {side}`, `feed_pump {id, start|stop}` (a main pump starts only through `outside_man`, unless the 1966 option is set), `heater_bank {1-5}`, `spray`, `relief_block`, `letdown`, `charge_pump {id, off|half|full}`, `makeup`, `cw_pump`, `emergency_cooling`, `tg_breaker {id}`, `diesel {id}`, `channel_hv {1|2}`, `shore_power`, `inject_failure`, `clear_failure`, `set_instrument_failure`.
+**Added for the panel** (panel spec section 9): `rod_sequence`, `rod_lockout {id}`, `rod_mode {manual|auto}`, `fast_insert_stop`, `channel_select {channel}`, `pzr_level_select {1|2}`, `cw_valve`, `booster_pump {id}`, `valve {tag, open|close}`, `station_select`, `telegraph_answer {order}`, `service_pump {id}`, `air_compressor {id}`, `evaporator {id}`, `seal_pressure {auto|hand, position}`, `rod_dial_select {rod}`, `pressure_select {1|2}`, `pump_meter_select {id, off|low|high}`, `throttle_reset`, `reactor_pressure_select {1|2}`, `makeup_alt {position}`, `purif_temp {auto|hand, position}`, `relief_valve {auto|hand, position}`, `isolation_reset`, `isolation_bypass {on|off}`, `makeup_pump {start|stop}`, `safety_select {pr1v|pr24v}`, `spray_select {pe1v|pe3v}`, `containment_fan {id, start|stop}`, `shed_load`, `circ_pump {start|stop}`, `condensate_pump {id, start|stop}`, `drum_level_select {side, sea|port|stbd}`, `take_home {off|diesel1|diesel2}`, `exhaust_fan {p1|p2|both}`, `emergency_board_select {port|stbd}`, `outside_man {job}`. **In the control layer, not the engine:** `alarm_ack`, `alarm_silence`, `alarm_reset`.
 **Bridge input:** `telegraph_order {direction, order}`, from the scenario or a second player.
 
 **Published truth:** follow the suffix rule in `CONTEXT.md` (`_mpa`, `_c`, `_pct`). Per-loop fields end `_port` and `_stbd`, never `_1` and `_2`. Per-pump fields use the pump number.
@@ -691,7 +697,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 | Name | State | Primary pumps | Before it: xenon and decay heat |
 |---|---|---|---|
-| `cold` | 150 °F, 125 psig, rods in, low pressure trip in | 1 a loop at half | shut down 30 days, no xenon |
+| `cold` | 150 °F, 125 psig, rods in, low pressure trip in; pressurizer **reads** 30 in (about 46 true); deaerator cold, auxiliary boiler on. This is SOP 1101 Part II, "Decay Heat Removal Condition" | **2 a loop at half** (SOP 1101 II 2f; spray needs them) | shut down 30 days, no xenon |
 | `hot_shutdown` | 508 °F, 1,735 psig, rods in, diesels carrying the load | 4 at half | 100 h at 12.5 MW, then 24 h down |
 | `in_port` | critical, 12.5 MW, START, both generators on | 4 at half | steady at 12.5 MW |
 | `sailing` | as above in RUN, engine warm | 4 at full | steady at 12.5 MW |
@@ -699,7 +705,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | `full_80` | 80 MW | 4 at full | steady at 80 MW |
 | `one_loop` | port loop isolated, makeup on SL-6V, 35 MW, trip on SINGLE | starboard 2 at full | steady at 35 MW |
 
-Lineups and histories are [estimate]. Feed: `in_port` on the port pump (about 100 of its 125 gpm), `sailing` on one main pump, `at_sea`, `full_80` on both main pumps, `one_loop` on one, `hot_shutdown` on the port pump, `cold` none. "Steady" means xenon and decay heat in balance. A test that needs another history (T10, T13, T14) states its own.
+**Build `cold`, `hot_shutdown` and `in_port` in step 2,** because panel stage B plays from them; the rest in step 3. **Starting water solid (SOP 1101 Part I) is not in version 1.** Lineups and histories are [estimate]. Feed: `in_port` on the port pump (about 100 of its 125 gpm), `sailing` on one main pump, `at_sea`, `full_80` on both main pumps, `one_loop` on one, `hot_shutdown` on the port pump, `cold` none. "Steady" means xenon and decay heat in balance. A test that needs another history (T10, T13, T14) states its own.
 
 ---
 
@@ -745,16 +751,20 @@ Lineups and histories are [estimate]. Feed: `in_port` on the port pump (about 10
 
 | Group | Failures |
 |---|---|
-| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, **pressurizer vent WL-1V stuck open** (about 0.3 cfm at 25 gpm of letdown, and follows letdown flow, §39.3), heaters lost, by bank |
+| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, **pressurizer vent WL-1V stuck open** (about 0.3 cfm at 25 gpm of letdown, and follows letdown flow, §39.3), heaters lost, by bank, **fuel leak** (activity in the coolant, letdown, containment: EOP 9), safety valve leaking (answer: the other one, PR-25V), PR-3V failed shut, letdown valve or cooler, resin bed or filter plugged |
 | Reactor | stuck rod (OUT: lets go repeatedly; IN: no movement, then high motor temperature), slow rod, rod off carriage, hydraulic pressure lost (all or one rod), **hydraulic pump, oil leak**, rod position transmitter, power channel failed |
-| Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
+| Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break **with its place:** inside containment, before or after the flow nozzle, one boiler or the shared line, deaerator (EOP 3 tells them apart by place) |
 | Air and seals | control air lost, seal line rupture, charge or booster pump lost; **cooling water rupture (EOP 5) and false containment isolation (EOP 7)**, record §37. After seal flow is lost, rods may not be withdrawn for 15 min plus the time off, 4 h at most: a warning in the log, not an interlock. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2], on an electric switch of their own [estimate], so losing air does not trip them |
 | Electrical | one or both generators, either diesel, either main bus section, **main turbine oil pumps**, board D1 or D2, all AC, **"F" bus (rods drop)**, **DC to AC sets: one, nothing; both, vital bus lost, scram and emergency cooling**, AC to DC sets: battery, one hour at most |
 | Ship | throttle fails, scoop blocked, storm roll |
-| Containment | **false isolation signal** |
+| Cooling and air | one cooling or sea water pump, slow loss of cooling water, one air compressor, emergency cooling part that does not start, emergency diesel that does not start |
+| Containment | **false isolation signal**, one isolation valve closing alone or staying open, a cooling fan, an exhaust fan |
 | Instruments | any channel: stuck, high, low, drift. **Pressurizer level reference leg boiled dry:** reads high while level falls; it emptied the pressurizer twice in 1962, mostly at low pressure, and the design was then changed (Reactor Systems Tests PDF p 24). **Includes the 1962 false pressure signal** (§24.6), the pressure controller, the roll compensator |
 
 **The right answer to each failure is in record §38.1:** one lost, use the spare; two lost, shut down. Use it as the scoring key for scenarios. Real events to script later: §24.6. The hidden fan failure: §27.4.
+
+**Finding and mending.** `clear_failure {id}` ends a failure; it belongs to the instructor and to the phone. Three phone jobs use it: *look* (names the place, 3 to 10 min), *isolate* (shuts the hand valves round it), *mend* (30 min to 4 h). A primary leak inside containment, a pump seizure and a rod off its carriage cannot be mended at sea. Times and the list are [estimate]; the ship's papers say only "locate", "isolate", "repair".
+**Losing the control room (EOP 10)** is not in version 1.
 
 ---
 
@@ -894,8 +904,8 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Step | Build | Tests |
 |---|---|---|
 | **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, each hot and cold leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b, S6c; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
-| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V5 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
-| **3. Finish** | Controllers, the other failures, starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
+| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment; waste tanks T2 and T3; three starting points (`cold`, `hot_shutdown`, `in_port`) | Z1 to Z4, B1; V1 to V5 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
+| **3. Finish** | Controllers, the other failures, the other starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
 
 **In step 1 the steam plant is a stand-in:** steam demand is given, as a flow or as a valve opening; feed is given at a set flow and temperature. Scram is rods dropped by hand. **Both boilers feed one shared header**, or S5 and T12 mean nothing. There is no PR-3V yet: only the spring safety protects the pressurizer. S6 to S8 are the engine's own rod and feedback functions evaluated at one uniform temperature, not a ride from cold.
 **Use this order as checkpoints while building step 1, and to find the cause when a test fails:** heat balance and pumps (S1, S4, R4), reactor (S6 to S9, R1), boilers (S2, S3, T12), pressurizer (T6, T7), then T1. An early failure explains later ones.
@@ -951,11 +961,12 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Westinghouse option: make, head and flow of the 1965 spares | make derived (§46); head and flow taken as those of the original pumps | the 1965 outage report; a dated photo of the pumps |
 | Trip and isolation reset rules; feed suction lost at gauge zero; emergency switchboard on port; take-home motor needs throttles shut; pump lineups and histories of the starting points and of T10, T13, T14 | as written in 5.7, 5.9, 5.11, 6, 8 | the Operating Manual; the test logs |
 | Makeup SL-121V | port boiler only; the safety report says both (§43.1) | drawing SL-37 as revised |
+| Boiler running dry; loads dropped when a generator is lost; mending times | UA in proportion to water left; 500 kW; 30 min to 4 h | an accident trace; the load list; - |
 | Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | **in hand:** PS-09 Figure II (record §37.1). Not a plant effect: draw it as a limit band on a trend, for the heatup scenario | Figure III, for fewer pumps |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
 
-**Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems.
+**Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 
 **After this:** the panel spec, `NSS_PANEL_SPEC.md` (draft 4, 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
