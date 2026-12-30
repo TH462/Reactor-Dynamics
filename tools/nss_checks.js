@@ -188,34 +188,38 @@ function run(o,T,fn,log){o.scaleMass=1;const s=make(o);s.o.scaleMass=1;const s0=
 const show=(t,r)=>{console.log('\n'+t);console.log('    t s   power MW  Tavg F  steam psig');for(const z of r.out)console.log('  '+[z[0].toFixed(0).padStart(5),z[1].toFixed(1).padStart(9),z[3].toFixed(1).padStart(8),z[4].toFixed(0).padStart(9)].join(' '))};
 const lerp=(a,b,x)=>a+(b-a)*Math.max(0,Math.min(1,x));
 
-const base={ad:-1.14e-5,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
+/* Kf, fuel rise in F per MW: 5.0 by hand gives -0.85 cents/MW. 7.3 is set so the total is -1.2, what the ship measured (1260 p 82). */
+const base={ad:-1.14e-5,Kf:7.3,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
 {const c=MW/(FULL*cp),e=c/.88,m2=-c/2+e*.218,m3=-c/2+e*.718,d=1e-3,k=T=>(Riso(T+d)-Riso(T-d))/(2*d)/cent+.1518;
- const M=k(508)*(.442*m2+.558*m3),D=-1.14e-5/cent*(.29*(3.793+m2)+.71*(5.64+m3));
- console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship -1.0 to -1.5; RC-04 implies -0.74)');
- console.log('ISOTHERMAL at 508 F, A banked:',(k(508)-.1518).toFixed(2),'cents/F; fuel time constant',(1080*5*3600/MW).toFixed(1),'s')}
-/* T1. Compared the way the ship saw it: Tavg through the 20 s element. Limits are the spec's, set from how the curves can be read. */
-{const ship=[[0,45,508,540],[60,30,510,660],[120,18.5,514.5,700],[180,13.5,517,718],[300,11,517.5,725]],lim=[[2,3,3,2,2],1.5,15];
- for(const [nm,x] of [['4 pumps, no metal',{Cfast:0,Cslow:0}],['4 pumps, metal 105,000 Btu/F',{}],['2 pumps, 1 per loop, metal',{flow:4.6/7.62}],['2 pumps, metal, steam 175,000 to 20,000 lb/hr as recorded',{flow:4.6/7.62,lb:20000/175000}]]){const row={};let ind=508;
- const r=run(Object.assign({q0:45,hf:hl(200,600)},base,x),600,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);for(const z of [0,60,120,180,300,600])if(Math.abs(t-z)<.01)row[z]=[s.n,ind,Psat(s.Ts)-14.7]},steam:(t,s0,s)=>lerp(s0,x.lb?s0*x.lb:11*MW/(hg(Psat(s.Ts))-s.o.hf),t/48)},[]);
- console.log('\nT1 Yorktown 3D, rods still, '+nm+' (true highest Tavg '+f1(r.mx)+')\n   min   MW  (ship)   indicated Tavg (ship)   psig (ship)');
- ship.forEach((q,i)=>{const v=row[q[0]],bad=[Math.abs(v[0]-q[1])>lim[0][i],Math.abs(v[1]-q[2])>lim[1],Math.abs(v[2]-q[3])>lim[2]];console.log('  ',q[0]/60,'  ',f1(v[0]),'('+q[1]+')'+(bad[0]?' MISS':''),'  ',f1(v[1]),'('+q[2]+')'+(bad[1]?' MISS':''),'  ',Math.round(v[2]),'('+q[3]+')'+(bad[2]?' MISS':''))});
- console.log('   10   ',row[600].map(f1).join('   '),' (ship not recorded)')}}
-/* What the ship's own T1 power trace needs, against what her own temperatures give, rods still. No plant model in this. */
-{const P=[[0,45],[60,30],[120,18.5],[180,13.5],[300,11]],Tg=[[0,508],[60,510],[120,514.5],[180,517],[300,517.5]];
- const lin=(p,t,g)=>{for(let i=1;i<p.length;i++)if(t<=p[i][0]){const x=(t-p[i-1][0])/(p[i][0]-p[i-1][0]),a=p[i-1][1],b=p[i][1];return g?a*Math.pow(b/a,x):a+(b-a)*x}return p[p.length-1][1]};
- const sm=(p,t,g)=>{let S=0;for(let d=-15;d<=15;d++)S+=lin(p,Math.max(0,t+d),g);return S/31};
- const c=bet.map((b,i)=>b/(lam[i]*L)*45),dt=.05;console.log('\nT1 BY THE SHIP\'S OWN NUMBERS: net cents needed for her power; cents her temperature (less 20 s lag) and power give');
- for(let t=0;t<=300;t+=dt){const n=sm(P,t,1),n2=sm(P,t+dt,1);let S=0;for(let i=0;i<6;i++)S+=lam[i]*c[i];const rho=B+L*((n2-n)/dt-S)/n;for(let i=0;i<6;i++)c[i]+=dt*(bet[i]/L*n-lam[i]*c[i]);
-  const T=sm(Tg,t)+20*(sm(Tg,t+5)-sm(Tg,Math.max(0,t-5)))/(t<5?5+t:10),fb=-3.43*(T-508)+.85*(45-n);
-  for(const z of [60,120,180,240])if(Math.abs(t-z)<dt/2)console.log('  ',z/60,'min  needed',f1(rho/cent),' given',f1(fb),' gap',f1(rho/cent-fb),'cents =',f1((rho/cent-fb)/-3.43),'F')}}
+ const M=k(508)*(.442*m2+.558*m3),D=-1.14e-5/cent*(.29*(base.Kf*.7586+m2)+.71*(base.Kf*1.128+m3));
+ console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship: -1.0 to -1.5 in tests, -1.2 and -1.3 in 1260 p 82; RC-04 implies -0.74)');
+ console.log('ISOTHERMAL at 508 F, A banked:',(k(508)-.1518).toFixed(2),'cents/F; fuel time constant',(1080*base.Kf*3600/MW).toFixed(1),'s')}
+/* T1, Yorktown run 3D. Ship values read from BAW-1260 Figures 82 and 83 at 300 dpi. Input is the 1260 analog's: 175,000 to 50,000 lb/hr in 23 s.
+ * Two temperature records: the ship's true average, from pressurizer level (the test), and (Th+Tc)/2 by thermometer (report only: p 81 could not explain it). */
+const T1={t:[0,60,120,180,240,300,360],MW:[45,29.7,18.5,13.5,11.7,11.1,11.4],dT:[0,6.6,11.6,13,13,11.9,10.4],tg:[508,510,514.6,516.7,517.6,517.6,516.7],ps:[540,660,700,718,724,726,725],lim:{MW:[2,2,2,1,1,1,1],dT:[1,1,1,1,1,1,1],ps:[10,10,10,10,10,10,10]}};
+const VOL=[['in',65.6],['p1',200.2],['c2',24.5],['turn',144.7],['c3',27.6],['up',363],['hot',82.3],['sg',87],['out',75.3]];
+const mean=s=>VOL.reduce((a,v)=>a+v[1]*avg(s.T[v[0]]),0)/VOL.reduce((a,v)=>a+v[1],0);
+{const c=bet.map((b,i)=>b/(lam[i]*L)*45),dt=.05,tt=[0,12,24,60,90,120,180,210,240,300,360,390],P=[45,44.6,43,29.7,23.3,18.5,13.5,12.4,11.7,11.1,11.4,11.9],D=[0,0,1.2,6.6,9.8,11.6,13,13.2,13,11.9,10.4,10.2];
+ const lin=(y,t)=>{for(let i=1;i<tt.length;i++)if(t<=tt[i])return y[i-1]+(y[i]-y[i-1])*(t-tt[i-1])/(tt[i]-tt[i-1]);return y[y.length-1]},sm=(y,t)=>{let S=0;for(let d=-12;d<=12;d++)S+=lin(y,Math.max(0,t+d));return S/25};
+ let a=0,b=0,o=[];for(let t=0;t<=375;t+=dt){const n=sm(P,t),n2=sm(P,t+dt);let S=0;for(let i=0;i<6;i++)S+=lam[i]*c[i];const rho=(B+L*((n2-n)/dt-S)/n)/cent;for(let i=0;i<6;i++)c[i]+=dt*(bet[i]/L*n-lam[i]*c[i]);
+  const y=rho+3.43*sm(D,t);if(t>=60){a+=y*(45-n);b+=(45-n)**2}for(const z of [60,120,180,240,300,360])if(Math.abs(t-z)<dt/2)o.push((y/(45-n)).toFixed(2))}
+ console.log('\nT1 BY THE SHIP\'S OWN NUMBERS, no plant model: her power and true average temperature, rods still, need a power coefficient of -'+(a/b).toFixed(2),'cents/MW (minutes 1 to 6:',o.join(' ')+')')}
+{const hfe=1203-45*MW/175000;console.log('\nT1 Yorktown 3D, four pumps, rods still. Feed enthalpy so that 175,000 lb/hr is 45 MW:',Math.round(hfe),'Btu/lb; 50,000 lb/hr is then',(50000*(1200-hfe)/MW).toFixed(1),'MW');
+ for(const [nm,x] of [['as specified',{}],['no steel',{Cfast:0,Cslow:0}],['fuel rise 5.0, power coefficient -0.85',{Kf:5}],['two pumps, one per loop',{flow:4.6/7.62}]]){let ind=508,b0=null,q=[],mx=0;
+ run(Object.assign({q0:45,hf:hfe},base,x),361,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);const m=mean(s);if(b0===null)b0=m;mx=Math.max(mx,m-b0);for(const z of T1.t)if(Math.abs(t-z)<.01)q.push({MW:s.n,dT:m-b0,tg:ind,ps:Psat(s.Ts)-14.7})},steam:t=>lerp(175000,50000,t/23)},[]);
+ console.log('  '+nm+' (highest true rise '+f1(mx)+' F); * misses its limit');
+ for(const [k,l] of [['MW','power MW'],['dT','true average rise F'],['tg','(Th+Tc)/2 by gauge'],['ps','steam psig']])console.log('    '+l.padEnd(20),q.map((v,i)=>((k==='ps'?Math.round(v[k]):f1(v[k]))+'/'+T1[k][i]+(T1.lim[k]&&Math.abs(v[k]-T1[k][i])>T1.lim[k][i]?'*':'')).padStart(13)).join(''))}}
 {const r=run(Object.assign({q0:5.5},base),1500,{steam:(t,s0)=>s0*(t<30?1:.625)},[0,120,240,480,600,720,900,1500]);show('T15 8 to 5 % of 69 MW, rods still (ship settled in about 8 min)',r)}
 console.log('\nT3, T4 dump valve fails open at 69 MW');
-for(const [am,lo,st] of [[-3.2e-4,496,413],[-1.6e-4,472,398]])for(const [nm,x,fl] of [['ship boiler, constant steam flow',{},0],['study boiler and fuel (UA 4.83, -1.5e-5), constant flow',{UA:4.83e6,ad:-1.5e-5},0],['ship boiler, flow falls with pressure',{},1]]){
+for(const [am,lo,st] of [[-3.2e-4,496,413],[-1.6e-4,472,398]])for(const [nm,x,fl] of [['ship boiler, constant steam flow',{},0],['study boiler and fuel (UA 4.83, -1.5e-5), constant flow',{UA:4.83e6,ad:-1.5e-5,Kf:5},0],['ship boiler, flow falls with pressure',{},1]]){
  let p0;const r=run(Object.assign({q0:69},base,x,{am}),900,{steam:(t,s0,s)=>{const p=Psat(s.Ts);p0=p0||p;return s0*1.73*(fl?p/p0:1)}},[]);console.log('  ',am,nm.padEnd(56),'lowest',f1(r.mn),'steam',Math.round(r.s.Ts),'F  peak',Math.round(r.pk/69*100)+' %   (study '+lo+', '+st+', 168)')}
 console.log('\nT5 pumps 4 to 2');for(const q0 of [27.6,32]){let mn=99,tm=0;run(Object.assign({q0},base),120,{pre:(s,t)=>{s.fl=lerp(1,.6,t/2);if(s.n<mn){mn=s.n;tm=t}},steam:(t,s0)=>s0},[]);console.log('  from',q0,'MW: lowest',f1(mn),'at',Math.round(tm),'s, dip',((q0-mn)/69*100).toFixed(1),'% of 69 MW (ship up to 6)')}
 let top=0,r=run(Object.assign({q0:41.4},base),600,{pre:s=>{top=Math.max(top,Psat(s.Ts)-14.7)},steam:(t,s0)=>s0*(1-Math.min(1,t/3)*.7)},[0,30,60,120,300,600]);show('60 to 18 % load, rods still. Slammed throttle on the ship from 60 %: drum peaked at 710 psig',r);console.log('  highest drum pressure',Math.round(top),'psig');
 r=run(Object.assign({q0:80},base),240,{steam:(t,s0)=>s0*lerp(1,.2,t/3)},[0,10,30,60,120,240]);show('T6 100 to 20 % steam in 3 s from 80 MW, rods still',r);console.log('  highest Tavg',f1(r.mx));
 {let p0;r=run(Object.assign({q0:70},base),900,{pre:(s,t)=>{s.rod=t>5?17*cent:0},steam:(t,s0,s)=>{const p=Psat(s.Ts);p0=p0||p;return s0*p/p0}},[]);console.log('\nRODS OUT 17 cents, throttle fixed: Tavg 508 to',f1(r.s.tav),'F, power 70 to',f1(r.s.n),'MW')}
+/* boiler heat transfer: by pump flow (spec 5.6) or by load */
+{const P=[['76 MW 4 pumps',38,1,508,479.5],['55 MW 3 pumps',27.5,6.17/7.62,508,541.5],['40 MW 2 pumps',20,4.6/7.62,507.5,556.5],['trial 69.5',34.75,1,508,Psat(472.1)-14.7],['trial 75.7',37.85,1,508,Psat(466.4)-14.7],['run 3D 45 MW 4 pumps',22.5,1,508,540],['run 4D 42.5 MW 4 pumps',21.25,1,508,558],['38 MW one boiler 2 pumps',38,4.05/3.81,508.5,500]];
+ console.log('BOILER UA per boiler, by flow or by load: drum psig');for(const [n,q,f,T,pg] of P){const w=4.69e6*f*cp,d=q*MW/w/2,ts=Tsat(pg+14.7),U=w*Math.log((T+d-ts)/(T-d-ts))/1e6,g=u=>{const x=Math.exp(-u*1e6/w);return Math.round(Psat((T-d-(T+d)*x)/(1-x))-14.7)};console.log('  ',n.padEnd(26),'ship',Math.round(pg),'(UA '+U.toFixed(2)+')','flow',g(3.2/(.643+.357*Math.pow(f,-.8))),'load',g(3.5*Math.sqrt(q/38)))}}
 console.log('STEAM BREAK DELAY, boiler tubes to core at 9.38e6 lb/hr:',((1.56+1.36+4.15)*8.63/9.38).toFixed(1),'s (ship test value about 7.5)');
 {{const fr=4.05/3.81,UA=3.2e6/(.643+.357*Math.pow(fr,-.8)),wc=FULL*4.05/7.62*1.18,dT=38*MW/wc,x=Math.exp(-UA/wc);console.log('T12 38 MW, two pumps in one loop: drum',Math.round(Psat((508.5-dT/2-(508.5+dT/2)*x)/(1-x))-14.7),'psig (ship 500)')}
  for(const [n,mw,pn,fr] of [['76 MW 4 pumps',76,[478,481],1],['55 MW 3 pumps',55,[538,545],6.17/7.62],['40 MW 2 pumps',40,[553,560],4.6/7.62]]){const UA=6.4e6/(.643+.357*Math.pow(fr,-.8)),wc=FULL*fr*cp,dT=mw*MW/wc,x=Math.exp(-UA/wc),ta=mw===40?507.5:508;const Ts=(ta-dT/2-(ta+dT/2)*x)/(1-x);console.log('S3',n,'drum',Math.round(Psat(Ts)-14.7),'psig (ship',pn.join(' / ')+')')}}

@@ -529,13 +529,24 @@ HAER Table A: "Data obtained during sea trials. See NS Savannah Safety Assessmen
 
 **Yorktown dockside runs, April 1962** (1260 pp 93-94, 170-173; IMG, curve). Load set with the dump valve, feed by hand, makeup in manual. Ship traces:
 
-| Run 3D, 45 MW to base load | 0 | 1 min | 2 min | 3 min | 5 min |
-|---|---|---|---|---|---|
-| Reactor power (MW) | 45 | ~30 | ~18.5 | ~13.5 | ~11 |
-| Steam pressure (psig) | ~540 | ~660 | ~700 | ~718 | ~725 |
-| (Th+Tc)/2 (F) | 508 | ~510 | ~514.5 | ~517 | ~517.5 |
+**Run 3D re-read 2026-12-30 at 300 dpi, Figures 82 and 83.** Replaces the first reading.
 
-Steam flow falls ~175,000 to ~20,000 lb/hr in ~0.8 min.
+| Run 3D, 45 MW to base load | 0 | 1 min | 2 min | 3 min | 4 min | 5 min | 6 min |
+|---|---|---|---|---|---|---|---|
+| Reactor power (MW) | 45 | 29.7 | 18.5 | 13.5 | 11.7 | 11.1 | 11.4 |
+| Steam pressure (psig) | 540 | 660 | 700 | 718 | 724 | 726 | 725 |
+| (Th+Tc)/2, thermometers (F) | 508 | 510 | 514.6 | 516.7 | 517.6 | 517.6 | 516.7 |
+| **True average rise, from pressurizer level (F)** | 0 | 6.6 | 11.6 | 13.0 | 13.0 | 11.9 | 10.4 |
+
+Steam flow: the report's model ran 175,000 to 50,000 lb/hr in 23 s. The ship's meter fell to about 35,000 in 0.4 min and 10,000 at the end, and is called doubtful at low flow. The axis label "900" on Figure 83 is a misprint for 800.
+Report p 81: the thermometer average "cannot be readily explained"; the true average "does, however, compare well". Its model ran 30 psi high on steam.
+
+| Report p 82 | Model 1 (March 1961) | Model 2 (fitted to the ship) | Ship test NSS 110 |
+|---|---|---|---|
+| Moderator coefficient, cents/F | -2.58 | -3.3 | -3.4 |
+| **Power coefficient, cents/MW** | -1.00 | -1.2 | **-1.3** |
+| Boiler U, Btu/hr-ft2-F | 650 | 721 | - |
+| Primary flow, million lb/hr | 8.63 | 9.8 | 9.38 |
 
 | Run 4D, base load to 45 MW | 0 | 1 min | 2 min | 3 min |
 |---|---|---|---|---|
@@ -3149,6 +3160,19 @@ The build choices now live in `NSS_ENGINE_SPEC.md`. **Where that file and this o
 | **Surge** | the 21 cu ft design surge is exactly 16 in of level, from the normal 27 in to the 43 in alarm |
 | **START and Full** | Full at 60 rpm needs about 21 MW; START trips at 16. So maneuvering on Full needs RUN |
 | **Steel matters** | about 105,000 Btu/F of the 200,000 total. Without it the model overshoots the Yorktown test |
-| **Yorktown run 3D** | the ship read 517.5 F at 5 minutes; the check model, read through the same 20 s gauge lag, shows 517.9 (corrected; the pumps running in that test are not known) |
+| **Yorktown run 3D** | with the report's steam input and the measured power coefficient, the check model holds power within 1 MW and true average temperature within 1.4 F; steam runs 19 to 48 psi high |
 
 **Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 488, and 483 with the study's own boiler and fuel values. **Section 14.3's 472 is probably a misread of about 484:** half the coefficient can at most about double the first case's 12 F drop, and the steam temperature printed beside it fits 484. Read SA4 p 19, about scan 38.
+
+### Lawson and Turso 2012: eight figures (images from Tim, 2026-12-30)
+
+A reduced model of this ship, built to test a modern level controller. **It is a model, not ship data.**
+
+| Item | Value |
+|---|---|
+| Level set point in their controller | 0.3333 x steam flow (lb/s, both boilers) - 19.5 in. **Steeper than the ship's own program (15.1); do not use** |
+| Controller | level error plus steam flow gives the feed flow wanted; a second controller moves the feed valve to get it. Gains not shown |
+| Power 46 to 108 % | swell +15 in, 63 % done in about 12 s; shrink from extra feed about -7.5 in |
+| Level left to itself in that run | peaks about +11 in at 35 s; -13.5 in on the way down |
+| Feed valve | flow goes as valve curve times root of pressure drop |
+| Steam pressure at rated load | 472 psia |
