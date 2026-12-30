@@ -3652,3 +3652,55 @@ Straight lines on log paper, read by eye, good to about 20 %.
 
 - **Check:** channel 11's alarm, 16,000 cpm, is 2.6e-5 as argon 41. EOP 9 gives 3e-5. Agrees.
 - Channel 6's alarm, 100,000 cpm, is 250 neutrons per cm2 per second. It should follow reactor power, and says little about a leak [derived].
+
+## 41. The ship's staff drawings, with console sketches (added 2026-12-30)
+
+**Source:** Savannah Technical Staff and Todd/SML, Galveston; "incorporates all changes and revisions to date". Archived in `procedures_site/`. No dates readable on most; one related sheet was issued in March 1964. Each system sheet sketches its own part of the console with the names. Names in brackets on the sheet are not on a nameplate.
+
+### 41.1 Left center panel and desk (PS-09-J-381, PE-15-J-405)
+
+| Place | Name on the sheet |
+|---|---|
+| Dial at each side of the pressurizer, piped to the hot leg | **REACTOR OUTLET TEMP.** |
+| Outer dial at each side of the reactor, piped to both legs | **(COOLANT DIFF. TEMP.)** |
+| Inner dial at each side, green lamp | **(AVERAGE COOLANT TEMP.)** |
+| Dial under the reactor, green lamp | **PLANT AVG. COOLANT TEMP.** |
+| Top of the stack of three at each outer edge, piped to the cold leg | **PRIMARY LOOP NO. 2 TEMP.** (starboard), **NO. 1** (port) |
+| Under it, two dials | (PUMP LOAD - KW), P3 and P4, P1 and P2. **The photos show them as AC amperes** |
+| Each pump | white, amber, green push buttons. Photos of 2019 and 2023 read **STOP, HALF, FULL** |
+| Each gate valve | CLOSE, STOP, OPEN push buttons |
+| Desk, two switches at each end | **(PRI PUMP LOAD INDICATOR SELECT)**: they choose what the pump dial shows. They do **not** run the pump |
+| Desk | REACTOR PRESS. SELECT; PRESSURIZER TEMP. switch; PRESSURE TRANSFER VALVE; LEVEL TRANSFER VALVE |
+| Spray valves PE-1V, PE-3V | amber and green lamps on the mimic |
+
+Alarms on the sheets match §23.2: windows 33 and 34 are **LOW TEMPERATURE STBD. LOOP / PORT LOOP PRIMARY SYSTEM**, tags PS1 and PS2. Settled.
+
+### 41.2 Left corner desk (PE-15-J-405, PP-21-J-375)
+
+- Heater switches, left to right: banks 5, 4, 3, 2, 1. Spray stop valve PE-2V, two buttons. Stations: primary spray water; primary makeup water. A transfer valve picks PE-1V or PE-3V.
+- Purification: flow stations PP-7V and PP-8V, a loader for PP-6V, letdown temperature station (CW-39V), a temperature transfer valve; close and open buttons for each cooler pair, resin bed, filter and bypass.
+- Which of banks 1 and 2 varies smoothly is chosen at group control D-2, in the emergency generator room.
+
+### 41.3 Behind the console, and auxiliary panel B
+
+- **Recorders on the back of the left section:** reactor outlet temperature, reactor outlet pressure, primary loop flow, pressurizer pressure, level and temperature. **These stay true without air** (§40.1).
+- Auxiliary panel B: four pump cavity temperatures.
+
+### 41.4 Right wing (WL-39-J-395)
+
+Pressurizer vent flow gauge; buttons for the pressurizer vent WL-1V, the tank vents WL-20V, 23V, 25V, 27V, 29V, and the ship stack blower.
+
+### 41.5 Radiation (RM-283-F-156)
+
+- **All 13 channels drove one console window, "RAD. MONITOR", number 67** on this sheet. Window 67 today reads equipment space high temperature, so the numbers changed or the window moved. Its place is not known.
+- Six point recorder for channels 1 to 6; channels 8 to 13 have a recorder each. Cabinets A and B in the control room. Channel 6 is drawn as a neutron detector (§40.4 agrees).
+
+### 41.6 Lubricating oil and control air (LO-12-J-417, NNI-85-J-390)
+
+- Two oil service pumps, 500 gpm at 50 psi. The standby starts itself on low pressure. Bearing header held at 10 psi.
+- **Gravity tank 2,000 gal, alarm at 1,600. It feeds the bearings for 4 minutes after the pumps fail.** Low oil pressure and overspeed each trip the main throttle.
+- Control air: 100 psi at the tank, cut to 40 for valves and tank gauges and to 30 for transmitters and the console.
+
+### 41.7 Watch crew (chief engineer's memo, job_descriptions.pdf)
+
+Reactor Operator, Auxiliary Operator and Steam Plant Operator, all licensed Third Assistant Engineers, under a Senior Watch Engineer. Agrees with §24.3. **In an emergency the Reactor Operator stays at the console** unless the senior officer orders otherwise, and must shut down by hand if the safety system fails to.

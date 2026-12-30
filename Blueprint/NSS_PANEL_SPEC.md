@@ -111,7 +111,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 
 | 1960 | 2010 | Build |
 |---|---|---|
-| Three round dials, stacked, at each side edge | two round dials, and a tall gauge on the loop line where the top one was | **2010.** Two pump currents for each loop, and the loop flow on its own line [derived]. This settles draft 2's guess |
+| Three round dials, stacked, at each side edge | two round dials, and a tall gauge on the loop line | **All of them** [sourced] §41.1: cold leg temperature on top, two pump currents below, loop flow on its own line |
 | Four round dials beside the reactor, one below, two beside the pressurizer | blank plates in the same places | **the seven temperature meters, put back** (3.3a) |
 | One power meter and an empty square | three power meters, channels 8 to 10 | three |
 | Two holes, two open boxes | telegraph, shaft gauge and others fitted | 2010 |
@@ -129,7 +129,7 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Reactor, red block with a framed window in it | 27, 67 | the window is a **Westronics chart recorder, two pens, 0 to 150 megawatts** [sourced] §34 |
 | Loop flow, starboard and port, tall | 6, 67; 50, 67 | |
 | Pump currents, starboard and port, round, 2 each | 2.5, 74 and 82; 53, 74 and 82 | |
-| Pumps, two for each loop, with three lamps each | 10 and 45, at 72 and 80 | |
+| Pumps, two for each loop, **STOP, HALF and FULL push buttons** each, white, amber, green [sourced] §41.1 | 10 and 45, at 72 and 80 | |
 | Gate valves, four, three lamps or buttons each | 18, 60; 36, 60; 18, 78; 39, 78 | hot leg above, cold leg below |
 | Pistol switches, 2 | 5, 92; 8, 92 | **T average selector**, with the T average reset button under it; **channels 1 and 2 counting rate**, two lamps above (the high voltage switch [estimate]) |
 | Counting meters, 3; lamps above (2, 3, 4), buttons below | 13, 19, 24 at 93 | channels 1 and 2; 3 and 4; 5 to 7 |
@@ -173,9 +173,9 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 **Panel 6:** reactor power recorder, 8 to 70 across, 30 to 55 down; six pairs of buttons at its right; seven lamps below them; a blank plate under the recorder, as wide as it: **second recorder** (3.3a). Desk: eight labeled pairs of buttons and more without labels. The emergency cooling button is here (sheet note F); **which one it is cannot be told.**
 **Panel 1:** 21 dials in rows of 3, 5, 5, 5, 3, each with **three** lamps above: In, Out, Disengage (§34). Desk: 21 pistol switches **in rows of 6, 5, 5, 5**, and one button.
 **Desk, panel 3** [sourced] record §36, read from photos up to 11,000 pixels wide. Left to right:
-- **Back row:** a temperature switch (first words hidden); PRESSURE selector No. 1 / No. 2; three rate meters, -0.4 to 4 decades per minute: channels 1 and 2, 3 and 4, 5 to 7, with their lamps and buttons.
-- **Middle:** PRESSURIZER LEVEL SELECTOR 1 / 2; one more No. 1 / No. 2 selector, label ends "CT."; the single rod dial with a lamp; **FAST INSERT** (red collar); the five group dials, A to E, a lamp each.
-- **Front:** pump switches P4 and P3; the 22-place rod dial selector; ROD CONTROL; ROD CONTROL; GROUP SELECTION; pump switches P2 and P1.
+- **Back row:** PRESSURIZER TEMP. switch; PRESSURE selector No. 1 / No. 2; three rate meters, -0.4 to 4 decades per minute: channels 1 and 2, 3 and 4, 5 to 7, with their lamps and buttons.
+- **Middle:** PRESSURIZER LEVEL SELECTOR 1 / 2; REACTOR PRESS. SELECT No. 1 / No. 2; the single rod dial with a lamp; **FAST INSERT** (red collar); the five group dials, A to E, a lamp each.
+- **Front:** pump **current selectors** P4 and P3 (not pump switches, §41.1); the 22-place rod dial selector; ROD CONTROL; ROD CONTROL; GROUP SELECTION; current selectors P2 and P1.
 - **Right end:** ANNUNCIATOR ACKNOWLEDGE and TEST, and LAMP TEST below them.
 - Two blank plates at the back: the **data display** and its point selector (3.3a).
 
@@ -184,14 +184,15 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 
 ### 3.3a What the blank plates held
 
-**Ruled 2026-12-30: no blanks, infer them.** Hover text on each says "Our best inference: this gauge was gone when the photos were taken." If a paper or photo shows the real one, it wins. **A 1964 photo (record §36) shows all five dials around the reactor in place,** too small to read, and the two desk plates as empty wells.
+**Ruled 2026-12-30: no blanks, infer them.** Hover text on each says "Our best inference: this gauge was gone when the photos were taken." If a paper or photo shows the real one, it wins. **A 1964 photo (record §36) shows all five dials around the reactor in place,** too small to read, and the two desk plates as empty wells. **The ship's own drawing names them** (record §41.1), so the seven dials are now [sourced]; the hover text is only for the plates still marked fair or weak.
 
 | Plate | Build | How sure | Why |
 |---|---|---|---|
-| Panel 3, inner dial at each side of the reactor | **Average temperature, starboard and port,** each with a lamp | **strong** | the 1960 photo has a lamp beside these two dials and the one below. Today two-color signs hang there: STBD TAVG / PLANT TAVG, PORT TAVG / PLANT TAVG. Pipes are drawn to both legs |
-| Panel 3, dial under the reactor | **Plant average temperature,** with a lamp | **strong** | its sign reads PLANT TAVG; it hangs from the reactor |
-| Panel 3, outer dial at each side of the reactor | **Cold leg temperature,** starboard and port | good | a second pipe runs from the cold leg only. The 1961 book lists cold leg, hot leg and difference among what the operator watches (§15.5) |
-| Panel 3, dial at each side of the pressurizer | **Hot leg temperature,** starboard and port | good | its pipe runs from the hot leg only |
+| Panel 3, inner dial at each side of the reactor | **Average coolant temperature, starboard and port,** each with a green lamp | **[sourced] §41.1** | - |
+| Panel 3, dial under the reactor | **Plant average coolant temperature,** with a green lamp | **[sourced] §41.1** | - |
+| Panel 3, outer dial at each side of the reactor | **Coolant temperature difference,** hot less cold, starboard and port | **[sourced] §41.1** | corrects our guess of cold leg; piped to both legs |
+| Panel 3, dial at each side of the pressurizer | **Reactor outlet temperature,** starboard and port | **[sourced] §41.1** | - |
+| Panel 3, top of the stack at each outer edge | **Primary loop temperature** (cold leg), starboard and port | **[sourced] §41.1** | gone without a plate today; there in the 1960 photo |
 | Panel 3, square plate right of the pressurizer, no pipe | **Relief line temperature** | weak | not in the 1960 photo. It hangs under the relief line PR-2V, PR-3V. A stuck relief shows here first |
 | Panel 3, window in the reactor | **not a blank:** chart recorder, reactor power, 0 to 150 megawatts, two pens | **read** | scale plate (§34). Which two signals is not known: nuclear power and heat balance power [estimate] |
 | Panel 3 desk, large and small plate | **data display,** four figures, and its point selector | strong; the selector fair | the 1964 drawing (§27.2) |
@@ -199,8 +200,8 @@ Good to 3 %: the sheet's foot bar and centimeter bar differ by that much. On a s
 | Panel 6, plate under the recorder | **second chart recorder:** total steam flow and average temperature | fair | same width as the power recorder. These two and reactor power are what rod control works on |
 
 - **Lamp at an average temperature meter:** lit when the T average selector has chosen it, so exactly one is lit [derived].
-- **Hot minus cold** has no meter of its own: a point on the data display.
-- **Scales** [estimate]: average 450 to 550 °F, hot and cold leg 0 to 600 °F, relief line 0 to 600 °F.
+- **Hot minus cold** has its own dials (above).
+- **Scales** [estimate]: average 450 to 550 °F, outlet and loop 0 to 600 °F, difference 0 to 50 °F, relief line 0 to 600 °F.
 - **Waste gas** on panel 6 is not a blank plate: its controls are real, its system is not in the engine (section 8).
 
 ### 3.4 Phone screens and small windows
@@ -238,7 +239,8 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 
 | Control | Positions | Command | What the player must see | Step |
 |---|---|---|---|---|
-| Pumps P1 to P4 | desk, P4 and P3 at the left end of panel 3, P2 and P1 at its right. Off, low speed, high speed: **each speed has its own motor windings** [sourced §36] | `pump` | current, loop flow; refused if the interlock is not met, **and the panel says which condition** (Learning) or shows no start (Industry) | 2 |
+| Pumps P1 to P4 | **on the mimic beside each pump: STOP, HALF, FULL push buttons** [sourced] §41.1 | `pump` | current, loop flow; refused if the interlock is not met, **and the panel says which condition** (Learning) or shows no start (Industry) | 2 |
+| Pump current selectors, 4 | desk, P4 and P3 at the left end of panel 3, P2 and P1 at its right: off, low, high speed windings. **They only choose what the pump's dial reads** | **new** `pump_meter_select` | wrong winding chosen: the dial reads zero with the pump running [estimate] | 2 |
 | Gate valves, 4 | open, stop [estimate], close | `gate_valve` | hot leg takes 1 min, cold leg 4; both lamps lit while it moves | 2 |
 | Heater banks 1 to 5 | off, on, auto; bank 1 varies smoothly | `heater_bank` | a pair of lamps for each bank. **On / off, psig, printed at the lamps** [sourced]; which row is which [derived]: bank 1, 1745 / 1760; 2, 1705 / 1735; 3, 1695 / 1733; 4, 1685 / 1729; 5, 1675 / 1729 | 2 |
 | Spray | hand, auto | `spray` | pressure falls; nothing with pumps off, unless emergency cooling feeds it through DK-25 (E 5.5) | 2 |
@@ -312,7 +314,8 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
 | Recorder, panel 6 | 0 to 10, two pens (red, green). A plate gives the pen meanings, not readable. Reactor power, per §27.2 | E | 6 | 2 |
 | Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
-| Hot leg; cold leg; each loop | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
+| Reactor outlet; primary loop (cold leg); each side | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
+| Coolant temperature difference, each loop | two round dials (3.3a). 0 to 50 °F [estimate]; about 25 at full power | E | 3 | 2 |
 | Relief line temperature | 0 to 600 °F [estimate], a guess (3.3a) | E | 3 | 2 |
 | Second recorder | total steam flow 0 to 320 thousand lb/hr; average temperature 450 to 550 °F [estimate] | E | 6 | 2 |
 | Pressurizer pressure, two strips | wide 1,400 to 2,400; narrow 1,650 to 1,850 psig. The strips print 140 to 240 and 165 to 185 (§34) | P* | 3 | 2 |
@@ -421,7 +424,7 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
 **Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
 **Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 131 to 136, 145. 
-**Window 75 stays blank.** Today's label is a museum joke (§23.2).
+**Window 75: RADIATION MONITOR** [estimate]. Today's label is a museum joke (§23.2). The ship had one window for all 13 channels (§41.5) and its place is not known; the ruling is to infer, not to leave blanks. Hover text says it is our inference.
 
 ### 6.2a Windows 1 to 39 and 147 to 154
 
@@ -544,7 +547,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `throttle_fast_close`, `pump_meter_select`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
