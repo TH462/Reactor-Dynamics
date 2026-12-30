@@ -2256,7 +2256,7 @@ The CW-201V to 210V valves match the containment isolation list in section 17. T
 - **Blowdown and chemicals:** SS-8 and SS-10, port; SS-7 and SS-9, starboard.
 - **Inside containment:** loops, pressurizer, tanks PR-T1 and PD-T4, letdown coolers and pressure reducing valves, all of emergency cooling but makeup pump DK-P3, and the air conditioning unit.
 - **Outside:** seal system, ion exchangers and filters, cooling water pumps and coolers, waste tanks.
-- **Waste:** lab tank PD-T1, storage tanks PD-T2 and T3, inner bottom tanks PD-T5 and T6; transfer pump PD-P1; containment drain pump PD-P2.
+- **Waste:** lab tank PD-T1, storage tanks PD-T2 and T3, inner bottom tanks PD-T5 and T6; transfer pump PD-P1; containment drain pump PD-P2. **Names conflict:** the desk plate (§44.1) and the final safety report (PDF p 112, 130) make PD-P2 the primary makeup pump; use that.
 
 **Still not settled by this drawing:** boiler and pressurizer level nozzle heights, instruments and set points. It shows pipes and valves only.
 

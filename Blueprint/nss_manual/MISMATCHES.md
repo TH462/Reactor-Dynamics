@@ -13,7 +13,7 @@ Two readers walked every procedure in hand against both specs, on paper. Nothing
 | EOP 9 | no fuel leak, no resin bed or filter controls | E 10, P 4.2 |
 | SOP 1101 II | `cold` had one pump a loop; level not given; drain PD-32V absent | E 8, P 4.2 |
 | SOP 1101, startup 6 | steam plant could not be started | phone jobs, deaerator temperature (E 5.7, P 4.5) |
-| SOP 1101 8e | the 165 s trip could be read as waived | never waived (E 6) |
+| SOP 1101 8e | the 165 s trip could be read as waived | never waived (E 6); nor is the hot leg valve check |
 | SOP 1101 9e | seal return shut at 10 psi (1962 paper) | 5 psi, the 1965 paper |
 | SOP 1104 i | rod block did not name its channels | any of 1 to 4 |
 | EOP 2, 3 | emergency cooling could not be stopped or throttled | by phone (P 4.5) |

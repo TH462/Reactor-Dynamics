@@ -255,7 +255,7 @@ One panel at a time, swipe between them. The alarm strip folds to a count and th
 | Relief isolation PR-2V | open, shut | `relief_block` | | 2 |
 | **Safety valve transfer PR-25V**, desk | PR-1V, PR-24V (right) [sourced] §44.1 | **new** `safety_select` | which safety is in service. Not to be swung hot unless forced | 2 |
 | **Spray stop PE-2V**, two buttons; **spray valve transfer** | open, close; PE-1V or PE-3V [sourced] §41.2 | `valve {tag}`, **new** `spray_select` | the way out of a spray valve stuck open | 2 |
-| **Primary makeup pump PD-P2**, desk [sourced] §44.1 | stop, start | **new** `makeup_pump` | flow gauge 0 to 50 gpm; waste tank level falls. Needed on every cooldown | 2 |
+| **Primary makeup pump PD-P2**, desk [sourced] §44.1 (PD-31 calls it PD-P1) | stop, start | **new** `makeup_pump` | flow gauge 0 to 50 gpm; waste tank level falls. Needed on every cooldown | 2 |
 | **Seal surge tank drain PD-32V**, desk | open, auto, closed [sourced] §40.2 | `valve {tag}` | tank level; waste tank level rises. By hand through a heatup | 2 |
 | **Seal return SL-8V** | open, close; place not read [estimate: panel 2 desk] | `valve {tag}` | seal return flow; it also shuts itself (E 6) | 2 |
 | **Containment cooling fans, 2**, desk, three buttons each [sourced] §44.1 | stop, start, and one not read | **new** `containment_fan` | containment temperature | 2 |
@@ -322,13 +322,13 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Turning gear (jacking gear) on or off | used in startup and after shutdown [sourced] §13.2, §12.5; shaft stopped and throttles shut first [estimate] | §13.2, §12.5 |
 | Put the take-home motor on, **shaft stopped first** (press kit PDF p 28): open the turbine side, close the clutch, feed it from a diesel | the way home with the reactor down | §44.2 for the feeds and clutch; the steps are [estimate] |
 | Jack a feed regulator open, then throttle the hand valve | feeding with no control air | §20.4 |
-| Cross connect service air, NI-8V | **always possible.** EOP 4 (air lost): for repairs only, not with the reactor running. EOP 5 (cooling water lost): done first, **before the scram**, because the compressors are about to stop | §20.4, EOP 5 B1 |
+| Cross connect service air, NI-8V | **always possible.** EOP 4 (air lost): for repairs only, not with the reactor running. EOP 5 (cooling water lost): done first, **before the scram**, because the operator must then stop the compressors, which have lost their cooling | §20.4, EOP 5 B1 |
 | Start the third rod drive oil unit | it is switched in by hand | §26.9 |
 | Emergency switchboard: preferred side | which main switchboard feeds the vital boards first | §43.2 |
 | Move radiation channels 10 and 11 between their three points | a leak at a point nobody samples goes unseen | §30.1 |
 | Run emergency cooling from the bridge deck panel: DK-20V, makeup pump DK-P3 (31 gallons an hour), **stop** | the console only starts it | §17.6, EOP 3 C9 |
 | **Look for the leak or fault at {place}; isolate {unit}; mend {unit}** | the ship's answer to most failures. Times in E 10 | EOP 1, 3 to 6; most EFPs |
-| Work hand valve {tag}: SL-60V, SL-57V, PP-43V bypass, CW-31V, CW-140V, pump jacket valves CW-49V to 66V | the way round a failed regulator | EFP PP, SL, CW; EOP 5 |
+| Set hand valve {tag} to a position (these are throttled, not just opened): SL-60V, SL-57V, PP-43V bypass, CW-31V, CW-140V, pump jacket valves CW-49V to 66V | the way round a failed regulator | EFP PP, SL, CW; EOP 5 |
 | Makeup by filter backflush, PP-49V and 50V | 30 gpm in a leak | §17.5 |
 | Auxiliary boiler on or off | ship's steam and vacuum with the reactor down | SOP 1101; EOP 1, 3 to 6 |
 | Raise steam: warm the lines, air ejector and vacuum, reducing stations, heat the deaerator | from cold to in port | SOP 1101, Reactor Start-up 6 |
@@ -467,7 +467,8 @@ Numbers and set points [sourced] §23.2: **all 154 windows were read from full-s
 | 138, 146 | containment water | 8 ft 6 in; 3.5 in | 2 |
 | 141, 142, 143 | vital bus abnormal; battery feeding; loads dumped | - | 2 |
 | 144 | reactor space exhaust fan | -6.5 in of water | 2 |
-| 120 to 128 | waste and drain tanks | §23.2 | 3 |
+| 124 to 127 | waste tanks T2 and T3 | §23.2 | 2 |
+| 120 to 123, 128 | other waste and drain tanks | §23.2 | 3 |
 | 119 | both upper void fans off, RS-P3 and RS-P4 | status | 2 |
 
 **Window 84,** abnormal deaerator level, has both sides on its tag: high 108 in, low 80 in. EOP 4 and EOP 3 need the low side.
@@ -603,7 +604,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 
 | Need | For |
 |---|---|
-| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `isolation_bypass`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `safety_select`, `spray_select`, `makeup_pump`, `containment_fan`, `shed_load`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job}` | section 4 |
+| Commands: `rod_sequence`, `rod_lockout`, `rod_mode`, `fast_insert_stop`, `channel_select`, `pzr_level_select`, `cw_valve`, `booster_pump`, `valve {tag}`, `station_select`, `telegraph_answer`, `service_pump`, `air_compressor`, `evaporator`, `seal_pressure`, `rod_dial_select`, `pressure_select`, `throttle_reset`, `scram_reset`, `emergency_board_select`, `reactor_pressure_select`, `makeup_alt`, `purif_temp`, `relief_valve`, `isolation_reset`, `isolation_bypass`, `circ_pump`, `condensate_pump`, `drum_level_select`, `take_home`, `exhaust_fan`, `pump_meter_select`, `safety_select`, `spray_select`, `makeup_pump`, `containment_fan`, `shed_load`, `alarm_ack`, `alarm_silence`, `alarm_reset`, `outside_man {job, target, position}` | section 4 |
 | Readings: pump current for each pump; carriage position apart from rod position; startup rate for each counting channel; accumulator gas for each rod; reason a pump start was refused | sections 3 to 6 |
 | **Surge line temperature** (the pressurizer outlet gauge); cooling water flow to each primary pump (windows 1 to 4) | sections 5, 6.2a |
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
