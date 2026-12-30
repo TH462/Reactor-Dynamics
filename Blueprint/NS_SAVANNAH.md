@@ -21,7 +21,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 
 | # | Item | Why it matters | Where it probably is | What happened |
 |---|---|---|---|---|
-| 1 | **Set point list standard** | the alarm points not readable in the photos, and the date they applied | procedures site; ship's technical library | **mostly solved: the values are printed on the alarm windows, section 23** |
+| 1 | **Set point list standard** | the date the alarm set points applied; the few numbers still missing (§23.2) | ship's technical library | **all windows read 2026-12-30** (§23.2); only the 1965 date is open |
 | 2 | **PS-09 / PE-15 Figures I, II, III** | gauge correction, and the pressure and temperature limits the heatup follows | procedures site, as images (Tim) | not in the pasted text |
 | 3 | **SOP 1101 Appendices A to H** | F and G are the temperature and pressure trip checks; B is the console checklist | procedures site (Tim) | not in the file supplied |
 | 4 | **Full size console photos** | read every label, gauge scale and alarm window | Commons: control room MD2 and SCRAM MD2 (Tim) | **read online, section 23.** A file copy would sharpen the blurred labels |
@@ -91,7 +91,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 
 | Link | What it is | State |
 |---|---|---|
-| [Savannah procedures site](http://www.bobdbob.com/~protius/savannah/) | typed SOP, POS, EOP and EFP pages plus drawings. It does not load for Claude; Tim supplies pages | used, sections 16 to 21 |
+| [Savannah procedures site](http://www.bobdbob.com/~protius/savannah/) | typed SOP, POS, EOP and EFP pages plus drawings. **The mirror below loads since 2026-12-30** and is archived | used, sections 16 to 21 |
 | [Mirror](http://www.ferretronix.com/~protius/savannah/POS_PS_PE.html) | same site, second address; this page is PS-09 / PE-15 | used |
 
 ### NRC and safety documents
@@ -2389,8 +2389,35 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 
 | No. | Window | Set at | Sure? |
 |---|---|---|---|
-| 40 | High flow, buffer seals, control rods (top line cut off) | normal flow + 5 gpm | unsure |
-| 41-44 | Abnormal current, primary pump PS-P3 (41, not seen), P4 (42), P1 (43), P2 (44) | 250 A | yes |
+| 1-4 | Low flow, cooling water, primary pumps PS-P4 (1), P3 (2), P2 (3), P1 (4) | **25 gpm** (the tag on 1 is painted over) | yes |
+| 5 / 6 | High / low level, intermediate cooling surge tank | 19 / 1 in | yes |
+| 7 / 8 | High / low pressure, intermediate cooling system | 60 / 25 psig | yes |
+| 9 | High temperature, intermediate cooler outlet | 100 F | yes |
+| 10 | High temperature, buffer seal surge tank SL-T1 | no number on the tag | yes |
+| 11 / 12 | High / low level, buffer seal surge tank SL-T1 | 55 / 40 in | yes |
+| 13 | High pressure, buffer seal surge tank SL-T1 | 50 psig | yes |
+| 14 | Low pressure, buffer seal booster pump discharge | 50 psig | yes |
+| 15 | High temperature, intermediate cooler CW-C1 inlet | 200 F | yes |
+| 16 / 17 / 18 | High hydrogen: secondary shielding / containment cooling unit duct / ventilating duct | 1 % | yes |
+| 19 / 20 | High / low flow, purification letdown | 25 / 10 gpm | yes |
+| 21 | Detector high voltage low | - | yes |
+| 22 | High pressure, containment | **3 psig** | yes |
+| 23 / 24 | High temperature / high pressure, purification letdown | 130 F / 90 psig | yes |
+| 25 | High conductivity, sampling | 15 "MMHOS" (micromho, derived) | yes |
+| 26 | High conductivity, purification effluent filter inlet | 2 "MMHOS" | yes |
+| 27 | High pressure, sampling letdown | 90 psig | yes |
+| 28 | High pressure difference, purification effluent filters | 25 psi | yes |
+| 29 / 30 | High / low level, effluent condensing tank PR-T1 | 35 / 24 in | yes |
+| 31 | High pressure, effluent condensing tank PR-T1 | 45 psig | yes |
+| 32 | SL booster pump cut off | 5 in | yes |
+| 33, 34 | hand lettered, faded away. Low temperature, starboard and port loop (derived: a pair, 450 F, and §17.7 prints those two alarms) | **450 F** | tag yes, words no |
+| 35 | High pressure difference, buffer seal in-seal flow strainer | 25 psi | yes |
+| 36 | spare | "SPARE" | yes |
+| 37 | Low pressure difference, primary system vs buffer seal | **20 psi** | yes |
+| 38 | High hydrogen, hydrogen addition room | 1 % | yes |
+| 39 | **High** flow, in seals, control rods | normal flow + 10 gpm | yes |
+| 40 | High flow, outlet seals, control rods | normal flow + 5 gpm | yes |
+| 41-44 | Abnormal current, primary pump PS-P3 (41), P4 (42), P1 (43), P2 (44) | 250 A | yes |
 | 45 | High level, starboard boiler | **+14 in** | yes |
 | 46 | Low level, starboard boiler | **-11.5 in** | yes |
 | 47 | High pressure, starboard boiler | 750 psig | yes |
@@ -2413,47 +2440,47 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 64 | High steam flow, port boiler | 142,000 lb/hr | yes |
 | 65 | High level, port boiler | +14 in | yes |
 | 66 | Low level, port boiler | -11.5 in | yes |
-| 67 | Equipment space high temperature (first letters unclear) | - | unsure |
+| 67 | Equipment space high temperature | - | yes |
 | 68 | **SCRAM** (red window) | - | yes |
 | 69 | Scram circuit connector removed | - | yes |
 | 70 | Fast insertion | - | yes |
-| 71 | Liquid detector, accumulator | 7 cu in | unsure |
-| 72 | Low pressure, accumulator gas | 2300 psig | unsure |
-| 73 | Low flow, rod system (hand lettered) | unreadable | yes |
-| 74 | Low level, hydraulic oil | 10 in | unsure |
+| 71 | Liquid detector, accumulator | 7 cu in | yes |
+| 72 | Low pressure, accumulator gas | **2900 psig** | yes |
+| 73 | Low flow, rod system (hand lettered) | "?0 GPM", first digit unreadable | words yes |
+| 74 | Low level, hydraulic oil | 10 in | yes |
 | 75 | blank in 2012 (see note) | - | yes |
-| 76 | Balance pressure failure | 970 / 11?0 psig | unsure |
-| 77 | Lost pressure, oil header | 2700 psig | unsure |
-| 78 | Power failure, hydraulic supply | 2900 psig | unsure |
-| 79 | High temperature, control rod motor | unreadable | yes |
-| 80 | Nonservo power undervoltage, control rods | unreadable | yes |
-| 81 | High flow, total steam | about 275,000 lb/hr | unsure |
-| 82 | Low flow, total steam | about 6,000 lb/hr | unsure |
-| 83 | High level, sewage tank | unreadable | yes |
-| 84 | Abnormal level, deaerator (DFT) | unreadable pair | yes |
-| 85 | Low level, lube oil gravity tank | unreadable | yes |
-| 86 | Low oil pressure, high pressure turbine | 4.5 psig | unsure |
-| 87, 88 | High temperature, turbine generators 1, 2 | unreadable | yes |
+| 76 | Balance pressure failure | 970 / 600 psig | yes |
+| 77 | Lost pressure, oil header | 2700 psig | yes |
+| 78 | Power failure, hydraulic supply | 2900 psig | yes |
+| 79 | High temperature, control rod motor | **356 F** | yes |
+| 80 | Nonservo power undervoltage, control rods | **102 V** | yes |
+| 81 | High flow, total steam | 275,000 lb/hr | yes |
+| 82 | Low flow, total steam | **15,000 lb/hr** | yes |
+| 83 | High level, sewage tank | 34 in | yes |
+| 84 | Abnormal level, deaerator (DFT) | **108 / 80 in** | yes |
+| 85 | Low level, lube oil gravity tank | 24 in from the tank top | yes |
+| 86 | Low oil pressure, high pressure turbine | **45 psig** | yes |
+| 87, 88 | High temperature, turbine generators 1, 2 | **110 F** | yes |
 | 89 | Back pressure, low pressure turbine | 5 psig | yes |
-| 90 | Low steam pressure | unreadable, 200s | unsure |
+| 90 | Low steam pressure | **294 psig** | yes |
 | 91, 92 | Back pressure, turbine generators 1, 2 | 5 psig | yes |
-| 93, 94 | Low oil pressure, turbine generators 1, 2 | 5 psig | unsure |
+| 93, 94 | Low oil pressure, turbine generators 1, 2 | **3 psig** | yes |
 | 95, 96 | Low oil pressure, main feed pumps 1, 2 | 4 psig | yes |
 | 97, 98 | CO2 released: engine room; emergency generator room | - | yes |
 | 99, 100 | High salinity, main evaporators 1, 2 | 4.25 ppm | yes |
-| 101 | High salinity, feed, condensate and diesel cooling water (top cut off) | 4.25 ppm | unsure |
+| 101 | High salinity, feed, condensate and diesel circulating water | 4.25 ppm | yes |
 | 102 | High conductivity, condenser pump discharge | 2 micromhos | yes |
-| 103, 104 | Low oil pressure, auxiliary diesels 1, 2 | 6 psig | unsure |
-| 105, 106 | High cooling water temperature, auxiliary diesels | 180 F | unsure |
-| 107, 108 | Low level, auxiliary and emergency diesel (wording unclear) | 4 in; ? | unsure |
-| 109, 110 | Overload, steering gear motors | about 57 A | unsure |
+| 103, 104 | Low oil pressure, auxiliary diesels 1, 2 | **15 psig** | yes |
+| 105, 106 | High cooling water temperature, auxiliary diesels | **190 F** | yes |
+| 107, 108 | Low lubricating oil level, auxiliary diesels 1, 2 | **8 in**; 108 painted over | yes |
+| 109, 110 | Overload, steering gear motors | 56.6 A | yes |
 | 111, 112 | Steering gear motors without power | - | yes |
 | 113 | Power failure, gyro pilot motor starters | - | yes |
-| 114 | wording unclear | 12 ppm | unsure |
+| 114 | High conductivity, combined outlet, demineralizers 1 and 2 | **1.2 ppm** | yes |
 | 115, 116 | Overload, gyro pilot motor starters | 5.2 A | yes |
 | 117, 118 | Circuit breaker open, steering gear | - | yes |
-| 119 | Upper void tanks, both fans off | - | unsure |
-| 120, 121 | High level, inner bottom tanks PD-T5, T6 | 49 in | unsure |
+| 119 | Upper void fans RS-P3 and RS-P4 | both fans off | yes |
+| 120, 121 | High level, inner bottom tanks PD-T5, T6 | 49 in | yes |
 | 122 | High pressure, lab waste tank PD-T1 | 35 psig | yes |
 | 123 | High level, lab waste tank PD-T1 | 65 in | yes |
 | 124, 126 | High pressure, waste storage tanks PD-T2, T3 | 35 psig | yes |
@@ -2464,17 +2491,26 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 131-135 | Elevators: passenger, port stores, starboard stores, port cargo, starboard cargo | - | yes |
 | 136 | CO2 released, containment vessel | - | yes |
 | 137, 139 | Low vacuum, turbine generators 1, 2 | 25 in | yes |
-| 138 | Containment level (faded) | 8 ft 6 in | unsure |
+| 138 | Containment level (hand lettered, faded) | 8 ft 6 in | tag yes |
 | 140 | Low level, auxiliary diesel day tank | 5 ft 6 in | yes |
 | 141 | Abnormal condition, vital power bus | - | yes |
 | 142 | Instrument battery feeding bus | - | yes |
 | 143 | Nonvital loads dumped | - | yes |
-| 144 | Reactor space exhaust fan failure | -6.5 in water | unsure |
+| 144 | Reactor space exhaust fan failure | -6.5 in water | yes |
 | 145 | CO2 released, reactor space | - | yes |
 | 146 | High level, containment water | 3.5 in | yes |
+| 147 | Carbon filter at critical temperature | 150 F | yes |
+| 148 | no words on the window | 0.27 in water | tag yes |
+| 149 | High chloride, secondary system | 0.1 ppm Cl | yes |
+| 150 | Reactor space filters, high pressure difference | 8.5 in water | yes |
+| 151 | Control system power supply bypass (far left, top) | - | yes |
+| 152 | Reactor space, A deck, high temperature (far left, below 151) | 115 F | yes |
+| 153 | Desurger temperature alarm (beside 151; the seal charge pumps' steam cushions, §19.1) | tag painted over; number by position | words yes |
+| 154 | "T" bus failure (beside 152; the first line is unclear). The T-bus is the two-phase rod drive supply (final safety report PDF p 136) | - | mostly |
 
-**Not seen: 1 to 39 and 41.** 1 to 18 sit over the left wing, 19 to 39 and 41 over the corner, sharp enough only to count.
-**Ten of them are known by name** (derived 2026-12-30): the procedures print these alarms and no window that was read has them. Low temperature, starboard and port loop (§17.7); low and high level, seal surge tank (§17.5, §20.1); low pressure, seal booster discharge; low pressure difference, reactor to seals; low pressure, cooling water; low flow, letdown (§20.4); high pressure, containment low range; high temperature, containment dome (§17.5). Window 41 is pump P3 by elimination. **Their places are not known.**
+**All 154 read 2026-12-30** from full-size photos on the procedures site (`2019/control_center_1` for 1 to 44; `2017/control_room_05`, `_07`, `_08`; `2018/controls`; `2023/bucky_owens_controlroom`). They are 5,000 to 11,000 pixels wide. This replaces the blurred readings of the earlier photos. Still not readable: the words of 33, 34 and 148, the first line of 154, and the numbers for 1, 10, 73, 108 and 153.
+**The windows and tags are as found in 2017 to 2023.** Some are hand lettered or on newer strips, so a few may be later than 1965.
+**Alarms the ship's documents name (§35) with no window today:** containment dome temperature, air lock open, shutdown circulation, seal return flow, seal water after its coolers, effluent tank temperature.
 **Do not copy window 75 as it is today.** In 2026 it reads "flux capacitor", a joke label. In 2012 it was blank.
 
 ### 23.3 The console, left to right

@@ -18,7 +18,7 @@ The control room console: what is on it, what each part shows or does, and which
 | P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **No blank plates: each gets what it most likely held** (3.3a) | Matches the ruled year (E 1). Changed 2026-12-30: *"Don't leave the panels blank try to infer what they may have been"* |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
-| P5 | Alarm windows 1 to 39 and 41 could not be read | **Fill the gaps with our best guess:** 38 of the 40 are alarms the ship is known to have had, 2 are guesses marked as such, none blank (6.2a) | Ruled. The first recommendation was to leave all forty blank. A sharp photo of panels 1 and 2 still settles it |
+| P5 | Alarm windows 1 to 39 and 41 could not be read | **Settled: all are read** (6.2a), so no guess is needed | Ruled as "best guess" and done that way first. Full-size photos then gave the real words |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
 
 ---
@@ -62,11 +62,11 @@ Left to right, as the operator stands facing aft (§23.3).
 | **5 Right corner** | mimic: electrical buses; row of tank level gauges | circulating water, drains, lubricating oil, diesel starting air, instrument air; service pumps, air compressors, evaporators | watch officer |
 | **6 Right wing** | reactor power recorder; waste gas | emergency cooling button; other switches not read | - |
 
-**Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). **154 windows in eleven blocks: 1 to 150, and four at the far left with no number we can read.**
+**Alarm strip** runs over all six in two rows: odd numbers above, even below (§23.2). **154 windows in eleven blocks.** 151 to 154 are at the far left, ahead of 1.
 
 | Panel | Blocks | Windows |
 |---|---|---|
-| 1 | 9 wide | A to D (our letters), then 1 to 14 |
+| 1 | 9 wide | 151, 153 over 152, 154, then 1 to 14 |
 | 2 | 5, 5, 5 wide | 15 to 24, 25 to 34, 35 to 44 |
 | 3 and 4 | 11, 7, 11 wide | 45 to 66, 67 to 80, 81 to 102 |
 | 5 | 5, 5, 5 wide | 103 to 112, 113 to 122, 123 to 132 |
@@ -376,7 +376,7 @@ The ship's own sequence was not found. Use the common one [estimate]:
 
 ### 6.2 Windows the engine drives
 
-Numbers and set points [sourced] §23.2, read from the tags. **Their date is not known;** they are best read as late ship's settings.
+Numbers and set points [sourced] §23.2: **all 154 windows were read from full-size photos on 2026-12-30.** The date of the settings is not known; they are best read as late ship's settings. Windows 1 to 39 and 147 to 154 are in 6.2a.
 
 | Window | Alarm | Set | Step |
 |---|---|---|---|
@@ -392,87 +392,72 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 | 61 / 62 | outlet pressure high / low | 1,915 / 1,585 psig | 2 |
 | 59 | abnormal pump combination | any mix not in §18.3 [estimate]; the ship's logic is not known | 2 |
 | 68, 69, 70 | SCRAM; scram connector removed; fast insertion | - | 2 |
-| 72, 74, 77, 78 | accumulator gas low; oil level low; oil header lost; hydraulic supply | 2,300 psig; 10 in; 2,700; 2,900 psig (all unsure) | 2 |
-| 79, 80 | rod motor hot; rod power low | not read | 2 |
-| 81 / 82 | total steam flow high / low | about 275,000 / 6,000 lb/hr (unsure) | 2 |
+| 72, 74, 77, 78 | accumulator gas low; oil level low; oil header lost; hydraulic supply | 2,900 psig; 10 in; 2,700; 2,900 psig | 2 |
+| 79, 80 | rod motor hot; rod power low | 356 °F; 102 V | 2 |
+| 81 / 82 | total steam flow high / low | 275,000 / 15,000 lb/hr | 2 |
 | 84 to 96 | deaerator, lubricating oil, back pressure, generators, feed pumps | §23.2 | 2 |
 | 57, 58 | shield tank level | 104 / 10 in | 2 |
 | 103 to 107, 140 | diesels | §23.2 | 2 |
 | 129, 130 | control air low; diesel starting air low | 70; 150 psig | 2 |
 | 137, 139 | generator vacuum low | 25 in | 2 |
-| 138, 146 | containment water | 8 ft 6 in (unsure); 3.5 in | 2 |
+| 138, 146 | containment water | 8 ft 6 in; 3.5 in | 2 |
 | 141, 142, 143 | vital bus abnormal; battery feeding; loads dumped | - | 2 |
-| 144 | reactor space exhaust fan | -6.5 in of water (unsure) | 2 |
+| 144 | reactor space exhaust fan | -6.5 in of water | 2 |
 | 120 to 128 | waste and drain tanks | §23.2 | 3 |
-| 147 to 150 | ventilation (6.2a) | small tags | lamp test |
+| 119 | both upper void fans off, RS-P3 and RS-P4 | status | 2 |
 
-**Window 84,** abnormal deaerator level: the set points could not be read. Low at 70 % and high at 130 % of normal level [estimate], because EOP 4 and EOP 3 need the low side.
-**No set point read:** 73, 79, 80, 85, 87, 88, 90. Not lit until one is found or an [estimate] is put in the alarm table and marked.
+**Window 84,** abnormal deaerator level, has both sides on its tag: high 108 in, low 80 in. EOP 4 and EOP 3 need the low side.
+**No number on the tag:** 10, 73, 108, 153. 10 gets 130 °F [estimate]; the others stay dark until one is found.
 **Not in the engine yet:** lubricating oil, rod motor temperature, reactor space fan. Section 9.
 **Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
-**Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. 
+**Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 131 to 136, 145. 
 **Window 75 stays blank.** Today's label is a museum joke (§23.2).
 
-### 6.2a Windows 1 to 39 and 41, filled in
+### 6.2a Windows 1 to 39 and 147 to 154
 
-Filled by the ruling on P5 (section 1). **All forty are filled, 38 of them with alarms the ship is known to have had.** The final safety report tags each instrument, and an A in the tag means it has an alarm (record §35).
+**Read, not guessed** [sourced] §23.2. This replaces the best guesses made under P5. Those had 38 of the ship's alarms, many in the wrong place, and four windows at the far left that turned out to be 151 to 154.
 
-| Origin | Count | Meaning |
-|---|---|---|
-| **read** | 1 | window 41: 250 A tag, same label as 42 to 44 |
-| **part read** | 9 | alarm documented, and its words or tag partly made out in this place in the photo |
-| **documented** | 28 | a ship's document or procedure has this alarm. **The place is a guess**, helped by line lengths and tags in the photo |
-| **guess** | 2 | 35 and 36 |
-
-**Set points marked [e] are estimates.** High or low is read from the document where it says so, else inferred.
-
-| Window | Alarm | Set | Origin | Source of alarm and number |
-|---|---|---|---|---|
-| 1 to 4 | Low flow, cooling water, primary pumps P3, P4, P1, P2 | **20 gpm** | part read | tag in the photo. It was 23 gpm in 1962 (§35). Which pump is which is copied from 41 to 44 |
-| 5 / 6 | Level high / low, intermediate cooling surge tank | 80 / 50 % of scale [e] | part read | LA/CW-1, two switches |
-| 7 / 8 | Pressure high / low, intermediate cooling | **40 / 20 psig** | part read / documented | PICA/CW-7; tags |
-| 9 | High temperature, intermediate cooling | **100 °F** | part read | TIA/CW-5; tag |
-| 10 | High temperature, buffer seal surge tank | 130 °F [e] | documented | TIA/SL-6. 10 to 14 have four short lines, as "buffer seal surge tank" would |
-| 11 / 12 | Level high / low, buffer seal surge tank | **55 / 40 in** | documented | §20.1 step 5. Normal 47 in [e] |
-| 13 / 14 | Pressure high / low, buffer seal surge tank | 45 / 15 psig [e] | documented | PIA/SL-7; normal is 30 psig |
-| 15 | High temperature, seal water after its coolers | 120 °F | documented | TIA/SL-11; limit §19.1 |
-| 16 | Low flow, seal water return | 5 gpm [e] | documented | PIA/SL-4; normal about 10 |
-| 17 / 18 | Purification: high temperature / high pressure | 130 °F / 140 psig [e] | documented | TICA/PP-4, need §19.1; PIA/PP-6, relief opens at 150 |
-| 19 / 20 | Letdown flow high / low | 45 / 8 gpm [e] | documented | flow alarms tested 1962; 45 is the hot ceiling, §19.1 |
-| 21 | Containment air lock open | either hatch | documented | tested 1962. The window has no set point tag, which fits |
-| 22 | High hydrogen, containment | 1 % | documented | alarm checked with 1 % gas. **Lamp test only:** not in the engine |
-| 23 | High temperature, containment dome | **150 °F** | documented | TIA/CC-1; 150 as tested |
-| 24 | Low flow, shutdown circulation | - | documented | refueling only. **Lamp test only** |
-| 25 / 26 | High conductivity, before / after the ion exchangers | 20 / 2 micromho [e] | documented | CIRA/SA-6, SA-7; gauges run to 50 and 5 |
-| 27 | High pressure, containment, low range | **2.75 psig** | documented | PIA/CC-7; as tested. SA4 says 3. **The high range has no alarm** (PI/CC-6) |
-| 28 | High pressure, sampling line | 80 psig [e] | documented | PA/SA-1; relief opens at 100 |
-| 29 / 30 | Level high / low, effluent condensing tank | 85 / 15 % of scale [e] | documented | LIA/PR-2 |
-| 31 / 32 | Effluent condensing tank: high pressure / high temperature | 40 psig (tag, unsure) / 200 °F [e] | documented | PIA/PR-1, its relief opens at 50; TIA/PR-3. Three relief lifts kept it under 200 °F |
-| 33 / 34 | Low temperature, starboard / port loop | 485 °F, cold leg [e] | documented | §17.7. 495.7 °F at full power, and a steam line break drops it 15 °F in 15 s. Lit whenever the loop is cold. **Test it with a break:** the ordinary 20 s lag would show only about 4 °F of that drop at 15 s. Use the 2 s safety channel [e] |
-| 35 | High pressure drop, seal strainer | 40 psi [e] | guess | no alarm in the tags; the gauge runs to 50 |
-| 36 | Containment isolated | 5 psig, or by hand | guess | E 5.11. No set point tag seen, so a status |
-| 37 | Low pressure difference, reactor to seals | **25 psi** | documented | PICA/SL-1; need §19.1, and a 25 psi tag (unsure). Normal is 60 |
-| 38 | Low pressure, seal booster pump discharge | **50 psig** | documented | PIA/SL-3; the standby pump starts at 50 |
-| 39 | Low flow, buffer seals, control rods | 5 gpm under normal | part read | FIA/SL-9; same tag as 40, which reads high |
-| 41 | Abnormal current, pump P3 | 250 A, as 42 to 44 | **read** | |
-
-**Eight more windows, found 2026-12-30.** A to D are guesses [estimate]:
-
-| Window | Alarm | Set | Why |
+| Window | Alarm | Set | Step |
 |---|---|---|---|
-| A | High startup rate | 1.0 decade per minute | operator limit, §16; scram is 2.8. Off above 10 % power |
-| B | Low count rate | 1.5 counts per second | the rod withdrawal block, E 6. Off when the channel's high voltage is off |
-| C | High radiation, see cabinets | any of the 13 channels | §30.1. Follows channels 5 to 11 from step 2, the rest from step 3 |
-| D | Rod out of line with its group | 1/2 in | §17.2 limit, 4.1 |
-| 147, 148, 150 | Reactor space not held under the ship's pressure | **0.1 in of water** | the 1964 license limits require this alarm (§35); small inch-of-water tags seen in three windows. Which space each one means is not known. **Lamp test only** |
-| 149 | not guessed at in detail: ventilation | - | **lamp test only** |
+| 1 to 4 | low cooling water flow, primary pumps P4, P3, P2, P1 | 25 gpm | 2 |
+| 5 / 6 | intermediate cooling surge tank level high / low | 19 / 1 in | 2 |
+| 7 / 8 | intermediate cooling pressure high / low | 60 / 25 psig | 2 |
+| 9 / 15 | intermediate cooling temperature high: cooler outlet / cooler inlet | 100 / 200 °F | 2 |
+| 10 | seal surge tank temperature high | 130 °F [estimate] | 2 |
+| 11 / 12 | seal surge tank level high / low | 55 / 40 in | 2 |
+| 13 | seal surge tank pressure high | 50 psig | 2 |
+| 14 | seal booster pump discharge pressure low | 50 psig | 2 |
+| 16, 17, 18, 38 | high hydrogen: secondary shielding, containment cooling duct, ventilating duct, hydrogen room | 1 % | lamp test |
+| 19 / 20 | letdown flow high / low | 25 / 10 gpm | 2 |
+| 21 | detector high voltage low | lost supply only [estimate] | 2 |
+| 22 | **containment pressure high** | 3 psig | 2 |
+| 23 / 24 | letdown temperature / pressure high | 130 °F / 90 psig | 2 |
+| 25, 26, 27 | sampling conductivity; purification conductivity; sampling pressure | 15; 2 micromho; 90 psig | lamp test |
+| 28 | purification filter pressure difference high | 25 psi | 2 |
+| 29 / 30 | effluent condensing tank level high / low | 35 / 24 in | 2 |
+| 31 | effluent condensing tank pressure high | 45 psig | 2 |
+| 32 | **seal booster pumps cut off** | 5 in, surge tank level [derived] | 2 |
+| 33, 34 | loop temperature low, starboard, port | 450 °F | 2 |
+| 35 | seal strainer pressure difference high | 25 psi | 2 |
+| 36 | SPARE | - | lamp test |
+| 37 | seal supply over primary pressure, low | 20 psi | 2 |
+| 39 | flow **into** rod seals high | normal + 10 gpm | 2 |
+| 40 | flow **out of** rod seals high | normal + 5 gpm | 2 |
+| 147 | carbon filter at critical temperature | 150 °F | lamp test |
+| 148 | no words | 0.27 in of water | lamp test |
+| 149 | high chloride, secondary system | 0.1 ppm | lamp test |
+| 150 | reactor space filters, pressure difference high | 8.5 in of water | lamp test |
+| 151 | control system power supply bypass | status | 2 |
+| 152 | reactor space, A deck, temperature high | 115 °F | lamp test |
+| 153 | desurger temperature | no number | lamp test |
+| 154 | T-bus failure, the rod drive supply | status | 2 |
 
-**Now messages in the panel log, not windows:** high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, high oxygen, high temperature in lower containment, effluent filter pressure drop, drain well level.
-
-- All work from engine step 2 unless a row says otherwise.
-- **The hover text says what is a guess:** "Our best guess. This window has not been read." Documented windows say "The ship had this alarm; its place is our guess." Part read ones say "Partly read from a photo." The alarm table carries `origin: read / part / documented / guess`.
-- **When a sharper photo is read, the ship's window wins** and replaces ours, place and all.
-- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) have a window, the deaerator's (84) with an estimated low set point (6.2). No other low alarm may join them, so these are electric [estimate]: 1 to 4, 6, 14, 16, 30, 33, 34, 39, B. Window 58, shield tank low, is still open (E 9).
+- **33 and 34 are [derived]:** the lettering has faded. The pair, the 450 °F tags and §17.7 all point to the two loop alarms. **A steam line break may not reach 450:** from 495.7 °F it drops about 15 °F in 15 s. Lit whenever the loop is cold.
+- **39 reads high, not low.** A broken seal takes more water, so this is a leak alarm.
+- **Letdown alarm 19 at 25 gpm** lights during a heatup, when letdown may run to 45 (§19.1). Expected.
+- **Alarms with no window** go to the panel log: containment dome temperature (150 °F), air lock open, seal return flow, high startup rate, low count rate, high radiation at the cabinets, rod out of line, high reactor power, rod on the bottom, rod withdrawal blocked, controlling group near its limit, rod control back to manual, low average temperature, power channels disagree, channel in test, outlet temperature scram on SINGLE, loop temperatures differ, emergency cooling running, containment isolated.
+- The alarm table carries `origin: read / derived / estimate`. Hover text says so for 10, 32 to 34 and 154 only.
+- **Loss of air checks out in full:** all thirteen false alarms of EOP 4 (§20.4) are real windows: 8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84. No other low alarm may join them, so these are electric [estimate]: 1 to 4, 6, 30, 32, 33, 34, 90. Window 58, shield tank low, is still open (E 9).
 
 ### 6.3 What these set points would do in our plant
 
@@ -480,7 +465,7 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 
 | Finding | Numbers |
 |---|---|
-| **Three windows are lit whenever she runs at full power**: 48, 64, 81 | 80 MW needs 307,400 lb/hr: 153,700 per boiler against alarms at 142,000 (48, 64), and 307,400 against about 275,000 (81). Even the 1962 trial at 76 MW, 141 and 148 thousand, lights one side |
+| **Three windows are lit whenever she runs at full power**: 48, 64, 81 | 80 MW needs 307,400 lb/hr: 153,700 per boiler against alarms at 142,000 (48, 64), and 307,400 against 275,000 (81). Even the 1962 trial at 76 MW, 141 and 148 thousand, lights one side |
 | The likely reason | the tags may date from years when she sailed below full power [estimate]. **Use the tags and accept the lit windows until a 1965 value is found**; do not invent one |
 | Hot shutdown is close to the boiler pressure alarm | 731 psia is 716 psig, 34 under the 750 alarm |
 | Loop flow alarm, 42 % | one pump per loop at full speed gives 58.5 % and four at half 54.5: both clear. **One per loop at half speed, 30.8 %, alarms both loops** |
@@ -555,7 +540,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | `pneumatic` or `electric` for each channel of section 5 | rule 4 |
 | Alarm data as one table: window, reading, direction, set, clear, step | section 6 |
 | Engine interface at the end of step 2, not in step 3 | section 8 |
-| Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85, 86, 93 to 96, 144 |
+| Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85 to 88, 93 to 96, 119, 144 |
 
 `inject_failure` and `set_instrument_failure` belong to the instructor's page and have no control here.
 Alarm commands belong to the control layer, not the engine. The names are proposals.
@@ -566,7 +551,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 
 | Item | Now | What would settle it |
 |---|---|---|
-| Windows 1 to 39, A to D, 147 to 150 | **which alarms: known for 37 of 39** (§35). Their places and some set points are not; A to D are guesses (6.2a) | **the full-size original of the color photo of panels 1 to 3 with the strip in it**, or a straight photo |
+| Numbers of windows 10, 73, 108, 153; words of 148 | the rest are read (6.2a) | Operating Manual Volume 2; a photo from the 1960s |
 | Scales of the average and hot leg temperature meters | [estimate]; the meters are gone (§34) | a photo from the 1960s |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
 | Which of the eight switches on the panel 3 desk does what; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |

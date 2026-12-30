@@ -535,7 +535,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 | Condenser | 28.5 to 29 in Hg at sea; cooled by the hull scoop under way, by the pump when slow or stopped | [sourced] |
 | Feed pumps | 2 steam, 735 gpm each, both needed at 80 MW; 1 electric port pump, 125 gpm | [sourced] |
 | Feed temperature | 347 °F at 63.5 MW, 343 at 69. Below: fall in a straight line to 270 °F (deaerator outlet) at base load | [sourced], then [estimate] |
-| Deaerator | 5,000 gal at 269 °F: about 7.5 min of full feed | [sourced]; [derived] |
+| Deaerator | 5,000 gal at 269 °F: about 7.5 min of full feed. Level alarms at 108 and 80 in (§23.2); normal 94, midway [estimate] | [sourced]; [derived] |
 
 ### 5.8 Ship
 
@@ -640,7 +640,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - START to RUN: average temperature above 490 °F, and one pump at full speed first. With none, RUN reads a loss of flow and **scrams**.
 
 **Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 or 3 at half speed, **24**, but held to 16 by START; one loop with 2 at half speed, 20. The half speed figures are the card on the panel (§34); §18.3 allows 40 and 32. **Use the card: it is the lower.**
-**Alarm set points:** §23.2, windows 40 to 146. Panel spec 6.2a fills 1 to 39, 41 and eight more, and marks which are guesses.
+**Alarm set points:** §23.2: all 154 windows, read from full-size photos. Panel spec 6.2 and 6.2a say which ones the engine drives.
 
 ---
 
@@ -703,10 +703,10 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | `pneumatic`, their alarms go false without air [sourced] §20.4 | pressurizer pressure, pressurizer level, loop flow, boiler level, **total steam flow**, letdown and seal flows and pressures, seal surge tank level, cooling water pressure, deaerator level |
 | `pneumatic` [estimate] | boiler and main steam pressure, steam and feed flow of each boiler, condensate pressure, filter pressure drop, shield tank (**open:** its low alarm, window 58, would then go false, and it is not among the thirteen), containment pressure and temperature, tank levels **except** the cooling water surge tank, the diesel tanks and the rod oil tank |
 | `electric` [sourced] | boiler level **recorder** behind the console |
-| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, cooling water surge tank, diesel tank and rod oil tank levels (their alarms are not among the thirteen), all electrical meters, control air pressure, radiation |
+| `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, cooling water surge tank, diesel tank and rod oil tank levels (their alarms are not among the thirteen), the **alarm switches** of effluent tank level (30) and main steam pressure (90) for the same reason, all electrical meters, control air pressure, radiation |
 
 - **Readings the panel needs beside the plain ones:** current of each pump; carriage position apart from rod position; startup rate of each counting channel; accumulator gas of each rod; the reason a pump start was refused, as a code.
-- **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read, named, certain, guess). Panel spec 6.2 and 6.2a have the rows.
+- **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read / derived / estimate). Panel spec 6.2 and 6.2a have the rows.
 - **Readings those alarms add:** letdown temperature after the coolers, seal water temperature, cooling water temperature and surge tank level, condensing tank pressure, dome and lower containment temperature, containment oxygen; seal strainer pressure drop, drain well levels, relief line temperature.
 - The pressurizer level gauge is true only at 617 °F. During heatup it misreads. Its correction curve is not in hand, so use the density ratio. [derived]
 
@@ -719,7 +719,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, heaters lost |
 | Reactor | stuck rod, slow rod, rod off carriage, hydraulic pressure lost (all or one rod), power channel failed |
 | Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
-| Air and seals | control air lost, seal line rupture, charge or booster pump lost |
+| Air and seals | control air lost, seal line rupture, charge or booster pump lost. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2] |
 | Electrical | one or both generators, either diesel, either main bus section, board D1 or D2, all AC, battery sets |
 | Ship | throttle fails, scoop blocked, storm roll |
 | Containment | **false isolation signal** |
@@ -914,7 +914,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed | containment panorama, SOP 5100 |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
-| Alarm windows 1 to 39, 41 | all filled: 38 of 40 are documented alarms, their places partly guessed (panel spec 6.2a) | the full-size original of the strip photo |
+| Alarm windows | all read (§23.2). Open: the numbers of 10, 73, 108 and 153, and the words of 148 | the set point list; Operating Manual Volume 2 |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | not modeled | PS-09 Figures I to III |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |

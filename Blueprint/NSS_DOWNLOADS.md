@@ -66,7 +66,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | Lawson_Turso_2012.pdf | https://www.researchgate.net/figure/Overview-of-NS-Savannah-s-reactor-and-propulsion-plant-4_fig1_270881382 | boiler level controller. Ask the authors through "Request full text" |
 | Survey_Nuclear_Merchant_Ships.pdf | https://www.researchgate.net/publication/281580382_Historic_survey_on_nuclear_merchant_ships | core and coolant tables |
 | folder `flickr_michals/` | https://www.flickr.com/photos/rocbolt/albums/72157632493733676 | 387 photos, 2012. Includes McCready's sketches. License CC BY-NC on the pages checked |
-| folder `tour/` | https://legacy.maritime.org/tour/savannah/index.php | 360 degree pictures. The control room one may show alarm windows 1 to 39 |
+| folder `tour/` | https://legacy.maritime.org/tour/savannah/index.php | 360 degree pictures. Not needed for the alarm windows any more |
 | folder `press_kit/` | https://maritime.org/tour/savannah/press/index.php | builder's data and cutaways |
 
 **These OSTI pages answered, but not with a PDF.** Open each in a browser once. If there is no file, use "Request document" on the page: https://www.osti.gov/biblio/NUMBER
