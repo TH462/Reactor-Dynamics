@@ -136,7 +136,7 @@ async function visit(b, base, v, OUT) {
     if (n >= LIMIT) return 'No actions left. Give your answer now.\n';
     n++; const c = a[0] || 'see'; let say = '';
     try {
-      if (c === 'down' || c === 'up') { const s = VIEWS[v.view].viewport; await p.mouse.move(s.width / 2, s.height / 2); await p.evaluate((d) => { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); while (e && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; (e || window).scrollBy(0, d * innerHeight * 0.85); }, c === 'down' ? 1 : -1); }
+      if (c === 'down' || c === 'up') { const s = VIEWS[v.view].viewport; await p.mouse.move(s.width / 2, s.height / 2); await p.evaluate((d) => { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); while (e && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY) && (d < 0 ? e.scrollTop > 1 : e.scrollTop + e.clientHeight < e.scrollHeight - 1))) e = e.parentElement;   /* a box at its end hands the swipe on to the page, as on a real phone */ (e || window).scrollBy(0, d * innerHeight * 0.85); }, c === 'down' ? 1 : -1); }
       else if (c === 'tap') say = await tap(a.slice(1)); else if (c === 'type') await p.keyboard.type(a.slice(1).join(' ') + '\n');
       else if (c === 'wait') await p.waitForTimeout(5000); else if (c === 'back') { if (ctx.pages().length > 1) { await p.close(); p = ctx.pages()[ctx.pages().length - 1]; } else await p.goBack().catch(() => {}); if (!p.url().startsWith(base)) await p.goto(base + '/'); }
       else if (c !== 'see') say = 'Unknown: ' + c;
