@@ -634,7 +634,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - START to RUN: average temperature above 490 °F, and one pump at full speed first. With none, RUN reads a loss of flow and **scrams**.
 
 **Power limits by pumps** (operator limits, not trips): 4 pumps 80 MW; 3, 68; one per loop, 52; 1 full with 2 half in one loop, 48; one loop, 40; 4 at half speed, 40 but held to 16 by START.
-**Alarm set points:** §23.2, windows 40 to 146. Windows 1 to 39 are unknown; leave the slots empty.
+**Alarm set points:** §23.2, windows 40 to 146. Windows 1 to 39 and 41 were never read: panel spec 6.2a fills 26 of them and marks which are guesses.
 
 ---
 
@@ -700,7 +700,8 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | `electric` [estimate] | all nuclear channels and rates, temperatures of the primary, pump current, rod positions, shaft speed, all electrical meters, control air pressure, radiation |
 
 - **Readings the panel needs beside the plain ones:** current of each pump; carriage position apart from rod position; startup rate of each counting channel; accumulator gas of each rod; the reason a pump start was refused, as a code.
-- **Alarms are one table of data:** window, reading, direction, set, clear, step, and a block condition. Panel spec 6.2 has the rows.
+- **Alarms are one table of data:** window, reading, direction, set, clear, step, a block condition, and `origin` (read, named, certain, guess). Panel spec 6.2 and 6.2a have the rows.
+- **Readings those alarms add:** letdown temperature after the coolers, seal water temperature, cooling water temperature and surge tank level, condensing tank pressure, dome and lower containment temperature, containment oxygen.
 - The pressurizer level gauge is true only at 617 °F. During heatup it misreads. Its correction curve is not in hand, so use the density ratio. [derived]
 
 ---
@@ -907,7 +908,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed | containment panorama, SOP 5100 |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
-| Alarm windows 1 to 39, 41 | empty | a sharp photo of panels 1 and 2 |
+| Alarm windows 1 to 39, 41 | 26 filled from the ship's papers and by best guess, 14 blank (panel spec 6.2a) | a sharp photo of panels 1 and 2 |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Heatup pressure limits | not modeled | PS-09 Figures I to III |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |

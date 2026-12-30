@@ -1,6 +1,6 @@
 # NS Savannah panel spec (NSS)
 
-**Status: DRAFT 3, 2026-12-30. For Tim's review. DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
+**Status: DRAFT 3, 2026-12-30. Tim ruled on P1 to P6 the same day (section 1). DESIGN ONLY, nothing is built.** Issue #975. New since draft 2: the console measured from HAER sheet 18 (3.3), every alarm window placed (6.2), the pump current alarm worked out (6.3).
 The control room console: what is on it, what each part shows or does, and which engine value stands behind it.
 **Reads with** `NSS_ENGINE_SPEC.md` (the engine, "E 5.6" below means its section 5.6) and `NS_SAVANNAH.md` (the source record, "§23.3" means section 23.3 there). Tags [ruled], [sourced], [derived], [estimate] mean what they mean in the engine spec. **Where this file and the engine spec differ on a plant number, the engine spec wins.**
 
@@ -10,7 +10,7 @@ The control room console: what is on it, what each part shows or does, and which
 
 ## 1. Decisions for Tim
 
-With no reply the build follows the recommendation.
+**All six ruled** *(OWNER RULING, 2026-12-30)*. P5: "find the gaps in our alarms and fill them in which our best guess." P1 to P4 and P6: "The rest as recommended."
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -18,7 +18,7 @@ With no reply the build follows the recommendation.
 | P2 | Which look? | **1965:** alarm strip fitted, the desk data display working, no tape, pencil or tags. **Seven dials of 1960 stay blank plates,** since nobody knows what they showed or when they went | Matches the ruled year (E 1). The 2012 and 2026 photos show a museum. The 1960 factory photo (section 3.3) shows the gauges that were later removed |
 | P3 | Port and starboard are swapped on the ship: starboard is on the operator's **left**. Keep it? | **Keep it**, and print PORT and STBD large | It is right: the operator faces aft (§26.1). Learning view adds a small ship outline showing which way he faces |
 | P4 | Jobs done away from the console (hand valves, breakers, the hidden fan)? | **A phone: "Call the Outside Man".** He goes, takes time, and reports back | The ship really worked so. It keeps controls off the console that were never there, and no switch is dead (E 3.2) |
-| P5 | Alarm windows 1 to 39 and 41 could not be read | **Draw them blank** until read. 18 sit over panel 1 and 22 over panel 2. Radiation shows on its own cabinet panel | A made-up window would look like a fact. A sharp photo of panels 1 and 2 would end this |
+| P5 | Alarm windows 1 to 39 and 41 could not be read | **Fill the gaps with our best guess:** 11 windows that the ship's papers prove, 15 guesses marked as guesses, 14 blank (6.2a) | Ruled. The first recommendation was to leave all forty blank. A sharp photo of panels 1 and 2 still settles it |
 | P6 | Windows for things version 1 does not model (elevators, sewage, steering gear) | **Draw them. They light in the lamp test and never otherwise**, and the hover text says so | A window is not a switch, so the "no dead switches" rule is kept. The full board is part of the ship |
 
 ---
@@ -338,7 +338,7 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 
 | Window | Alarm | Set | Step |
 |---|---|---|---|
-| 42 to 44 (and 41 when read) | abnormal pump current: P4, P1, P2 (P3) | **below 250 A with the pump at full speed** [the 250 is sourced, the rest derived, 6.3] | 2 |
+| 41 to 44 | abnormal pump current: P3, P4, P1, P2 | **below 250 A with the pump at full speed** [the 250 is sourced, the rest derived, 6.3] | 2 |
 | 45, 65 / 46, 66 | boiler level high / low, starboard and port | +14 / -11.5 in | 2 |
 | 47, 63 | boiler pressure high | 750 psig | 2 |
 | 48, 64 | steam flow high, each | 142,000 lb/hr | 2 |
@@ -368,6 +368,51 @@ Numbers and set points [sourced] §23.2, read from the tags. **Their date is not
 **Not decided yet,** drawn and dark until then. Step 2, with seals, evaporators, feed water and rod oil: 40, 71, 76, 99 to 102, 108. No step: 67.
 **Drawn, lamp test only (P6):** 83, 97, 98, 109 to 118, 119, 131 to 136, 145. 
 **Window 75 stays blank.** Today's label is a museum joke (§23.2).
+
+### 6.2a Windows 1 to 39 and 41, filled in
+
+Nobody has read these forty *(owner, 2026-12-30: fill the gaps "with our best guess")*. **26 are filled, 14 stay blank.**
+
+| Origin | Count | Meaning |
+|---|---|---|
+| **named** | 10 | the ship's own procedures print this alarm, and it is in none of the windows that were read. So it must be among these forty. **The place is a guess** |
+| **certain** | 1 | window 41, by elimination |
+| **guess** | 15 | no paper names it. Our plant has the condition, the ship had a limit or an action for it, and no window that was read covers it |
+
+**Places** [estimate]: high above low, as on the rest of the strip. Purification, seals, cooling water, relief and containment go over panel 2, because the left corner carried them (§5). Nuclear goes over panel 1.
+
+| Window | Alarm | Set | Origin | Where the number comes from |
+|---|---|---|---|---|
+| 1 | High reactor power | 88 MW in RUN, 14.4 MW in START (110 %, 18 %) | guess | [estimate], below the scrams at 120 and 20 % |
+| 2 | Low count rate | 1.5 counts per second | guess | the rod withdrawal block, E 6. Off when the channel's high voltage is off |
+| 3 | High startup rate | 1.0 decade per minute | guess | operator limit, §16; scram is 2.8. Off above 10 % power |
+| 4 | High radiation, see cabinets | any of the 13 channels | guess | §30.1 |
+| 5 to 18 | blank | | | |
+| 19 / 20 | Letdown flow high / low | 45 / 8 gpm | guess / **named** | 45 is the hot ceiling, §19.1; 8 [estimate], under the least normal flow of 10 |
+| 21 | High temperature, letdown | 130 °F | guess | need, §19.1 |
+| 22 | High pressure drop, effluent filter | 25 psi | guess | limit, §19.1 |
+| 23 / 24 | Seal surge tank level high / low | **55 / 40 in** | **named** | §20.1 step 5 [sourced] |
+| 25 | High temperature, seal water | 120 °F | guess | limit, §19.1 |
+| 26 | Low pressure, seal booster pump discharge | 50 psig | **named** | least normal value, §19.1 |
+| 27 | Low pressure difference, reactor to seals | 25 psi | **named** | need, §19.1; normal is 60 |
+| 28 | Low level, cooling water surge tank | half full | guess | [estimate] |
+| 29 | High temperature, cooling water | 105 °F | guess | [estimate]; 95 °F leaves the coolers by design |
+| 30 | Low pressure, cooling water system | 70 % of normal pump pressure | **named** | [estimate] |
+| 31 | High pressure, effluent condensing tank | 10 psig | guess | [estimate]; normally at atmosphere, its relief opens at 50 |
+| 32 | Emergency cooling running | - | guess | status |
+| 33 | High pressure, containment, low range | **2.75 psig** | **named** | alarm as tested, §12 [sourced]. SA4 says 3 |
+| 34 | Containment isolated | 5 psig, or by hand | guess | E 5.11 |
+| 35 | High temperature, containment dome | 150 °F | **named** | limit, §30.2 |
+| 36 | High temperature, lower containment | 115 °F | guess | limit, §30.2 |
+| 37 / 39 | Low temperature, starboard / port loop | 485 °F, cold leg | **named** | [estimate]: 495.7 °F at full power, and a steam line break drops it 15 °F in 15 s (§17.7). Lit whenever the loop is cold |
+| 38 | High oxygen, containment | 10 % | guess | limit, §30.2. Only above 400 °F in the primary |
+| 41 | Abnormal current, pump P3 | as 42 to 44 | **certain** | 42 to 44 are P4, P1 and P2 |
+
+All work from engine step 2.
+- **The hover text says what is a guess:** "Our best guess. This window has not been read." Named windows say "Named in the ship's procedures; its place is our guess." The alarm table carries `origin: read / named / certain / guess`.
+- **When a photo is read, the ship's window wins** and replaces ours, place and all.
+- **Loss of air checks out:** all thirteen false alarms of EOP 4 (§20.4) now have a window. Window 28 must not make a fourteenth, so its channel is electric [estimate]. So are 2, 37 and 39.
+- **Why 14 stay blank:** no further gap was found in what the engine models. The ship had blanks too: window 75 was empty in 2012.
 
 ### 6.3 What these set points would do in our plant
 
@@ -460,7 +505,7 @@ Alarm commands belong to the control layer, not the engine. The names are propos
 
 | Item | Now | What would settle it |
 |---|---|---|
-| Windows 1 to 39 and 41 | blank | control room panorama and photos (`NSS_DOWNLOADS.md`: `photos_control_room`, `tour/`) |
+| Windows 1 to 39 and 41 | 26 filled, 14 blank (6.2a) | control room panorama and photos (`NSS_DOWNLOADS.md`: `photos_control_room`, `tour/`) |
 | Scales of average, hot and cold temperature, primary pressure, pressurizer level | [estimate] | same photos, close up |
 | The two rod handles; rod speed positions; temperature reset button | one handle; 5 to 15; not built | same; CRD-86 |
 | Which of the eight switches on the panel 3 desk does what; the framed window in the reactor; eight gauges on panel 4, one of them condensate pump pressure; which telegraph selector is which | not known | photos of panels 3 and 4, close up |

@@ -2474,6 +2474,7 @@ Windows run in two rows: odd numbers above, even below. Black lettering on cream
 | 146 | High level, containment water | 3.5 in | yes |
 
 **Not seen: 1 to 39 and 41.** 1 to 18 sit over the left wing, 19 to 39 and 41 over the corner, sharp enough only to count.
+**Ten of them are known by name** (derived 2026-12-30): the procedures print these alarms and no window that was read has them. Low temperature, starboard and port loop (§17.7); low and high level, seal surge tank (§17.5, §20.1); low pressure, seal booster discharge; low pressure difference, reactor to seals; low pressure, cooling water; low flow, letdown (§20.4); high pressure, containment low range; high temperature, containment dome (§17.5). Window 41 is pump P3 by elimination. **Their places are not known.**
 **Do not copy window 75 as it is today.** In 2026 it reads "flux capacitor", a joke label. In 2012 it was blank.
 
 ### 23.3 The console, left to right
