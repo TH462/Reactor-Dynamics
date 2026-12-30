@@ -273,6 +273,10 @@
 .cc.pp .cc-tag .pp-set.pp-other .cc-n { letter-spacing: -0.3px; }
 .cc.pp.cc-small .cc-tag[data-tag="imsgti1p0rm"]:has(.pp-set.pp-other) > .cc-copy > :is(.cc-n, .cc-u) { display: none; }   /* no room for the figure before the volume control tank */
 .cc.pp .cc-tag[data-tag="imsgt6qmdgx"] .pp-set.pp-other .cc-n { letter-spacing: -0.6px; }
+/* a low window: a machine that shows only its name and its setting has no frame, as the secondary readings of a larger window have none; a step or an alarm brings it. The frames of eight of them stood on pipes and on each other (2026-12-30) */
+.cc.pp.cc-small .cc-tag.pp-bare:not(.cc-guide):not([style*="--al"])::before { content: none; }
+.cc.pp.cc-small .cc-tag[data-tag="bdAdvPct"][data-tag] { --bt: 2.8px; } .cc.pp.cc-small .cc-tag[data-tag="imrmstovyli"][data-tag] { --bt: 3px; } .cc.pp.cc-small .cc-tag:is([data-tag="bdSealInjection"], [data-tag="ims3w1cb6jc"])[data-tag] { --bb: 7.2px; } .cc.pp.cc-small .cc-tag[data-tag="ims2jva1ff5"][data-tag] { --bt: 0.6px; --bb: 2.8px; }   /* below j and p */
+.cc.pp:not(.cc-small) .cc-tag[data-tag="imsgt6qmdgx"]:not(.pp-bare) { min-width: 79px !important; }
 .cc.pp:not(.cc-small) .cc-tag[data-tag="imsgt6qmdgx"]:not(.pp-bare):has(.pp-other) { min-width: 86px !important; }   /* its frame holds the word behind the name too */
 .cc.pp.cc-small .cc-tag[data-tag="imsgunuyvon"]:has(> .pp-set.pp-other) > .cc-copy:not(.pp-st):not(.pp-set) { display: none; }   /* a low window: one line under the name */
 .cc.pp.cc-small .cc-tag[data-tag="bdAdvPct"][data-tag] > .pp-set { grid-area: 2 / 1 / 3 / 5; margin-left: 0; }
