@@ -1,5 +1,5 @@
 /* verify_row_lights_ui.js: what the owner's playtest of 2026-12-29 found on the new board's highlights and control panel (his numbers 2, 4, 5, 7, 8, 14, 18).
- * ROWS: every row of every accident list lights something; a row that names a machine lights it with its pipes, and its key and the tab of its key. RING: the cyan ring of every control the texts can name lies on that control,
+ * ROWS: every row of every accident list lights something; a row that names a machine lights it with its pipes, and, where the row is the player's action, its key and the tab of its key (a row of what the plant does by itself: test/verify_board_parts_ui.js). RING: the cyan ring of every control the texts can name lies on that control,
  * has its corner and stays inside the gap to the next key: every label of the board, four windows, both engines. TAG: the auxiliary feed valve's key stays on its card. CHARGING: the measured flow. SPEED: 25x.
  * Each has the fix taken out of the source once (INJECTED).   Run: node test/verify_row_lights_ui.js */
 'use strict';
@@ -21,7 +21,7 @@ async function rows(eng, start, tab, o) {
     for (var i = 0; i < all.length; i++) {
       var e = document.querySelector('[data-sl-row="' + i + '"]'); e.hidden = false; e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); await new Promise(function (d) { setTimeout(d, 140); });
       var q = function (s) { return [].slice.call(document.querySelectorAll(s)); };
-      out.push({ i: i, t: all[i][1].slice(0, 34), hl: (all[i][3] || {}).hl || [], mach: q('.bd-aura.lit[data-focus-item]').map(function (x) { return x.getAttribute('data-focus-item'); }), pipes: q('.cc-soft-row polyline[data-hit]').map(function (x) { return x.getAttribute('data-hit'); }), keys: q('.cc-panel .cc-tile .ckl-glow').map(function (x) { return x.closest('[data-item]').getAttribute('data-item'); }).concat(q('.pp-ask').map(function (x) { return x.getAttribute('data-item'); })),
+      out.push({ i: i, act: !!(all[i][3] || {}).act, t: all[i][1].slice(0, 34), hl: (all[i][3] || {}).hl || [], mach: q('.bd-aura.lit[data-focus-item]').map(function (x) { return x.getAttribute('data-focus-item'); }), pipes: q('.cc-soft-row polyline[data-hit]').map(function (x) { return x.getAttribute('data-hit'); }), keys: q('.cc-panel .cc-tile .ckl-glow').map(function (x) { return x.closest('[data-item]').getAttribute('data-item'); }).concat(q('.pp-ask').map(function (x) { return x.getAttribute('data-item'); })),
         marks: q('.cc-guide').length + q('.ckl-glow').filter(function (x) { return x.getClientRects().length; }).length, tabs: q('.cc-want3').map(function (x) { return [x.textContent, getComputedStyle(x).backgroundColor, x.classList.contains('cc-sel') ? 'open' : '']; }), h2: !!document.querySelector('.cc-guide[data-tag="=h2"], .pp-li.cc-guide'), alarm: q('#alarmStack.ckl-glow, #alarmStack .ckl-glow').length });
     }
     document.querySelector('[data-sl-row]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); document.body.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return out;
@@ -29,7 +29,7 @@ async function rows(eng, start, tab, o) {
 }
 var CY = 'rgb(90, 240, 255)', PRESS = / — (Start|Stop|On|Off|OPEN|Auto|Manual|Block Valve|Withdraw|Latch)$|^PORV Block Valve$|^MSIV$|^SG Feed|Setpoint$|^Load Rate$/, MACHINE = /^(ECCS|HPI|AFW|Feed Pump|Reactor Coolant Pumps|Relief Valve|PORV Block|MSIV|RCP — |ECCS — |AFW — |Letdown — |Accumulator|ADV)/;
 function rowsBad(o) {
-  var b = []; o.r.forEach(function (x) { if (!x.hl.length) return; if (!x.mach.length && !x.pipes.length && !x.marks && !x.keys.length) b.push(x.i + ' lights nothing'); if (x.hl.some(function (l) { return MACHINE.test(l); }) && !x.pipes.length) b.push(x.i + ' no pipe: ' + x.t); if (x.hl.some(function (l) { return PRESS.test(l); }) && (!x.tabs.length || x.tabs.some(function (t) { return t[1] !== CY; }))) b.push(x.i + ' tab: ' + x.t); }); return b.concat(o.errs);
+  var b = []; o.r.forEach(function (x) { if (!x.hl.length) return; if (!x.mach.length && !x.pipes.length && !x.marks && !x.keys.length) b.push(x.i + ' lights nothing'); if (x.hl.some(function (l) { return MACHINE.test(l); }) && !x.pipes.length) b.push(x.i + ' no pipe: ' + x.t); if (x.act && x.hl.some(function (l) { return PRESS.test(l); }) && (!x.tabs.length || x.tabs.some(function (t) { return t[1] !== CY; }))) b.push(x.i + ' tab: ' + x.t); }); return b.concat(o.errs);
 }
 var eccs = function (o) { var x = o.r[3]; return x.mach.indexOf('imrobnzlha1') >= 0 && x.pipes.indexOf('pvSiOut') >= 0 && x.pipes.indexOf('pms3ytv6lm2') >= 0; };
 var h2row = function (o) { var x = o.r[16]; return x.alarm === 1 && x.h2 && x.mach.indexOf('imrobpq4a70') >= 0 && x.mach.indexOf('imrppb3kuav') >= 0 && x.keys.indexOf('bdVlvBlock') >= 0 && x.keys.indexOf('imrsjy1m9g') >= 0; };

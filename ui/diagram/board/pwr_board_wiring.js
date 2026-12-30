@@ -6447,6 +6447,7 @@
 
   // ================================================================ driver API
   RD.PwrBoardDriver = {
+    dropAsk: function () { askOff(); if (msivArm) disarmMsiv(); },   // the panel with the question is gone (ui/board_parts.js)
     /* the MSIV's close cause for the alarm tile (ui/app.js) — one word list, here */
     msivCause: function (s, reg) { return msivCause(s, reg); },
     onMount: function (doc, ctx, r) {

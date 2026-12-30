@@ -1583,7 +1583,7 @@
   var ALARM_HUES = { '#d8a657': 1, '#ffd166': 1, '#ff6a4d': 1, '#ff5a4d': 1, '#ff7a6a': 1 };
   var focus = null;
   function focusReset() {
-    auraNow = {}; auraWant = { tab: {}, row: {}, hand: {}, halo: {} };
+    auraNow = {}; auraWant = { tab: {}, part: {}, row: {}, hand: {}, halo: {} };
     focus = { key: null, layer: null, defs: null, ptrs: {}, names: [], lit: [], dim: false, scale: 0,
               undimTimer: null, stepKey: '|', stepOl: {} };
   }
@@ -1660,7 +1660,7 @@
    * Drawn once; after that only the opacity of its own layer moves, so an animated part in front never has it drawn again. A pipe needs no filter: strokes in each other, wider and fainter, with the
    * same fall. The older boards and the phone (no .pp on the stage) keep the outline. */
   var AURA = { wide: 9, near: 3.2, a: 0.62, b: 0.7 };   // SCREEN px: how far the light reaches, and the brighter part at the edge; a, b: how strong each is
-  var auraNow = {}, auraWant = { tab: {}, row: {}, hand: {}, halo: {} };
+  var auraNow = {}, auraWant = { tab: {}, part: {}, row: {}, hand: {}, halo: {} };
   function auraOn() { return !!stage && stage.classList.contains('pp'); }
   function auraLayer() {
     var L = stage.querySelector('.bd-aura-layer'); if (L) return L;
@@ -1711,9 +1711,9 @@
   }
   function auraShow(el) { el.classList.add('bd-aura'); if (NO_BAKE) el.classList.add('bd-aura-own');   /* the pipes' light too: no fade in Safari */ void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
   function auraDrop(el) { if (!el) return; el.classList.remove('lit', 'bd-step-ol', 'bd-step-press'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 180); }
-  /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at; 'row', the rest of the machine a list's row names. { item id: colour } */
+  /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'part', the machines of the part under the pointer or open (ui/board_parts.js); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at; 'row', the rest of the machine a list's row names. { item id: colour } */
   function setAuras(who, map) {
-    if (!auraOn()) return; auraWant[who] = map; var want = Object.assign({}, auraWant.tab, auraWant.row, auraWant.hand, auraWant.halo);
+    if (!auraOn()) return; auraWant[who] = map; var want = Object.assign({}, auraWant.tab, auraWant.part, auraWant.row, auraWant.hand, auraWant.halo);
     Object.keys(auraNow).forEach(function (id) { if (want[id] === auraNow[id].ink) return; auraDrop(auraNow[id].el); delete auraNow[id]; });
     var add = Object.keys(want).filter(function (id) { return !auraNow[id] && tiles[id]; }); if (!add.length) return;
     if (!halosMeasured) measureHalos(); focusLayer(); if (!focus.scale) focusTune();
