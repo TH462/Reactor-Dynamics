@@ -3536,7 +3536,7 @@ All dated 22 October 1962. The pattern: **one failed unit, switch to its spare a
 
 - **Lasting normal makeup is about 4 gpm, at 270 F,** through two block orifices in the makeup line. A primary leak bigger than that means shutdown. Hot makeup can push the resin temperature over 110 F; the cure is more letdown.
 - Seal pressure is held at least 10 to 15 psi over the primary by hand on SL-60V if SL-9V is lost altogether.
-- **Pressurizer vent WL-1V stuck open:** if pressure cannot be held, cut letdown **under 25 gpm**; to get vent flow, raise it over 25. So the vent needs more than 25 gpm of letdown to flow.
+- **Pressurizer vent WL-1V stuck open:** if pressure cannot be held, cut letdown **under 25 gpm**; to get vent flow, raise it over 25. The vent is pulled by the pressure drop of the letdown coolers, so its flow follows letdown (§39.3).
 - Hydrogen to the seal surge tank comes from bottles; with the last one empty, shut down on low tank pressure.
 - Soluble poison tank below 175 F or empty at the daily check: shut down. The mix must stay over 150 F.
 - Steam from the Besler boilers can drive the turbine generators with the reactor at zero power, if both diesels are on.
@@ -3549,3 +3549,48 @@ On top of EOP 1: steam stops **left open** and steam used as long as it lasts; g
 
 - Containment fans lost: "up to 50 F per hour"; PS-09 allows 45 on the primary. Use 45.
 - The seal controller is "50 psi" in Emergency Plan 1; the engine uses 60 over primary (§19.1). Leave it.
+
+## 39. Operating standards not covered before (added 2026-12-30)
+
+The 20 standards on the site are now all read: most in sections 16 to 19 and 30, the rest here.
+
+### 39.1 Electrical (ED-52) and air (CA-SSA-85)
+
+- At power: two turbine generators in parallel, 1500 kW each at most, 450 V, 60 cycles; bus tie closed; all three diesels on auto start. For startup both auxiliary diesels run until the turbine generators can carry the load.
+- **Least to run the reactor:** one turbine generator and one auxiliary diesel ready, or both auxiliary diesels running. No generator over 125 % for long.
+- Instrument bus 117 V, 60 cycles. The battery must carry its load for **one hour**.
+- Control air: one compressor by hand at 90 to 100 psig, the other starts at 80 and stops at 100. Least pressure to run: 80 psig.
+- Ship's air: running compressor on at 230, off at 250 psig; the other starts at **235**. As printed; a backup set above the first makes no sense, so one number is probably a slip.
+
+### 39.2 Reactor compartment ventilation (RS-101)
+
+- Starboard exhaust fan and filters run; port is for emergencies. About 800 cfm comes in through RS-40V. Held 0.3 in of water below outside.
+- Filter pressure drop, most: prefilter 0.8, absolute 4.0, charcoal 3.4 in of water.
+- Upper compartment under 115 F in normal running; **over 120 F, or no negative pressure: shut down and cool below 200 F.**
+
+### 39.3 Pressurizer vent and waste (WL-39, PD-31, WD-32)
+
+- WL-1V is opened about 15 min a day. **About 0.3 cfm at 25 gpm of letdown;** flow is set by letdown flow. Letdown at least 15 gpm and at most 130 F while venting.
+- Containment drain tank pumped down at 27 in. Containment floor drained at 1/2 in of water.
+- One waste storage tank holds clean primary water, lined up so that starting pump PD-P1 from the console gives makeup at once after a scram.
+- Liquid waste overboard: under 2 curies a month, only beyond 12 miles where practical.
+
+### 39.4 Water quality (PW-51)
+
+| Water | pH | Chloride, ppm | Other |
+|---|---|---|---|
+| Primary, critical | 6.0 to 7.0 | under 0.1; over 1.0 shut down at once | dissolved solids 1.0 ppm; hydrogen 20 to 40 cc per liter; oxygen 0.01 ppm |
+| Primary, subcritical | 8.0 to 9.5 | same | - |
+| Boilers | 10.5 to 11.0 | normal 0.1; 1 to 5 for 48 h at most; over 5 shut down | solids 650 ppm; sulfite 20 to 30; phosphate 100 to 300 |
+| Feedwater | 9.0 to 9.5 | 0.1 | solids 0.5 ppm |
+| Deaerator | - | - | oxygen 0.007 ppm |
+| Intermediate cooling | 10.0 to 11.0 | 1.0; same 48 h rule as the boilers | chromate 500 to 1000 ppm |
+
+### 39.5 Entering port (PO-100, 24 April 1963)
+
+Limited power history beforehand, set for each port; take home motor tried ahead and astern within 24 h; two tugs alongside in transit and on 30 min call at the berth; evacuation drill within 24 h; at most 750 visitors.
+
+### 39.6 Does not agree
+
+- Emergency air tie valve: **NI-5V** in the standard, **NI-8V** in the failure procedure (§38.1). EOP 4 names both (§20.4): NI-5V fails open on loss of air, NI-8V is opened by hand.
+- Compartment limit 120 F here; the ventilation failure procedure allows the upper void 150 F (§38.1). Use 120 to warn and 150 to shut down.

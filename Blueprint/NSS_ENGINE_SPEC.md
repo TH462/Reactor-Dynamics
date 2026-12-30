@@ -569,6 +569,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - Heater banks 1 to 5: 16.7, 16.7, 33.4, 56 and 100 kW (two halves of 50) [sourced] §32.2.
 - **Pump load** [derived]: 200 kW each at full speed, hot, as an average of four. Motor 50 hp at half speed [sourced]. **Pump current** for the gauge and windows 41 to 44: power over (1.732 x 450 V x 0.80 [estimate]), so about 321 A at full and 70 A at half. Scale the full speed load with water density. Panel spec 6.3.
 - Bus tie closed in normal running (§14.4).
+- **Least to keep the reactor on:** one turbine generator with one auxiliary diesel ready, or both auxiliary diesels running [sourced] §39.1. A scoring rule, not a trip.
 
 ### 5.10 Auxiliaries that must work
 
@@ -722,7 +723,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 | Group | Failures |
 |---|---|
-| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, **pressurizer vent WL-1V stuck open** (flows only with letdown over 25 gpm), heaters lost, by bank |
+| Primary | leak (size, place, either loop or common), pump trip or seizure, gate or check valve stuck, relief stuck open, spray stuck, **pressurizer vent WL-1V stuck open** (about 0.3 cfm at 25 gpm of letdown, and follows letdown flow, §39.3), heaters lost, by bank |
 | Reactor | stuck rod (OUT: lets go repeatedly; IN: no movement, then high motor temperature), slow rod, rod off carriage, hydraulic pressure lost (all or one rod), **hydraulic pump, oil leak**, rod position transmitter, power channel failed |
 | Boilers | tube leak, feed lost (one or both), level controller failed, steam stop shut, steam or feed line break |
 | Air and seals | control air lost, seal line rupture, charge or booster pump lost; **cooling water rupture (EOP 5) and false containment isolation (EOP 7)**, record §37. After seal flow is lost, rods may not be withdrawn for 15 min plus the time off, 4 h at most: a warning in the log, not an interlock. **The booster pumps trip themselves at 5 in in the seal surge tank** [derived from window 32, §23.2] |
