@@ -3162,7 +3162,7 @@ The build choices now live in `NSS_ENGINE_SPEC.md`. **Where that file and this o
 | **Steel matters** | about 105,000 Btu/F of the 200,000 total. Without it the model overshoots the Yorktown test |
 | **Yorktown run 3D** | with the report's steam input and the measured power coefficient, the check model holds power within 1 MW and true average temperature within 1.4 F; steam runs 19 to 48 psi high |
 
-**Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 488, and 483 with the study's own boiler and fuel values. **Section 14.3's 472 is probably a misread of about 484:** half the coefficient can at most about double the first case's 12 F drop, and the steam temperature printed beside it fits 484. Read SA4 p 19, about scan 38.
+**Does not match:** the 1960 study's dump valve case with the weak coefficient (lowest average 472 F). The check gives 482, and 485 with the study's own boiler and fuel values. **Section 14.3's 472 is probably a misread of about 484:** half the coefficient can at most about double the first case's 12 F drop, and the steam temperature printed beside it fits 484. Read SA4 p 19, about scan 38.
 
 ### Lawson and Turso 2012: eight figures (images from Tim, 2026-12-30)
 
