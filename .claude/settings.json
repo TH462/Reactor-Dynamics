@@ -85,7 +85,15 @@
       "Bash(node test/verify_manual_follow.js *)",
       "Bash(node tools/pack_manuals.js)",
       "Bash(node tools/gen_manual_reference.js)",
-      "Bash(node tools/gen_board_data.js)"
+      "Bash(node tools/gen_board_data.js)",
+      "Bash(node test/run_doc_budget.js)",
+      "Bash(node test/run_hardrules.js)",
+      "Bash(node test/run_session_labels.js)",
+      "Bash(node test/run_style.js)",
+      "Bash(node tools/nss_checks.js)",
+      "Bash(git commit *)",
+      "Bash(git push origin claude/nice-newton-n90msw)",
+      "Bash(git push -u origin claude/nice-newton-n90msw)"
     ]
   }
 }
