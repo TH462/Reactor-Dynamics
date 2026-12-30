@@ -115,6 +115,10 @@ and a quote.
 - **The NS Savannah is the next plant, after the current one is finished.** *(OWNER RULING, 2026-12-24: "Add it as an issue
   and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate
   to copy completely with two loops and fewer simplifications than our current plant.")* Issue #975.
+- **NS Savannah engine spec: a shut loop keeps its own pressure, and T1's limits come from the ship's curves**
+  (`NSS_ENGINE_SPEC.md` 1.1). *(OWNER RULING, 2026-12-30: "1. Keep it 2. Sure Rewrite the build specs.")* Asked: when to build
+  separate loop pressures (recommended: after T1 passes; "on fidelity alone I would keep it"), and what T1's limits should be
+  (recommended: set from how well the ship's curves can be read, before the next model run, then accept whatever fails).
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.
