@@ -257,6 +257,8 @@
 /* ONE RING FOR EVERY KEY AND BOX OF THE PANEL (owner, 2026-12-29: "some of the cyan highlights don't line up right. Especially on buttons. Look at the RCP button."). MEASURED: the ring lay round the key to the pixel, but with corners of 6 px round
  * a key with corners of 3, and its light of 18 px + 5 ran over the card's edge (6 px away), the key beside it (5 px) and the word above. The ring now has the key's own corner and its light ends inside the gap */
 .pp-col .bd-halo:is(.ckl-glow, .instr-glow, .ckl-step-glow, .ckl-watch-glow, .ckl-check-glow, .ckl-panel-glow, .hl-glow, .hl-pin) { border-radius: var(--kr, 3px); }
+.pp-col [data-item="imrqr8ecji6"] { --kr: 10px; }   /* SCRAM's own corner */
 .pp-col .bd-halo.ckl-glow, .pp-col .cc-tile.pp-ask::after { box-shadow: 0 0 0 2px #5af0ff, 0 0 5px 3px rgba(90, 240, 255, .4); }
 .pp-col .cc-tile.pp-ask::after { content: ''; position: absolute; inset: 0; border-radius: 3px; pointer-events: none; }
 .pp-col .bd-tile:is(.bd-key-press, .bd-key-watch)::after { inset: -2px; border-width: 2px; border-radius: 5px; }
+.pp-col.pp-plain [data-item="bdVlvAfw"] button.bd-tag-held { font-size: 11px !important; letter-spacing: -0.6px !important; }
