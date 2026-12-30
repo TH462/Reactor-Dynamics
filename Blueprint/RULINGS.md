@@ -119,6 +119,8 @@ and a quote.
   (`NSS_ENGINE_SPEC.md` 1.1). *(OWNER RULING, 2026-12-30: "1. Keep it 2. Sure Rewrite the build specs.")* Asked: when to build
   separate loop pressures (recommended: after T1 passes; "on fidelity alone I would keep it"), and what T1's limits should be
   (recommended: set from how well the ship's curves can be read, before the next model run, then accept whatever fails).
+- **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
+  "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.

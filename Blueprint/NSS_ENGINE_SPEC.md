@@ -32,7 +32,7 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 | 4.2 | the pumps sat before the wrong pipe section | sections renamed; valve split per node |
 | 5.5 | pressurizer steel 12,000 lb | 23,000 lb, from the wall sizes and the 154 ft³ volume; spray and heat loss ranges are wider |
 | 11 | limits sat just outside the check model's own misses | limits come from how well the ship's data can be read (11.0) |
-| 12 | tests needed parts built in later stages | new order; pressure zones come after T1 |
+| 12 | tests needed parts built in later stages | three build steps; pressure zones come after T1 |
 
 ---
 
@@ -54,7 +54,8 @@ Each has a recommendation. **With no reply the build follows the recommendation.
 
 | Point | Ruling |
 |---|---|
-| Separate pressure for a shut loop | **stays in version 1** *(OWNER RULING, 2026-12-30: "Keep it")*. Built after T1 passes, as recommended with the question. "Passes" is read here as the stage 3 condition in 11.3: right behavior, and a written cause for each number that misses |
+| Separate pressure for a shut loop | **stays in version 1** *(OWNER RULING, 2026-12-30: "Keep it")*. Built after T1 passes, as recommended with the question. "Passes" is read here as the step 1 condition in 11.3: right behavior, and a written cause for each number that misses |
+| Build order | **three steps**, not eleven stages *(OWNER RULING, 2026-12-30: "Three steps sounds more reasonable. Make the changes")*. See section 12 |
 | Limits for T1 | **set from how well the ship's curves can be read**, before the next engine run; what misses, misses *(OWNER RULING, 2026-12-30: "Sure", to that recommendation)*. See 11.0 |
 
 ---
@@ -170,7 +171,7 @@ Volumes are **derived from the 1260 transit times** at 8.63 million lb/hr. No dr
 
 - The safety report's primary volume is 1,290 to 1,375 ft³ with 62 in the pressurizer. That leaves **about 160 to 240 ft³ not in the flow path**: head dome and corners. Model as one dead volume of 200 ft³ (5.66 m³) on the upper plenum, turning over slowly. [estimate]
 - Split the shields and boiler tubes into at least 4 and 8 cells. One cell each smears the transport delay.
-- **Elevations are missing.** Only one is in hand: boiler drum 11 ft 6 in above its heat exchanger (§14.5). Core, boiler and pump heights must be read from HAER 15 and 16 before stage 1. Note that heat in pass 2, which flows **down**, works against natural circulation.
+- **Elevations are missing.** Only one is in hand: boiler drum 11 ft 6 in above its heat exchanger (§14.5). Core, boiler and pump heights must be read from HAER 15 and 16 before step 1. Note that heat in pass 2, which flows **down**, works against natural circulation.
 
 ### 4.3 Core flow split (1260, and McCready's sketch agrees)
 
@@ -680,7 +681,7 @@ Real events to script later: §24.6. The hidden fan failure: §27.4.
 | R2 | Fit | Xenon after shutdown from full | peak 4 to 9 % over equilibrium, 3 to 5 h | 6.5 % at 3.5 h |
 | R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | not run |
 | R4 | Fit | Coastdown | curve in 4.4, ±3 points (curve reading) | 4.4 with inertia and flow loss alone: **needs pump friction too** |
-| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). At stage 1: a cold step imposed at the boiler tube outlet | 7.5 ±0.5 s ("about 7.5") | 6.5: **misses**. The time may include the boiler cooling first, so run it again after a real steam break at stage 6 |
+| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). In step 1: a cold step imposed at the boiler tube outlet | 7.5 ±0.5 s ("about 7.5") | 6.5: **misses**. The time may include the boiler cooling first, so run it again after a real steam break in step 2 |
 | Z1 | Test | Shut a loop, then open it with nothing changed | mass and energy return to start within the L2 budget; no pressure step over 5 psi | not run |
 | Z2 | Test | Shut loop, warming | loop never more than 25 psi over the reactor side; pressurizer level rises | a sealed loop gains 107 psi per °F |
 | Z3 | Test | Shut loop, cooling, flush off | loop pressure falls away from the reactor side, which does not move; never below saturation | falls 107 psi per °F at first |
@@ -706,7 +707,7 @@ The steam demand is an imposed flow, 45 to 11 MW. Feed is 200 °F [estimate]. **
 
 Bold misses its limit.
 - **The limits are provisional [estimate].** They assume 3 % of a 69 MW, 40 °F and 500 psi graph. Read the real axes on 1260 pp 170 to 173, then fix them, **before the first engine run**.
-- **What must hold for stage 3 to close:** with rods untouched, power follows the load down by itself, and temperature rises and levels off. The numbers are then scored, and each miss gets a written cause.
+- **What must hold for step 1 to close:** with rods untouched, power follows the load down by itself, and temperature rises and levels off. The numbers are then scored, and each miss gets a written cause.
 - **Leads for the misses.** The boiler model runs high after a load cut and low at reduced flow (S3b, T11, T12), so look there first. Steam starts 25 psi high before anything moves, so the boiler is too good at this load, or the dockside feed or pressure tap differs. The plant also warms too fast in the first two minutes. The record does not say whether rods moved.
 - Do not say the model "settles where the ship did": the ship's record stops at 5 minutes, and at 5 minutes the check model is 1.7 °F high.
 
@@ -753,27 +754,23 @@ Bold misses its limit.
 
 ---
 
-## 12. Build stages
+## 12. Build steps
 
-Each stage is finished when its tests pass and an injected fault turns each test red.
+It is one engine, built in three steps. **Inside a step: build all of it, run every test, then fix what fails.** A step closes when its tests pass, or their misses have a written cause (11.0), and an injected fault turns each test red.
 
-| Stage | Build | Tests |
+| Step | Build | Tests |
 |---|---|---|
-| 0 | Data file with tags; the two changes to L2 (3.4), with the current PWR **bit-identical** before and after; two-loop wiring, steel included. **Pressure is held by a stand-in:** a large soft volume through the core's `extraMass` hook | mass and energy closure; S1 with power and boilers as given numbers |
-| 1 | Pumps, gate and check valves, coastdown, elevations | S4, S4b, R4, R5 with an imposed cold step |
-| 2 | Kinetics, feedback, rods, xenon, decay heat | R1, R2, S6, S6b, S7, S8, S9 |
-| 3 | Boilers with swell; steam demand as an imposed flow **and** as a valve opening; the 20 s temperature lag | S2, S3, S3b, S5, **T1**, T3, T3b, T4, T5, T5b, T12 |
-| 4 | Pressurizer, relief, quench tank; the stand-in goes | T6, T7; **T1 again**, and say what moved |
-| 5 | **Pressure zones** (4.6), flashing on two loops, one break opening to a fixed back pressure | Z1 to Z4, B1 |
-| 6 | Steam plant, feed, condenser, shaft, ship | V1 to V4 with V1b and V2b, T2, T9, T11, R5 with a steam break |
-| 7 | Instruments, protection, interlocks | every trip by injection; R3 |
-| 8 | Auxiliaries, electrical, emergency cooling, containment | T8, T10, T13, T14, 11.5 |
-| 9 | Controllers, manual first | hold in manual, then automatic |
-| 10 | Failures, starting points, engine interface | `run_contract` pattern; each failure seen on an instrument |
+| **1. Core plant**, all by hand | Data file with tags; the two changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel and elevations; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, relief, quench tank; the 20 s temperature lag | mass and energy closure; S1 to S9 with S3b, S4b, S6b; R1 to R5; **T1**; T2, T3, T3b, T4, T5, T5b, T6, T7, T11, T12 |
+| **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; auxiliaries, electrical, emergency cooling, containment | Z1 to Z4, B1; V1 to V4 with V1b, V2b; T8, T9, T10, T13, T14; R5 with a steam break; every trip by injection; 11.5 by hand; step 1 tests again |
+| **3. Finish** | Controllers, failures, starting points, engine interface | 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern; all earlier tests again |
 
-**Why a stand-in at first:** the primary without a pressurizer is sealed water, and one degree is worth about 107 psi. T1 warms by 10.
-**Do stage 3 and T1 before anything built on top.** If the plant does not follow load by itself, nothing later is worth having.
-**Largest technical risk:** flashing with two loops (B1). If the plain step swings, a two-ring version of the core's ring step is needed. That is new math, so find out in stage 5, not in stage 10.
+**In step 1 the steam plant is a stand-in:** steam demand is given, as a flow or as a valve opening; feed is given at a set flow and temperature. Scram is rods dropped by hand.
+**When step 1 fails, read the tests in this order:** heat balance and pumps (S1, S4, R4), reactor (S6 to S9, R1), boilers (S2, S3, T12), pressurizer (T6, T7), then T1. An early failure explains later ones.
+**T1 is the one checkpoint that never moves.** If the plant does not follow load by itself, nothing built on top is worth having, because it would be tuned around the mistake.
+**Largest technical risk:** flashing with two loops (B1). If the plain step swings, a two-ring version of the core's ring step is needed. That is new math, so it comes first in step 2.
+
+**Copied from the current engine** (`engines/pwr2`): L0 as is; L2 and the kinetics method after 3.4; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
+**New:** two loops with four pumps, the three-pass core, pressure zones, boiler swell, the shaft and the ship.
 
 ---
 
@@ -781,8 +778,8 @@ Each stage is finished when its tests pass and an injected fault turns each test
 
 | Item | Now | What would settle it |
 |---|---|---|
-| **Elevations** of core, boilers, pumps, legs | none | HAER 15 and 16. **Needed for stage 1** |
-| T1 limits | 2 to 3 MW, 1.5 °F, 15 psi | axes on 1260 pp 170 to 173. **Needed for stage 3** |
+| **Elevations** of core, boilers, pumps, legs | none | HAER 15 and 16. **Needed for step 1** |
+| T1 limits | 2 to 3 MW, 1.5 °F, 15 psi | axes on 1260 pp 170 to 173. **Needed before the first engine run** |
 | Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
 | Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
 | Pressurizer inside length, steel | 134 in, 23,000 lb | vessel drawing |
