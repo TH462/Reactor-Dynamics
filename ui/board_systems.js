@@ -66,6 +66,19 @@
     if (tap != null) return stateOf('cooldown', s) === 'run' && !T(s).pump_running && tap <= 0.5 && q - tap > 0.5;
     return !!(R && P && q != null) && stateOf('cooldown', s) === 'run' && Math.abs(q - 100 * R.circulation_kgs / P.mdot_rated) < 0.02;
   }
+  /* HYDROGEN LEAVING THROUGH THE RELIEF LINE (owner, 2026-12-29: "I don't see any gas going out on this step"): bubbles in its water only while the plant's own stock of hydrogen falls, and none before (MEASURED: with the block
+   * valve opened at 7 h 30 min the line passes water alone for some 80 minutes). By volume at the line's own pressure: gas PV = nRT, water by its weight. With a break open as well the plant does not say which way the gas goes: then none */
+  var VENT = { pms3tda86bw: 1, pms3tcop5ni: 1, pms3tdwi5n9: 1 }, stock = null;
+  function vented(s) {
+    var t = T(s), at = (s.metadata || {}).sim_time, kg = t.rcs_h2_kg, w = t.relief_flow_kgs; if (!num(kg) || !num(at)) return 0; var dt = stock ? at - stock.t : -1;
+    if (!stock || dt < 0 || dt > 900) { stock = { t: at, kg: kg, v: 0 }; return 0; }
+    /* the plant takes the gas out of its stock every few seconds (MEASURED: 15 g each 3 to 6 s at 9 h 27 min), so the rate is from one fall to the next, and 12 s without one is the end of it */
+    if (kg < stock.kg - 1e-6 && dt > 0) { var p = Math.max(0.3, I(s).primary_pressure || 0) * 1e6, gas = (stock.kg - kg) / dt / 0.002016 * 8.314 * ((t.tavg_c || 290) + 273) / p, v = gas / (gas + Math.max(0.01, w) / 750), old = stock.r; v = old ? old + 0.3 * (v - old) : v;
+      stock = { t: at, kg: kg, r: v, v: Math.max(0.15, Math.min(0.3, Math.round(v * 10) / 10)) }; }   // from 0.15 on: below it std_pipe.js draws a bubble too faint to see; to 0.3: above it draws long slugs, and one fall to the next swings between 0.2 and 0.5
+    else if (kg > stock.kg || dt > 12) stock = { t: dt > 12 ? at : stock.t, kg: kg, r: dt > 12 ? 0 : stock.r, v: dt > 12 ? 0 : stock.v };
+    if (!(w > 0) || t.leak_flow > 0) return 0;
+    return stock.v;
+  }
   /* the loop from the suction round through the steam generator and the pump to the return; the last one lies between charging and the return and carries the charging water */
   var BEYOND = { pvHotSg: 1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 2 };
   var last = 0; function held(v) { if (Math.abs(v - last) > 0.15) last = v; return last; }   // charging at rest swings between two steps of speed every second (measured)
@@ -76,6 +89,7 @@
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
     if (id === 'pvSeal') return { speed: 0.3, active: stateOf('seal', s) === 'run', phase: null, dir: 1, sys: 'seal', v: null, strat: 0 };
+    if (VENT[id]) { var gas = vented(s), rl = base.flow(id, s); return rl && gas && rl.phase === 'water' ? Object.assign({}, rl, { v: gas, strat: 0 }) : rl; }
     if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
     /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
@@ -144,7 +158,7 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', SPRAY, 'pvRegen', 'pvHeater', CHECK], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; Object.keys(HEAT).concat(Object.keys(TWIN), [FEED, T_AFW, 'steamGenerator', SPRAY, 'pvRegen', 'pvHeater', CHECK, 'pms3tda86bw', 'pms3tcop5ni', 'pms3tdwi5n9'], [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV, FIRST]).forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };

@@ -5,6 +5,7 @@
  *   CHECK VALVE  the flap in the injection pipe lies shut while the pump turns against a higher pressure and swings open with the first water.
  *   WORDS    no Open or Shut beside the round valves; ARMED and ISOLATED at the accumulator stay, and so do the words of the two safety valves and of the relief valve.
  *   SEAL WATER  a short pipe from the charging line to its reading; its marks run only with the plant's own seal flow.
+ *   HYDROGEN  bubbles in the relief pipe only while the plant's stock of hydrogen falls and the relief line flows.
  *   LETDOWN  its marks go through the heat exchanger in step: a mark that reaches the middle goes on at once on the other side.
  * Every check is proved on a page whose rule is broken in the file on its way to the browser.
  * Run: node test/verify_card_settings_ui.js [part of a check's name]
@@ -68,6 +69,9 @@ async function seal(all) { var s = RD.__dev.service(), o = [], st = H.st(), D = 
   var a = st.querySelector('[data-pipe="pvSeal"]').getBoundingClientRect(), e = st.querySelector('[data-tag="bdSealInjection"]'), b = e.getBoundingClientRect(), near = H.seen(e) && b.left - a.right < 14 && b.left > a.right - 2 && a.bottom > b.top && a.bottom < b.bottom + 6 ? 'at its reading' : 'apart ' + [a.right, a.bottom, b.left, b.top, b.bottom].map(Math.round); for (var c of [null, [{ action: 'set_cvcs_auto', active: false }, { action: 'set_charging_flow', normalized: 0 }], [{ action: 'set_charging_pump', running: false }]]) { (c || []).forEach(function (q) { s.handleCommand(q); }); H.run(20); var t; await H.paint(function (n) { t = n; }); await H.paint();
     o.push((D.pipeFlow('pvSeal', t).active ? 'marks' : 'none') + ' ' + RD.PwrBoard.pipeFlowState('pvSeal') + ' ' + (t.true_state.seal_injection_flow_actual > 0 ? 'water' : 'dry')); }
   o.push(near); return o; }
+/* hydrogen: 2 s a picture. A stock that falls with the line flowing, one that stands still, one that falls through a break, one that falls with the line shut */
+async function gas() { var s = RD.__dev.service(), o = [], D = RD.PwrBoardDriver; H.say(true); s.handleCommand({ action: 'begin_start_script' }); H.run(60);
+  for (var c of [[0, 2, 0], [0.006, 2, 0], [0, 2, 0], [0.006, 2, 0.01], [0.006, 0, 0]]) { var kg = 15, v = []; for (var k = 0; k < 9; k++) { H.run(2); await H.paint(function (n) { var t = n.true_state; kg -= c[0]; t.rcs_h2_kg = kg; t.relief_flow_kgs = c[1]; t.leak_flow = c[2]; [n.instruments, t].forEach(function (q) { Object.keys(q).forEach(function (i) { if (/^pzr_level/.test(i) && typeof q[i] === 'number') q[i] = 100; }); }); v.push(D.pipeFlow('pms3tcop5ni', n)); }); } var f = v[8]; o.push(f.phase + ' ' + (f.v > 0 ? 'bubbles' : 'none')); } return o; }
 /* where the marks of letdown stand on both sides of the exchanger's middle: px from a mark that reaches it to the one that goes on */
 async function letdown() { H.run(1); await H.paint(); RD.__dev.service().start(); await new Promise(function (q) { setTimeout(q, 1500); }); var L = [].filter.call(H.st().querySelectorAll('[data-item="pvRegen"] polyline[data-dash-w]'), function (e) { return e.__dress && /,0( |$)/.test(e.getAttribute('points').trim()); }), n = 0, at = 0;
   L.forEach(function (e) { var D = e.__dress, len = 0, i, h = D.marks[0].head - D.base - D.run; for (i = 1; i < D.pts.length; i++) len += Math.hypot(D.pts[i][0] - D.pts[i - 1][0], D.pts[i][1] - D.pts[i - 1][1]); if (D.pts[0][1] === 0) at += h - len; else n += h; }); var off = ((at - n) % 100 + 100) % 100; RD.__dev.service().stop(); return { lines: L.length, off: Math.min(off, 100 - off) }; }
@@ -86,6 +90,7 @@ var L = [
   ['SEAL WATER 1728x1000', 'hot_full_power', [1728, 1000], seal, true, same(SEAL), ['board_systems.js', "active: stateOf('seal', s) === 'run', phase", "active: stateOf('charging', s) === 'run' && chg(s) > MIN, phase"], ['board_systems.js', "active: stateOf('seal', s) === 'run', phase", 'active: true, phase']],
   ['SEAL WATER 1366x768, Readings on Main', 'hot_full_power', [1366, 768], seal, false, same(SEAL)],
   ['SEAL WATER 1728x1000, Readings on Main', 'hot_full_power', [1728, 1000], seal, false, same(SEAL), ['board_ctl.js', 'return all || i === ENDS ||', 'return all ||']],
+  ['HYDROGEN: bubbles only while it leaves', 'three_mile_island', [1728, 1000], gas, 0, same(['water none', 'water bubbles', 'water none', 'water none', 'water none']), ['board_systems.js', 'var gas = vented(s)', 'var gas = 0.3'], ['board_systems.js', "return rl && gas && rl.phase === 'water'", 'return 0'], ['board_systems.js', 'if (!(w > 0) || t.leak_flow > 0) return 0;', '']],
   ['LETDOWN 1728x1000', 'hot_full_power', [1728, 1000], letdown, 0, inStep, ['comp_plant_machines.js', "null, { 'let-in': ['let-out', 2 * L + xb - xa]", "null, { 'none': ['let-out', 2 * L + xb - xa]"]],
   ['LETDOWN 1366x768', 'hot_full_power', [1366, 768], letdown, 0, inStep],
   ['SETTING, cold plant: its own usual ones are quiet', 'cold_shutdown', [1728, 1000], setting, [[true], [false]], same([COLD, COLD]), ['board_cards.js', '5: COLD', '5: {}']]
