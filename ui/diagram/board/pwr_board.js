@@ -1641,6 +1641,9 @@
     if (tile.style.transform) { ol.style.transform = tile.style.transform; ol.style.transformOrigin = tile.style.transformOrigin; }
     var sil = h('div', { className: 'bd-focus-sil' });
     sil.style.filter = 'url(#' + focusFilter(id, ink) + ')';
+    /* SAFARI (owner, 2026-12-29: "it flashes for a moment and then goes away"): its engine shows an SVG filter on a page element only while that element has a layer of its own, so the light went when
+     * its fade ended, and the walkthrough's outline never came. A layer that stays keeps it (measured round the reactor vessel: 723 lit pixels without, 11 903 with). */
+    if (/^Apple/.test(navigator.vendor || '')) sil.style.transform = 'translateZ(0)';
     sil.appendChild(clone);
     ol.appendChild(sil);
     return ol;
