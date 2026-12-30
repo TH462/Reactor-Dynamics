@@ -128,7 +128,7 @@ function runSuite(TS, rec, quiet) {
     var pzr = RD.pressurizer.stepPressurizer(pzo, sys, 0.02, {});
     var ctx = { sys: sys, reactor: r, sg: sr, turbine: tr, relief: rr, cvcs: cv, rhr: rh,
                 break_: brk, containment: ctr, condenser: cnd, eccs: ecc, afw: awf,
-                feedwater: fwf,
+                feedwater: fwf, feed_h: RD.sg.SG.h_feed,
                 damage: dmg, protection: prt, pressurizer: pzr,
                 boron_ppm: 700, rated_steam_kgs: rated, mdot_rated: 1630, natcirc_frac: 0.15,
                 M_nominal: sys.M_total,

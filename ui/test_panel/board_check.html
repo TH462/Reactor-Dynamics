@@ -2438,18 +2438,19 @@
         shot(function (s) { s.true_state.fw_flow_normalized = 0.034; s.true_state.afw_flow_normalized = 0.3; s.true_state.condensate_flow_normalized = 0; });
         ck('feed: on auxiliary feed alone the main feed line stands still and the generator inlet moves', RD.PwrBoard.pipeFlowState('pms31qm4iqh') === 'paused' && RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'running', RD.PwrBoard.pipeFlowState('pms31qm4iqh') + '/' + RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         shot(null, 30);
-        var ll = base.true_state.pzr_level_pct, f1 = flips('pms2kupl3b2', function (s, i) { s.true_state.pzr_level_pct = (ll += 0.03 + 0.02 * Math.sin(i * 0.5)); s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
+        // the line follows the plant's own flow (pzr_surge_kgs, 861005e1), 0.0375 %/s of level for each kg/s; until 2026-12-29 only the level moved here, and the line kept the base state's direction
+        var ll = base.true_state.pzr_level_pct, f1 = flips('pms2kupl3b2', function (s, i) { var dl = 0.03 + 0.02 * Math.sin(i * 0.5); s.true_state.pzr_level_pct = (ll += dl); s.true_state.pzr_surge_kgs = dl / 0.0375; s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
         ck('flash: a level drifting at the surge line threshold does not start and stop it', f1 <= 1, f1 + ' flips in 90 broadcasts');
-        var lv = 60, f2 = flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); }, 20);
+        var lv = 60, f2 = flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); s.true_state.pzr_surge_kgs = -8; }, 20);
         ck('flash: ...but a real 0.3 %/s outsurge still runs it', RD.PwrBoard.pipeFlowState('pms2kupl3b2') === 'running' && f2 <= 1, RD.PwrBoard.pipeFlowState('pms2kupl3b2'));
         // which way the marks go on the page: + is up. A mark moves toward the path's end while its sign is +. (critic, 2026-12-23: they ran down in an insurge)
         function surgeUp() {
           var e = document.querySelector('.pwr-board-stage [data-dash-sys="surge"]'), p = e.getTotalLength ? e : e.querySelector('line,path'), n = p.getTotalLength();
           return (p.getPointAtLength(n).y < p.getPointAtLength(0).y ? 1 : -1) * (parseFloat(e.getAttribute('data-dash-sign')) < 0 ? -1 : 1);
         }
-        var downs = surgeUp(), lu = 50; shot(function (s) { s.true_state.pzr_level_pct = (lu += 0.3); }, 20);
+        var downs = surgeUp(), lu = 50; shot(function (s) { s.true_state.pzr_level_pct = (lu += 0.3); s.true_state.pzr_surge_kgs = 8; }, 20);
         ck('surge line: the marks go up while the level rises and down while it falls', downs === -1 && surgeUp() === 1, 'falling ' + downs + ', rising ' + surgeUp());
-        lv = 60; flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); }, 20);
+        lv = 60; flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); s.true_state.pzr_surge_kgs = -8; }, 20);
         ck('tees: ...and reverses with it', RD.PwrBoard.pipeJoints().every(function (j) { return j.pipeDraws === j.legDraws; }));
         shot(null, 30);
         var mo = new MutationObserver(function () {}), n0;

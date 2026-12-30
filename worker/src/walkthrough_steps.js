@@ -6,7 +6,7 @@ export const WALKTHROUGH_STEPS = {
   "Confirm the turbine is tripped (shut off from steam).",
   "Set auxiliary feed to AUTO so it holds the steam generator's water level.",
   "Confirm the steam dump is closed, so the heat stays in the plant.",
-  "Open letdown before the rising pressure shuts the cooldown system (RHR). Until now the water left through RHR; from now on it leaves through letdown.",
+  "Open letdown before the rising pressure shuts the cooldown system (RHR).",
   "Turn on pressurizer spray before the heaters start raising pressure.",
   "Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.",
   "Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.",

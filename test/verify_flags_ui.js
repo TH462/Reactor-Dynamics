@@ -419,6 +419,7 @@ function pinChannel(ch) {
     for (var i = 0; i < pool.length; i++) {
       if ((+pool[i].steps[0].hold || 0) < 180) continue;
       if (pool[i].id === 'pwr_raise_power') continue;   // its step 1 passes by itself on a ready plant, so the card opens on step 2 (2026-12-24)
+      if (pool[i].id === 'pwr_grid_day') continue;   // its step 1 opens on a press since 1.13 (Load 50), so the card has no wait line yet and the bar says "until you make this change" (2026-12-29)
       var btn = document.querySelector('#manualContent [data-checklist="' + pool[i].id + '"]');
       if (!btn) continue;
       /* THE FIXTURE, NOT THE CLAIM (2026-09-24, wt-cooldown). This picked `pwr_cooldown` step 1,

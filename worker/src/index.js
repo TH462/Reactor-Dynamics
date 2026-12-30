@@ -299,10 +299,8 @@ const KEY_OF = {
   feedback_open: 'from',
   feedback_send: ['attached', 'ok'],
   feedback_close: 'sent',
-  /* The nudge (owner, 2026-12-15): `shown`, `outside`, `clicked`. It rides the key whole, so shown -> clicked outlives the three-month edge.
-   * `rating` (`pwr_startup_1:walkthrough:up`) stays keyed until 1.12 is public: the thumbs went from the simulator on 2026-12-26, but the public 1.11.2 still sends them. */
+  /* The nudge (owner, 2026-12-15): `shown`, `outside`, `clicked`. It rides the key whole, so shown -> clicked outlives the three-month edge. */
   feedback_nudge: 'act',
-  rating: ['id', 'kind', 'v'],
   /* Save, load and Continue (2026-12-26): one closed word (site/telemetry.js save_use), so it all rides the key. */
   save_use: 'what',
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which

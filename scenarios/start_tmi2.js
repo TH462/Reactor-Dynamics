@@ -83,7 +83,7 @@
           // (seeds 4660 / 42): STOP 4½ / 8 / 10 / 11 / 13 / 15 uncovers at 82.9 / 89.0 / 95.1 / 98.2 / 104.4 / 108.9 min and damages
           // at 124.2 / 130.8 / 137.3 / 140.6 / 146.4 / 151.3; no whole STOP before 13 min uncovers inside 102-112 with the pumps off
           // at 1 h 13 min, and every STOP damages the fuel. The 8 min cue is kept pending the owner's RCP-time ruling.
-          ['8 min', 'Emergency tab: press STOP under Safety injection, then CONFIRM? within 3 seconds if the button asks.', 'The 1979 crew feared a full pressurizer.',
+          ['8 min', 'Emergency tab: press STOP under Safety injection, then CONFIRM? if it asks.', 'The 1979 crew feared a full pressurizer.',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MOVED below the two 8 min steps (text review 2026-12-15: it ticked after them). MEASURED seeds 42 / 7, AFW and STOP at
           // 8:00: SUBCOOLING MARGIN reads 6.4 / 6.0 degF at 8:00 and 0 at 8:35 (the row ticks 8:35). Off the route: ECCS never

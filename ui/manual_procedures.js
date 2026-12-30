@@ -965,7 +965,7 @@
          * THE EFFECT IS ASSERTED, not just the write — see the confirmation step after the
          * ride, which reads the flow AND the RHR lineup together. A `letdown_orifice_a` tick
          * alone would pass on a plant whose cross-connect was still carrying everything. */
-        { tab: 'Primary inventory', text: 'Open letdown before the rising pressure shuts the cooldown system (RHR). Until now the water left through RHR; from now on it leaves through letdown.',
+        { tab: 'Primary inventory', text: 'Open letdown before the rising pressure shuts the cooldown system (RHR).',
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on from the start', why: 'because the condenser still holds extra water from the steam dumped in the last cooldown.', if_on: true }],
           do: [{ t: 'Press OPEN under Letdown.', rows: [0] }],
           /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
@@ -5883,7 +5883,7 @@
     pwr_hold_power: { 1: { rod_speed_slow: true, power_pct: 95, mwe_output: 98.5, boron_target_ppm: true }, 2: { boron_status_hold: true }, 3: { 'tavg_c<': PEAK, 'tavg_c>=': EVENT }, 4: { boron_target_ppm: true, boron_status_hold: true },
       5: { boron_target_ppm: true, boron_status_hold: true, mwe_output: 98.5 } },
     pwr_grid_day: { 1: { load_rate_mwe_min: true }, 3: { boron_status_hold: true }, 5: { mwe_output: 98.5 }, 6: { boron_status_hold: true }, 7: { mwe_output: 98.5 } },
-    pwr_lower_power: { 1: { boron_target_ppm: true }, 2: { power_pct: 82, load_rate_mwe_min: true }, 3: { power_pct: 72, load_rate_mwe_min: true }, 4: { power_pct: 47, load_rate_mwe_min: true }, 5: { steam_dump_c7: true, load_rate_mwe_min: true } },
+    pwr_lower_power: { 1: { boron_target_ppm: true }, 2: { boron_target_ppm: true, power_pct: 82, load_rate_mwe_min: true }, 3: { boron_target_ppm: true, power_pct: 72, load_rate_mwe_min: true }, 4: { boron_target_ppm: true, power_pct: 47, load_rate_mwe_min: true }, 5: { boron_target_ppm: true, steam_dump_c7: true, load_rate_mwe_min: true } },
     pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
     pwr_cooldown: { 1: { boron_ppm: 877.5 }, 2: { pressure_mpa: 13.64 }, 3: { lo_press_blocked: true, si_trip_blocked: true, eccs_auto_off: true }, 4: { steam_dump_press_mode: true, tavg_c: 175.8 }, 5: { pressure_mpa: 12.25 }, 6: { heater_auto: true, pressure_mpa: 11.18 },
       7: { accumulator_valve_open: true }, 8: { pressure_mpa: 2.88 }, 9: { rhr_valve_open: true }, 10: { pump_flow_pct: 60, afw_auto_off: true }, 11: { pressure_mpa: 'the spray has done its work; the pressure may rise a little when it goes off', spray_demand_pct: true, tavg_c: 93.6 },

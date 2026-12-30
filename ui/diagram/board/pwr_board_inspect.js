@@ -992,7 +992,7 @@
     imrpp99kx2y: e('Main steam valve (MSIV)',
       'Main steam isolation valve — the steam path from generator to turbine and dump.',
       'Open is the normal lineup. Closing it cuts the steam off: the turbine trips, and pressure in the steam generator rises until its safety valves let the steam out to the air. ' +
-      'If feedwater is lost too, the level can fall until the reactor trips. It stops a steam line break that lies after the valve. A break between the steam generator ' +
+      'If feedwater is lost too, the level can fall until the reactor trips. It stops a break in the steam line after the valve. A break between the steam generator ' +
       'and the valve cannot be shut off on this plant. It asks CONFIRM? before it closes.' + (CARDS ? ' In the drawing a flap hangs from a hinge at the top. The cylinder underneath turns it by a lever ' +
       'that is not drawn: air, in blue, holds the flap up, and without the air it drops shut.' : ''), ST, '3.1'),
     // --- ADV (#371) — the condenser-independent steam path -------------------

@@ -214,6 +214,8 @@
     TEXT = {
       '=tref': { title: 'TREF', brief: 'The coolant temperature that belongs to the load: 547 °F (286 °C) with no load, 580 °F (304 °C) at full load.', detail: 'TREF moves by itself when the load changes. Coolant temp minus TREF is ΔREF, so ΔREF reads 0 when Coolant temp equals TREF. You move Coolant temp toward TREF with the rods or the boron.' },
       '=temp': { title: 'Containment air', brief: 'The temperature of the air inside the containment, the building around the reactor.' },
+      '=h2': { title: 'Hydrogen', brief: 'How much of the containment\'s air is hydrogen. It is made when the fuel\'s metal tubes get so hot that they react with steam, and a break lets it out into the building.', detail: 'It burns when there is enough of it in the air. The number turns yellow at 4.1 %, where the alarm comes on.' },
+      '=rodroom': { title: 'Rods to limit', brief: 'How many steps the control rods can still go in before they reach their insertion limit.', detail: 'The limit keeps enough rod above the core for a SCRAM to shut the reactor down with room to spare. It moves with power, so the number changes even when the rods stand still. The number turns yellow below 10 steps. To get room back, add boron and let the rods come out.' },
       '=fans': { title: 'Containment fans', brief: 'They cool the air inside the containment, the building around the reactor.' },
       '=cspray': { title: 'Containment spray', brief: 'If a pipe breaks, steam fills the containment and raises the pressure there. The spray cools the steam back into water, which lowers the pressure. It starts by itself at 30 psig (207 kPa).' }
     }, ARC = { dref: 'bdTrefDev', sur: 'imro6qsncb9', dt: 'imro6qpci2d' };

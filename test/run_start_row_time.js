@@ -16,7 +16,7 @@ var RD = globalThis.RD, pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 function j(x) { return JSON.stringify(x); }
 
-[['0 s', { kind: 'at', t: 0 }], ['40 s', { kind: 'at', t: 40 }], ['2½ min', { kind: 'at', t: 150 }], ['1 h 50 min', { kind: 'at', t: 6600 }],
+[['0 s', { kind: 'at', t: 0 }], ['40 s', { kind: 'at', t: 40 }], ['2½ min', { kind: 'at', t: 150 }], ['1 h 50 min', { kind: 'at', t: 6600 }], ['1 min 20 s', { kind: 'at', t: 80 }], ['1 min 75 s', null],
  ['15 h 50 min', { kind: 'at', t: 57000 }], ['2 h', { kind: 'at', t: 7200 }],
  ['from 40 s', { kind: 'from', t: 40 }], ['from 3 h 39 min', { kind: 'from', t: 13140 }], ['by 30 s', { kind: 'by', t: 30 }], ['by 27 min', { kind: 'by', t: 1620 }],
  ['1–5 min', { kind: 'range', t: 300, lo: 60 }], ['25–30 min', { kind: 'range', t: 1800, lo: 1500 }], ['40 s–2 min', { kind: 'range', t: 120, lo: 40 }],

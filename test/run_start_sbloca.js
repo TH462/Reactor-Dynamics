@@ -62,7 +62,7 @@ function ids(s) { return s.layer.getActiveFailures().map(function (f) { return f
 function psig(mpa) { return mpa * 145.038 - 14.7; }
 function F(c) { return c * 1.8 + 32; }
 function mmss(t) { return t == null ? 'never' : Math.floor(t / 60) + ':' + ('0' + Math.round(t % 60)).slice(-2); }
-function printed(r) { var w = RD.startRowTime(r[0]); if (w && w.kind === 'range') return w.t; var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
+function printed(r) { var w = RD.startRowTime(r[0]); if (w && (w.kind === 'range' || / min \d+ s$/.test(r[0]))) return w.t; var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
   return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (m[3] === 'min' ? 60 : 1) * +m[2] : 0); }
 
 var SEC = process.env.SEC, SEEDS = process.env.SEEDS ? process.env.SEEDS.split(',').map(Number) : [42, 7, 123];

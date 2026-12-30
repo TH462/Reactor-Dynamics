@@ -49,7 +49,7 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
       }
       function show(ins, cs, al) {
         var s = JSON.parse(JSON.stringify(base)); Object.assign(s.instruments, ins || {}); Object.assign(s.control_state, cs || {}); s.metadata.sim_time = null;
-        (s.alarms || []).forEach(function (x) { x.state = (al || []).indexOf(x.id) >= 0 ? 'active_unacknowledged' : 'clear'; }); RD.PwrBoard.render(s);
+        (s.alarms || []).forEach(function (x) { x.state = (al || []).indexOf(x.id) >= 0 ? 'active_unacknowledged' : 'clear'; }); RD.PwrBoard.render(s); if (RD.BoardCards && RD.BoardCards.tick) RD.BoardCards.tick(s);   /* the new board's figure takes its gauge's color there */
       }
       function box(id) { var k = stage.getBoundingClientRect(), q = document.querySelector('[data-item="' + id + '"]').getBoundingClientRect(), z = k.width / 2400; return { l: (q.left - k.left) / z, r: (q.right - k.left) / z, t: (q.top - k.top) / z, b: (q.bottom - k.top) / z }; }
       out.hints = {}; ['imrpq29jo7t', 'ims31tq7mgc', 'imro929i738'].forEach(function (id) { var c = getComputedStyle(document.querySelector('[data-item="' + id + '"] .bd-num-hint')); out.hints[id] = [c.fontSize, c.fontWeight, c.color].join(' '); });
@@ -60,7 +60,7 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
         return { air: [x.left - q.left, q.right - x.right].map(function (d) { return +(d / z + f).toFixed(1); }), l: (q.left - k.left) / z - f - w, r: (q.right - k.left) / z + f + w };
       }
       show({ tavg_tref_dev: 0.1 }); out.full = clashes(); out.quiet = getComputedStyle(document.querySelector('[data-item="bdTrefDev"]')).color;
-      show({ tavg_tref_dev: 5 }); out.off = getComputedStyle(document.querySelector('[data-item="bdTrefDev"]')).color;
+      show({ tavg_tref_dev: /board=new/.test(location.search) ? 12 : 5 }); /* the new gauge is yellow from the plant's own alarm, 20 °F (11.1 °C) */ out.off = getComputedStyle(document.querySelector('[data-item="bdTrefDev"]')).color;
       show({}, { charging_pump_running: true, cvcs_auto: false }); out.manual = clashes();
       show({ containment_pressure: 0.101325 + 99.9 / 145.038, tavg_tref_dev: -120.4 / 1.8, tavg_rate: -167 / 1.8 }, null, ['ctmt_press_hihi', 'tavg_dev_low', 'cooldown_rate_high']);
       out.wide = clashes(); out.bx = { ctmt: boxed('bdCtmtPress'), rate: boxed('bdRhrCooldownRate') }; out.dref = box('bdTrefDev'); out.ctmt = box('bdCtmtPress'); out.lbl = box('bdCtmtLbl'); out.txt = document.querySelector('[data-item="bdTrefDev"]').textContent + '|' + document.querySelector('[data-item="bdCtmtPress"]').textContent;
@@ -75,7 +75,7 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
     ck(at + 'nothing on the cards overlaps at full power', !r.full.length, r.full.join('; ')); ck(at + 'nor with charging in MANUAL, its box shown', !r.manual.length, r.manual.join('; '));
     ck(at + 'nor with the widest values and their alarm tags in', !r.wide.length, r.wide.join('; ') || r.txt);
     if (old) ck(at + 'the widest ΔREF ends before the spray line (x 774)', r.dref.r < 768, r.dref.r.toFixed(1)); if (old) ck(at + 'containment 99.9 psig with its HI tag clears its caption and stays on its card', r.ctmt.l > r.lbl.r - 0.5 && r.ctmt.r < 1440 && r.ctmt.b < 785, [r.lbl.r, r.ctmt.l, r.ctmt.r].map(function (x) { return x.toFixed(1); }).join(' '));
-    ck(at + 'ΔREF is grey on its program and yellow off it', r.quiet !== r.off && r.off === 'rgb(216, 166, 87)', r.quiet + ' ' + r.off);
+    ck(at + 'ΔREF is ' + (old ? 'grey' : 'its gauge\'s green') + ' on its program and yellow ' + (old ? 'off it' : 'past its alarm'), r.quiet !== r.off && (old ? r.off === 'rgb(216, 166, 87)' : r.quiet === 'rgb(116, 220, 156)' && r.off === 'rgb(255, 209, 102)'), r.quiet + ' ' + r.off);
     await p.close();
   }
   ck('no page errors', !errs.length, errs[0]); await b.close();

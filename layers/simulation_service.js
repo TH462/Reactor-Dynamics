@@ -633,6 +633,7 @@
    * in plant seconds (`t` the time the row is read against, a range's upper end; `lo` a range's lower end), or null.
    * A step falls due only on the clock: a cued (`~`) or `if` step never does. test/run_start_row_time.js gates it. */
   function startDur(str, unit) {
+    var ms = /^(\d+) min ([1-5]?\d) s$/.exec(String(str).trim()); if (ms) return +ms[1] * 60 + +ms[2];   // "1 min 20 s"
     var m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s)?)?$/.exec(String(str).trim());
     if (!m || !(m[1] || m[2])) return null;
     var u = m[4] || (m[1] ? 'min' : unit);

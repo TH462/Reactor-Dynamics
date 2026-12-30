@@ -143,7 +143,7 @@ const aboutOk = a => a[0][0] === 'Disclaimer' && a[1][0] === 'License' && a[2][0
     }
 
     let cut = 0;
-    s = await open(URL_, async p => { await p.route('**/ui/app.js*', async r => { const q = await r.fetch(), t = await q.text(); cut = t.split('LATE_MS = 20000').length - 1; await r.fulfill({ response: q, body: t.replace('LATE_MS = 20000', 'LATE_MS = 1500') }); });
+    s = await open(URL_, async p => { await p.route('**/ui/app.js*', async r => { const q = await r.fetch(), t = await q.text(); cut = t.split(/LATE_MS ?= ?20000/).length - 1; /* the site ships without the spaces that do nothing */ await r.fulfill({ response: q, body: t.replace(/LATE_MS ?= ?20000/, 'LATE_MS=1500') }); });
       await p.route(LATE, () => {}); }); p = s.p; at = await cite(p); await p.click('.scan-manual');
     await p.waitForSelector('#manualContent [data-late-retry]', { timeout: 6000 }).catch(() => {});
     const hm = await text(p, '#manualContent'); await p.unroute(LATE);

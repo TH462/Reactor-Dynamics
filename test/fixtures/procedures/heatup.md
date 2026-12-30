@@ -44,7 +44,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.5.1 Check CLOSE is lit under STEAM DUMP. If not, press it.
 - 2.5.2 Check STEAM DUMP reads CLOSED.
 
-**2.6 Open letdown before the rising pressure shuts the cooldown system (RHR). Until now the water left through RHR; from now on it leaves through letdown.** (Heatup, cooldown tab)
+**2.6 Open letdown before the rising pressure shuts the cooldown system (RHR).** (Heatup, cooldown tab)
 
 - 2.6.1 Press OPEN under LETDOWN.
 
