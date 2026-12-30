@@ -76,6 +76,7 @@ var LW = { bdTurbRpm: 'TRIPPED', bdAdvPct: 'MANUAL', imsgunuyvon: small ? '' : '
     [[P[0], P[1]], [P[N - 1], P[N - 2]]].forEach(function (q) { n.ends++; var d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) || 1, ux = (q[0][0] - q[1][0]) / d, uy = (q[0][1] - q[1][1]) / d, x = q[0][0], y = q[0][1];
       if (FL.some(function (f) { return Math.abs(f.x - x) <= 1 + (f.up ? 0 : f.t) && Math.abs(f.y - y) <= 1 + (f.up ? f.t : 0); })) return;
       if (/^(pms3x1rbkod|pvMake)$/.test(id) && uy > 0.9 && y >= 799) return;   // these two come from below the diagram, and only at its very edge
+      if (id === 'pvSeal' && ux > 0.9) { var sw = document.querySelector('.pwr-board-stage:not(.pp-col) [data-tag="bdSealInjection"]').getBoundingClientRect(), sp = g.getBoundingClientRect(); if (sw.width && sw.left - sp.right < 14 && sw.left > sp.right - 2) return; }   // the water for the coolant pump's seals: it ends at its reading, and only there
       if (id === 'imsgu6qi776' && ux < -0.9) return;   // the atmospheric dump valve's outlet: it blows into the open air
       if (!solid.some(function (s) { return s.e.parentNode !== g && s.e.parentNode !== g.parentNode && on(s, x + ux, y + uy); })) bad.pipes.push(id + ' ends in the air at ' + [x, y].map(function (v) { return v.toFixed(1); })); });
   });

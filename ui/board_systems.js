@@ -36,6 +36,7 @@
     var i = I(s), t = T(s), c = C(s), a;
     if (k === 'injection') return i.hpi_flow > 1e-4 ? 'run' : t.eccs_pumps_running ? 'noflow' : t.hpi_active ? 'fault' : 'ready';
     if (k === 'cooldown') return !i.rhr_valve_open ? 'off' : i.rhr_running === true ? 'run' : 'fault';   // not eccs_mode: it stays "rhr" with the pump dead (measured)
+    if (k === 'seal') return (t.seal_injection_flow_actual || 0) > MIN ? 'run' : 'off';
     if (k === 'charging') return !c.charging_pump_running ? 'off' : chg(s) + (t.seal_injection_flow_actual || 0) > MIN ? 'run' : 'fault';
     a = stateOf('charging', s) === 'run';
     if (k === 'makeup') return c.boron_adjust ? a ? 'run' : 'fault' : a && refill(s) ? 'run' : 'off';
@@ -45,7 +46,7 @@
   }
   function wet(q) { return q === 'run' || q === 'noflow'; }
   /* pipe -> the system it goes with; '' = its own flow says it */
-  var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pvLetHot: '', pvChgCold: '', pvFwCold: '', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
+  var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pvLetHot: '', pvSeal: 'seal', pvChgCold: '', pvFwCold: '', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
     pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
   /* THE SAFETY VALVE ON THE STEAM PIPE (owner, 2026-12-28), drawn from the plant's own flag. It stands between the atmospheric dump and the main steam valve, so that short stretch also runs while it alone passes steam */
   var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld', ADV = 'imsgu6qi776', TO_AIR = 'pvToAir', FIRST = 'pmsgu7y5cn4'; function lifts(s) { return I(s).sg_safety_open === true; }
@@ -74,6 +75,7 @@
   function flow(id, s) {
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
+    if (id === 'pvSeal') return { speed: 0.3, active: stateOf('seal', s) === 'run', phase: null, dir: 1, sys: 'seal', v: null, strat: 0 };
     if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
     /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
@@ -93,7 +95,7 @@
   /* THE WATER ROUND THE TWO HEAT EXCHANGERS (owner, 2026-12-28): the plant's own temperature of each pipe, on the desktop and on the phone. In steps of 4 °C that let go late: charging hunts by a gpm or two each second. Main feed
    * past its heaters is 435 °F at every load, as the plant has it; the classic board's stand-in follows the load. What enters the steam generator is mixed with the auxiliary feed */
   var HEAT = { pvLetHot: 'tcold_c', pms3l18h7og: 'letdown_cooled_temp_c', pms3l178g39: 'charging_temp_c', pmrr0ustj2z: 'feedwater_temp_c', pms31qm4iqh: 'feedwater_temp_c', pms31qjbqhy: 'sg_feed_temp_c' },
-    TWIN = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z' }, COLD_OF = { pvChgCold: 'pms3x29yoq0', pvFwCold: 'pmrr0uryodr' }, step = {};
+    TWIN = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z' }, COLD_OF = { pvChgCold: 'pms3x29yoq0', pvSeal: 'pms3x29yoq0', pvFwCold: 'pmrr0uryodr' }, step = {};
   /* charging hunts by a gpm or two each second, and with it both temperatures behind the regenerative heat exchanger: the drawn water takes some 8 s to follow. A jump in time (a rewind, a fast clock) goes straight to the plant's value */
   var warmth = {}; function calm(id, v, s) { var t = (s.metadata || {}).sim_time, h = warmth[id], dt = h ? t - h.t : -1; if (!(dt >= 0 && dt < 15)) { warmth[id] = { t: t, v: v }; return v; } h.v += (v - h.v) * (1 - Math.exp(-dt / 8)); h.t = t; return h.v; }
   /* THE SPRAY LINE carries the water that arrives. With the coolant pump stopped that is the charging pumps' (true since #973), and it comes from behind the regenerative heat exchanger: "the auxiliary spray line is routed from the
@@ -128,7 +130,7 @@
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
     if (id === 'pvRhrRet') { if (!PICKS.returnByInjection) return Object.assign({}, base.comp({ id: 'ims3yt5oyp8' }, s), { legC: stateOf('cooldown', s) === 'run' ? 'in' : 'off' }); q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
     if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s, 'pvMake'); }
-    if (id === 'pvEdgeSi' || id === 'pvEdgeMake' || id === 'pvRegen') return {};
+    if (id === 'pvSealA' || id === 'pvSealB' || id === 'pvEdgeSi' || id === 'pvEdgeMake' || id === 'pvRegen') return {};
     if (id === 'pvHeater') return { on: !!(flow('pmrr0ustj2z', s) || {}).active };
     p = base.comp(item, s); if (!p) return p;
     if (id === 'steamGenerator' || id === T_AFW) return fed(id, p, s); if (id === FEED) p = fed(id, p, s);
@@ -217,10 +219,10 @@
       var c = K.phaseTempColor('water', p.temp).bore; if (c !== hue) { hue = c; L.setAttribute('fill', c); R.setAttribute('fill', c); }
       if (p.open === was) return; was = p.open; el.setAttribute('data-open', was ? '1' : '0'); flap.style.transform = was ? 'rotate(-78deg)' : 'none'; } };
   } };
-  RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
+  RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.way === 'left' ? 0 : cfg.width / 2, cfg.way === 'left' ? cfg.height / 2 : 0, cfg.way || 'up', !cfg.end)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z', pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvToAir: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvLetHot: 'pms3l18h7og', pvChgCold: 'pms3l178g39', pvSeal: 'pms3l178g39', pvFwCold: 'pmrr0ustj2z', pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvToAir: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own
