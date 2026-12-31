@@ -21,6 +21,8 @@
     <details class="menu" id="find"><summary>Find a gauge</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
     <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button><button data-do="again">Start over</button></div></details>
     <button id="rx" aria-pressed="false" hidden>Inside the reactor</button>
+    <button id="roomgo" aria-pressed="false">Room</button>
+    <button id="manual">Manual</button>
     <details class="menu" id="twin"><summary>Second window</summary><div><button data-win2="console">Another console</button><button data-win2="reactor">Inside the reactor</button></div></details>
   </div></details>
 </header>
@@ -35,6 +37,8 @@
   <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Drag to move, wheel to zoom." role="group"></svg>
   <div id="far" role="group" aria-label="The whole board. Choose a section to walk up to it." hidden></div>
   <div id="cards" hidden></div>
+  <section id="roomview" hidden aria-label="The control room"></section>
+  <section id="binder" hidden role="dialog" aria-label="Plant manual"></section>
   <section id="rxpane" hidden aria-label="Inside the reactor"></section>
 </main>
 <p id="said" class="ear" role="status" aria-live="polite"></p>
@@ -45,6 +49,7 @@
 <script src="nss_console_data.js"></script>
 <script src="nss_console_parts.js"></script>
 <script src="nss_console_draw.js"></script>
+<script src="nss_console_room.js"></script>
 <script src="nss_console_link.js"></script>
 <script src="nss_demo.js"></script>
 <script src="nss_console_far.js"></script>
@@ -90,5 +95,7 @@
 <script src="nss_reactor_draw.js"></script>
 <script src="nss_reactor_pane.js"></script>
 <script src="nss_live.js"></script>
+<script src="nss_binder_pages.js"></script>
+<script src="nss_room_view.js"></script>
 </body>
 </html>

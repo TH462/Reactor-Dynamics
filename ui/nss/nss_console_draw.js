@@ -162,12 +162,9 @@
 
   /* ---------- one board: sheet metal, diagram, instruments. Every live thing gets its own group. ---------- */
   D.UP = 1400; D.DESK = 700; D.GAP = 34; D.DY = D.UP + D.GAP; D.H = D.DY + D.DESK + 46;
-  /* what stands around the console: darkness above, painted cabinet doors with round latches and the hand rail at both ends. Seen on photos, not measured. */
-  D.MARGIN = 74;
-  D.room = function (W) { function side(x0, w, flip) { var y = 900, h = D.H - y, s = U.rect(x0, y - 5, w, 5, 0, '#6d776e') + U.rect(x0, y, w, h, 0, '#4a544c') + U.rect(x0, y, w, h, 0, 'url(#nsPan)'), k, dw = 470; for (k = 0; k < Math.ceil(w / dw); k++) { var x = flip ? x0 + 40 + k * dw : x0 + w - 40 - (k + 1) * dw + 40, lx = x + (flip ? 52 : dw - 92); s += U.rect(x, y + 60, dw - 40, h - 190, 3, '#262d28') + U.rect(x + 1.5, y + 62, dw - 43, h - 194, 3, '#525d54') + U.rect(x + 1.5, y + 62, dw - 43, 2, 1, '#768178') + U.rect(x + 1.5, y + 62, dw - 43, h - 194, 3, 'url(#nsPan)') + '<g class="doorlatch">' + U.circ(lx, y + h * 0.44 + 3, 25, 'rgba(0,0,0,.45)') + U.circ(lx, y + h * 0.44, 24, '#8d8f87') + U.circ(lx, y + h * 0.44, 21, 'url(#nsChrome)') + U.rect(lx - 15, y + h * 0.44 - 3, 30, 6, 2, '#3a3b37') + '</g>'; }
-      return s + U.rect(x0, D.H - 46, w, 46, 0, '#1d211e') + U.rect(x0, D.H - 36, w, 22, 0, 'url(#nsRail)', 'opacity=".75"') + [0.25, 0.75].map(function (q) { return U.rect(x0 + w * q, D.H - 42, 16, 34, 3, '#5d5c54'); }).join(''); }
-    var p3 = C.PANELS.filter(function (q) { return q.p === 3; })[0].x;
-    return '<g data-tip="BESIDE THE CONSOLE|Cabinet doors and the hand rail. Drawn after photos, not measured.">' + side(-2820, 2820 - 6, 0) + side(W + 6, 2820, 1) + '</g>' + [['STBD', 284], ['PORT', 1152]].map(function (q) { return U.txt(p3 + q[1], -20, q[0], 46, '#c9cfc2', { b: 700, ls: 4 }); }).join(''); };
+  D.MARGIN = 118;
+  /* the sides of the ship, over the console; what stands around it is nss_console_room.js */
+  D.room = function (W) { var p3 = C.PANELS.filter(function (q) { return q.p === 3; })[0].x; return (NSS.room ? NSS.room.draw(W) : '') + [['STBD', 284], ['PORT', 1152]].map(function (q) { return U.txt(p3 + q[1], -88, q[0], 38, '#2f3832', { b: 700, ls: 4 }); }).join(''); };
   D.board = function (ps, S) { var p0 = C.PANELS.filter(function (q) { return q.p === ps[0]; })[0], W = p0.w, has = function (o) { return ps.indexOf(o.p) >= 0; }, s, k; function put(o, inner, cls, more) { return '<g class="' + cls + '" transform="translate(' + n(o.x) + ' ' + n(o.y + (o.area === 'desk' ? D.DY : 0)) + ')" ' + (more || '') + '>' + inner + '</g>'; }
     /* the sheets meet in thin dark lines; the wings and corners turn toward the operator and take less light */
     var a = p0.p > 1 ? -7 : 0, wd = W - a + (p0.p < 6 ? 7 : 0), fold = D.UP + D.GAP / 2, turn = { 1: 0.12, 2: 0.07, 5: 0.07, 6: 0.12 }[p0.p] || 0;

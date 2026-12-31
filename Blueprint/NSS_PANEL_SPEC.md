@@ -625,6 +625,24 @@ Pins rest while the whole board is in view. A second window starts in the words,
 
 A phone has none of the last three. The horn sounds in the first window only, unless switched on in the other. Not tried: Safari, Firefox, a second screen, a window hidden for minutes.
 
+### 7.2 The room and the manual
+
+**Owner, 2026-12-31:** "Can we include more of the control room for scenery? At least the front of the console, wall above it and the floor with the logo. Could also include the walls above the lockers and add things like that test schedule or maintenance schedules, etc". "We could also have a view the whole room button so people can take in the asthetic snd click on the stuff on the walls and stuff. For full immersion we could include the plant manual as a clickable binder that opens up to the screen." "Try to add some perspective to the room view so we can see the shape of the room. This isn't a view the player would play from they would use the flattened console view." "in the room view can we simulate lighting so it doesn't seem so much like a render? Keep that lighting on the board view subtly for continuity. Also, the transition from the top of the console to the ceiling looks odd. There might be a stripe or something missing up there. Look in the photos."
+
+| Part | Built from | Status |
+|---|---|---|
+| Plan of the room: console, five radiation and five instrument cabinets, television, auxiliary panels A and B, switchboards | Safety Assessment I (1960), Figure 12, scan 117; HAER sheet 18 for the 45 degree corners. The two agree on the console's outline | [sourced] |
+| Doors under the desk, handrail, bowl, black base; floor with green tiles and the emblem; **steel cornice with screws between console and ceiling, 0.37 of the height of the two window rows (0.34 and 0.41 read on MD1 and MD2; owner: "looks a bit thicker than the real one"); milky trays of light under a plain ceiling** | photos MD1, MD2 (Acroterion) and "Control Room" | [sourced], sizes [estimate] |
+| Tiles 9 by 9 in, green among them | survey of the ship, `marad/6171` PDF p 37 | [sourced] |
+| Test board "Periodic Tests Check Off" | photos IMG_1960, IMG_1985; dates and later scrawls left out | [sourced]; **its place is not known**, it hangs on the television cabinet so that it can be seen |
+| Steel topped table in the middle, behind the emblem, two telephones hanging on its side | owner, 2026-12-31: "There's also a table in the middle of the room probably right where the camera is in your room render."; "I think the table was a bit closer to the consoles then in your render"; photos MD1, MD2 | [sourced]; its edge a tile and a half (13 in, 34 cm) from the emblem, read against the tiles of MD1; size [estimate]; the telephones hang on the side toward the console, so from behind only their tops show (owner: "all you would be able to see is the very top of those phones"); the binder on it is ours. Three places to stand (left, middle, right), because from behind the table hides most of the emblem; the middle one is close enough that only part of the table shows (owner) |
+| Light and shade | the look of the photos | overlays, strong in the room, weak on the flat console |
+
+- **Room** is for looking: drag or arrow keys turn the eye, a click on a panel walks up to it on the flat console. The boards in it are the live ones. The wall in front of the console is left away.
+- **Manual** (button, or the binder on the table): our two chapters of `nss_manual/` and the test board. Built by `tools/make_nss_binder.js`, which refuses references to our own files. One plain paragraph at the start of each chapter says what it is (owner: "Why did you include my own file paths in the procedure?" "Actually keep that paragraph at the beginning."). The ship's own papers stay out until the rights are settled.
+- No separate maintenance schedule was found, so none is drawn. Cabinets are scenery and say so.
+- The keyboard never lands on a control when walking up (critic, round 2).
+
 ---
 
 ## 8. Build order and checks
