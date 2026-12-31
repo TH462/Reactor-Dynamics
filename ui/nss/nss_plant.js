@@ -119,8 +119,8 @@
   /* alarms that hear a state, not a channel [estimate] */
   var EXPLAIN = { 32: ['surge_level'], 59: ['pump_amps_1', 'pump_amps_2', 'pump_amps_3', 'pump_amps_4'] };
   function explain(n) {
-    var I = NSS.data.instruments, G = NSS.data.desk.GAUGES, root = function (c) { while (I.CHANNELS[c] && I.CHANNELS[c].sees) c = I.CHANNELS[c].sees; return c; }, o = [];
-    I.WINDOWS.forEach(function (w) { if (w.n !== +n) return; [w.ch, w.or].forEach(function (c) { if (!c) return; var amp = /^amps_p(\d)$/.exec(c); if (amp) o.push('pump_amps_' + amp[1]); Object.keys(G).forEach(function (g) { if (root(G[g]) === root(c)) o.push(g); }); }); });
+    var I = NSS.data.instruments, G = NSS.data.desk.GAUGES, chain = function (c) { var a = [c]; while (I.CHANNELS[c] && I.CHANNELS[c].sees) a.push(c = I.CHANNELS[c].sees); return a; }, root = function (c) { return chain(c).pop(); }, word = function (c) { return c.split('_')[0]; }, o = [];
+    I.WINDOWS.forEach(function (w) { if (w.n !== +n) return; [w.ch, w.or].forEach(function (c) { if (!c) return; var amp = /^amps_p(\d)$/.exec(c); if (amp) o.push('pump_amps_' + amp[1]); /* the gauge named like the switch comes first */ var L = Object.keys(G).filter(function (g) { return root(G[g]) === root(c); }), far = function (g) { return G[g] === c ? 0 : word(G[g]) === word(c) ? 1 : 2; }; o = o.concat(L.sort(function (a, b) { return far(a) - far(b); })); }); });
     return o;
   }
 

@@ -16,6 +16,7 @@
   W.open = function (what) { return !!window.open(location.pathname + '?second#' + (what === 'reactor' ? 'reactor' : 'panel=all'), '_blank', 'popup,width=' + Math.min(1440, screen.availWidth) + ',height=' + Math.min(900, screen.availHeight)); };
   function give(p) { var m = page.state(p); if (p.turn !== turn) { m.hello = page.hello(); p.turn = turn; } try { post(p.w, m); } catch (e) { p.at = 0; throw e; } }
   W.tell = function (who, text) { var p = peers.filter(function (q) { return q.who === who; })[0]; if (p) post(p.w, { say: text }); };
+  W.all = function (text) { peers.forEach(function (p) { post(p.w, { say: text, all: 1 }); }); };      /* news of the ship: to every window */
   W.send = function () { var now = Date.now(); peers = peers.filter(function (p) { if (!p.w.closed && now - p.at < SILENT) return true; page.drop(p.who); return false; }); peers.forEach(give); };
   function heard(e) {
     var m = e.data, p; if (!page || !m || m.nss !== 1 || !same(e) || !e.source || e.source.opener !== window) return;      /* only a window this page opened */
@@ -28,13 +29,15 @@
   var got = 0, lost = null, cut = null, H = { jobs: {}, minutes: {}, explain: {}, can: [] };
   W.plant = { read: function () { return null; }, alarms: function () { return []; }, jobs: function (id) { return H.jobs[id] || []; }, minutes: function (id) { return H.minutes[id] || ''; }, explain: function (n) { return H.explain[n] || []; } };
   W.ask = function (name, args) { if (up && !lost) post(up, { ask: name, args: args || [] }); };
-  W.start = function (S, show, say, hello) {                 /* show(message) after each picture of the ship; say(text); hello(what the plant can do) */
+  W.start = function (S, show, say, hello) {      /* only when every script is there: the first may answer at once, or be sending already */
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', function () { begin(S, show, say, hello); }); else begin(S, show, say, hello); };
+  function begin(S, show, say, hello) {                      /* show(message) after each picture of the ship; say(text); hello(what the plant can do) */
     function words(a, b) { note.innerHTML = '<b></b> <span></span>'; note.firstChild.textContent = a; note.lastChild.textContent = b; }
-    function gone(yes) { if (yes === lost) return; lost = yes; document.body.classList.toggle('lost', yes); if (yes) words('Not connected.', up && !up.closed ? 'The first window does not answer.' : 'The first window is closed, and the ship was in it. Close this one too.'); else words('Second window.', 'The ship runs in the first window. Controls work here too.'); }
-    addEventListener('message', function (e) { var m = e.data; if (e.source !== up || !up || !same(e) || !m || m.nss !== 1) return; got = Date.now(); if (m.say) return say(m.say); if (!m.S) return;
-      if (m.hello) H = m.hello; Object.keys(m.S).forEach(function (k) { if (!MINE[k]) S[k] = m.S[k]; }); cut = m.cut || cut; if (cut && !W.plant.cut) { W.plant.cut = function () { return cut; }; NSS.reactorPane.connect(W.plant); if (location.hash === '#reactor') NSS.reactorPane.alone(true); } if (m.hello) hello(H); gone(false); show(m); });
+    var made = '', first = true, joined = false; function gone(yes, m) { var w = m && /made up|not hers/.test(m.note) ? m.note : ''; if (yes === lost && w === made) return; lost = yes; made = w; document.body.classList.toggle('lost', yes); if (yes) words('Not connected.', up && !up.closed ? 'The first window does not answer.' : 'The first window is closed, and the ship was in it. Close this one too.'); else words('Second window.', made || 'The ship runs in the first window. Controls work here too.'); }
+    addEventListener('message', function (e) { var m = e.data; if (e.source !== up || !up || !same(e) || !m || m.nss !== 1) return; got = Date.now(); if (m.say) { if (!m.all || !document.body.classList.contains('rxalone')) say(m.say, m.all); return; } if (!m.S) return;
+      if (m.hello) H = m.hello; Object.keys(m.S).forEach(function (k) { if (!MINE[k]) S[k] = m.S[k]; }); cut = m.cut || cut; if (cut && !joined) { W.plant.cut = function () { return cut; }; NSS.reactorPane.connect(W.plant); joined = true; if (location.hash === '#reactor') NSS.reactorPane.alone(true); } if (m.hello) { hello(H, first); first = false; } gone(false, m); show(m); });
     addEventListener('pagehide', function () { if (up) post(up, { bye: 1 }); });
     if (up) post(up, { beat: 'new' }); words('Second window.', 'Looking for the first.'); setInterval(function () { if (up && !up.closed) post(up, { beat: 1 }); if (Date.now() - got > SILENT) gone(true); }, 250); got = Date.now();
-  };
+  }
   addEventListener('message', on ? function () {} : heard);
 })();

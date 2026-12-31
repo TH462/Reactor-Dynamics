@@ -621,6 +621,8 @@ Test the drawn panel against these before any lesson is written.
 | Helps off | one switch puts away the glow, the readings in the bar and the pins: the ship had none of them | same |
 | Second window | the cutaway alone, or another console, on the same ship; controls work in both | *(OWNER, 2026-12-31: "Is it possible to split it into two browser windows? One could show the console and the other the cutaway or another console?")* |
 
+Pins rest while the whole board is in view. A second window starts in the words, units and paint of the first and may then differ; news of the ship comes to both.
+
 A phone has none of the last three. The horn sounds in the first window only, unless switched on in the other. Not tried: Safari, Firefox, a second screen, a window hidden for minutes.
 
 ---
