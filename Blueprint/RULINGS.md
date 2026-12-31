@@ -81,6 +81,12 @@ and a quote.
   and "Also, if a push doesn't touch the Savannah it shouldn't test it.")* `tools/push_scope.js` decides: documents no simulator check reads, NS
   Savannah code and that gate itself are a light push and run their own checks; any doubt, and `main`, gets the full suite. A file both plants
   read touches both. Widens the same day's rule for documents only ("Change as recommended"). The second half follows once her tests are on `develop`.
+- **GitHub tests the same files once, and an everyday push only what it can affect.** *(OWNER, 2026-12-30: "We need to find a way to reduce the
+  number of GitHub tests. Ideas?" and, to the plan, "Implement your ideas and plan as recommended.")* The plan: never test the same tree twice; a
+  newer push ends the older run; an everyday push runs the tests recorded as loading its files (`test/runner_loads.json`, measured); everything
+  every night and before every release. `tools/push_scope.js` decides. GitHub starts the night run (`nightly.yml`) only once that file is on
+  `main`, so the condition as built (coordinator, 2026-12-31, not the owner's words): a chosen run needs a green full run behind it on `develop` at
+  most 24 hours old; without one the push runs everything and checks the record. Light pushes stay light. A change of the chooser or the workflow is now a full push, not a light one.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*

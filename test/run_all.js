@@ -9,6 +9,10 @@
  * Run: node test/run_all.js [options]
  *   --fast        skip the two Playwright gates (minutes each)
  *   --only <a,b>  run just these (substring match on the script name)
+ *   --tests=<a.js,b.js>  run exactly these (whole names; an unknown one is exit 2). RD_TESTS does the same: GitHub's
+ *                 everyday push hands the choice of tools/push_scope.js over that way. The verdict then says CHOSEN TESTS.
+ *   RD_LOADS_DIR=<dir>  write down what each runner loads there (tools/record_loads.js)
+ *   RD_LOADS=check      the night run and an everyday full run on GitHub: a runner that loads a file missing from test/runner_loads.json drifts
  *   --record      print a BASELINES block reflecting what actually happened
  *                 (with --shard, only that shard's block — paste all N to refresh)
  *   --quiet       suppress per-runner output (failures still dump their tail)
@@ -1454,7 +1458,7 @@ var BASELINES = {
   // And against run_all itself: the unknown-baseline guard neutered 1, a runner dropped from
   // discovery 5, a runner placed in two shards 2, the whole suite forced into shard 1 2, and a
   // malformed --shard exiting 0 rather than 2, 4.
-  'run_ci_shards.js':      { code: 0, score: '122checks 0failed', secs: 390 },   // 97 -> 122 MEASURED 2026-12-30: light pushes, not only documents (tools/push_scope.js).   // 60 -> 97 (2026-12-30): the documents-only path (36 checks; 14 deliberate breaks, all caught) and one more job.   // 56 -> 60 MEASURED 2026-12-24: 15 -> 19 shards.   // 52 -> 54 MEASURED 2026-12-22: 11 -> 13 shards, one check each.   // 51 -> 52 MEASURED 2026-12-22 (#878): routes part I runs one child, checked. 50 -> 51 MEASURED 2026-12-20 (agg19): the MATRIX check that the gate step name's N equals the matrix length. 48 -> 50 MEASURED 2026-12-20 (4 runners split, 9 -> 11 shards): one SHARDS check per added shard. 47 -> 48 MEASURED 2026-12-19 (part F split): one SHARDS check per shard, 8 -> 9 shards (develop 1b0aa9c3 changed the matrix without the baseline). 46 -> 47 (2026-12-17): 7 -> 8 shards (CI run 50104653913, shard 6 timed out). 45 -> 46 (2026-12-17): one SHARDS check per shard, 6 -> 7 shards (CI run 49982904617).   // 44 -> 45 MEASURED 2026-12-16 (lane/civar, critic round 1): the reader check -- each routes part, given its shard's RD_FORK_JOBS from childEnv(), prints '2 at a time' on a no-match route; dropping the env (3 red) or the reader (1 red) both proved. // 41 -> 44 MEASURED 2026-12-16 (lane/civar): the fork cap (routes parts fork 2 at 4 cores; --jobs=1 injection gives 8) and pred holding a multi-process runner's 2 lanes. // 39 -> 41 MEASURED 2026-12-15 (CI run 49644829686, shard 4 timeout): the worst shard's predicted CI wall (pred, from test/ci_times.json) <= 0.7 of the step budget + its injection (one runner set past the budget in an RD_CI_TIMES table -> red). 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
+  'run_ci_shards.js':      { code: 0, score: '236checks 0failed', secs: 390 },   // 200 -> 236 MEASURED 2026-12-31 (critic round 1): run_all's orders stay out of its runners, a stale record outlives the re-run, the 24 hour rule, a red cancel-outdated; 29 deliberate breaks, all caught.   // 122 -> 200 MEASURED 2026-12-30 (lane/fewer-tests): the choice of tests, proofs, cancelling and the night run (tools/push_scope.js).   // 97 -> 122 MEASURED 2026-12-30: light pushes, not only documents (tools/push_scope.js).   // 60 -> 97 (2026-12-30): the documents-only path (36 checks; 14 deliberate breaks, all caught) and one more job.   // 56 -> 60 MEASURED 2026-12-24: 15 -> 19 shards.   // 52 -> 54 MEASURED 2026-12-22: 11 -> 13 shards, one check each.   // 51 -> 52 MEASURED 2026-12-22 (#878): routes part I runs one child, checked. 50 -> 51 MEASURED 2026-12-20 (agg19): the MATRIX check that the gate step name's N equals the matrix length. 48 -> 50 MEASURED 2026-12-20 (4 runners split, 9 -> 11 shards): one SHARDS check per added shard. 47 -> 48 MEASURED 2026-12-19 (part F split): one SHARDS check per shard, 8 -> 9 shards (develop 1b0aa9c3 changed the matrix without the baseline). 46 -> 47 (2026-12-17): 7 -> 8 shards (CI run 50104653913, shard 6 timed out). 45 -> 46 (2026-12-17): one SHARDS check per shard, 6 -> 7 shards (CI run 49982904617).   // 44 -> 45 MEASURED 2026-12-16 (lane/civar, critic round 1): the reader check -- each routes part, given its shard's RD_FORK_JOBS from childEnv(), prints '2 at a time' on a no-match route; dropping the env (3 red) or the reader (1 red) both proved. // 41 -> 44 MEASURED 2026-12-16 (lane/civar): the fork cap (routes parts fork 2 at 4 cores; --jobs=1 injection gives 8) and pred holding a multi-process runner's 2 lanes. // 39 -> 41 MEASURED 2026-12-15 (CI run 49644829686, shard 4 timeout): the worst shard's predicted CI wall (pred, from test/ci_times.json) <= 0.7 of the step budget + its injection (one runner set past the budget in an RD_CI_TIMES table -> red). 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
   /* #639 (2026-09-05). NEW: a shipped release is history, not a draft. Alpha 1.7.2 merged to main at 08:50 and a change hours later rewrote its CHANGELOG.md section and its manual Rev 17 row IN PLACE -- with run_release and run_manual_rev both green, because a consistency check is satisfied by a coherent rewrite and neither holds any record of what shipped. test/released_seals.json is that record. NOT GIT-BASED, deliberately: gates.yml checks out with actions/checkout@v7 and no fetch-depth/fetch-tags, so CI has ONE COMMIT AND NO TAGS and `git show v1.7.2:...` would find nothing to compare and report green on every CI run. Six injections: rewriting the released 1.7.2 CHANGELOG section, its changelog.html entry, or the released Rev 17 row each redden; extending the PENDING -rc entry or the pending Rev 18 row does not; and cutting a release without sealing reddens with "PUBLISHED but never sealed", which is what makes the procedure self-enforcing rather than remembered. */
   'run_released_frozen.js': { code: 0, score: '5checks 0failed' },
   // NEW 2026-08-06 — the public site's SOCIAL CARDS. Every page carried a RELATIVE
@@ -2263,6 +2267,9 @@ var CI_TIMES = (function () {
   var p = process.env.RD_CI_TIMES || path.join(TEST_DIR, 'ci_times.json');
   try { return JSON.parse(fs.readFileSync(p, 'utf8')).secs || {}; } catch (e) { return {}; }
 })();
+/* What each runner loads (tools/record_loads_hook.js): written down for the record, or checked against it at night. */
+var LOADS_CHECK = process.env.RD_LOADS === 'check';
+var LOADS_DIR = process.env.RD_LOADS_DIR || (LOADS_CHECK ? fs.mkdtempSync(path.join(os.tmpdir(), 'rd_loads_')) : null);
 var FORK_CTX = null;   // { cores, pool } once main() has sized the pool; forkJobs() reads it
 var CI_LANES = 3;   // CI's pool width: min(10, cores - 1) on a 4-core ubuntu-latest runner (see JOBS in main())
 function hintSecs(f) {
@@ -2303,8 +2310,15 @@ function predictWall(files) {
 function childEnv(f) {
   var e = Object.assign({}, process.env, {
     NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE || path.join(os.tmpdir(), 'rd_compile_cache') });
+  // These are orders to THIS run, not to its runners: run_ci_shards starts a run_all of its own, and on GitHub it split only the chosen
+  // tests (23 of 200 red, 2026-12-31). RD_LOADS_OUT below is the runner's own and does go on to its children.
+  ['RD_TESTS', 'RD_LOADS', 'RD_LOADS_DIR', 'RD_FORK_JOBS'].forEach(function (k) { delete e[k]; });
   var k = FORK_CTX ? forkJobs(f, FORK_CTX.cores, FORK_CTX.pool) : null;
   if (k) e.RD_FORK_JOBS = String(k);
+  if (LOADS_DIR) {
+    e.RD_LOADS_OUT = path.join(LOADS_DIR, f + '.txt');
+    e.NODE_OPTIONS = ((process.env.NODE_OPTIONS || '') + ' --require ' + path.join(TEST_DIR, '..', 'tools', 'record_loads_hook.js')).trim();
+  }
   return e;
 }
 function forkJobs(f, cores, poolWidth) {
@@ -2507,6 +2521,11 @@ async function main() {
   var onlyIx = argv.indexOf('--only');
   var only = onlyIx >= 0 && argv[onlyIx + 1] ? argv[onlyIx + 1].split(',') : null;
   var list = argv.indexOf('--list') >= 0;
+  // Whole names, and an unknown one is exit 2: a choice that silently ran less would read as green.
+  var testsArg = argv.filter(function (a) { return /^--tests=/.test(a); })[0];
+  var testsSrc = testsArg ? testsArg.slice(8) : (!only && process.env.RD_TESTS) || '';
+  var tests = testsArg || testsSrc ? testsSrc.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : null;
+  if (testsArg && !tests.length) usage('--tests= names no runner');
   // Malformed --shard is a HARD exit 2, never a silent full run: the whole point of the
   // matrix is that shard 3 of 3 runs a THIRD of the suite, so a typo that quietly ran
   // everything three times would read as a slow-but-green CI and cost nothing visible.
@@ -2557,7 +2576,11 @@ async function main() {
   var unknown = found.filter(function (f) { return !BASELINES[f]; });
   var missing = Object.keys(BASELINES).filter(function (f) { return found.indexOf(f) < 0; });
 
+  var strange = (tests || []).filter(function (t) { return found.indexOf(t) < 0; });
+  if (strange.length) usage('--tests: no such runner: ' + strange.join(', '));
+
   var scripts = found.filter(function (f) {
+    if (tests) return tests.indexOf(f) >= 0;
     if (only) return only.some(function (o) { return f.indexOf(o) >= 0; });
     if (fast && BASELINES[f] && BASELINES[f].slow) return false;
     return true;
@@ -2627,7 +2650,7 @@ async function main() {
   /* THE MAC'S SHARED HEAVY-RUN PROTOCOL (owner, 2026-12-17: "Implement all four of those"; tools/heavy_lock.js). The
    * full aggregate takes ~/dev/heavy-run.lock, waits on the memory budget and keeps clear of the quiet windows; an
    * --only or --shard run waits on the memory budget only. A no-op on CI and off the Mac; RD_HEAVY_LOCK=0 skips it. */
-  await require(path.join(__dirname, '..', 'tools', 'heavy_lock.js')).take({ full: !only && !shard, spanS: 1500 });
+  await require(path.join(__dirname, '..', 'tools', 'heavy_lock.js')).take({ full: !only && !shard && !tests, spanS: 1500 });
 
   // LONGEST FIRST. Makespan on a fixed pool is dominated by when the slowest job STARTS, and
   // discovery order is alphabetical, which puts `verify_manual_follow` — the longest runner
@@ -2672,15 +2695,23 @@ async function main() {
     var tail = lines.slice(-14);
     console.log(C.dim + tail.map(function (l) { return '      │ ' + l; }).join('\n') + C.off);
   }
+  /* A stale record is a drift like any other, on the re-run too: the lines of both runs are in the one file. */
+  function loadsDrift(file) {
+    var extra = LOADS_CHECK ? require('../tools/record_loads.js').missing(file, path.join(LOADS_DIR, file + '.txt')) : [];
+    if (extra.length) console.log('LOADS ' + file + ' ' + extra.join(' '));   // one line, so --log can read it back
+    return extra.length ? ['loads ' + extra.length + ' file(s) its record does not name: node tools/record_loads.js --log <run>'] : [];
+  }
   var raw = await runPool(order, JOBS, function (r) {
     var base = pinned(r.file);
     var score = scrapeScore(r.out);
     var drift = [];
     if (!base) drift.push('no baseline recorded');
     else drift = driftOf(r, base, score);
+    var loads = loadsDrift(r.file), onlyLoads = !drift.length && loads.length > 0;
+    drift = drift.concat(loads);
     var ok = drift.length === 0;
     byFile[r.file] = { file: r.file, code: r.code, score: score, secs: r.secs, ok: ok,
-                       drift: drift, out: r.out, base: base };
+                       drift: drift, out: r.out, base: base, onlyLoads: onlyLoads };
     done++;
     process.stdout.write((ok ? C.green + '  PASS' : C.red + '  DRIFT') + C.off +
       '  ' + r.file + Array(Math.max(1, 26 - r.file.length)).join(' ') +
@@ -2696,15 +2727,15 @@ async function main() {
    * note says to re-run it alone before adjudicating a red. If it drifts, it runs ONCE more after the pool has drained,
    * nothing else live in this process, and that run is the verdict; both runs are printed. A real defect fails both
    * (the 5x pose freeze verify_paint_strobe exists for is deterministic); contention does not repeat on a quiet shard.
-   * No other runner is re-run, and a red that repeats stays red. Why not keep it off forker shards: CI has 8 shards
+   * No other runner is re-run, and a red that repeats stays red. Nor is one whose only drift is its record: that does not depend on timing. Why not keep it off forker shards: CI has 8 shards
    * and 8 multi-process runners, so no forker-free shard exists (paint_strobe measured 9.49x beside routes_c's forks,
    * and its own regime check saw a 40 ms budget chunk against 28). */
-  var again = order.filter(function (f) { var x = byFile[f]; return x && !x.ok && x.base && x.base.rerun_alone; });
+  var again = order.filter(function (f) { var x = byFile[f]; return x && !x.ok && !x.onlyLoads && x.base && x.base.rerun_alone; });
   for (var ai = 0; ai < again.length; ai++) {
     var first = byFile[again[ai]];
     console.log(C.yellow + '  RE-RUN ALONE  ' + first.file + C.off + C.dim + '  (first run: ' + first.drift.join('; ') + ')' + C.off);
     var r2 = await runOne(first.file);
-    var score2 = scrapeScore(r2.out), drift2 = driftOf(r2, first.base, score2);
+    var score2 = scrapeScore(r2.out), drift2 = driftOf(r2, first.base, score2).concat(loadsDrift(first.file));
     var ok2 = drift2.length === 0;
     byFile[first.file] = { file: first.file, code: r2.code, score: score2, secs: first.secs + r2.secs, ok: ok2,
                            drift: ok2 ? [] : drift2.concat(['first run: ' + first.drift.join('; ')]), out: r2.out, base: first.base,
@@ -2757,8 +2788,8 @@ async function main() {
     console.log(C.dim + 'A runner scoring BETTER than baseline also drifts — update BASELINES in\n' +
       'test/run_all.js and the gate baselines in CLAUDE.md, and close the issue it fixes.' + C.off);
   } else {
-    console.log(C.green + C.bold + 'AGGREGATE GATE: OK' + C.off +
-      C.dim + ' (' + results.length + ' runners at baseline)' + C.off);
+    console.log(C.green + C.bold + (tests ? 'CHOSEN TESTS: OK' : 'AGGREGATE GATE: OK') + C.off +
+      (tests ? C.dim + ' (not the full suite: ' + tests.length + ' of ' + found.length + ' runners were chosen)' + C.off : '') + C.dim + ' (' + results.length + ' runners at baseline)' + C.off);
   }
   process.exit(bad ? 1 : 0);
 }

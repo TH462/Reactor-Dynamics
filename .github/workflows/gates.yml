@@ -1,4 +1,7 @@
-# The aggregate gate, run on every push and pull request.
+# The gate. What it runs is decided by tools/push_scope.js, in the `scope` job (OWNER, 2026-12-30: "We need to find a way to reduce the
+# number of GitHub tests", and "Implement your ideas and plan as recommended."). An everyday push of develop runs the tests that load a
+# file it changed, while a green full run of develop is at most 24 hours old, and everything otherwise; a release, a pull request, the nightly
+# run (nightly.yml) and a run by hand run everything; a tree that already passed everything is not run again. One full run cost 632 machine-minutes, and a release used to run it three times on the same files.
 #
 # `node test/run_all.js` runs every discovered runner (~90 — the count grows; the map is
 # the authority, this comment said "38" while the suite stood at 89) and compares each
@@ -72,6 +75,16 @@ on:
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: Also check that every test still loads only the files recorded for it (test/runner_loads.json)
+        type: boolean
+        default: false
+
+# Reading runs and their jobs is all the gate needs; only `cancel-outdated` may do more.
+permissions:
+  contents: read
+  actions: read
 
 # THE 25-MINUTE TIMEOUTS WERE THE VENDORING STEP, NOT CONTENTION (#496, corrected 2026-08-19).
 #
@@ -98,6 +111,10 @@ on:
 # from the serialised pair later cited as proof the group had fixed something. The group bought
 # nothing and cost every release ~15 minutes of added wall time waiting its turn.
 #
+# STILL NO `concurrency:` GROUP (2026-12-30). A newer push of develop now ends the older one's run, but by the `cancel-outdated` job, by
+# name: a group cannot see that the older run belongs to a release, which must finish, or that the newer push is only a document. Nothing
+# waits for anything. What the cancelled run had not proven is tested by the newer one, which compares with the last GREEN commit.
+#
 # THE REAL FIX IS A STEP BUDGET. `timeout-minutes` on the job can only ever say "the job was too
 # slow", which is what made a registry stall read as a slow test suite. Per-step budgets name the
 # step, and they fail in minutes instead of consuming the whole job.
@@ -106,14 +123,21 @@ env:
   PW_VERSION: 1.61.1
 
 jobs:
-  # LIGHT OR FULL (OWNER DIRECTIVES, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."). A push to `develop` that
-  # changes only documents, the NS Savannah's own code or this gate runs their checks here and skips the shards.
-  # tools/push_scope.js decides, and says "full" whenever it cannot tell. A pull request, a push to `main` and a run started by hand are always full.
+  # WHICH TESTS (OWNER DIRECTIVES, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."). tools/push_scope.js describes the
+  # modes and says "full" whenever it cannot tell. A light push runs its few checks right here.
+  # A pull request of develop into main WAITS here for the full run the release push already started (one idle machine, not nineteen), and
+  # then reports `aggregate-gate` itself: GitHub evaluates only the latest check suite of a workflow on a commit, so a pull request run that
+  # reported nothing would hide the green push run behind it, and a run started by hand never counts for a ruleset
+  # (docs.github.com, "Troubleshooting required status checks", read 2026-12-30).
   scope:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 180 || 45 }}
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
+      shards: ${{ steps.scope.outputs.shards }}
+      n: ${{ steps.scope.outputs.n }}
+      tests: ${{ steps.scope.outputs.tests }}
+      loads: ${{ steps.scope.outputs.loads }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -121,27 +145,41 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - name: Light checks, or the full suite
+      - name: Choose the tests, and run them if they are few
         id: scope
         env:
-          BASE: ${{ github.event.before }}
-          HEAD: ${{ github.sha }}
-          MAY_SKIP: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
-        run: |
-          mode=full
-          if [ "$MAY_SKIP" = "true" ]; then
-            node tools/push_scope.js "$BASE" "$HEAD" --check | tee "$RUNNER_TEMP/scope.txt"
-            test "${PIPESTATUS[0]}" = "0" || exit 1
-            mode="$(head -n 1 "$RUNNER_TEMP/scope.txt")"
-          fi
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "mode: $mode"
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node tools/push_scope.js --github
+
+  # A NEWER PUSH ENDS THE OLDER RUN. Never a release's, never one started by hand or at night, and never for a light push, which tests
+  # nothing the older run was testing. If GitHub cannot be asked, the script warns and is green, and the older run simply goes on. A failed
+  # job here (checkout, setup) does make GitHub call the WHOLE RUN failed; so push_scope.js, proves(), reads the jobs and leaves this one out.
+  cancel-outdated:
+    needs: scope
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.scope.outputs.mode != 'light'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: End older runs of develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/push_scope.js --cancel-outdated
 
   # THE SHARDS. Any id EXCEPT `aggregate-gate` — see the header note; that name belongs to the
   # fan-in job below and to nothing else.
   gate-shard:
     needs: scope
-    if: needs.scope.outputs.mode != 'light'
+    if: needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'some'
     # PINNED to ubuntu-24.04 (2026-10-04): ubuntu-latest moves to Ubuntu 26 from 2026-10-19 (GitHub
     # runner-images #14748). The font-metric and float-branch fixtures were fitted to 24.04
     # (CLAUDE.md, the #543/#588/#713 bullet); move the pin deliberately, re-measuring them.
@@ -153,8 +191,8 @@ jobs:
       # infrastructure kill.
       fail-fast: false
       matrix:
-        # N lives HERE and in the --shard argument below, and nowhere else. run_ci_shards.js
-        # asserts the two agree; do not introduce a third copy.
+        # N is SHARDS in tools/push_scope.js for a full run (since 2026-12-30), and fewer for a chosen one. The scope job hands over the
+        # list and the count together; run_ci_shards.js plans SHARDS shards and holds them to the step budget below.
         # 3 -> 4 (2026-09-29, Alpha 1.8.0 release): shards 2 and 3 hit the 30-min step budget
         # (4 of the 6 runs since 2026-09-26 failed that way; shard 3 reached 18/43 runners). The
         # suite outgrew three lanes; a fourth cuts each shard's CPU by a quarter.
@@ -177,7 +215,7 @@ jobs:
         # 13 -> 15 (2026-12-23, CI run 51422223339, fleet ~73,000 s of runner time): shard 13's gate step took 2575 s of 2700 s, and 13
         # shards plan ~1,860 s each against the 1,890 s line. Two runners alone over it are split (board driver part C, walkthrough part D).
         # 15 -> 19 (2026-12-24, CI run 51548500233, fleet ~88,000 s): shard 14 timed out with three Instructor rule parts in it (now 16 parts, not 8).
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: ${{ fromJSON(needs.scope.outputs.shards) }}
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
@@ -264,7 +302,7 @@ jobs:
       # was 7m42s-14m53s measured for ~52 runners with a ~2x runner-class spread; the merged
       # suite measures ~19 min locally at 10-way parallel, so the same 2x slow-end logic gives
       # ~38 — the step must always fail on its OWN name before the job's budget does.
-      - name: Aggregate gate (shard ${{ matrix.shard }} of 19)
+      - name: Aggregate gate (shard ${{ matrix.shard }} of ${{ needs.scope.outputs.n }})
         # 40 -> 30 (#637 Phase E, 2026-09-05, same day): run_pwr2_engine is now THREE runners
         # (325 / 330 / 835 s solo, local) and the new tail is part C — group I, the failure
         # levers, 9 mutations x 85 s of replay. On CI the old whole file ran at 0.71x (green,
@@ -304,7 +342,10 @@ jobs:
         # 483 -> 897 s, 1336 -> 2581 s) and timed out with nothing red. 1,890 s planned x 1.9 = 60 min. The PLAN stays at
         # 1,890 s (PRED_FRACTION in run_ci_shards.js), so this is room for a slow machine, not for more tests.
         timeout-minutes: 70
-        run: node test/run_all.js --shard=${{ matrix.shard }}/19
+        env:
+          RD_TESTS: ${{ needs.scope.outputs.tests }}   # empty on a full run, and empty means every test
+          RD_LOADS: ${{ (inputs.nightly || needs.scope.outputs.loads == 'check') && 'check' || '' }}   # is the record of what each test loads still true? never on a release
+        run: node test/run_all.js --shard=${{ matrix.shard }}/${{ needs.scope.outputs.n }}
 
       - name: Upload diagnostic reports
         if: always()
@@ -323,11 +364,12 @@ jobs:
   # `gate-shard (1..3)`; nothing there can ever satisfy a required context of `aggregate-gate`,
   # so without this job every release pull request would block for ever on a check that is
   # never reported. Give it no `name:` — a display name would replace the id as the context.
-  # ONE EXCEPTION, 2026-12-30: a light push (tools/push_scope.js) reports as `light-gate`. A release pull request's head is develop's tip, so a green
-  # `aggregate-gate` from a run that skipped the shards would satisfy the ruleset before the pull request's own run had tested anything.
+  # THE NAME SAYS WHAT WAS TESTED (2026-12-30): `aggregate-gate` only for the whole suite, run now or proven for this very tree;
+  # `push-gate` for a chosen part of it; `light-gate` for a push that did not touch the simulator. A release pull request's head is
+  # develop's tip, so any other green `aggregate-gate` would satisfy the ruleset before everything had been tested.
   # Do not turn this into an `if:` on the job: GitHub counts a SKIPPED required job as passed.
   aggregate-gate:
-    name: ${{ needs.scope.outputs.mode == 'light' && 'light-gate' || 'aggregate-gate' }}
+    name: ${{ needs.scope.outputs.mode == 'light' && 'light-gate' || needs.scope.outputs.mode == 'some' && 'push-gate' || 'aggregate-gate' }}
     runs-on: ubuntu-24.04
     needs: [scope, gate-shard]
     # always(), so a failed or cancelled shard still produces a REPORTED red rather than a
@@ -337,17 +379,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Every shard must have passed
-        # `needs.<job>.result` on a matrix job is the AGGREGATE: 'success' only when all three
+        # `needs.<job>.result` on a matrix job is the AGGREGATE: 'success' only when all of them
         # succeeded. Anything else — failure, cancelled, skipped — is a red here, named.
         run: |
           r="${{ needs.gate-shard.result }}"
-          # skipped is a pass in ONE case: the scope job succeeded, its light checks with it, and said "light"
-          if [ "${{ needs.scope.result }}" = "success" ] && [ "${{ needs.scope.outputs.mode }}" = "light" ] && [ "$r" = "skipped" ]; then
-            echo "::warning::light push: it did not touch the SLS-100, so the simulator was NOT tested by this run. Its state is that of the last full run"
-            exit 0
+          m="${{ needs.scope.outputs.mode }}"
+          # skipped is a pass in TWO cases, both only when the scope job itself succeeded
+          if [ "${{ needs.scope.result }}" = "success" ] && [ "$r" = "skipped" ]; then
+            if [ "$m" = "light" ]; then
+              echo "::warning::light push: it did not touch the SLS-100, so the simulator was NOT tested by this run. Its state is that of the last full run"
+              exit 0
+            fi
+            if [ "$m" = "proven" ]; then
+              echo "this exact tree already passed the full suite; the scope job says which run"
+              exit 0
+            fi
           fi
           if [ "$r" != "success" ]; then
-            echo "::error::gate-shard result is '$r', not 'success' — open the gate-shard (1..4) jobs; at least one shard failed, was cancelled, or never ran"
+            echo "::error::gate-shard result is '$r', not 'success' (mode '$m') — open the scope job and the gate-shard jobs; at least one failed, was cancelled, or never ran"
             exit 1
           fi
           echo "all shards: $r"
