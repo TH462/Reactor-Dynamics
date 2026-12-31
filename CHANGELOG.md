@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.4-rc1] — 2026-12-30
+## [1.12.4] — 2026-12-30
 
 ### The clock on a slow machine (2026-12-30)
 
