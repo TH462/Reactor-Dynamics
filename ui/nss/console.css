@@ -63,3 +63,7 @@ svg text { user-select: none; -webkit-user-select: none; }
   #sheet { left: 8px; right: 8px; width: auto; bottom: calc(var(--bar, 84px) + 8px); } #tip { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .flash, .win.new { animation: none; } .newtag { display: inline; } }
+/* the reactor cut open, beside the board, on the same plant */
+#rxpane { position: absolute; z-index: 4; left: 0; top: 0; bottom: 0; width: 400px; max-width: 100%; background: #1d211e; border-right: 2px solid var(--edge); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 150px; gap: 6px 10px; padding: 8px 10px; } #rxpane[hidden] { display: none; } #rxpane.big { width: min(1100px, 100%); }
+#rxpane .hd { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; } #rxpane h2 { font-size: 15px; margin: 0; flex: 1; } #rxpane .rxpic { min-height: 0; display: flex; justify-content: center; } #rxpane .side { overflow: auto; font-size: 13px; } #rxpane p { margin: 4px 0; } #rxpane button, #rx { font-size: 13px; }
+#rxpane table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 8px; } #rxpane caption { text-align: left; font-size: 12px; } #rxpane th { text-align: left; } #rxpane td { text-align: right; } #rxpane th, #rxpane td { padding: 2px 6px; border-top: 1px solid var(--edge); } #rxpane .lit { background: #ffd34d; color: #161b18; } #rxpane .say { color: #ffb9a3; font-weight: 700; }

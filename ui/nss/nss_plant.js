@@ -14,7 +14,7 @@
     'pressure': 'Rods cannot be pulled below 600 psig in the primary.', 'fast insertion': 'Rods cannot be pulled during a fast insertion.', 'scram not reset': 'Reset the scram first.', 'signal': 'The cause of the isolation is still there.', 'a generator is on the bus': 'A generator is on the bus. Shore power and the ship\'s own cannot run together.', 'shore power is on': 'Shore power is on the bus. Open its breaker first.',
     'diesel not running': 'That diesel is not running.', 'not running': 'It is not running.', 'not up to speed': 'It is not up to speed yet.', 'no power': 'There is no power for it.', 'bus fault': 'That bus has a fault.', 'on the take-home motor': 'That diesel feeds the take-home motor.', 'stop the shaft first': 'Stop the shaft first.',
     'not the order': 'That is not the order the bridge gave.', 'no rod': 'No rod is picked. Turn the ROD DIAL SELECTOR to one.', 'cold_valve_open': 'The cold leg valve of that loop is not open.', 'hot_valve': 'The hot leg valve of that loop is not right for this.', 'loop_temperature': 'That loop is too cold beside the reactor.', 'isolated': 'That loop is isolated.', 'alike': 'Here the handle always moves one group. Nothing changes.', 'not_at_half': 'A primary pump must run at half speed first.',
-    'a main section is dead or low': 'A main bus is dead or low.', 'by hand only': 'This is worked by hand, on the spot. Send the Outside Man.', 'position': 'It has no such place.', 'by hand at the valve': 'The Outside Man set this valve by hand and has not given it back. Send him to hand it back: feed by hand.',
+    'a main section is dead or low': 'A main bus is dead or low.', 'by hand only': 'This is worked by hand, on the spot. Send the Outside Man.', 'position': 'It has no such place.', 'by hand at the valve': 'The Outside Man set this valve by hand and has not given it back. Send him to hand it back: Jack a feed regulator open.',
     'still hot': 'The oil pump motors are still too hot. Let them cool with fan A-105-1 running.', 'seized': 'That pump has seized: it ran too long without cooling water. It stays out.'
   };
   /* what can scram her, in words: the trips of nss_data_protection.js and the ones nss_protection.js adds */
@@ -135,7 +135,7 @@
     emcool: [['Stop emergency cooling', 'emergency_cooling_stop']].concat([0, 0.25, 0.5, 1].map(function (v) { return ['Cooler valve DK-20V to ' + 100 * v + ' %', 'emergency_cooling_valve', , v]; })).concat([['Start its slow makeup pump, DK-P3', 'emergency_makeup', , 'on'], ['Stop DK-P3', 'emergency_makeup', , 'off']]), backfl: [['Start', 'backflush', , 'open'], ['Stop', 'backflush', , 'close']],
     jackreg: [].concat.apply([], ['port', 'stbd'].map(function (k) { var n = k === 'port' ? 'Port' : 'Starboard'; return [0, 0.25, 0.5, 1].map(function (v) { return [n + ' feed by hand, ' + 100 * v + ' %', 'feed_by_hand', k, v]; }).concat([[n + ' feed back to the console', 'feed_by_hand', k, 'release']]); })),
     valve: [].concat.apply([], [['SL-60V', 'round SL-9V, seal pressure by hand'], ['SL-113V', 'flushing water to the primary pumps'], ['PD-35V', 'makeup from the waste tanks'], ['DK-25V', 'emergency cooling water to the pressurizer spray'], ['SP-3V', 'boric acid tank to emergency cooling']].map(function (q) { var t = q[0]; return [['Open ' + t + ', ' + q[1], 'hand_valve', t, 1], ['Shut ' + t + ', ' + q[1], 'hand_valve', t, 0]]; })),
-    boron: [['Mix the 175 lb kept there into its tank. Then open SP-3V (Set a hand valve) and start DK-P3 (Emergency cooling)', 'boric_acid', , 175]],
+    boron: [['Mix the 175 lb kept there into its tank. Then open SP-3V (Set a hand valve) and start DK-P3 (Run emergency cooling)', 'boric_acid', , 175]],
     tg: [].concat.apply([], ['1', '2'].map(function (k) { return [['Start number ' + k, 'generator', k, 'start'], ['Stop number ' + k, 'generator', k, 'stop']]; })), rodrun: [['The rod on the dial selector, 1 in out', 'single_rod', 'DIAL', 1], ['The rod on the dial selector, 1 in in', 'single_rod', 'DIAL', -1]],
     purge: [['With air', 'purge', , 'air'], ['With nitrogen', 'purge', , 'nitrogen'], ['Stop it', 'purge', , 'off']]
   };
@@ -172,13 +172,14 @@
     P.read = function (id) {
       var it = BY[id], g = P.r.gauges, m; if (id === 'display_power') return P.s.ins.live; if (id === 'bridge_order') return P.order(P.d.bell); if (id === 'rm-point') return SAMPLE[P.n.radiation.sample]; if (id === 'shaft_revs') return P.n.ship.turns; if (id === 'ship_clock') return (8 * 3600 + P.s.t) % 86400;
       if (Object.prototype.hasOwnProperty.call(g, id)) return g[id]; if (MORE[id]) return P.n.instruments.gauges[MORE[id]];
-      if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'st-cw29') return STRIP[id](P); if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
+      if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'st-cw29') return STRIP[id](P); if (id === 'st-freg-port' || id === 'st-freg-stbd') return 100 * P.r.desk.feed[id === 'st-freg-port' ? 0 : 1]; if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
       if (it && (it.kind === 'set' || it.kind === 'heaters')) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */
     };
     P.alarms = function () { return P.n.instruments.lit.map(Number); };
     P.step = function (sec) { var n = Math.max(1, Math.ceil(sec / STEP - 1e-9)), r; for (var i = 0; i < n; i++) r = K.step(P.d, sec / n); look(r); };
     P.handles = function () { return handles(P); };
-    P.rods = function () { return P.r.truth.rods; };
+    /* the reactor as it is, not as the gauges say: for the drawing beside the board (nss_reactor_pane.js) */
+    P.cut = function () { var c = P.n.core, L = c.loop; return { rods: P.r.truth.rods, pick: P.d.rods.group, power: c.thermal_mw / NSS.data.protection.FULL_MW, water: { in: c.T_in_c, mid: L.T.lower_plenum, out: c.T_out_c }, level_in: null, flow: Math.abs(L.flow_frac) < 0.002 ? 0 : L.flow_frac, scram: !!P.s.prot.scram, boils: L.pass2.void_pct > 0.5 || L.pass3.void_pct > 0.5 }; };
     P.load(opts.desk || K.create({ lineup: opts.lineup || 'in_port' })); P.zero = K.save(P.d);
   };
   NSS.Plant.WHY = WHY; NSS.Plant.TRIP = TRIP; NSS.Plant.ALIKE = ALIKE;

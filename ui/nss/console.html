@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NS Savannah, control room console</title>
 <link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="nss_reactor.css">
 </head>
 <body>
 <header id="top">
@@ -18,6 +19,7 @@
     <fieldset><legend>Paint</legend><button data-paint="1965">1965 green</button><button data-paint="later">Later blue</button></fieldset>
     <details class="menu" id="find"><summary>Find a gauge</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
     <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button><button data-do="again">Start over</button></div></details>
+    <button id="rx" aria-pressed="false" hidden>Inside the reactor</button>
   </div></details>
 </header>
 <div id="bar" role="group" aria-label="Always at hand">
@@ -28,6 +30,7 @@
 <main>
   <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Drag to move, wheel to zoom." role="group"></svg>
   <div id="cards" hidden></div>
+  <section id="rxpane" hidden aria-label="Inside the reactor"></section>
 </main>
 <p id="said" class="ear" role="status" aria-live="polite"></p>
 <div id="tip" aria-hidden="true"></div>
@@ -75,6 +78,10 @@
 <script src="../../engines/nss/nss_data_desk.js"></script>
 <script src="../../engines/nss/nss_desk.js"></script>
 <script src="nss_plant.js"></script>
+<script src="../diagram/board/std_pipe.js"></script>
+<script src="nss_reactor_data.js"></script>
+<script src="nss_reactor_draw.js"></script>
+<script src="nss_reactor_pane.js"></script>
 <script src="nss_live.js"></script>
 </body>
 </html>

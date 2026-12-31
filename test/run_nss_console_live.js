@@ -4,7 +4,7 @@
 'use strict';
 var fs = require('fs'), path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html');
-var LIVE = 'nss_live.js', LINK = 'nss_console_link.js', PAGE = 'nss_console.js', PLANT = 'nss_plant.js';
+var LIVE = 'nss_live.js', LINK = 'nss_console_link.js', PAGE = 'nss_console.js', PLANT = 'nss_plant.js', PANE = 'nss_reactor_pane.js';
 
 async function look(b, fault) {
   var out = [], errs = []; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); }
@@ -30,6 +30,11 @@ async function look(b, fault) {
   ck('V9', 'plant time keeps up with the wall, also over three seconds of a busy page', Math.abs(r[0] - r[1]) < 1.3, r);
   r = await p.evaluate(function () { var N = RD.nss, n = N.page.live.filter(function (o) { return o.own !== 'pic' && o.el.getAttribute('tabindex') === '0' && o.it.p !== 3; }).length, order = document.getElementById('bar').compareDocumentPosition(document.querySelector('main')) & 4; return [n, order, document.getElementById('bar').getBoundingClientRect().top > document.querySelector('main').getBoundingClientRect().top]; });
   ck('V10', 'Tab: Scram comes before the board, and only the chosen panel is in the way', r[0] === 0 && r[1] === 4 && r[2], r);
+  /* the reactor cut open, beside the board: her own rods, now and as they move; its names are seen; it closes, and the keys stay with the button */
+  r = await p.evaluate(async function () { var w = function (ms) { return new Promise(function (f) { setTimeout(f, ms); }); }, q = function (s) { return document.querySelector(s); }, L = RD.nss.live, a = {}, lift = function () { return +/translate\(0 (-?[\d.]+)\)/.exec(q('#rxpane .rod[data-rod=A2] .lift').getAttribute('transform'))[1]; };
+    q('#rx').click(); await w(300); a.a = [q('#rxpane').hidden, -lift(), L.cut().rods.A2.height_in, q('#rxpane tr[data-g=A] td').textContent]; L.d.ship.core.reactor.rods.A2.height_in = 20; await w(2400); a.b = [-lift(), L.cut().rods.A2.height_in, document.querySelectorAll('#rxpane .rxpic .off').length > 0, / to /.test(q('#rxpane tr[data-g=A] td').textContent)]; L.d.ship.core.reactor.rods.A2.height_in = L.d.ship.core.reactor.rods.A1.height_in;
+    q('[data-rx=big]').click(); await w(200); a.names = q('#rxpane .nm text').getBoundingClientRect().width; a.focus = document.activeElement.dataset.rx; q('[data-rx=shut]').click(); a.end = [q('#rxpane').hidden, document.activeElement.id]; return a; });
+  ck('V16', 'inside the reactor: the rods of the engine, one off its group is marked, the names are seen, Close gives the keys back', !r.a[0] && Math.abs(r.a[1] - r.a[2]) < 0.2 && r.a[1] > 20 && Math.abs(r.b[0] - r.b[1]) < 0.3 && r.b[0] < 21 && r.b[2] && r.b[3] && r.names > 20 && r.focus === 'big' && r.end[0] && r.end[1] === 'rx', r);
   /* the words of a refusal are not covered by the card of the part under the pointer, at three window sizes */
   r = []; for (var z of [[1280, 800], [1440, 900], [1920, 1080]]) { await p.setViewportSize({ width: z[0], height: z[1] }); for (var id of ['thr-ahead', 'st-dump']) { await p.evaluate(function (q) { RD.nss.page.go(RD.nss.console.ITEMS.filter(function (i) { return i.id === q; })[0].p); }, id); await p.waitForTimeout(500);
     var at = await p.evaluate(function (q) { var b = RD.nss.page.live.filter(function (o) { return o.it.id === q && o.own !== 'pic'; })[0].el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.4]; }, id); await p.mouse.move(at[0], at[1]); await p.waitForTimeout(400);
@@ -57,6 +62,11 @@ async function look(b, fault) {
   } catch (e) { r.stopped = e.message.split('\n')[0]; }
   ck('V4', 'the Outside Man goes, is busy meanwhile, reports back; a job without a model says so', r.man === 'start_main_feed' && /on his way. Start pump 1. About 4/.test(r.went) && /still on another job/.test(r.busy) && /reports: Start pump 1: done/.test(r.back) && /Not simulated/.test(r.none), r);
   r = await p.evaluate(function () { document.querySelector('#demo [data-do=again]').click(); var N = RD.nss, a = [!!N.live.s.prot.scram, N.live.s.t, N.page.S.win[68] || '']; document.querySelector('#demo [data-do=order]').click(); a.push(N.live.d.bell.order, N.console.ITEMS.filter(function (i) { return i.kind === 'telegraph'; })[0].pos[N.page.S.order]); return a; });
+  /* two reports wait behind a list: both are shown when it closes; Start over drops what waits */
+  var two = await p.evaluate(async function () { var L = RD.nss.live, was = L.news, a = [], q = function (s) { return document.querySelector(s); }, w = function (ms) { return new Promise(function (f) { setTimeout(f, ms); }); }; RD.nss.page.go('cab'); await w(300);
+    for (var k = 0; k < 2; k++) { var n = 0; q('[data-job=job-valve]').click(); L.news = function () { return ['First.', 'Second.'][n++]; }; for (var i = 0; i < 40 && n < 3; i++) await w(100); L.news = function () {}; a.push(n > 2 && document.querySelectorAll('#sheet .pickd').length > 1); q(k ? '#demo [data-do=again]' : '#sheet .x').click(); a.push(q('#sheet').hidden ? '' : q('#sheet').textContent); if (!q('#sheet').hidden) q('#sheet .x').click(); }
+    L.news = was; RD.nss.page.go(3); return a; });
+  ck('V17', 'two reports behind a list are both shown; Start over drops them', two[0] && /First\. Second\./.test(two[1]) && two[2] && !/First|Second/.test(two[3]), two);
   var why = await p.evaluate(async function () { document.querySelector('#demo [data-do=again]').click(); RD.nss.live.send('start-run', 'mode_switch', { target: '', position: 'RUN' }); await new Promise(function (f) { setTimeout(f, 2300); }); var a = document.getElementById('sheet').textContent; document.querySelector('#demo [data-do=log]').click(); return [a, document.getElementById('sheet').textContent]; });
   ck('V12', 'a scram she makes herself: the cause is shown, and is in the alarm log', /scrammed: too few primary pumps/.test(why[0]) && /scrammed: too few primary pumps/.test(why[1]), why);
   ck('V5', 'Start over gives the ship back as she was; a bridge order reaches her and shows on the telegraph', r[0] === false && r[1] < 5 && r[2] === '' && r[3] !== 'stop' && r[4] !== 'STOP' && r[4].toLowerCase().indexOf(r[3].replace('_', ' ')) >= 0, r);
@@ -71,6 +81,8 @@ var FAULTS = [
   ['start over does nothing', PLANT, 'P.load(K.restore(P.zero));', '', 'V5'], ['order lost', PLANT, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V5'], ['refused handle stays', PAGE, "if (/^Not simulated/.test(no) && !it.spring) S.sw[it.id] = was;", '', 'V8'], ['clock of fixed steps', PAGE, 'dt = then ? (now - then) / 1000 : 0.12', 'dt = still.matches ? 1 : 0.12', 'V9'], ['every panel in the tab order', PAGE, "o.it.p === panel ? '0' : '-1'", "'0'", 'V10'],
   ['bar stays on the page', PAGE, "send('bar', 'alarm_' + f, { target: 'ALL', down: true });", '', 'V11'], ['cause not said', PLANT, "'The reactor scrammed: ' + trips([s.first]) + '.'", "''", 'V12'],
   ['card over the words', PAGE, 'clear(t, W, H); }', '}', 'V13'], ['caught up in one stride', PAGE, 'Math.min(left, 1)', 'left', 'V14'], ['report over the list', PAGE, 'tell(said, true)', 'tell(said)', 'V15'],
+  ['second report over the first', PAGE, "wait = wait ? wait + ' ' + m : m;", 'wait = m;', 'V17'], ['old report after Start over', PAGE, "start(); wait = ''; shut();", 'start(); shut();', 'V17'],
+  ['pane drawn once', PANE, 'views.forEach(function (v) { v.set(s); }); map.set(s);', 'if (!pane.seen) { pane.seen = 1; views.forEach(function (v) { v.set(s); }); map.set(s); }', 'V16'], ['pane keeps the keys', PANE, 'open(false); btn.focus();', 'open(false);', 'V16'],
   ['demo not kept', LIVE, 'test(location.search)) return', 'test(location.search)) 0', 'V6']
 ];
 (async function () {
