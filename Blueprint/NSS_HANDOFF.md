@@ -11,6 +11,7 @@ Both are now in `develop`: start from there.
 |---|---|
 | `NSS_ENGINE_SPEC.md` | **approved 2026-12-30** (draft 4). Tim accepted all seven decisions in section 1 on 2026-12-29. |
 | `NSS_PANEL_SPEC.md` | **approved 2026-12-30** (draft 4). The console is measured. Tim ruled on P1 to P6 on 2026-12-30 |
+| `NSS_CUTAWAY_SPEC.md`, `nss_cutaway_sketch.png` | **approved 2026-12-30.** The playable cutaway, second board on the same plant |
 | `NSS_DOWNLOADS.md`, `tools/nss_fetch_sources.js` | every source, and the script that gets list A (2.6 GB) |
 | `tools/nss_fetch_scan_pages.py` | single pages out of the 280 to 500 MB scans, about 1 MB each |
 | `NS_SAVANNAH.md`, `tools/nss_checks.js` | source record; check model (`node tools/nss_checks.js`, 1 s) |

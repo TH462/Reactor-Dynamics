@@ -49,7 +49,7 @@ Units: US first, SI in parentheses. Engine internals stay SI. psig is gauge, psi
 | 2 | How are rods run at power? | **By hand.** Automatic exists as a "design intent" option, off at start | RC-04 says manual. Automatic was never tested in 1962 |
 | 3 | How real is the boiler level? | **Shrink and swell in the physics**, one step past the current engine | It is the main skill in hand feeding, and the level program itself gives the size of the swell (5.6) |
 | 4 | Ship motion? | **Straight line only**: speed, shaft, reversal. No steering in version 1 | Bridge orders drive the plant. Turning does not |
-| 5 | Reuse the current engine's code? | **Share plant-neutral math, never plant numbers.** L0 as is; L2 with two small changes (3.4), run once per pressure zone (4.6) | The rest is one loop, boron and Ginna numbers |
+| 5 | Reuse the current engine's code? | **Share only what needs no change** (L0 water properties). Core, kinetics and pressurizer are her own copies (3.4); the core runs once per pressure zone (4.6). Never plant numbers | The rest is one loop, boron and Ginna numbers |
 | 6 | How much of the auxiliaries? | Purification, seals, cooling water, emergency cooling and electrical as **working systems**; waste, hydrogen, sampling as **tanks, lamps and working switches** | The first group drives real casualties. The second is simple, but every switch must do something the player can see (3.2) |
 | 7 | Which pumps are Westinghouse? | **None at start: the four original Allis-Chalmers pumps.** A setup option swaps any pump, as a harder variant *(OWNER RULING, 2026-12-30: "Yes", to switching back to the originals, after asking "If we don't have info for the Westinghouse pumps why not go with the originals?")* | All pump data in hand is theirs, the procedures use their limits, and they were in the ship until June 1965. After that, four spares, probably Westinghouse [derived] §46 |
 
@@ -109,7 +109,7 @@ Read this before reusing any habit from the current PWR.
 | Rule for the current PWR | Here | Why |
 |---|---|---|
 | One pressure for the whole primary | **up to three pressure zones** | gate valves can seal a loop |
-| Share almost no code between engines | **share plant-neutral math; never plant numbers** | the old rule kept the first PWR engine frozen as a comparison copy. There is no such copy here |
+| Share almost no code between engines | **share only math that needs no change; copy the rest; never plant numbers** | the old rule kept the first PWR engine frozen as a comparison copy. There is no such copy here |
 | Every number sourced or derived, none estimated | **estimates allowed if tagged [estimate] and listed in section 13** | some of the ship's numbers do not survive |
 | Drop a control if it may confuse the player | **every real control stays on the panel, and every one works.** The Learning view may be simpler | "copy completely" (ruling above). No dead switches: one that does nothing visible is not built until it does |
 
@@ -122,9 +122,9 @@ Read this before reusing any habit from the current PWR.
 ### 3.4 Rules for this build
 
 1. **Files:** `engines/nss/nss_*.js`. **Namespace:** `RD.nss`.
-2. **Shared math** is read from `RD.pwr2.water`, `vtable` and `core`. The kinetics `advance` has the PWR's own delayed neutron data built in: **give it a data argument** (the exported `expm` is the slow form). `chokedFlux` in `pwr2_break.js` is plant-neutral too: use it for B1 and the relief valves. If more is shared later, move it to a common file and prove the current PWR gives identical results.
-   **Three things in `core` are not neutral yet:**
-   - `WALL_FILM`, the steel to water heat transfer, is one fixed table with an open PWR number in it. Make it an input per system.
+2. **What must change is copied, not shared** *(OWNER RULING, 2026-12-30: "If we need to change code Savannah should probably have its own version.")* The Savannah gets her own core (`nss_core.js`), kinetics and pressurizer, started as copies. **No file of `engines/pwr2` is edited for her.** Read from there only what serves her unchanged: `water`, `vtable`, `chokedFlux` in `pwr2_break.js` (B1 and the relief valves). If one of those ever has to change, copy it too. Each copy names, at its top, the file and commit it came from: **a later fix to the PWR's math does not arrive by itself**, so compare at the start of each build step. In the kinetics copy, `advance` gets the ship's delayed neutron data (the exported `expm` is the slow form).
+   **Three things in the core copy to change:**
+   - `WALL_FILM`, the steel to water heat transfer, is one fixed table with an open PWR number in it. Give it her own.
    - `drivers.ring`, which steadies a step when steam is swept by water, handles **one** ring. Two loops cannot use it, so flashing runs on the plain step. That step once swung an open break from 25.7 to 3.5 psia and then up 660 psi. Test B1 looks for this.
    - `P_JUMP_MAX`: the core **freezes the plant for good** if pressure moves more than 290 psi (2.0 MPa) in one step. That limit was set on the PWR with its pressurizer. In a rough trial at 0.02 s, a break the size of the 12.56 in pipe froze it at the first step; at 0.005 s it ran down cleanly. Make it an input, and split the step.
 3. **Time step** 0.02 s, protection every 0.1 s, as the simulation service has it. **Fast-forward uses 0.5 s**: one boiler tube cell holds 0.22 s of flow, and the 5 ft³ cold leg end 0.21 s, so the loop must split its own steps. The PWR does this in `pwr2_loop.js`, which is not reused.
@@ -138,9 +138,9 @@ Read this before reusing any habit from the current PWR.
 | Layer | Reuse |
 |---|---|
 | L0 water properties | as is. CHECK: heat balance, saturation and no-load pressure all land |
-| L2 conservation core | **one instance per pressure zone** (4.6), after the three changes above. Speed is fine: 31 nodes cost about 27 microseconds a step, 11 nodes 10 |
+| L2 conservation core | **one instance per pressure zone** (4.6), her own copy, after the three changes above. Speed is fine: 31 nodes cost about 27 microseconds a step, 11 nodes 10 |
 | L1, L3 | **new**: section 4. The current ring solver assumes one closed loop, so do not extend it |
-| Pressurizer | the PWR's has the layered wall that 5.5 asks for, tangled with its own constants, heaters and spray. **Give it data arguments**; fork only if that cannot be done with the PWR bit-identical |
+| Pressurizer | the PWR's has the layered wall that 5.5 asks for, tangled with its own constants, heaters and spray. **Copy it** and put her data in |
 | Decay heat groups, instrument failures, fault injection (`test/mut_flags.js`) | method as is, own data |
 | L4 to L6 | new. Formulations may follow the current engine (analytic kinetics, two-region pressurizer); constants may not |
 
@@ -729,6 +729,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - **One controller does pressure:** heaters, spray and the set point of PR-3V (§38.3). Failed high it opens spray and PR-3V together; the way out is PR-2V shut and heaters and spray by hand. PR-3V needs no separate signal.
 - **Outlet temperature input failed open:** scram in SINGLE, no scram in COINCIDENT [sourced] §38.3.
 - **Level gauges are corrected for roll** by a compensator (§38.3). Working, a storm does not move them; failed, they swing with the ship.
+- **Ship speed** for the cutaway's top row: the bridge's speed log, `electric`, passed on by telephone in the ship's day [estimate]. The console has no such gauge.
 - **Rod position:** one transmitter for each rod feeds the wing dial, the selector dial and, for the first rod of a group only, the group dial (§38.2). So a failed transmitter on A-1 blanks group A.
 - **The pressure controller and the heater low level cutout are pneumatic** [sourced] §40.1. Without air pressure and level both read zero: **the cutout opens and the automatic heaters go off**, spray stays shut, and PR-3V stays shut (air diaphragm valve, §19.2). In hand, assume they are cut out too [estimate]; two banks can be run from the emergency cooling panel. With letdown shut and seal water still coming in, level rises and **true pressure can climb** to the spring safety and the high pressure scram, both 2,000 psig: with no condensing, 10 in of level rise is enough. That is the plant, not a false signal.
 
@@ -904,7 +905,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 | Step | Build | Tests |
 |---|---|---|
-| **1. Core plant**, all by hand | Data file with tags; the three changes to L2 (3.4), with the current PWR **bit-identical** before and after; both loops with steel, each hot and cold leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b, S6c; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
+| **1. Core plant**, all by hand | Data file with tags; her own core, kinetics and pressurizer (3.4), **with no file of `engines/pwr2` changed**; both loops with steel, each hot and cold leg split at its gate valve (4.2), elevations from 4.2, and the four vessel paths of 4.4; pumps, gate and check valves; kinetics, feedback, rods, xenon, decay heat; boilers with swell; pressurizer, quench tank; the 20 s temperature lag and 1.6 s flow gauge lag | mass and energy closure; S1 to S9 with S3b, S4b, S4c, S6b, S6c; R1 to R5 with R4b; **T1**; T2 (report only); T3, T3b, T4, T5, T5b, T6, T7 (heaters), T11, T12, T15; **a rough B1** right after the L2 changes |
 | **2. Whole ship** | **Pressure zones first** (4.6), with flashing on two loops and one break opening to a fixed back pressure; then steam plant, feed, condenser, shaft, ship; instruments, protection, interlocks; **the engine interface** (commands and readings), so the panel can start; relief PR-3V on its gauge, at a fixed set point until the controller comes in step 3; **the failures EOP 2, 4 and 8 need:** all main power lost, control air lost, one loop lost; automatic **starts and trips** (diesels, standby charge pump, isolation), which are not controllers; auxiliaries, electrical, emergency cooling, containment; waste tanks T2 and T3; three starting points (`cold`, `hot_shutdown`, `in_port`) | Z1 to Z4, B1; V1 to V5 with V1b, V2b; T6 with the relief and spray; T7 (spray); T8, T9, T10 (temperature), T13, T14, N1, R6; R5 with a steam break; `run_contract` pattern; every trip by injection; 11.5 by hand; step 1 tests again |
 | **3. Finish** | Controllers, the other failures, the other starting points, saves and rewind | T10 (pressure); 11.5 in automatic: hold in manual, then automatic; each failure seen on an instrument; `run_contract` pattern again; all earlier tests again |
 
@@ -914,7 +915,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 **Largest technical risk:** flashing with two loops (B1). If the plain step swings, a two-ring version of the core's ring step is needed. That is new math, so it comes first in step 2, and a rough two-loop trial with a plain break comes right after the L2 changes in step 1.
 **Before step 1, on paper:** a one-page list of the couplings this ship teaches (`DESIGN_CRITERIA.md` §5), which sets the order of the auxiliaries.
 
-**Copied from the current engine** (`engines/pwr2`): L0 as is; L2, kinetics and pressurizer after 3.4; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
+**Read unchanged from the current engine** (`engines/pwr2`): L0. **Copied into her own files** (3.4): L2, kinetics and pressurizer; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
 **New:** two loops with four pumps, the three-pass core, pressure zones, boiler swell, the shaft and the ship.
 
 ---
@@ -954,6 +955,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Flow gauge lag | 1.6 s, fitted to the ship's coastdown trace | the flow transmitter's data; a second recorded pump trip |
 | Pump head at half speed | a quarter of full speed; the ship's flow says about 9 % more flow | half speed pump curve |
 | High pressure trip votes | single | same |
+| Ship speed reading for the cutaway | a speed log on the bridge, assumed | a bridge photo or equipment list |
 | Rod speed switch positions | 5 to 15 in/min | close photo |
 | Letdown side | port, disputed. The staff's combined drawing also shows it on the **port hot leg, reactor side** (T/SML-J-407) | containment panorama |
 | Slow, Half, Full pairing | 20, 40, 60 rpm | SOP 4101 |
@@ -970,4 +972,6 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 
-**After this:** the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
+**First to add later: a coarse core map**, a few rings and layers instead of one point *(recommended to Tim 2026-12-30; version 1 stays simple)*. It would let rod worth follow the rod pattern (S6c misses by 32 cents, S6b by up to 66) and let the cutaway show a true power shape.
+
+**After this:** the cutaway spec, `NSS_CUTAWAY_SPEC.md` (approved 2026-12-30), and the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
