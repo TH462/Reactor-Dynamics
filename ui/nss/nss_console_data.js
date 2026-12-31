@@ -294,8 +294,8 @@
   });
   grp('Pressurizer');
   sw('pzr-temp-sw', 'sw', 78, 100, 78, 84, 'PRESSURIZER TEMP.', 'Pressurizer temperature', '1|2', 0, { pa: 18, round: 1, cover: 'Only one temperature channel is known, so there is nothing to choose.', s: 's:§36', note: 'Its positions were not read.' });
-  sw('press-sel', 'tknob', 190, 100, 92, 84, 'PRESSURE', 'Which pressure signal', 'NO. 1|NO. 2', 0, { pa: 18, cmd: 'pressure_select', s: 's:§36', note: 'Picks the transmitter behind the pressurizer pressure gauge and its control.' });
-  sw('pzr-lvl-sel', 'rotary', 128, 300, 110, 104, 'PRESSURIZER LEVEL SELECTOR', 'Which level signal', '1|2', 0, { cmd: 'pzr_level_select', s: 's:§36', note: 'Picks the transmitter behind the pressurizer level gauge and its control.' });
+  sw('press-sel', 'tknob', 190, 100, 92, 84, 'PRESSURE', 'Which pressure signal', 'NO. 1|NO. 2', 0, { pa: 18, cmd: 'pressure_select', s: 's:§36', note: 'Picks the transmitter behind the pressurizer pressure gauge.' });
+  sw('pzr-lvl-sel', 'rotary', 128, 300, 110, 104, 'PRESSURIZER LEVEL SELECTOR', 'Which level signal', '1|2', 0, { cmd: 'pzr_level_select', s: 's:§36', note: 'Picks the transmitter behind the pressurizer level gauge.' });
   sw('rx-press-sel', 'tknob', 285, 300, 96, 88, 'REACTOR PRESS. SELECT', 'Which reactor pressure signal', 'NO. 1|NO. 2', 0, { pa: 18, cmd: 'reactor_pressure_select', s: 's:§36', note: 'Picks the transmitter behind the reactor outlet pressure gauge.' });
   grp('Rod control');
   dial('rod_single', 452, 300, 108, 'ROD', 'Position of the chosen rod', '0:70:5:1 rod', 47, 'E', { face: 'rod', s: 's:§36; meaning derived', note: 'Shows the rod picked on the round selector below it.' });

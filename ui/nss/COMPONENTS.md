@@ -162,7 +162,7 @@ A plant is one object. `NSS.page.connect(plant)` puts it behind the board and st
 - Return nothing when the order is taken, or a sentence that says why not: the page shows it. The switch stays where the hand put it, but goes back when the sentence begins "Not simulated"; a lever goes back. A handle that is taken and changes nothing else says so the same way.
 - Voltmeter and shore ammeter selectors, lamp test and data display send nothing: they only choose what the board shows. Silence, acknowledge and reset work on the page and are sent as well.
 
-**Readings in: `plant.read(id)`.** Asked for everything on each step of the page (about every 0.12 s; 1 s with reduced motion). `step(seconds)` gets the wall time gone by, so a busy page or a hidden tab is caught up, 90 s at most in one go. Answer from stored values; do not compute here.
+**Readings in: `plant.read(id)`.** Asked for everything on each step of the page (about every 0.12 s; 1 s with reduced motion). `step(seconds)` gets the wall time gone by, so a busy page or a hidden tab is caught up, 90 s at most in one go, in steps of 1 s with a look at `alarms()` after each. A report (`news`) waits while a list of choices is open. The hover card never covers an open message. Answer from stored values; do not compute here.
 
 | id | answer |
 |---|---|
