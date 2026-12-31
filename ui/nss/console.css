@@ -94,12 +94,12 @@ svg text { user-select: none; -webkit-user-select: none; }
 #far section > button b { background: rgba(18, 23, 20, .86); padding: 1px 6px; left: 0; } #far .al, #far .rd { background: rgba(18, 23, 20, .86); padding: 3px 6px; margin: 0; } #far .rd:empty { display: none; } .bare #far .foot { display: none; } .testboard { cursor: pointer; }
 #sheet table { border-collapse: collapse; } #sheet th { text-align: left; padding-top: 8px; } #sheet td { padding: 2px 10px 2px 0; vertical-align: top; }
 /* the room in perspective, and the manual */
-#roomview { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #1d211e; cursor: grab; touch-action: none; user-select: none; } #roomview[hidden], #binder[hidden] { display: none; }
+#roomview { position: absolute; inset: 0; z-index: 5; overflow: hidden; overflow: clip; background: #1d211e; cursor: grab; touch-action: none; user-select: none; } #roomview[hidden], #binder[hidden] { display: none; }
 #roomview > svg { position: absolute; inset: 0; width: 100%; height: 100%; } #roomview .rf { pointer-events: none; } #roomview .hot { pointer-events: auto; cursor: pointer; } .hot:hover, .rp:hover { filter: brightness(1.12); } .hot:focus-visible { outline: 3px solid var(--focus); }
 .rp { position: absolute; left: 0; top: 0; padding: 0; border: 0; min-height: 0; background: none; transform-origin: 0 0; display: block; } .rp svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 #roomview .rh { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 4px 9px; background: rgba(18, 23, 20, .82); font-size: 13px; pointer-events: none; max-width: min(300px, 45%); } #roomview .rx { position: absolute; right: 12px; bottom: 10px; }
 #binder { position: absolute; inset: 0; z-index: 9; background: rgba(10, 13, 11, .6); display: grid; place-items: center; padding: 14px; } .bk { width: min(860px, 100%); height: 100%; min-height: 0; display: grid; grid-template-rows: auto 1fr; background: #7a2a22; border-radius: 6px; padding: 10px 14px 14px 34px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
-.bt { display: flex; flex-wrap: wrap; gap: 4px; } .bt button { background: #cfc6a4; color: #2a2418; border-color: #57201a; border-bottom: 0; border-radius: 5px 5px 0 0; } .bt [aria-selected=true] { background: #f1ebd6; font-weight: 700; } .bt button:last-child { margin-left: auto; background: #3a2320; color: #f1ebd6; }
+.bt, .bt > div { display: flex; flex-wrap: wrap; gap: 4px; } .bt button { background: #cfc6a4; color: #2a2418; border-color: #57201a; border-bottom: 0; border-radius: 5px 5px 0 0; } .bt [aria-selected=true] { background: #f1ebd6; font-weight: 700; } .bt > button { margin-left: auto; background: #3a2320; color: #f1ebd6; }
 .bp { overflow: auto; background: #f1ebd6; color: #241f15; padding: 14px 24px 30px; border-left: 12px solid #dcd4b8; } .bp table { border-collapse: collapse; margin: 8px 0; } .bp th, .bp td { border: 1px solid #a89f80; padding: 3px 8px; text-align: left; vertical-align: top; } .bp h2 { font-size: 20px; } .bp h3 { font-size: 16px; margin: 18px 0 4px; } .bw { border-top: 1px solid rgba(90, 80, 55, .5); margin-top: 26px; padding-top: 8px; font-size: 13px; opacity: .85; }
 #roomgo, #manual { font-size: 13px; } #tools { column-gap: 10px; }
 .bi { max-width: 66ch; }
@@ -113,3 +113,7 @@ svg text { user-select: none; -webkit-user-select: none; }
 #light { pointer-events: none; }
 #roomview .rs { position: absolute; right: 12px; bottom: 48px; display: flex; align-items: center; background: rgba(18, 23, 20, .82); font-size: 13px; } #roomview .rs span { padding: 0 8px; } #roomview .rs button { font-size: 13px; border-radius: 0; margin-left: -1px; }
 #roomview .solid { pointer-events: auto; }
+#roomview.later svg.front { filter: hue-rotate(62deg) brightness(1.12); }
+@media (max-width: 760px) { #roomview .rh { top: 10px; bottom: auto; max-width: none; right: 12px; } .bp { padding: 12px 12px 26px; } .bk { padding-left: 16px; }
+  .bp table, .bp tbody, .bp tr, .bp td { display: block; } .bp tr { border: 1px solid #a89f80; margin: 0 0 8px; padding: 4px 8px; } .bp tr:has(th + th) { display: none; } .bp td { border: 0; padding: 1px 0; } .bp td[data-l]::before { content: attr(data-l) ": "; font-weight: 700; } }
+@media (max-height: 430px) { #roomview .rh { display: none; } }
