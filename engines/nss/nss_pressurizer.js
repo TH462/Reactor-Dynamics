@@ -99,7 +99,8 @@
   function areas() {
     if (_area) return _area;
     function a(cap, p) { return cap.value * C.lb_hr / criticalFlux(W.h_g(C.psig(p.value)), C.psig(p.value)); }
-    _area = { safety: a(D.SAFETY.capacity, D.SAFETY.opens), relief: a(D.RELIEF.capacity, D.RELIEF.full_at) };
+    _area = { safety: a(D.SAFETY.capacity, D.SAFETY.opens), relief: a(D.RELIEF.capacity, D.RELIEF.full_at),
+              quench: a(D.QUENCH.relief_capacity, D.QUENCH.relief_full) };
     return _area;
   }
 
@@ -270,12 +271,12 @@
   /* ---------------------------------------------------------------- quench tank, record 15.2, 19.2, 26.4
    * Water, its steam and the trapped air at one temperature. Heat lost to the compartment is left out. */
   var QT = { V: D.QUENCH.volume.value * C.ft3, open: C.psig(D.QUENCH.relief.value), full: C.psig(D.QUENCH.relief_full.value),
-             cap: D.QUENCH.relief_capacity.value * C.lb_hr, dia: 0, cp_air: 1.005, R_air: 2.87e-4, P0: C.atm_psi * C.psi };
+             gas_min: 0.002, dia: 0, cp_air: 1.005, R_air: 2.87e-4, P0: C.atm_psi * C.psi };
   function segment(x) { var t = 2 * Math.acos(1 - 2 * x); return (t - Math.sin(t)) / (2 * Math.PI); }   /* share of a lying cylinder filled to x of its height */
   function segHeight(f) { var lo = 0, hi = 1; for (var i = 0; i < 40; i++) { var m = (lo + hi) / 2; if (segment(m) < f) lo = m; else hi = m; } return (lo + hi) / 2; }
   QT.dia = D.QUENCH.level.value / segHeight(D.QUENCH.water.value / D.QUENCH.volume.value);     /* in */
   function quenchAt(q, T) {                   /* splits the water into liquid and vapour, and gives the energy they hold */
-    var ps = W.P_sat(T), rl = W.rho_l_sat(T), rv = W.rho_v_sat(ps), Vg = clip((QT.V - q.m / rl) / (1 - rv / rl), 0.002 * QT.V, QT.V);
+    var ps = W.P_sat(T), rl = W.rho_l_sat(T), rv = W.rho_v_sat(ps), Vg = clip((QT.V - q.m / rl) / (1 - rv / rl), QT.gas_min * QT.V, QT.V);
     var mv = Math.min(q.m, rv * Vg), ml = q.m - mv;
     return { ml: ml, mv: mv, Vg: Vg, P: ps + q.air * QT.R_air * (T + 273.15) / Vg,
              U: ml * (W.h_l_sat(T) - 1000 * ps / rl) + mv * (W.h_g(ps) - 1000 * ps / rv) + q.air * (QT.cp_air - 0.287) * T };
@@ -302,13 +303,17 @@
     var n = Math.max(1, Math.ceil(dt / NUM.quench_h - 1e-9)), d = dt / n, H_out = 0;
     for (var i = 0; i < n; i++) {
       q.m += mdot * d; q.U += mdot * h * d;
-      var s = settle(q), w = QT.cap * clip((q.P - QT.open) / (QT.full - QT.open), 0, 1) * d;
+      var s = settle(q), wet = s.Vg <= 1.05 * QT.gas_min * QT.V, lift = clip((q.P - QT.open) / (QT.full - QT.open), 0, 1);
+      var w = lift > 0 ? lift * areas().quench * criticalFlux(wet ? W.h_l_sat(q.T) : W.h_g(W.P_sat(q.T)), q.P) * d : 0;
+      /* a full tank cannot hold more: what comes in pushes as much water out, and that needs little over the opening pressure */
+      var over = wet ? s.ml - (1 - QT.gas_min) * QT.V * W.rho_l_sat(q.T) : 0, push = over > w;
+      if (push) w = over;
       if (w > 0) {                            /* gas leaves as it is mixed; with no gas space left, water does */
-        var ps = W.P_sat(q.T), wet = s.Vg <= 0.0021 * QT.V, x = wet ? 1 : s.mv / (s.mv + q.air), mA = Math.min(q.air, w * (1 - x)), mW = Math.min(q.m, w * x);
+        var ps = W.P_sat(q.T), x = wet ? 1 : s.mv / (s.mv + q.air), mA = Math.min(q.air, w * (1 - x)), mW = Math.min(q.m, w * x);
         var hW = wet ? W.h_l_sat(q.T) : W.h_g(ps), dH = mW * hW + mA * (QT.cp_air * q.T + 0.287 * 273.15);
         q.m -= mW; q.air -= mA; q.U -= dH;
         out.kgs += mW / dt; out.air_kgs += mA / dt; H_out += mW * hW;
-        s = settle(q);
+        s = settle(q); if (push) q.P = Math.max(q.P, QT.open);
       }
     }
     if (out.kgs > 0) out.h = H_out / (out.kgs * dt);
@@ -427,13 +432,17 @@
     if (!pz.safety_open && !pz.safety_shut && P >= C.psig(D.SAFETY.opens.value)) { pz.safety_open = true; pz.safety_lifts++; }
     else if (pz.safety_open && P <= C.psig(D.SAFETY.reseats.value)) pz.safety_open = false;
     var pos = clip(+drv.relief || 0, 0, 1) * (drv.relief_block === undefined ? 1 : clip(+drv.relief_block, 0, 1));
-    var key = pz.m_stm > 0 && !pz.water_solid ? 'stm' : pz.m_sat > 0 ? 'sat' : pz.m_sub > 0 ? 'sub' : 'stm', hR = pz['h_' + key], safe = 0, pilot = 0;
-    if (pos > 0 || pz.safety_open) {
-      var G = criticalFlux(hR, P); safe = pz.safety_open ? G * areas().safety : 0; pilot = pos * G * areas().relief;
-      var lim = Math.min(1, pz['m_' + key] / ((safe + pilot) * dt)); safe *= lim; pilot *= lim;
-      pz['m_' + key] -= (safe + pilot) * dt;
+    var hR = pz.m_stm > 0 ? pz.h_stm : pz.m_sat > 0 ? pz.h_sat : pz.h_sub, gone = 0, safe = 0, H_gone = 0;
+    var A_s = pz.safety_open ? areas().safety : 0, A_n = A_s + pos * areas().relief, left = dt;
+    if (A_n > 0) {                            /* from the top down: what runs out leaves the rest of the step to what is under it */
+      ['stm', 'sat', 'sub'].forEach(function (k) {
+        var m = pz['m_' + k]; if (!(m > 0 && left > 0)) return;
+        var g = criticalFlux(pz['h_' + k], P) * A_n, all = m <= g * left, kg = all ? m : g * left;
+        pz['m_' + k] = all ? 0 : m - kg; left = all ? left - m / g : 0; gone += kg / dt; H_gone += kg * pz['h_' + k];
+      });
+      safe = gone * A_s / A_n; if (gone > 0) hR = H_gone / (gone * dt);
     }
-    var gone = safe + pilot, vent = stepQuench(pz.quench, dt, gone, hR);
+    var pilot = gone - safe, vent = stepQuench(pz.quench, dt, gone, hR);
 
     /* 9. The last steam joins a pool that can carry it without leaving a hole; then level, limits, and the next seat */
     if (pz.m_stm > 0 && pz.m_stm <= NUM.stm_floor_kg && pz.m_sat > 0) {
