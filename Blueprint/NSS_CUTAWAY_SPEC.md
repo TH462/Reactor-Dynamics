@@ -91,6 +91,7 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 | **Electrical** | two turbine generators, two diesels, the emergency diesel, two main buses, emergency switchboard, battery, shore; what is dead | E 5.9 |
 
 **Shapes come from the sources, drawn fresh.** No photo, sheet or press picture is traced or copied into the game.
+**The ship's paint, as a thin outline only** (Tim's idea, 2026-12-30; proposed). Boilers purple, shield tank orange red, containment pale blue green (`NS_SAVANNAH.md` 49.3). Rules: on the outside edge of steel, never on water, steam or pipes, where color means temperature (C4); the shield tank's red is kept brown enough that it cannot be read as hot water; an alarm or a dead part always wins over paint; no legend is needed to run the plant. Final shades are picked on screen, light and dark. The hover text says the paint is as seen today, not proven to be of the 1960s.
 **Close-ups** open on a second click on the reactor, a boiler, the pressurizer or a turbine: the same part, large, with its names. They have no controls.
 **Animation** follows true flow and speed, slows to a stop with the clock, and never flickers. Direction matters more than speed: a reversed loop or shaft must be seen at a glance.
 

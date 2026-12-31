@@ -3954,3 +3954,38 @@ An independent reviewer checked both specs against the archived pages. What it a
 | Special | scrams and interlocks; rod drive check before startup (SOP 1101 Appendix D) |
 
 **MARAD document library:** 61 files read by search, not page by page. Safety report Revisions IV, VI, VII and VIII repeat Revision V on the plant. New: **2.423 effective full power years, about 30 % average power, 1962 to 1970,** with a power history (reactor vessel report, `6291`, PDF pp 13 and 94). No operating manual.
+
+## 49. Vessel plate, reactor cross section on board, and paint (added 2026-12-30)
+Eight photos from Tim, `photos_from_tim_1230/IMG_2008` to `IMG_2016`, taken on the ship as a museum. No 2009 in the set.
+
+### 49.1 Plate "Pressure vessels located inside containment, furnished by the Babcock & Wilcox Co." (`IMG_2016`)
+Read at three times size; the small lines are soft. PSI as printed.
+
+| Vessel | Maker | Design | Test | Made |
+|---|---|---|---|---|
+| Reactor vessel | Babcock & Wilcox, Barberton, Ohio | 2,000 | 3,000 | 4-1959 |
+| Pressurizer | the same | 2,000 | 3,000 | 4-1959 |
+| Boilers, starboard and port | Babcock & Wilcox | primary 2,000; steam side 800 | 3,000; steam side 1,200 with water, 1,000 with steam | 3-1959 and 2-1959 |
+| Letdown coolers, **four** | Graham Manufacturing | tubes 2,000; shell 150 inside, 186 outside | tubes 3,000; shell 280 | 6-25-59 |
+| Emergency cooler | Graham Manufacturing | tubes 2,000; shell 150 | tubes 3,575; shell 225 | 9-16-59 |
+| Effluent condensing tank (quench tank) | Richmond Engineering | **100** | 150 | 1959 |
+| Containment drain tank | Richmond Engineering | 100 | 186 | 1959 |
+
+- The shell figure of 186 outside is the containment's own design pressure: these vessels must stand it from without.
+- The quench tank is good for 100, so its relief at 50 psig (19.2) leaves half in hand.
+
+### 49.2 Full height cross section hung in the reactor's place (`IMG_2008`, `IMG_2010`, `IMG_2014`, `IMG_2015`)
+A modern museum print, not a B&W sheet; its scale is not stated. It shows, top to bottom: five rod drive nozzles in the head; head studs; five rods drawn at **stepped heights**; the flow baskets with round holes; the core with its fuel bundles, spacers and end boxes; **the long follower under each rod, running down through the lower plenum**; the blocks between followers; the shields as thin walls between core and vessel.
+*For the sim:* a check on the reactor drawing in the cutaway: part order, proportions of rod, follower and shield. Draw fresh, do not trace.
+
+### 49.3 Paint on board today
+
+| Part | Paint | Sampled |
+|---|---|---|
+| Boilers, drums, risers, primary pipe stubs | glossy purple, maroon in poor light | about `#944f72` |
+| Primary shield tank around the reactor | orange red | about `#9b382f` to `#ab4e47` |
+| Containment inside, cupola | pale blue green | about `#a3b6ba` |
+| Hull | white, navy stripe, dark red below; atom sign in gray, red, yellow and dark green | navy about `#0f2444` |
+
+Samples depend on the light and the camera. **Whether the purple and the red are 1960s paint is not known:** the cut edges are painted too, so at least some of it is newer than the cutting.
+
