@@ -1,7 +1,7 @@
 /* nss_console_draw.js: turns the items of nss_console_data.js into pictures with the parts of nss_console_parts.js.
  * No page and no plant in here: state comes in as S, text comes out.
- * S: { g:{gauge id: value}, sw:{item id: position}, dem:{item id: 0..100}, down:{item id: part}, win:{number: 'new'|'ack'|'clr'},
- *      test:{panel: 1}, si, learn, order, revs, hh, mm } */
+ * S: { g:{gauge id: value, null = no reading}, lit:{item id: [lamps that burn]}, sw:{item id: position}, dem:{item id: 0..100}, down:{item id: part},
+ *      win:{number: 'new'|'ack'|'clr'}, test:{panel: 1}, disp:{i, held}, x:{reading id: value}, power, si, learn, order, revs, hh, mm }. NSS.link fills g, lit, order, revs and x. */
 (function (root) {
   'use strict';
   var NSS = root.RD.nss, P = NSS.parts, U = P.util, C = NSS.console, g = U.g, n = U.n, D = NSS.draw = {};
@@ -26,9 +26,30 @@
   D.value = function (v, sc, si) { return si ? D.convert(v, sc) : v; };
   function num(v) { var a = Math.abs(v); if (a === 0) return '0'; if (a < 0.01 || a >= 1e6) { var e = Math.floor(Math.log(a) / Math.LN10 + 1e-9); return (v / Math.pow(10, e)).toFixed(1) + ' × 10^' + e; } return String(+v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2)); }
   D.num = num;
-  /* the reading in words: US with SI beside it, or the other way around */
-  D.say = function (q, v, si) { if (!q.sc || v == null) return 'no reading: the scale is not known'; var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
-  D.range = function (q, si) { return q.sc ? D.say(q, q.sc.min, si) + ' to ' + D.say(q, q.sc.max, si) : 'Scale not known'; };
+  /* the scale in force: a pump current dial has a black one and, for the low speed winding, a red one. S is the state of the board */
+  D.inUse = function (q, S) { var m = q.red && /^pump_amps_(\d)$/.exec(q.id); return m && S && S.sw && S.sw['amps-sel-' + m[1]] === 1 ? q.red : q.sc; };
+  /* where the pointer stands, in the figures of the printed face. No reading: at rest, which is zero for an electric meter and the bottom for one on air */
+  D.point = function (q, S) { var sc = q.sc, v = S.g[q.id], use = D.inUse(q, S); if (v == null) return D.value(q.air !== 'P' && sc.min < 0 ? 0 : sc.min, sc, S.si); return D.value(use === sc ? v : v * sc.max / use.max, sc, S.si); };
+  D.pinned = function (sc, v) { var e = sc.log ? sc.min * 1e-6 : (sc.max - sc.min) * 1e-6; return v > sc.max + (sc.log ? sc.max * 1e-6 : e) ? 1 : v < sc.min - e ? -1 : 0; };
+  /* the reading in words: US with SI beside it, or the other way around. Past the end of its scale a gauge gives no number (spec rule 5) */
+  D.say = function (q, v, si, S) { if (!q.sc) return 'no reading: the scale is not known'; if (v == null) return 'no reading'; var use = D.inUse(q, S), pin = D.pinned(use, v); if (pin) return 'pinned at the ' + (pin > 0 ? 'top' : 'bottom') + ' of the scale'; return words(q, v, si) + (use === q.sc ? '' : ', on the red scale'); };
+  function words(q, v, si) { var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
+  D.range = function (q, si, S) { if (!q.sc) return 'Scale not known'; var u = D.inUse(q, S); return words(q, u.min, si) + ' to ' + words(q, u.max, si); };
+
+  /* ---------- the set point on the tag of an alarm window, in the units in use ---------- */
+  var VACUUM = { 137: 1, 139: 1 }, TAGS = [[/^(\d+)' (\d+)"$/, 2.54, 'CM'], [/^()([\d.\/]+)"( TOP)?$/, 2.54, 'CM'], [/^([+-])([\d.]+)"$/, 2.54, 'CM'], [/^(-?)([\d.]+)" H2O$/, 0.24909, 'KPA'], [/^()([\d.\/]+) PSIG?$/, 6.895, 'KPA'], [/^(NF\+)?([\d.]+) GPM$/, 3.785, 'L/MIN'], [/^()([\d.]+)°F$/, 5 / 9, '°C'], [/^()([\d,]+) #\/HR$/, 0.4536 / 1000, 'T/H'], [/^()([\d.]+) CU IN$/, 16.387, 'CM³'], [/^()([\d.]+) MMHOS$/, 1, 'µS']];
+  D.tag = function (w, si) { var t = w.tag || '', k, m, q; if (!si) return t;
+    for (k = 0; k < TAGS.length; k++) { q = TAGS[k]; m = q[0].exec(t); if (!m) continue; if (k === 0) return Math.round((m[1] * 12 + +m[2]) * q[1]) + ' CM';
+      var mega = q[2] === 'KPA' && parseFloat(m[2]) >= 500, f = VACUUM[w.n] ? 3.386 : q[1], L = m[2].replace(/,/g, '').split('/').map(function (x) { return String(+((q[2] === '°C' ? x - 32 : +x) * f / (mega ? 1000 : 1)).toPrecision(3)); });
+      return (m[1] || '') + L.join('/') + (q[2] === '°C' ? '' : ' ') + (mega ? 'MPA' : VACUUM[w.n] ? 'KPA' : q[2]) + (m[3] || ''); } return t; };
+
+  /* ---------- the data display, spec 3.3b ---------- */
+  /* the figures and the unit of one line of the list; four figures, or dashes when there is no reading or the gauge of it is pinned */
+  D.data = function (d, S) { var v = S.x ? S.x[d.id] : null, u = UNIT[d.unit === 'psig' && d.max >= 500 ? 'MPa' : d.unit], x; if (v == null || (d.max && v > d.max)) return ['----', S.si ? u[1] : u[0]]; x = S.si ? (v + u[3]) * u[2] : v; return [x.toFixed(u[1] === 'MPa' && S.si ? 2 : Math.abs(x) >= 1000 ? 0 : 1), S.si ? u[1] : u[0]]; };
+  /* what stands in the dark windows: [[small lines], figures, unit] for each of the two, or null for a dark one */
+  D.windows = function (it, S) { if (!S.power || !S.disp) return [null, null]; if (it.kind === 'display') { var d = C.DATA[S.disp.i]; return [[rows(d.n + ' ' + up(T(d, S)), 3), '', '']].concat([[[]].concat(D.data(d, S))]); } return S.disp.held.map(function (i) { return i == null ? null : [[String(C.DATA[i].n)]].concat(D.data(C.DATA[i], S)); }); };
+  /* what was pressed: the knob steps, a card in the large well jumps to its group, a card in the small well keeps the reading */
+  D.displayHit = function (it, x, y, w, h) { x /= w; y /= h; var low = y > 0.45 && y < 0.9; if (it.kind === 'display') { if (x > 0.38 && x < 0.47 && y > 0.36 && y < 0.64) return { step: 1 }; if (low && x < 0.38) return { grp: x < 0.205 ? 0 : 1 }; if (low && x > 0.58) return { grp: y < 0.675 ? 2 : 3 }; return null; } return low && x < 0.38 ? { hold: 0 } : low && x > 0.58 ? { hold: 1 } : null; };
 
   /* ---------- which part draws which item ---------- */
   function T(it, S) { return S.learn ? it.learn : it.ind; }
@@ -56,12 +77,13 @@
     f.o.sc = f.sc; f.o.half = f.half; return f; };
   D.recScale = function (it) { return it.g[0].sc; };
 
-  function lit(it, S, j) { var f = it.follows; if (S.test[it.p]) return true; if (f) { var v = S.sw[f[0]] || 0; return f[1] === 'swap' ? v === j : v === f[1]; } var l = S.lit && S.lit[it.id]; if (l) return l.indexOf(j) >= 0; if (it.act === 'lamp') return (it.on || []).indexOf(j) >= 0; if (it.act === 'sel' || it.act === 'tog') return S.sw[it.id] === j && it.parts[j].c !== 'k'; return S.down[it.id] === j; }
+  /* a lamp shows what the plant says and nothing else; it knows no switch. A black cap has no lamp behind it */
+  function lit(it, S, j) { if (S.test[it.p]) return true; if (it.parts[j].c === 'k' && !it.parts[j].lamp) return S.down[it.id] === j; var l = S.lit[it.id]; if (l && (l.indexOf(j) >= 0 || (it.alt && l.length))) return true; return it.act === 'mom' && S.down[it.id] === j; }
   /* where each button of a set stands; the page uses the same table to find what was pressed */
   D.cells = function (it, w, h) { var m = it.parts.length, v = it.dir === 'v', cw = v ? w : w / m, ch = v ? h / m : h, lab = it.parts.some(function (p) { return p.l; }), bw = lab ? Math.min(cw - 3, ch * 0.76, 36) : Math.min(cw, ch, 38) - 2, bh = lab ? Math.min(ch, bw * 1.36) : bw; return it.parts.map(function (p, j) { return { x: v ? 0 : j * cw, y: v ? j * ch : 0, w: cw, h: ch, bx: (v ? 0 : j * cw) + (cw - bw) / 2, by: (v ? j * ch : 0) + (ch - bh) / 2, bw: bw, bh: bh }; }); };
-  function set(it, S, w, h) { var L = it.parts, open = L.some(function (p) { return /OPEN/.test(p.l); }); return D.cells(it, w, h).map(function (c, j) { var p = L[j], on = lit(it, S, j), k = it.tab ? 'tab' : (/STOP/.test(p.l) && open) || p.c === 'p' ? 'push' : p.lamp && it.tiny ? 'dome' : it.id === 'bridge-scram' ? 'jewel' : p.lamp ? 'dome' : '', push = S.down[it.id] === j; return g(P.button(c.bw, c.bh, { t: p.l, c: p.c === 'p' ? 'w' : p.c, k: k, tab: 'plate', on: on, lamp: p.lamp, collar: p.c === 'p' ? '#b23a30' : 0 }), 'translate(' + n(c.bx) + ' ' + n(c.by + (push ? 1 : 0)) + ')'); }).join(''); }
-  function heaters(it, S, w, h, ph) { var L = it.banks, c = w / L.length, b = 21; return (ph ? U.rect(-3, -3, w + 6, h, 3, 'var(--red)') : '') + L.map(function (q, i) { var x = c * (i + 0.5), sw = S.sw['heater-' + q[0]], on = S.test[it.p] || sw === 2 || (sw === 1 && +q[0] < 3), t = S.test[it.p]; function a(y, s) { return U.txt(x, y, s, 9.5, '#f6ead6', { b: 600 }); }
-    return a(9, q[1]) + g(P.button(b, b, { c: 'w', lamp: 1, on: t || !on }), 'translate(' + n(x - b / 2) + ' 13)') + a(46, q[2]) + g(P.button(b, b, { c: q[3], lamp: 1, on: t || on }), 'translate(' + n(x - b / 2) + ' 50)') + g(P.plate(24, 13, { t: 'NO. ' + q[0], screws: false, max: 9 }), 'translate(' + n(x - 12) + ' 77)'); }).join(''); }
+  function set(it, S, w, h) { var L = it.parts, open = L.some(function (p) { return /OPEN/.test(p.l); }); return D.cells(it, w, h).map(function (c, j) { var p = L[j], on = lit(it, S, j), k = it.tab ? 'tab' : (/STOP/.test(p.l) && open) || p.c === 'p' ? 'push' : p.lamp && it.tiny ? 'dome' : it.id === 'bridge-scram' ? 'jewel' : p.lamp ? 'dome' : '', push = S.down[it.id] === j; return g(P.button(c.bw, c.bh, { t: p.l, c: p.c === 'p' ? 'w' : it.alt && !S.test[it.p] && S.lit[it.id] && S.lit[it.id].indexOf(1) >= 0 ? it.alt : p.c, k: k, tab: 'plate', on: on, lamp: p.lamp, collar: p.c === 'p' ? '#b23a30' : 0 }), 'translate(' + n(c.bx) + ' ' + n(c.by + (push ? 1 : 0)) + ')'); }).join(''); }
+  function heaters(it, S, w, h, ph) { var L = it.banks, c = w / L.length, b = 21; return (ph ? U.rect(-3, -3, w + 6, h, 3, 'var(--red)') : '') + L.map(function (q, i) { var x = c * (i + 0.5), l = S.lit[it.id], t = S.test[it.p], on = l && l.indexOf(+q[0]) >= 0; function a(y, s) { return U.txt(x, y, s, 9.5, '#f6ead6', { b: 600 }); }
+    return a(9, q[1]) + g(P.button(b, b, { c: 'w', lamp: 1, on: t || (l && !on) }), 'translate(' + n(x - b / 2) + ' 13)') + a(46, q[2]) + g(P.button(b, b, { c: q[3], lamp: 1, on: t || on }), 'translate(' + n(x - b / 2) + ' 50)') + g(P.plate(24, 13, { t: 'NO. ' + q[0], screws: false, max: 9 }), 'translate(' + n(x - 12) + ' 77)'); }).join(''); }
   var ROT = []; for (var r0 = 0; r0 < 22; r0++) ROT.push(-88 - r0 * 360 / 22);
   D.angles = function (it) { var k = it.pos.length, i, a = []; if (it.id === 'rod-sel') return ROT; if (it.id === 'start-run') return [-42, 0]; if (it.id === 'exh-fan') return [-72, 0, 72]; if (it.kind === 'telegraph') return [-132, -99, -66, -33, 0, 33, 66, 99, 132]; if (it.kind === 'tsel') return [-90, 90]; if (k === 1) return [0]; for (i = 0; i < k; i++) a.push(k === 2 ? -45 + i * 90 : -(k > 4 ? 60 : 45) + i * 2 * (k > 4 ? 60 : 45) / (k - 1)); return a; };
 
@@ -72,8 +94,8 @@
   function core(it, S, w, h, ph) {
     var m, i = S.sw[it.id], q = it.g, t = D.steel(it, S), A, o, f, d = S.dem[it.id] || 0, dn = S.down[it.id] != null, nm = !(it.pa || it.pb) && !ph;
     switch (it.kind) {
-      case 'dial': case 'meter': case 'bigdial': f = D.face(it, S); o = f.o; o.v = D.value(S.g[q[0].id], q[0].sc || {}, S.si); if (ph && o.title && it.kind === 'dial' && !/rod/.test(it.face || '')) o.title = []; if (f.fn === P.ge && Math.abs(w - h) > 2) { m = Math.min(w, h); return g(P.ge(m, m, o), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')'); } return f.fn(w, h, o);
-      case 'strip': return P.strip(w, h, { g: q.map(function (x) { var u = UNIT[x.sc ? code(x.sc) : 'none'], sc = x.sc ? D.scale(x.sc, S.si) : { min: 0, max: 100, step: 100, minor: 25, print: 1 }; return { sc: sc, name: ph || !x.sc ? '' : up(T(x, S)).slice(0, 20), unit: S.si ? u[5] : u[4], mul: x.sc && x.sc.unit === 'klb' && !S.si ? 1000 : 0, v: x.sc ? D.value(S.g[x.id], x.sc, S.si) : 0, redp: false }; }) });
+      case 'dial': case 'meter': case 'bigdial': f = D.face(it, S); o = f.o; o.v = D.point(q[0], S); if (ph && o.title && it.kind === 'dial' && !/rod/.test(it.face || '')) o.title = []; if (f.fn === P.ge && Math.abs(w - h) > 2) { m = Math.min(w, h); return g(P.ge(m, m, o), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')'); } return f.fn(w, h, o);
+      case 'strip': return P.strip(w, h, { g: q.map(function (x) { var u = UNIT[x.sc ? code(x.sc) : 'none'], sc = x.sc ? D.scale(x.sc, S.si) : { min: 0, max: 100, step: 100, minor: 25, print: 1 }; return { sc: sc, name: ph || !x.sc ? '' : up(T(x, S)).slice(0, 20), unit: S.si ? u[5] : u[4], mul: x.sc && x.sc.unit === 'klb' && !S.si ? 1000 : 0, v: x.sc ? D.point(x, S) : 0, redp: false }; }) });
       case 'set': return it.pads ? P.pads(w, h, { on: dn, t: S.learn ? 'SHUT' : 'CLOSE' }) : set(it, S, w, h);
       case 'mush': return g(P.mush(30, 38), 'translate(' + n(w / 2 - 15) + ' 1)');
       case 'sw': if (it.round) return it.id === 'pzr-temp-sw' ? P.knob(w, h, { k: 'round', t: '', pos: it.pos, i: i || 0 }) : P.knob(w, h, { k: 'egg', pos: it.pos, at: D.angles(it), i: i || 0, cy: 0.61 }); o = P.pistol(w, h, { pos: it.pos, at: D.angles(it), i: i || 0, grip: it.id === 'rod-ctl-1' ? 'g' : it.id === 'rod-ctl-2' ? 'r' : 'k' }); return it.black ? '<g style="--fr:#242625;--frHi:#5a5c58;--frLo:#0c0d0d">' + o + '</g>' : o;
@@ -82,21 +104,21 @@
         if (it.id === 'pzr-lvl-sel') return P.knob(w, h, { k: 'bar', t: nm ? rows(t, 2) : '', pos: it.pos, at: A, i: i || 0 });
         if (it.id === 'exh-fan') return (nm ? P.plate(w, 20, { t: rows(t, 2), screws: false, max: 9 }) : '') + g(P.knob(w, h - (nm ? 22 : 0), { k: 'plain', pos: it.pos, at: A, i: i || 0, cy: 0.62, rl: 0.4, z: 9, pz: 8.5 }), nm ? 'translate(0 22)' : '');
         o = nm ? h * 0.2 : 0; return (nm ? P.plate(w, o - 2, { t: rows(t, t.length > 14 ? 2 : 1), screws: false, max: o * 0.6 }) : '') + g(P.knob(w, h - o, { k: 'oval', pos: it.pos, at: A, i: i || 0, wide: 1, cy: 0.62 }), 'translate(0 ' + n(o) + ')');
-      case 'station': return dark(P.station(w, h, { t: ph ? '' : it.tag || '', i: i || 0, l: d, r: d, dem: d }));
-      case 'loader': return dark(P.loader(w, h, { t: ph ? '' : it.tag || '', l: d, dem: d }));
+      case 'station': return dark(P.station(w, h, { t: ph ? '' : it.tag || '', i: i || 0, l: S.g[q[0].id], r: d, dem: d }));
+      case 'loader': return dark(P.loader(w, h, { t: ph ? '' : it.tag || '', l: S.g[q[0].id], dem: d }));
       case 'heaters': return heaters(it, S, w, h, ph);
       case 'scram': m = Math.min(w, h); return g(P.guard(m, it.id === 'fast-insert' ? h : m, { k: it.id === 'fast-insert' ? 'fast' : it.id === 'gen-alarm' ? 'alarm' : 'scram', on: dn }), 'translate(' + n((w - m) / 2) + ' ' + n(it.id === 'fast-insert' ? 0 : (h - m) / 2) + ')');
       case 'plate': return P.plate(w, h, { t: rows(t, h > 24 ? 2 : 1), red: it.red, max: h * 0.6 });
       case 'card': return it.paper ? U.rect(1.5, 2, w, h, 0, 'rgba(0,0,0,.25)') + U.rect(0, 0, w, h, 0, '#eee8d4') + U.block(w / 2, h / 2, it.ind.split('|'), w - 6, h - 6, 10, '#29281f') : P.card(w, h, { lines: it.ind.split('|') });
-      case 'display': case 'display2': return P.display(w, h, { small: it.kind === 'display2' });
+      case 'display': case 'display2': return P.display(w, h, { t: D.windows(it, S) });
       case 'telegraph': return P.telegraph(w, h, { i: i, order: S.order });
       case 'tsel': return P.disc(w, h, { t2: it.id === 'tel-station' ? 'STATION IN CONTROL' : 'TRANSMITTER', pos: it.pos, at: [0, 90], i: i || 0 });
-      case 'rpm': return P.shaft(w, h, { v: S.g[q[0].id], revs: S.revs });
+      case 'rpm': return P.shaft(w, h, { v: Math.max(-130, Math.min(130, D.point(q[0], S))), revs: S.revs });
       case 'lever': return P.lever(w, h, { c: it.astern ? 'r' : 'k', t: it.astern ? 'ASTERN' : 'AHEAD', v: d / 100, on: d < 2 ? 0 : d > 98 ? 1 : -1 });
       case 'clock': return P.clock(w, h, { hh: S.hh, mm: S.mm, ss: 0 });
-      case 'recorder': o = { v: q.map(function (x) { return S.g[x.id]; }), t: S.tape }; if (it.maker === 'HONEYWELL') return P.honeywell(w, h, o); if (it.maker) return P.westronics(w, h, o);
-        return P.westronics(w, h, { v: q.map(function (x) { return (S.g[x.id] - x.sc.min) / (x.sc.max - x.sc.min) * 150; }), t: S.tape, sc: q[0].sc, brand: ['', 'INCHES'] });
-      case 'win': var s = S.win[it.n], on = S.test[it.p] || s; return P.window(w, h, { no: ph ? '' : String(it.n), tag: ph ? '' : it.tag || '', t: up(T(it, S)), red: it.red, on: on && s !== 'new' }) + (s === 'new' ? '<g class="flash">' + P.window(w, h, { no: String(it.n), tag: it.tag || '', t: up(T(it, S)), red: it.red, on: 1 }) + '</g><g class="newtag">' + g(P.plate(28, 12, { t: 'NEW', screws: false, red: 1, max: 9 }), 'translate(' + n(w / 2 - 14) + ' 11)') + '</g>' : '');
+      case 'recorder': var US = { g: S.g, sw: S.sw, si: 0 }; o = { v: q.map(function (x) { return D.point(x, US); }), t: S.tape }; if (it.maker === 'HONEYWELL') return P.honeywell(w, h, o); if (it.maker) return P.westronics(w, h, o);
+        return P.westronics(w, h, { v: q.map(function (x) { return (D.point(x, US) - x.sc.min) / (x.sc.max - x.sc.min) * 150; }), t: S.tape, sc: q[0].sc, brand: ['', 'INCHES'] });
+      case 'win': var s = S.win[it.n], on = S.test[it.p] || s, tg = D.tag(it, S.si); return P.window(w, h, { no: ph ? '' : String(it.n), tag: ph ? '' : tg, t: up(T(it, S)), red: it.red, on: on && s !== 'new' }) + (s === 'new' ? '<g class="flash">' + P.window(w, h, { no: String(it.n), tag: tg, t: up(T(it, S)), red: it.red, on: 1 }) + '</g><g class="newtag">' + g(P.plate(28, 12, { t: 'NEW', screws: false, red: 1, max: 9 }), 'translate(' + n(w / 2 - 14) + ' 11)') + '</g>' : '');
     } return ''; }
   /* with its plates; ph: the phone card, where the name is page text */
   D.item = function (it, S, ph) { var k = P.seed = D.seed(it.id), s = item(it, S, ph); P.seed = 0; k = k % 7 % 3; return k ? '<g style="--fr:var(--fr' + (k > 1 ? 'A' : 'B') + ')">' + s + '</g>' : s; };
@@ -108,11 +130,11 @@
 
   /* ---------- pointers: turn the parts already drawn, do not draw again ---------- */
   D.move = function (el, it, S) { var N = el._nd || (el._nd = Array.prototype.slice.call(el.querySelectorAll('.nd'))); N.forEach(function (x) { var i = +x.getAttribute('data-g'), a, q = it.g && it.g[i], v, sc, r, tf;
-      if (it.kind === 'station' || it.kind === 'loader') { a = x.getAttribute('data-y').split(' '); tf = 'translate(0 ' + n(a[0] - Math.max(0, Math.min(100, (S.dem[it.id] || 0) + (i ? 0 : (S.wob || 0)))) / 100 * a[1]) + ')'; }
+      if (it.kind === 'station' || it.kind === 'loader') { a = x.getAttribute('data-y').split(' '); tf = 'translate(0 ' + n(a[0] - Math.max(0, Math.min(100, (i ? S.dem[it.id] : S.g[it.g[0].id]) || 0)) / 100 * a[1]) + ')'; }
       else if (it.kind === 'telegraph') return; else if (!q || !q.sc) return;
-      else if (x.hasAttribute('data-c')) { a = x.getAttribute('data-c'); if (it.kind === 'rpm') r = Math.max(-130, Math.min(130, S.g[q.id])) * 0.905; else { var f = el._f && el._f.k === (S.si ? 1 : 0) ? el._f : (el._f = D.face(it, S)); f.k = S.si ? 1 : 0; r = P.angle(f.sc, D.value(S.g[q.id], q.sc, S.si), f.half); } tf = 'rotate(' + n(r) + ' ' + a + ')'; }
-      else if (x.hasAttribute('data-y')) { a = x.getAttribute('data-y').split(' '); sc = D.scale(q.sc, S.si); v = (D.value(S.g[q.id], q.sc, S.si) - sc.min) / (sc.max - sc.min); tf = 'translate(0 ' + n(a[0] - Math.max(-0.01, Math.min(1.02, v)) * a[1]) + ')'; }
-      else { a = x.getAttribute('data-x').split(' '); v = (S.g[q.id] - q.sc.min) / (q.sc.max - q.sc.min); tf = 'translate(' + n(+a[0] + Math.max(0, Math.min(1, v)) * a[1]) + ' 0)'; }
+      else if (x.hasAttribute('data-c')) { a = x.getAttribute('data-c'); if (it.kind === 'rpm') r = Math.max(-130, Math.min(130, D.point(q, S))) * 0.905; else { var f = el._f && el._f.k === (S.si ? 1 : 0) ? el._f : (el._f = D.face(it, S)); f.k = S.si ? 1 : 0; r = P.angle(f.sc, D.point(q, S), f.half); } tf = 'rotate(' + n(r) + ' ' + a + ')'; }
+      else if (x.hasAttribute('data-y')) { a = x.getAttribute('data-y').split(' '); sc = D.scale(q.sc, S.si); v = (D.point(q, S) - sc.min) / (sc.max - sc.min); tf = 'translate(0 ' + n(a[0] - Math.max(-0.01, Math.min(1.02, v)) * a[1]) + ')'; }
+      else { a = x.getAttribute('data-x').split(' '); v = S.g[q.id] == null ? 0 : (S.g[q.id] - q.sc.min) / (q.sc.max - q.sc.min); tf = 'translate(' + n(+a[0] + Math.max(0, Math.min(1, v)) * a[1]) + ' 0)'; }
       if (x._t !== tf) { x._t = tf; x.setAttribute('transform', tf); } }); };
 
   /* ---------- the painted diagram ---------- */

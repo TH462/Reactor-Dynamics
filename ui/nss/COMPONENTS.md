@@ -116,7 +116,7 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 
 ## Desk and frame
 
-- **Desk display** (`TIM/IMG_1986.JPG`, left print, right side): a long pale gray plate with two dark slots, pale cards and small lamps. Likely; the picture is tiny. What it showed is not known, so the slots stay dark.
+- **Desk display** (`TIM/IMG_1986.JPG`, left print, right side): a long pale gray plate with two dark slots, pale cards and small lamps. Likely; the picture is tiny. What it showed is not known. Our page shows the list of panel spec 3.3b there; that is our inference, and the page says so.
 - **Desk edge** (`TIM/IMG_1987.JPG`): stainless hand rail on brackets, painted doors with round latches, and a chrome dome on the front of panel 2. Sure; what the dome is for is not known.
 - **Seam between panels 4 and 5** (`TIM/IMG_1988.JPG`, right edge): a thin dark joint. Sure.
 - **Screws**: slotted on the meters and cases, cross-headed on some switch plates. Sure.
@@ -148,3 +148,34 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 `IMG_1931 2.PNG`: a piping drawing of the plant on yellowed paper, no console part. `switchgear.pgm.jpg` (2017 and 2018): the switchboard aisle, not the console. `control_room_floor.ppm.jpg`: the emblem on the floor, and the desk edge with its rail.
 
 `IMG_2008` and `IMG_2010` to `IMG_2016` (added 2026-12-30): reactor mock-up, heat exchanger, the ship, vessel data plate. `IMG_1941`: a brass shaft gauge from another place on the ship, scale to 140. The Flickr set: only `8368851313` (1964 sketch), `8368853327` and `8368855541` show the console.
+
+## The two contracts of the console page (`nss_console_link.js`)
+
+A plant is one object. The page starts with `new NSS.Demo()`; `NSS.page.connect(plant)` puts another in its place and starts the board again.
+
+**Commands out: `plant.send(id, command, detail)`.** One call for each order; nothing else leaves the page.
+
+- `id`: the item on the board. `command`: the word of panel spec 4. The lists of both are in `test/nss_console_tables.js` (COMMANDS).
+- `detail.target`: what it acts on, always there: `P3`, `PP-33V`, `AHEAD`, `D`. A pad that works a pair sends one call for each valve.
+- then one of: `position`, the word engraved at that place (`HALF`, `AUTO`, `OPEN`; `HIGHER` when a channel button is let out), or `demand`, 0 to 100. Station HAND and AUTO are positions, never a demand.
+- `down: true` when a push button or a spring handle is pressed, `up: true` when it is let go. A spring handle goes back to `HOLD` with `up`.
+- Return nothing when the order is taken, or a sentence that says why not: the page shows it. The switch stays where the hand put it; a lever goes back.
+- Voltmeter and shore ammeter selectors, lamp test and data display send nothing: they only choose what the board shows. Silence, acknowledge and reset work on the page and are sent as well.
+
+**Readings in: `plant.read(id)`.** Asked for everything on each step of the page (0.12 s; 1 s with reduced motion). Answer from stored values; do not compute here.
+
+| id | answer |
+|---|---|
+| gauge id (`.g[].id` in the data) | a number in the unit of its printed scale, always US. Nothing, or not a number: no reading, the pointer rests |
+| `<station>-m` | the measured strip of a station or loader, 0 to 100 |
+| `bus_volts_1`, `_2`; `shore_amps_1` to `_3` | instead of the bare id: the one that the selector points to |
+| lamp set id (`pump-1-b`, `vl-PP-1V`, `brl-shore`) | list of the lamps that burn, counted from 0 at the left. Nothing: dark. The board never lights a lamp from its own switch |
+| `pzr-lamps` | list of the heater banks that are on, 1 to 5 |
+| lever or station id | 0 to 100 when the plant moves it by itself; nothing leaves it to the hand |
+| `rm-point`, `bridge_order` | the engraved word |
+| `shaft_revs`, `ship_clock` | revolutions; seconds since midnight |
+| `display_power` | true when the data display has power. Its other ids are in `NSS.console.DATA` |
+
+A pump current is given in amperes of the winding its selector picks; on LOW the board reads the red scale.
+
+**Optional:** `alarms()` gives the numbers of the windows whose condition is true now (the page does new, acknowledged, cleared and reset); `step(seconds)`; `reset()`, `raise(n, seconds)`, `callOrder(position)` and `askScram()` for the Demo menu, whose lines hide without them.

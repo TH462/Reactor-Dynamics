@@ -7,8 +7,9 @@
  *   left of that upright or desk; panels 3 and 4 share one), pa / pb: height of the name plate above / below the device,
  *   ind, learn: Industry and Learning names, src: { tag, ref }, note: hover text, cmd: command of spec section 4, cover: why it
  *   is not simulated, infer: true when the thing itself is our inference }.
- * GAUGE: { id, ind, learn, sc: { min, max, step, minor, unit, print, log, at }, norm: demo reading, air: 'P' pneumatic | 'E' electric, src, note }.
- *   Dials carry one in .g, strip gauges one for each strip. The engine is connected later by these ids. */
+ * GAUGE: { id, ind, learn, sc: { min, max, step, minor, unit, print, log, at }, norm: demo reading, air: 'P' pneumatic | 'E' electric, src, note,
+ *   pick: [switch, [reading id for each position]] }. Dials carry one in .g, strip gauges one for each strip, stations and loaders one for the measured strip.
+ *   to: what a control acts on (a word, one for each button, or a list when it works several). Commands and readings: nss_console_link.js. */
 (function (root) {
   'use strict';
   var RD = root.RD = root.RD || {}, NSS = RD.nss = RD.nss || {};
@@ -180,7 +181,7 @@
   sw('st-pr3', 'station', 1062, 330, 124, 176, 'PRESSURIZER RELIEF VALVE PR-3V', 'Pressurizer relief valve', 'HAND|AUTO', 1, { pa: 16, tag: 'PR-3V', cmd: 'relief_valve', dem: 0, s: 's:§34', note: 'Lets steam out of the pressurizer when pressure is too high.' });
   sw('st-pr2', 'loader', 918, 330, 74, 176, 'PRESSURIZER RELIEF STOP VALVE PR-2V', 'Relief stop valve', 'SHUT|OPEN', 1, { pa: 16, tag: 'PR-2V', cmd: 'relief_block', s: 's:§34', dem: 100, note: 'Shuts off the relief valve if it sticks open.' });
   grp('Makeup and seals');
-  sw('st-sl6', 'station', 322, 330, 124, 176, 'PRIMARY MAKEUP, OTHER ROUTE SL-6V', 'Makeup, second route', 'HAND|-', 0, { pa: 16, tag: 'SL-6V', cmd: 'makeup_alt', s: 's:§34; hand only is an estimate', dem: 0, note: 'Used when the port loop is lost.' });
+  sw('st-sl6', 'station', 322, 330, 124, 176, 'PRIMARY MAKEUP, OTHER ROUTE SL-6V', 'Makeup, second route', 'HAND|-', 0, { pa: 16, lock: { 1: 'This station works by hand only [estimate].' }, tag: 'SL-6V', cmd: 'makeup_alt', s: 's:§34; hand only is an estimate', dem: 0, note: 'Used when the port loop is lost.' });
   sw('st-sl121', 'station', 820, 572, 124, 176, 'PRIMARY MAKEUP WATER SL-121V', 'Makeup water', 'HAND|AUTO', 1, { pa: 16, tag: 'SL-121V', cmd: 'makeup', s: 's:§34, §41.2', dem: 32, note: 'Holds pressurizer level, 27 in, by adding water to the reactor loop.' });
   sw('st-sl9', 'station', 988, 572, 124, 176, 'MAKEUP AND SEAL CONTROLLER SL-9V', 'Seal pressure', 'HAND|AUTO', 1, { pa: 16, tag: 'SL-9V', cmd: 'seal_pressure', s: 's:§34', dem: 54, note: 'Holds seal water 60 psi above reactor pressure.' });
   set('makeup-p', 530, 198, 108, 'PRIMARY MAKEUP PUMP PD-P2', 'Makeup pump', 'STOP/w,START/g', { pa: 14, h: 42, init: 0, cmd: 'makeup_pump', s: 's:§44.1', note: 'Pumps water back from the waste tank.' });
@@ -201,7 +202,7 @@
   sw('st-cw29', 'station', 184, 330, 124, 176, 'INTER COOL PRESSURE CW-29V', 'Cooling water pressure', 'HAND|AUTO', 1, { pa: 16, tag: 'CW-29V', cmd: 'cw_valve', s: 's:§34', dem: 57, note: 'Holds pressure in the loop that cools the reactor pumps. Losing that water starts a clock: 15 minutes at full speed, 30 at half; Westinghouse pumps 4 and 20.' });
   set('cw29-l', 65, 330, 98, 'INTER COOL CIRC FLOW VALVE CW-29V', 'Cooling water valve', '/a*,/g*', { pa: 20, h: 26, tiny: 1, init: 1, s: 's:photo 2022', note: 'Amber: closed. Green: open.' });
   grp('Containment');
-  [['1', 356], ['2', 434]].forEach(function (f) { set('cont-fan-' + f[0], 766, f[1], 150, 'CONTAINMENT COOLING FAN CC-P' + f[0], 'Containment cooling fan ' + f[0], 'STOP/w,?/a,START/g', { pa: 14, h: 44, init: 2, cmd: 'containment_fan', s: 's:§44.1', note: 'Cools the air inside the containment. The middle button could not be read; it does nothing here.' }); });
+  [['1', 356], ['2', 434]].forEach(function (f) { set('cont-fan-' + f[0], 766, f[1], 150, 'CONTAINMENT COOLING FAN CC-P' + f[0], 'Containment cooling fan ' + f[0], 'STOP/w,?/a,START/g', { pa: 14, h: 44, init: 2, cmd: 'containment_fan', lock: { 1: 'The middle button could not be read; it does nothing here.' }, s: 's:§44.1', note: 'Cools the air inside the containment. The middle button could not be read; it does nothing here.' }); });
   grp('Alarms and lamp test');
   set('ack-2', 75, 160, 90, 'ANNUN ACKNOWL', 'I have seen the alarm', '/k', { pa: 16, act: 'mom', fn: 'ack', cmd: 'alarm_ack', s: 's:§34, photo 2022', note: 'Stops the horn and the flashing. The window stays lit.' });
   set('test-2', 1190, 270, 90, 'TEST', 'Test the lamps', '/k', { pa: 16, act: 'mom', fn: 'test', s: 's:§34, photo 2022', note: 'Lights every lamp and window of this panel.' });
@@ -475,7 +476,7 @@
   sw('exh-fan', 'rotary', 641, 1345, 118, 122, 'REACTOR SPACE EXHAUST FANS', 'Which exhaust fan runs', 'P1 RUN P2 STBY|BOTH RUN|P2 RUN P1 STBY', 0, { cmd: 'exhaust_fan', s: 's:§44.3', note: 'One fan runs and the other waits, or both run. Window 144.' });
   grp('Emergency cooling');
   plate('pl-dk', 682, 926, 96, 24, 'EMERGENCY COOLING SYSTEM', 'Emergency cooling', { s: 's:§44.3' });
-  [['DK-4V', 0, 0], ['DK-32V', 1, 0], ['DK-20V', 0, 1], ['DK-19V', 1, 1], ['DK-21V', .5, 2], ['DK-P1', 0, 3], ['DK-P2', 1, 3]].forEach(function (d) { set('dk-' + d[0], 659 + d[1] * 48, 974 + d[2] * 52, 44, d[0], d[2] === 3 ? 'Pump ' + d[0] : 'Valve ' + d[0], '/w*', { pa: 12, h: 30, on: [0], split: 1, s: 's:§44.3' + (d[0] === 'DK-19V' ? ', number uncertain' : ''), note: 'White: ready. Green: working. These five valves and two pumps start by themselves.' }); });
+  [['DK-4V', 0, 0], ['DK-32V', 1, 0], ['DK-20V', 0, 1], ['DK-19V', 1, 1], ['DK-21V', .5, 2], ['DK-P1', 0, 3], ['DK-P2', 1, 3]].forEach(function (d) { set('dk-' + d[0], 659 + d[1] * 48, 974 + d[2] * 52, 44, d[0], d[2] === 3 ? 'Pump ' + d[0] : 'Valve ' + d[0], '/w*', { pa: 12, h: 30, on: [0], alt: 'g', s: 's:§44.3' + (d[0] === 'DK-19V' ? ', number uncertain' : ''), note: 'White: ready. Green: working. These five valves and two pumps start by themselves.' }); });
   on(6, 'desk', 'Emergency cooling');
   put('emerg-cool', 'scram', 95, 110, 84, 66, 'EMERGENCY COOLING', 'Start emergency cooling', { pa: 24, s: 's:sheet 18 note F; which button an estimate', infer: true, cmd: 'emergency_cooling', soft: 1, note: 'Starts the small system that cools the reactor when all else is lost. It is on this desk; which button it was is not known. Stopping it is a phone job.' });
   grp('Vents');
@@ -495,7 +496,7 @@
   grp('Instrument and safety cabinets, port side');
   set('scram-reset', 300, 100, 110, 'SCRAM RESET', 'Reset after a scram', '/w', { pa: 16, act: 'mom', cmd: 'scram_reset', s: 's:Reactor Systems Tests PDF p 51; which cabinet an estimate', note: 'Refused while a scram cause is still there.' });
   set('iso-bypass', 450, 100, 120, 'ISOLATION BYPASS', 'Switch off containment isolation', 'OFF/w,ON/a', { pa: 16, init: 0, cmd: 'isolation_bypass', s: 'e:4.2', note: 'For a false signal. The lamps on panel 2 show it.' });
-  set('ch-test', 600, 100, 120, 'CHANNEL TEST', 'Test the instrument channels', 'OFF/w,TEST/a', { pa: 16, init: 0, s: 'e:3', note: 'The channel tests were made here [estimate].' });
+  set('ch-test', 600, 100, 120, 'CHANNEL TEST', 'Test the instrument channels', 'OFF/w,TEST/a', { pa: 16, init: 0, cover: 'The spec names no command for the channel tests yet.', s: 'e:3', note: 'The channel tests were made here [estimate].' });
   grp('Boiler level recorder, behind the console');
   var br = put('rec-boiler', 'recorder', 200, 320, 240, 220, 'BOILER LEVEL RECORDER', 'Boiler levels, on paper', { s: 's:§20.4', maker: '', note: 'Electric, so it keeps working when control air is lost.' });
   br.g = [G('rec_blr_stbd', 'STBD', 'Starboard level', '-15:15:5:1 inw', 0, 'E', 's:§20.4', '', { pen: '#b3261e' }), G('rec_blr_port', 'PORT', 'Port level', '-15:15:5:1 inw', 0.4, 'E', 's:§20.4', '', { pen: '#1f5a9c' })];
@@ -509,6 +510,28 @@
   grp('Ventilation panel, starboard back corner'); plate('vent-panel', 1000, 320, 180, 40, 'CONTENTS NOT READ', 'Contents not read', { s: 's:§26.1', note: 'The panel is known; what was on it could not be read.' });
 
   [['fan', 'Check or restart fan A-105-1', 4], ['b109', 'Transfer board B-109-2 by hand', 4], ['mfp', 'Start a main feed pump', 5], ['turning', 'Turning gear on or off', 3], ['takehome', 'Put the take-home motor on', 5, 'take_home'], ['jackreg', 'Jack a feed regulator open, then throttle the hand valve', 4], ['ni8', 'Cross connect service air, NI-8V', 2], ['rodoil', 'Start the third rod drive oil unit', 3], ['emboard', 'Emergency switchboard: which side feeds first', 3, 'emergency_board_select'], ['radpoint', 'Move radiation channels 10 and 11', 3], ['emcool', 'Run emergency cooling from the bridge deck, or stop it', 5], ['mend', 'Look for the leak or fault; isolate a unit; mend it', 5], ['valve', 'Set a hand valve', 3], ['backfl', 'Makeup by filter backflush, PP-49V and 50V', 4], ['auxblr', 'Auxiliary boiler on or off', 5], ['raise', 'Raise steam: warm the lines, vacuum, heat the deaerator', 5], ['tg', 'Start or stop a turbine generator', 5], ['warm', 'Warm the main engine', 5], ['rodrun', 'Move a single rod in RUN', 3], ['roddrive', 'Rod drive: open a motor breaker, isolate an oil channel', 4], ['inert', 'Inert the containment', 5], ['tech', 'Technician sets a test signal', 2], ['report', 'Report: valve lineup, chemist, oxygen', 3], ['boron', 'Boric acid injection', 5], ['purge', 'Purge the containment', 5]].forEach(function (j) { JOBS.push({ id: 'job-' + j[0], ind: j[1], learn: j[1], min: j[2], cmd: j[3] || 'outside_man', src: src('s:4.5; time an estimate') }); });
+
+  /* what each control acts on. The words are those of the ship's tags; a control not named here is called by its own plate. */
+  var TO = { 'rod-single': 'SINGLE GROUP', 'grp-sel': 'GROUP SELECTION', 'diesel-emerg': 'BOTH', 'diesel-1': 'DG1', 'diesel-2': 'DG2', 'diesel-3': 'EDG', 'tel-station': 'STATION IN CONTROL', 'tel-trans': 'TRANSMITTER', 'hv-12': 'CHANNELS 1, 2',
+    'pp-e4': ['PP-30V', 'PP-37V'], 'pp-e5': ['PP-31V', 'PP-38V'], 'pp-e1': ['PP-11V', 'PP-26V'], 'pp-e2': ['PP-12V', 'PP-27V'], 'pp-e3': ['PP-13V', 'PP-28V'], 'pp-c12': ['PP-1V', 'PP-3V'], 'pp-c34': ['PP-2V', 'PP-4V'], 'rod-cut': ['A', 'B', 'C', 'D', 'E'],
+    'backflush': ['PP-32V', 'PP-33V'], 'backflush-2': ['PP-32V', 'PP-33V'], 'sstop-port': 'PORT', 'sstop-stbd': 'STBD', 'st-freg-port': 'PORT', 'st-freg-stbd': 'STBD', 'drum-port': 'PORT', 'drum-stbd': 'STBD', 'close-ahead': 'AHEAD', 'close-astern': 'ASTERN', 'fc-ahead': 'AHEAD', 'fc-astern': 'ASTERN' };
+  ITEMS.forEach(function (it) { var m;
+    if (TO[it.id]) it.to = TO[it.id]; else if (/^valve /.test(it.cmd)) it.to = it.cmd.slice(6); else if (it.kind === 'station' || it.kind === 'loader') it.to = it.tag || it.ind;
+    else if ((m = /^(?:rodsw-(\w+)|(?:pump|amps-sel)-(\d)(?:-b)?|gate-(.+)|heater-(\d)|(?:booster|charge)-(\d)|cont-fan-(\d)|(cnt|sur)_(\d+)-b)$/.exec(it.id))) it.to = m[1] || (m[2] ? 'P' + m[2] : m[3] || m[4] || (m[5] ? 'SL-P' + m[5] : m[6] ? 'CC-P' + m[6] : (m[7] === 'cnt' ? 'LEVEL ' : 'RATE ') + m[8].split('').join(', ')));
+    else it.to = it.ind;
+    /* the backflush has a button for each filter: the row decides open or close */
+    if (it.id === 'backflush') it.word = 'OPEN'; if (it.id === 'backflush-2') it.word = 'CLOSE'; if (/^close-/.test(it.id)) it.word = 'CLOSE';
+    /* the measured strip of a station: the ship prints 0 to 100 and we do not know what of */
+    if (it.kind === 'station' || it.kind === 'loader') it.g = [G(it.id + '-m', 'MEASURED', 'Measured value', '0:100:25:5 pct', it.cover ? null : it.dem, 'P', 'e:0 to 100 is an estimate, COMPONENTS.md', 'The strip runs from 0 to 100. What it stands for was not read.')];
+    (it.g || []).forEach(function (g) { if (g.id === 'bus_volts') g.pick = ['volt-sel', ['bus_volts_1', 'bus_volts_2']]; if (g.id === 'shore_amps') g.pick = ['shore-sel', ['shore_amps_1', 'shore_amps_2', 'shore_amps_3']]; });
+  });
+
+  /* the list of the data display, spec 3.3b. Group: 0 reactor, 1 seals and purification, 2 containment, 3 steam and feed. All of it is our inference. */
+  var DATA = [['outlet_press', 0, 'REACTOR OUT PRESS', 'Reactor outlet pressure', 'psig', 'How hard the water is pressed, so that it does not boil. It has a gauge too.', 2000], ['t_avg_plant', 0, 'PLANT AVG TEMP', 'Average temperature, whole plant', 'F', 'The heat balance between reactor and boilers. It has a gauge too.'], ['relief_line_temp', 0, 'RELIEF LINE TEMP', 'Relief line temperature', 'F', 'Hot when a relief or safety valve leaks.'],
+    ['letdown_temp', 1, 'LETDOWN TEMP, COOLED', 'Letdown temperature after the coolers', 'F', 'Hot water would harm the resin beds. Window 23 at 130 °F.'], ['seal_water_temp', 1, 'SEAL WATER TEMP', 'Seal water temperature', 'F', 'The water that goes to the control rod seals.'], ['cooling_water_temp', 1, 'COOLING WATER TEMP', 'Cooling water temperature', 'F', 'The water that cools the reactor pumps.'],
+    ['cont_dome_temp', 2, 'CONT DOME TEMP', 'Containment dome temperature', 'F', 'Rises when steam leaks inside the containment.'], ['cont_lower_temp', 2, 'CONT LOWER TEMP', 'Lower containment temperature', 'F', 'The air low down, where the pumps stand.'], ['drain_well_fwd', 2, 'DRAIN WELL FWD', 'Forward drain well level', 'inw', 'Water collects here when something leaks.'], ['drain_well_aft', 2, 'DRAIN WELL AFT', 'Aft drain well level', 'inw', 'Water collects here when something leaks.'],
+    ['main_stm_press', 3, 'STEAM PRESSURE', 'Main steam pressure', 'psig', 'It rises as load falls. It has a gauge too.', 1000]].map(function (d, i) { return { n: i + 1, id: d[0], grp: d[1], ind: d[2], learn: d[3], unit: d[4], note: d[5], max: d[6] || 0, src: src('e:3.3b, §48') }; });
+  var DGROUPS = [['REACTOR', 'Reactor'], ['SEALS AND PURIFICATION', 'Seals and cleanup'], ['CONTAINMENT', 'Containment'], ['STEAM AND FEED', 'Steam and feed']];
 
   /* ================= ALARM WINDOWS 1 TO 154 =================
    * number | words on the window | Learning | tag. Blocks from the left: panel, columns, x of the block, first window. */
@@ -534,5 +557,5 @@
     });
   });
 
-  NSS.console = { UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS };
+  NSS.console = { UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS, DATA: DATA, DGROUPS: DGROUPS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
