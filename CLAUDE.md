@@ -276,7 +276,7 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 - **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
   with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
   budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
-- CI is a 19-way `--shard=i/19` matrix (fan-in `aggregate-gate`); shards plan from
+- CI runs what `tools/push_scope.js` chooses; everything at night and for a release, on 19 shards; shards plan from
   `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
@@ -293,7 +293,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   a push he has called for, tree settled, nothing else live in it (a commit mid-run voids it). No
   push means no `run_all`; say when cross-effects are overdue, never run it on your own.
   **Test only the plant a push touches** (owner, 2026-12-30): if `node tools/push_scope.js origin/develop HEAD --check`
-  says `light`, that is the whole gate, here and on GitHub. `full` means the aggregate.
+  says `light`, that is the whole gate, here and on GitHub. `some` names the tests to run; `full` means the aggregate.
 - **Agent cost is tool calls, not prompt length** (owner, 2026-09-12). Every subagent gets a
   ~150-call ceiling: past it, stop and report. A subagent never runs the aggregate (the Bash
   ceiling is 600 s; the coordinator owns it). No polling: put "wait for the notification; do not

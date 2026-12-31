@@ -63,9 +63,17 @@ band, the cliff at 1.0 s, the in-loop lockout, the step budget).
   (~35 min), the escape hatch if a runner is suspected of not being isolated. `--only a,b`,
   `--record` (print observed results as a BASELINES block), `--shard=i/5 --list` (what a CI
   shard runs — derived, never a hand list).
-- **A light push** (`tools/push_scope.js` says `light`: documents, NS Savannah code, or that gate itself) runs its own checks and skips the shards on `develop`; the fan-in then reports as `light-gate`, never as `aggregate-gate`. It says nothing about the SLS-100: read the last full run for that.
+- **What GitHub runs is chosen by `tools/push_scope.js`** (2026-12-30; modes in its header). The name of the last job says what was tested:
+  `aggregate-gate` = everything, now or proven for this very tree; `push-gate` = the runners that load a changed file; `light-gate` = documents
+  or NS Savannah files only, which says nothing about the SLS-100. An everyday push is compared with the last GREEN commit, so a red or
+  cancelled push stays in the next one's choice. A newer push of `develop` cancels the older run, never a release's (a version without `-rc`
+  that `main` does not have). A new file, a file no runner is recorded for, the harness, the workflow and the chooser select everything.
+- **The record** `test/runner_loads.json` is measured: `node tools/record_loads.js --only run_x` for a new runner (or `run_ci_shards` is red). The
+  nightly run is red with `loads N file(s) its record does not name` when a runner loads more than its record says:
+  `node tools/record_loads.js --log <run-id>` takes the lines over. A runner that starts to read a file only shows there, a night late.
+- `run_all --tests=a.js,b.js` runs exactly those and ends with CHOSEN TESTS, not AGGREGATE GATE.
 - Per-runner times in a parallel run are **contention times, not costs**. The `secs:` hints only nudge scheduling — never maintain them.
-- **CI is a 5-way matrix of `run_all --shard=i/5`** (4 → 5 on 2026-10-15: run 38700124714 shard 1
+- **CI is a matrix of `run_all --shard=i/N`**, N = `SHARDS` in `tools/push_scope.js`, fewer for a chosen set (4 → 5 on 2026-10-15: run 38700124714 shard 1
   hit 30.4 min of 30; times vary ~2×); the fan-in job is named exactly `aggregate-gate` because
   `main`'s ruleset requires that context (`run_ci_shards.js` gates the shape, #637). On CI the
   wall is total CPU ÷ lanes (4 cores → 3 lanes; 5189 s / 3 = 28.8 min vs 29.1 observed), so a
