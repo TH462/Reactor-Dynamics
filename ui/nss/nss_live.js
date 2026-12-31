@@ -1,0 +1,12 @@
+/* nss_live.js: puts the ship's engine behind the console page, in port and critical. console.html?demo keeps the made up readings (nss_demo.js). */
+(function () {
+  'use strict';
+  var NSS = globalThis.RD.nss, note = document.getElementById('notice');
+  if (/[?&]demo\b/.test(location.search)) return;
+  function say(a, b) { note.innerHTML = '<b></b> <span></span>'; note.firstChild.textContent = a; note.lastChild.textContent = b; }
+  say('Starting the plant.', 'A few seconds. The readings are not hers yet.');
+  setTimeout(function () {
+    try { NSS.page.connect(NSS.live = new NSS.Plant()); say('Simulated plant, in port.', 'The gauges show the engine. Parts not simulated yet say so.'); }
+    catch (e) { say('The plant did not start.', 'Every reading here is made up. ' + e.message); throw e; }
+  }, 60);
+})();

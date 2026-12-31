@@ -151,7 +151,7 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 
 ## The two contracts of the console page (`nss_console_link.js`)
 
-A plant is one object. The page starts with `new NSS.Demo()`; `NSS.page.connect(plant)` puts another in its place and starts the board again.
+A plant is one object. `NSS.page.connect(plant)` puts it behind the board and starts the board again. `nss_live.js` does that with the engine (`new NSS.Plant()`, in port) as the page opens; `console.html?demo` keeps the made up readings of `new NSS.Demo()`.
 
 **Commands out: `plant.send(id, command, detail)`.** One call for each order; nothing else leaves the page.
 
@@ -179,3 +179,5 @@ A plant is one object. The page starts with `new NSS.Demo()`; `NSS.page.connect(
 A pump current is given in amperes of the winding its selector picks; on LOW the board reads the red scale.
 
 **Optional:** `alarms()` gives the numbers of the windows whose condition is true now (the page does new, acknowledged, cleared and reset); `step(seconds)`; `reset()`, `raise(n, seconds)`, `callOrder(position)` and `askScram()` for the Demo menu, whose lines hide without them.
+
+**Also optional:** `handles()`: where each handle stands when the watch takes over, the engraved word or 0 to 100 by item id (without it, the places in the data). `jobs(id)`: what the Outside Man can do of a job, as button texts; `job(id, i)` sends him and returns what he says. `news()`: a sentence to show once, or nothing.

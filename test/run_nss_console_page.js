@@ -1,7 +1,7 @@
-/* verify_nss_console.js: the NS Savannah console as a hand meets it: finger, mouse and keys, on a phone, a tablet and a wide screen.
+/* run_nss_console_page.js: the NS Savannah console as a hand meets it: finger, mouse and keys, on a phone, a tablet and a wide screen.
  * The data and the made up plant are checked in run_nss_console.js. Here a plant that writes down every order stands behind the page
  * (NSS.page.connect). FAULTS are put into the served files; each must turn a check red, and every check must be turned red by one.
- *   node test/verify_nss_console.js --no-faults   the checks alone */
+ *   node test/run_nss_console_page.js --no-faults   the checks alone */
 'use strict';
 var fs = require('fs'), path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html');
@@ -11,7 +11,7 @@ async function look(b, fault) {
   async function open(w, h, n, touch) {
     var x = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: touch === 'phone', reducedMotion: 'reduce' }), p = await x.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
     if (fault) await p.route('**/' + fault[1], function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), q = s.split(fault[2]).join(fault[3]); if (q === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: /css$/.test(fault[1]) ? 'text/css' : 'text/javascript', body: q }); });
-    await p.goto(URL + '#panel=' + n);
+    await p.goto(URL + '?demo#panel=' + n);
     await p.evaluate(function () { var d = new RD.nss.Demo(), f = d.send, r = d.read; window.SENT = []; window.PUT = {}; window.P = d; window.S = RD.nss.page.S; d.send = function (i, c, q) { SENT.push([i, c, q]); return f(i, c, q); }; d.read = function (id) { return id in PUT ? PUT[id] : r(id); }; RD.nss.page.connect(d);
       /* where a part of an item stands on the screen: fx, fy from 0 to 1, or the button number j */
       window.AT = function (id, fx, fy, j) { var N = RD.nss, el = [].filter.call(document.querySelectorAll('.it'), function (e) { return e._it && e._it.id === id && !e.closest('.pic') && e.getBoundingClientRect().width; })[0], it = el._it, ph = el._ph, b = N.draw.phoneBox(it), w = b.w, h = b.h, x = fx * w, y = fy * h; if (ph) el.closest('.card').scrollIntoView({ block: 'center' }); if (j != null) { var c = N.draw.cells(it, w, h)[j]; x = c.x + c.w / 2; y = c.y + c.h / 2; } var q = new DOMPoint(x, y + (ph ? 0 : it.pa || 0)).matrixTransform(el.getScreenCTM()); return [q.x, q.y]; }; });
@@ -76,5 +76,5 @@ var FAULTS = [
   base.forEach(function (c) { if (!c[1]) fail++; console.log((c[1] ? 'PASS  ' : 'FAIL  ') + c[0] + (c[1] ? '' : '   ' + JSON.stringify(c[2]))); });
   await Promise.all([0, 1, 2, 3, 4].map(async function () { while (at < list.length) { var f = list[at++], red = (await look(b, f)).filter(function (c) { return !c[1]; }); red.forEach(function (c) { hit[c[0]] = 1; }); if (!red.length) blind++; console.log((red.length ? 'red   ' : 'BLIND ') + f[0] + (red.length ? ': ' + red[0][0] + (red.length > 1 ? ' and ' + (red.length - 1) + ' more' : '') : '')); } }));
   if (list.length) idle = base.filter(function (c) { return !hit[c[0]]; }); idle.forEach(function (c) { console.log('IDLE  no fault turns it red: ' + c[0]); }); await b.close();
-  console.log('verify_nss_console: ' + (list.length - blind) + ' of ' + list.length + ' faults caught, ' + idle.length + ' idle checks'); console.log(base.length + ' checks, ' + (fail + blind + idle.length) + ' failed'); process.exit(fail + blind + idle.length ? 1 : 0);
+  console.log('run_nss_console_page: ' + (list.length - blind) + ' of ' + list.length + ' faults caught, ' + idle.length + ' idle checks'); console.log(base.length + ' checks, ' + (fail + blind + idle.length) + ' failed'); process.exit(fail + blind + idle.length ? 1 : 0);
 })();

@@ -1,4 +1,4 @@
-/* verify_nss_reactor.js: the NS Savannah's reactor drawing (NSS_CUTAWAY_SPEC 4.1). In a browser, because what counts is what stands on the
+/* run_nss_reactor_page.js: the NS Savannah's reactor drawing (NSS_CUTAWAY_SPEC 4.1). In a browser, because what counts is what stands on the
  * screen: each group moves its own rods and no others, by true inches, in the cut, above the head and in the close-up; after a scram the
  * carriages stand apart from their rods; one stuck rod shows. FAULTS are put into the served files; each must turn a check red. */
 'use strict';
@@ -75,5 +75,5 @@ var D = 'nss_reactor_draw.js', S = 'nss_reactor_data.js', FAULTS = [
   base.forEach(function (c) { if (!c[1]) fail++; console.log((c[1] ? 'PASS  ' : 'FAIL  ') + c[0] + (c[1] ? '' : '   ' + JSON.stringify(c[2]))); });
   await Promise.all([0, 1, 2, 3, 4, 5].map(async function () { while (at < FAULTS.length) { var f = FAULTS[at++], red = (await look(b, f)).filter(function (c) { return !c[1]; }); red.forEach(function (c) { hit[c[0]] = 1; }); if (!red.length) { blind++; console.log('BLIND ' + f[0]); } else if (process.argv[2] === '-v') console.log('caught ' + f[0] + ' <- ' + red.map(function (c) { return c[0].slice(0, 40); }).join(' | ')); } }));
   var idle = base.filter(function (c) { return !hit[c[0]]; }); idle.forEach(function (c) { console.log('IDLE  no fault turns it red: ' + c[0]); }); await b.close();
-  console.log('verify_nss_reactor: ' + FAULTS.length + ' faults, ' + blind + ' blind, ' + idle.length + ' idle'); console.log(base.length + ' checks, ' + (fail + blind + idle.length) + ' failed'); process.exit(fail + blind + idle.length ? 1 : 0);
+  console.log('run_nss_reactor_page: ' + FAULTS.length + ' faults, ' + blind + ' blind, ' + idle.length + ' idle'); console.log(base.length + ' checks, ' + (fail + blind + idle.length) + ' failed'); process.exit(fail + blind + idle.length ? 1 : 0);
 })();

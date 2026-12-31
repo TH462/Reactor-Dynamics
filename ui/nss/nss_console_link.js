@@ -35,7 +35,8 @@
     /* the data display takes a new figure once a second, so that it can be read */
     var k = [Math.floor(S.clock), S.disp.i, S.disp.held.join(), S.power].join('|'); if (S.xk !== k) { S.xk = k; S.x = {}; [S.disp.i].concat(S.disp.held).forEach(function (i) { if (i != null) S.x[C.DATA[i].id] = num(plant.read(C.DATA[i].id)); }); } };
 
-  /* the board as it stands before anybody has touched it */
-  L.start = function (S) { var C = NSS.console; S.sw = {}; S.dem = {}; S.g = {}; S.lit = {}; S.down = {}; S.win = {}; S.test = {}; S.tog = {}; S.x = {}; S.xk = ''; S.disp = { i: 0, held: [null, null] }; S.power = 0; S.order = 8; S.revs = 0; S.clock = 0;
-    C.ITEMS.forEach(function (i) { if (i.init >= 0) S.sw[i.id] = i.init; if (i.act === 'tog') { S.sw[i.id] = 0; S.tog[i.id] = {}; } if (i.dem != null) S.dem[i.id] = i.dem; if (i.id === 'rod-sel') S.rods = i.pos; if (i.id === 'grp-sel') S.groups = i.pos; }); return S; };
+  /* the board as it stands when the watch takes over. hand: plant.handles(), the engraved word or 0 to 100 for each; without it, the places in the data */
+  L.start = function (S, hand) { var C = NSS.console; S.sw = {}; S.dem = {}; S.g = {}; S.lit = {}; S.down = {}; S.win = {}; S.test = {}; S.tog = {}; S.x = {}; S.xk = ''; S.disp = { i: 0, held: [null, null] }; S.power = 0; S.order = 8; S.revs = 0; S.clock = 0;
+    C.ITEMS.forEach(function (i) { if (i.init >= 0) S.sw[i.id] = i.init; if (i.act === 'tog') { S.sw[i.id] = 0; S.tog[i.id] = {}; } if (i.dem != null) S.dem[i.id] = i.dem; if (i.id === 'rod-sel') S.rods = i.pos; if (i.id === 'grp-sel') S.groups = i.pos; });
+    if (hand) C.ITEMS.forEach(function (i) { var h = hand[i.id], k; if (h == null) return; if (typeof h === 'number') { S.dem[i.id] = h; if (i.kind === 'station') S.sw[i.id] = 0; return; } k = (i.pos || (i.parts || []).map(function (p) { return p.l; })).indexOf(h); if (i.kind === 'station') S.sw[i.id] = h === 'AUTO' ? 1 : 0; else if (k >= 0) S.sw[i.id] = k; }); return S; };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

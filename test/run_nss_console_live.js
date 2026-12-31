@@ -1,0 +1,59 @@
+/* run_nss_console_live.js: the console page as the player opens it, with the ship's engine behind it (ui/nss/nss_live.js). One page for each fault, eight at a time.
+ * The board itself is held by run_nss_console_page.js (made up readings), the adapter by run_nss_console_plant.js; here only that they are joined.
+ *   node test/run_nss_console_live.js --no-faults   the checks alone */
+'use strict';
+var fs = require('fs'), path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
+var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html');
+var LIVE = 'nss_live.js', LINK = 'nss_console_link.js', PAGE = 'nss_console.js', PLANT = 'nss_plant.js';
+
+async function look(b, fault) {
+  var out = [], errs = []; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); }
+  async function open(q) {
+    var x = await b.newContext({ viewport: { width: 1366, height: 800 }, reducedMotion: 'reduce' }), p = await x.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
+    if (fault) await p.route('**/ui/nss/' + fault[1], function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: 'text/javascript', body: t }); });
+    p.setDefaultTimeout(5000); await p.goto(URL + q); return p;
+  }
+  var p = await open('#panel=3'), r;
+  await p.waitForFunction(function () { return /Simulated plant|did not start/.test(document.getElementById('notice').textContent); }, null, { timeout: 60000 }).catch(function () {});
+  r = await p.evaluate(function () { var N = RD.nss, L = N.live, S = N.page.S; if (!L) return null; return { say: document.getElementById('notice').textContent, t: [S.g.t_avg_plant, L.r.gauges.t_avg_plant], p: [S.g.pzr_press_wide, L.r.gauges.pzr_press_wide], rpm: S.g.shaft_rpm }; });
+  ck('V1', 'the engine is behind the board in port: the notice says so, and the gauges are hers', r && /in port/.test(r.say) && r.t[0] === r.t[1] && r.p[0] === r.p[1] && Math.abs(r.t[0] - 508) < 2 && Math.abs(r.rpm) < 1, r);
+  if (!r) { await p.context().close(); return { out: out, errs: errs }; }
+  r = await p.evaluate(function () {
+    var N = RD.nss, S = N.page.S, h = N.live.handles(), bad = [], n = 0;
+    N.console.ITEMS.forEach(function (i) { var w = h[i.id]; if (w == null || i.act === 'tog' || i.spring) return; n++; if (typeof w === 'number') { if (Math.abs(S.dem[i.id] - w) > 1) bad.push([i.id, w, S.dem[i.id]]); return; } var L = i.pos || (i.parts || []).map(function (q) { return q.l; }), got = i.kind === 'station' ? (S.sw[i.id] ? 'AUTO' : 'HAND') : L[S.sw[i.id]]; if (got !== w) bad.push([i.id, w, got]); });
+    return { n: n, bad: bad }; });
+  ck('V2', 'every handle stands where the plant is at takeover', r.n > 75 && !r.bad.length, r);
+  await p.click('#scram'); await p.waitForTimeout(100);
+  r = await p.evaluate(function () { var N = RD.nss; N.live.step(20); N.link.pull(N.live, N.page.S); return { scram: !!N.live.s.prot.scram, mw: N.page.S.g.power_nuclear }; }); await p.waitForTimeout(1300);
+  r.win = await p.evaluate(function () { return RD.nss.page.S.win[68]; });
+  ck('V3', 'Scram on the page scrams the reactor, power falls and window 68 lights', r.scram && r.mw < 3 && r.win === 'new', r);
+  await p.evaluate(function () { RD.nss.page.go('cab'); }); await p.waitForTimeout(100); r = {};
+  try {
+  await p.click('[data-job="job-mfp"]'); await p.click('#sheet [data-pick="0"]'); r.went = await p.textContent('#sheet'); r.man = await p.evaluate(function () { return RD.nss.live.d.man && RD.nss.live.d.man.job; });
+  await p.click('[data-job="job-mfp"]'); await p.click('#sheet [data-pick="1"]'); r.busy = await p.textContent('#sheet');
+  await p.evaluate(function () { RD.nss.live.step(250); }); await p.waitForTimeout(1300); r.back = await p.textContent('#sheet');
+  await p.click('[data-job="job-tech"]'); r.none = await p.textContent('#sheet');
+  } catch (e) { r.stopped = e.message.split('\n')[0]; }
+  ck('V4', 'the Outside Man goes, is busy meanwhile, reports back; a job without a model says so', r.man === 'start_main_feed' && /on his way. About 4/.test(r.went) && /still on another job/.test(r.busy) && /reports: done/.test(r.back) && /Not simulated/.test(r.none), r);
+  r = await p.evaluate(function () { document.querySelector('#demo [data-do=again]').click(); var N = RD.nss, a = [!!N.live.s.prot.scram, N.live.s.t, N.page.S.win[68] || '']; document.querySelector('#demo [data-do=order]').click(); a.push(N.live.d.bell.order, N.console.ITEMS.filter(function (i) { return i.kind === 'telegraph'; })[0].pos[N.page.S.order]); return a; });
+  ck('V5', 'Start over gives the ship back as she was; a bridge order reaches her and shows on the telegraph', r[0] === false && r[1] < 5 && r[2] === '' && r[3] !== 'stop' && r[4] !== 'STOP' && r[4].toLowerCase().indexOf(r[3].replace('_', ' ')) >= 0, r);
+  await p.context().close();
+  if (!fault || fault[4] === 'V6') { p = await open('?demo#panel=3'); await p.waitForTimeout(fault ? 4000 : 1500); r = await p.evaluate(function () { return [!!RD.nss.live, document.getElementById('notice').textContent]; }); ck('V6', '?demo keeps the made up readings, and the page says they are', !r[0] && /made up/.test(r[1]), r); await p.context().close(); }
+  return { out: out, errs: errs };
+}
+var FAULTS = [
+  ['never connected', LIVE, 'NSS.page.connect(NSS.live = new NSS.Plant())', 'NSS.live = new NSS.Plant()', 'V1'], ['handles from the drawing', PAGE, 'plant.handles && plant.handles()', 'null', 'V2'], ['levers not set', LINK, "S.dem[i.id] = h; if", 'if', 'V2'], ['stations on AUTO forgotten', LINK, "S.sw[i.id] = h === 'AUTO' ? 1 : 0", 'S.sw[i.id] = 0', 'V2'],
+  ['alarms not told', PLANT, 'return P.n.instruments.lit.map(Number)', 'return []', 'V3'], ['Scram stays on the page', PLANT, 'P.send = function (id, command, q) {', "P.send = function (id, command, q) { if (command === 'scram') return;", 'V3'],
+  ['nobody answers the phone', PAGE, 'plant.jobs ? plant.jobs(id) : []', '[]', 'V4'], ['no report', PAGE, 'plant.news && plant.news()', '0', 'V4'], ['wrong pump asked for', PLANT, "'start_main_feed', '1'", "'stop_main_feed', '1'", 'V4'],
+  ['start over does nothing', PLANT, 'P.load(K.restore(P.zero));', '', 'V5'], ['order lost', PLANT, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V5'], ['demo not kept', LIVE, 'test(location.search)) return', 'test(location.search)) 0', 'V6']
+];
+(async function () {
+  var b; try { b = await pw.chromium.launch(); } catch (e) { b = await pw.chromium.launch({ channel: 'chrome' }); }
+  var t0 = Date.now(), r = await look(b), bad = 0, blind = 0, hit = {};
+  r.out.push(['V7', 'no error on the page', !r.errs.length, r.errs]); r.out.forEach(function (c) { if (!c[2]) bad++; console.log((c[2] ? 'ok    ' : 'FAIL  ') + c[0] + '  ' + c[1] + (c[2] ? '' : '   ' + JSON.stringify(c[3]))); });
+  if (process.argv.indexOf('--no-faults') < 0) {
+    var todo = FAULTS.slice(); async function lane() { var f; while ((f = todo.shift())) { var q, red; try { q = await look(b, f); red = q.out.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }); } catch (e) { red = ['stopped: ' + e.message.split('\n')[0]]; } var ok = red.indexOf(f[4]) >= 0; if (ok) hit[f[4]] = 1; else blind++; console.log((ok ? 'caught ' : 'MISSED ') + f[0] + '  ' + red.join(' ')); } }
+    await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(lane)); r.out.forEach(function (c) { if (!hit[c[0]] && c[0] !== 'V7') { blind++; console.log('IDLE   no fault turns ' + c[0] + ' red'); } });
+  }
+  await b.close(); console.log('\nrun_nss_console_live: ' + FAULTS.length + ' faults, ' + blind + ' blind  (' + Math.round((Date.now() - t0) / 1000) + ' s)\n' + r.out.length + ' checks, ' + (bad + blind) + ' failed'); process.exit(bad || blind ? 1 : 0);
+})();
