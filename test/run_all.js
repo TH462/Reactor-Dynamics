@@ -514,7 +514,7 @@ var BASELINES = {
   // are likely to run reads green. Two commits landed before this was noticed.
   // 800 -> 801 MEASURED 2026-12-22 (Three Mile Island walkthrough removed).
   /* #973, 2026-12-23: 816 -> 817, the RULINGS row */
-  'run_nss_boiler.js':     { code: 0, score: '59checks 0failed', secs: 45 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah boilers and header, step 1 part C; four declared misses, all on steam pressure, pinned.
+  'run_nss_boiler.js':     { code: 0, score: '63checks 0failed', secs: 50 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah boilers and header, step 1 part C; four declared misses, all on steam pressure, pinned.
   'run_nss_loop.js':       { code: 0, score: '48checks 0failed', secs: 19 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah loops and core copy, step 1 part A; S4c half speed and R5 are declared misses, pinned.
   'run_nss_pressurizer.js':{ code: 0, score: '48checks 0failed', secs: 32 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah pressurizer and quench tank, step 1 part D; two declared misses, pinned.
   'run_nss_reactor.js':    { code: 0, score: '68checks 0failed', secs: 28 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah reactor, step 1 part B; S6c is a declared miss, pinned.

@@ -46,10 +46,14 @@
   };
 
   /* Steam below the surface. Two points [derived] 5.6: what 8,500 lb leaves under the program level, 1.85 in wall, at the
-   * pressures this drum has at 16 and 64 MW. (5.6's 84 ft3 was worked at 490 psia, the drum near 76 MW.) Between and beyond them the void goes as
+   * pressures and steam flows (share of rated) this drum has at 16 and 64 MW, 20 and 80 %. Colder feed at part load
+   * makes less steam per MW. (5.6's 84 ft3 was worked at 490 psia, the drum near 76 MW.) Between and beyond them the void goes as
    * a power of the steam volume made per second [estimate]: the two points give the power. */
   var VOID = {
-    points: [{ load: 0.2, psia: 646, ft3: 25 }, { load: 0.8, psia: 526, ft3: 83 }],
+    points: [{ load: 0.185, psia: 646, ft3: 25 }, { load: 0.777, psia: 526, ft3: 83 }],
+    /* [estimate]: steam never takes more than this share of the space below the drum, nor of the steam and water under
+     * the surface. The power rule was read off 20 to 80 % load and runs away far above it. */
+    max_share: 0.8,
     tau_s: 12,                   /* [estimate] 5.6 */
     /* [estimate]: share of the steam flashed by falling pressure that forms in the exchanger and risers and so lifts the
      * level; the rest forms in the drum and leaves at once. 0.6 is the share of the water below the drum at mid-range. */
@@ -62,6 +66,8 @@
     on: true,                    /* false: no steel, for comparison */
     btuF: 3500, wall_in: 1.85, layers: 12, k_W_mK: 45, rho_kg_m3: 7850, cp_btu: 0.13,
     film_wet_W_m2K: 5000, film_dry_W_m2K: 50     /* [estimate]: boiling or condensing on it; still steam once the water is gone */
+    /* Known fault: the film stays wet until 425 lb are left, a tenth of what the tubes hold, though the drum is empty at
+     * about 4,250. So the drum's steel follows the steam too closely while a boiler boils dry. */
   };
 
   var SAFETY = {

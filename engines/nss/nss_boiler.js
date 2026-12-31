@@ -78,7 +78,10 @@
     if (x <= 0) { ms = 0; Vl = V; Ts = TFH(h, P); } else if (x >= 1) { ms = b.M_kg; Vl = 0; Ts = TFH(h, P); } else { ms = x * b.M_kg; Vl = (b.M_kg - ms) / rl; }
     return { h: h, hf: hf, hg: hg, x: x, rg: rg, rl: rl, T: Ts, steam: ms, water: b.M_kg - ms, Vl: Vl };
   }
-  function voidVolume(b, p) { return Math.max(0, Math.min(b.void_kg / p.rg, 0.95 * (V - p.Vl))); }
+  function voidVolume(b, p) {
+    var a = D.VOID.max_share;
+    return Math.max(0, Math.min(b.void_kg / p.rg, a * V_BELOW, a / (1 - a) * p.Vl, 0.95 * (V - p.Vl)));
+  }
 
   /* What leaves by the steam nozzle: dry steam, unless the surface is at the top of the drum or the water is gone. */
   function outlet(b, p) {
@@ -178,15 +181,17 @@
    * In a boiler solid with water a few kg move the pressure from set point to reseat, so the valve opens and shuts inside
    * the step: then it passes just what brings the drum to reseat, and is shut at the end. */
   function safetyFlow(b, M, U, Pe, h, o, can) {
-    var n = 0, k, i, set = D.psig(D.SAFETY.reseat_psig);
-    for (k = 0; k < 2; k++) { if (Math.max(Pe, b.P) >= D.psig(D.SAFETY.open_psig[k])) b.safety[k] = true; if (b.safety[k]) n++; }
-    if (!n) return 0;
+    var n = (b.safety[0] ? 1 : 0) + (b.safety[1] ? 1 : 0), k, i, w, set = D.psig(D.SAFETY.reseat_psig);
     function P(w) { return solveP(M - h * w, U - h * w * o.h, b.P); }
     function full(p) { return n * KSAFE * Math.sqrt(p * o.rho); }
     function root(f, hi) { var lo = 0, m; for (i = 0; i < 40 && hi - lo > 1e-7 * hi; i++) { m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2; }
-    var hi = Math.min(can, full(Math.max(Pe, b.P)));
-    if (P(0) <= set) { b.safety = [false, false]; return 0; }
-    var w = root(function (x) { return full(P(x)) - x; }, hi);
+    function flow() { return root(function (x) { return full(P(x)) - x; }, Math.min(can, full(Math.max(Pe, b.P)))); }
+    if (n && P(0) <= set) { b.safety = [false, false]; return 0; }
+    w = n ? flow() : 0;
+    for (k = 0; k < 2; k++) {       /* each is judged at the pressure left with the others already flowing */
+      if (!b.safety[k] && (n ? P(w) : Math.max(Pe, b.P)) >= D.psig(D.SAFETY.open_psig[k])) { b.safety[k] = true; n++; w = flow(); }
+    }
+    if (!n) return 0;
     if (P(w) > set) return w;
     b.safety = [false, false];
     return root(function (x) { return P(x) - set; }, w);
