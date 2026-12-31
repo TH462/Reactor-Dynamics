@@ -46,14 +46,15 @@
     /* Below 96 F the first segment is carried on until it reaches zero; the spec is silent, S6 needs 85 F. */
     moderator_split:  N([0.442, 0.558], 'pass 2, pass 3', '[sourced]', '§5.2: 1260 ratio 0.856 / 1.080, printed there as 44 / 56'),
     doppler_nominal:  N([-0.33e-5, -0.81e-5], 'dk per F', '[sourced]', '§5.2, 1260'),
-    doppler_factor:   N(1.46, '-', '[derived]', '§5.2, §13: brings the power coefficient to -1.2'),
+    doppler_factor:   N(1.41, '-', '[derived]', '§5.2, §13: brings the power coefficient to -1.2, with equal fuel in both passes'),
     a_group_cents_f:  N(0.7, '-cents/F, A banked', '[estimate]', '§5.2, §13'),
     a_group_from_f:   N(475, 'F', '[estimate]', '§5.2'),
     a_group_full_in:  N(25.5, 'in', '[sourced]', '§5.2, §5.3 base load position'),
     void_dk_pct:      N(-1.7e-4, 'dk per % void, whole core', '[sourced]', '§5.2, §R12.3'),
     void_split:       N([0.442, 0.558], 'pass 2, pass 3', '[estimate]', 'spec silent: shared like the moderator, both being density'),
     /* §5.2 lists the 508 F value only; the ship's second point keeps a cold plant from being charged for hot water. */
-    pressure_cents:   N([[250, 0.009], [508, 0.03]], '[F, cents/psi]', '[sourced]', '§5.2 and §R12.4; flat outside the two points is [estimate]')
+    pressure_cents:   N([[250, 0.009], [508, 0.03]], '[F, cents/psi]', '[sourced]', '§5.2 and §R12.4'),
+    pressure_outside: N('flat', 'outside those two temperatures', '[estimate]', 'spec silent')
   };
 
   D.fuel = {
@@ -71,10 +72,15 @@
     carriage_run_s:   N(240, 's for the full stroke', '[sourced]', '§5.3 "about 4 min", §R17.2'),
     fast_insert_s:    N(240, 's for the full stroke', '[sourced]', '§5.3 "about 4 min", §R13.6'),
     lift_psig:        N(600, 'psig', '[sourced]', '§5.3, §R16.1'),
-    /* [s from the signal, share of the stroke in]. A rod starting part way out takes the same times: slower than the
-     * tests, never faster [estimate]. */
-    drop_test:        N([[0.24, 0], [0.5, 2 / 3], [1.6, 1]], '[s, share]', '[sourced]', '§5.3, §R42.1; two-thirds is [derived]'),
-    drop_licence:     N([[0.5, 0], [1.5, 2 / 3], [4.0, 1]], '[s, share]', '[sourced]', '§5.3; the end, 4.0 s, is [estimate] from the "scram over 4 s" of R6'),
+    /* A drop is three points: still, two-thirds in, all in; seconds from the signal. */
+    drop_share:       N([0, 2 / 3, 1], 'of the stroke in', '[derived]', '§5.3: the tests are read as time to two-thirds'),
+    drop_test_delay:  N(0.24, 's', '[sourced]', '§5.3, §R42.1'),
+    drop_test_most:   N(0.5, 's to two-thirds', '[derived]', '§5.3, §R42.1: 0.48 to 0.52 s, read as two-thirds'),
+    drop_test_all:    N(1.6, 's', '[sourced]', '§5.3'),
+    drop_lic_delay:   N(0.5, 's', '[sourced]', '§5.3, §R12.3'),
+    drop_lic_most:    N(1.5, 's to two-thirds', '[sourced]', '§5.3, p 25'),
+    drop_lic_all:     N(4.0, 's', '[estimate]', 'from the "scram over 4 s" of R6'),
+    drop_part_height: N('same times', 'for a rod starting part way out', '[estimate]', 'spec silent: slower than the tests, never faster'),
     /* Core map, §R27.1: [row, column]. The numbers within a group are ours. */
     map:              N({ A1: [2, 3], A2: [3, 4], A3: [4, 3], A4: [3, 2], B1: [2, 2], B2: [2, 4], B3: [4, 4], B4: [4, 2],
                           C1: [1, 3], C2: [3, 5], C3: [5, 3], C4: [3, 1], D1: [1, 4], D2: [4, 5], D3: [5, 2], D4: [2, 1],

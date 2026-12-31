@@ -809,7 +809,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 |---|---|---|---|---|
 | R1 | Test | 8, 16, 24 cents | 0.21, 0.55, 1.05 decades per minute, ±6 % | 0.22, 0.55, 1.05 |
 | R2 | Fit | Xenon after shutdown from full | peak 4 to 9 % over equilibrium, 3 to 5 h | 6.5 % at 3.5 h |
-| R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | the module alone, coolant imposed: 8.5, 4.6, 2.9. **Outside at 2 and 5 s.** Only a scram worth of about half ours (near 600 cents, not 1,240) meets all three; the study does not print its worth |
+| R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | the module alone, coolant imposed, rods at the 80 MW pattern: 6.6, 3.6, 2.3. **Outside at 2 and 5 s.** Coolant temperature hardly matters. A scram worth of 360 to 520 cents would meet all three; ours is 1,174. The study does not print its worth |
 | R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2 | not run: the check model has one flow direction |
 | R4 | Fit | Coastdown, true flow | design curve in 4.4, ±3 points (curve reading) | 3.4 with inertia and flow loss alone: **needs pump friction too** |
 | R4b | **Test** | Coastdown **on the flow gauge**, against the ship's recorder, 0 to 5 s | ±4 points: 3 % of scale, plus 1 for time | 2.5 with the design curve and a 1.65 s lag. The lag was fitted, the shape was not |

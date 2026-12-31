@@ -8,6 +8,7 @@
  * WHY ANALYTIC: PWR2_PHYSICS.md 15. The prompt term here is -278 /s, so a plain 0.02 s step diverges; the
  * exponential is exact for any step while reactivity is fixed. step() splits a long step only because reactivity itself
  * moves inside it (falling rods, Doppler in a fast rise), never for stability.
+ * Limit: against 1e-5 s steps the heat of a prompt burst in 0.5 s steps is 1 % low at +1.5 dollars and 5 % low at +2.
  *
  * Inside: power as a fraction of 80 MW, reactivity in cents, rod heights in inches withdrawn, temperatures in C at the
  * interface and F in the ship's coefficient tables.
@@ -59,7 +60,9 @@
     WORTH[g] = curve(p, tot / p[p.length - 1][1]);
     TOTAL += tot;
   });
-  var DROP = { test: curve(D.rods.drop_test.value, 1), licence: curve(D.rods.drop_licence.value, 1) };
+  function dropCurve(delay, most, all) { var s = D.rods.drop_share.value; return curve([[delay.value, s[0]], [most.value, s[1]], [all.value, s[2]]], 1); }
+  var DROP = { test: dropCurve(D.rods.drop_test_delay, D.rods.drop_test_most, D.rods.drop_test_all),
+               licence: dropCurve(D.rods.drop_lic_delay, D.rods.drop_lic_most, D.rods.drop_lic_all) };
 
   /* ---------------------------------------------------------------- feedback, as reactivity from 508 F (§5.2) */
   /* Integral of the measured table: state function, so a round trip in temperature returns to zero. */
@@ -128,12 +131,14 @@
     return { rods: withdrawnCents(rods) - TOTAL, a_group: MODW[0] * aGroupCents(T[0], a) + MODW[1] * aGroupCents(T[1], a) };
   }
   function dopplerCents(fuel_f) { return DOP[0] * (fuel_f[0] - T0) + DOP[1] * (fuel_f[1] - T0); }
+  /* The one sum of all that does not change inside a step; reactivity() and step() both use it. */
+  function steadyCents(q) { return q.excess + q.moderator + q['void'] + q.pressure + q.xenon + q.external; }
   /* Reactivity by cause, cents. */
   function reactivity(s, dr) {
     var q = slowTerms(s, dr), r = rodTerms(s.rods, q.T);
     var o = { excess: q.excess, rods: r.rods, moderator: q.moderator, a_group: r.a_group, doppler: dopplerCents(s.fuel_f),
               'void': q['void'], pressure: q.pressure, xenon: q.xenon, external: q.external };
-    o.total = o.excess + o.rods + o.moderator + o.a_group + o.doppler + o['void'] + o.pressure + o.xenon + o.external;
+    o.total = steadyCents(q) + o.rods + o.a_group + o.doppler;
     return o;
   }
 
@@ -222,7 +227,7 @@
     }
   }
   function moveRods(s, o, psig, dt) {
-    var v = Math.max(D.rods.speed_min.value, Math.min(D.rods.speed_max.value, o.speed_in_min || D.rods.speed_default.value)) / 60;
+    var v = Math.max(D.rods.speed_min.value, Math.min(D.rods.speed_max.value, typeof o.speed_in_min === 'number' ? o.speed_in_min : D.rods.speed_default.value)) / 60;
     var canLift = psig >= D.rods.lift_psig.value;
     for (var i = 0; i < IDS.length; i++) {
       var id = IDS[i], r = s.rods[id];
@@ -321,8 +326,8 @@
    *           fast_insert: true starts, false stops } } */
   function step(s, dt, drivers) {
     var dr = drivers, o = dr.rods || {}, psig = U.psig_from_mpa(dr.pressure_mpa), q = slowTerms(s, dr), T = q.T;
-    var base = q.excess + q.moderator + q['void'] + q.pressure + q.xenon + q.external;
-    var left = dt, pBefore = s.power, heat = [0, 0], fission = 0, i;
+    var base = steadyCents(q);
+    var left = dt, pBefore = s.power, peak = s.power, heat = [0, 0], fission = 0, i;
     if (o.fast_insert !== undefined) s.fast_insert = !!o.fast_insert;
     startDrops(s, o);
     var r = rodTerms(s.rods, T), rodNow = r.rods + r.a_group;
@@ -337,6 +342,7 @@
       for (i = 0; i < 2; i++) mid[i] = s.fuel_f[i] + (T[i] + RISE[i] * SPLIT[i] * gen - s.fuel_f[i]) * h / 2 / TAU;
       var a = advance(s.power, s.precursors, base + (rodNow + rodEnd) / 2 + dopplerCents(mid), h);
       s.power = a.P; s.precursors = a.C; rodNow = rodEnd;
+      if (s.power > peak) peak = s.power;
       fission += a.mean * h;
       var d0 = sum(s.decay); advanceDecay(s, a.mean, h);
       gen = (a.mean * (1 - F0) + (d0 + sum(s.decay)) / 2) * MW;
@@ -350,13 +356,14 @@
     }
     advancePoisons(s, fission / dt, dt);
     s.startup_rate_dpm = s.power > 0 && pBefore > 0 ? Math.log(s.power / pBefore) / Math.LN10 * 60 / dt : 0;
-    return report(s, dr, [heat[0] / dt * 1000, heat[1] / dt * 1000]);
+    return report(s, dr, [heat[0] / dt * 1000, heat[1] / dt * 1000], peak);
   }
 
-  function report(s, dr, heat_kw) {
+  function report(s, dr, heat_kw, peak) {
     var g = {}; GROUPS.forEach(function (k) { g[k] = groupHeight(s.rods, k); });
     return {
       fission_mw: s.power * MW, fission_pct: s.power * 100,
+      peak_mw: peak * MW,                              /* highest fission power inside the step, its start included */
       thermal_mw: thermalFrac(s, s.power) * MW,        /* made in the fuel now, decay heat included */
       decay_mw: sum(s.decay) * MW,
       heat_kw: heat_kw,                                /* to the water of pass 2 and pass 3, mean over the step */

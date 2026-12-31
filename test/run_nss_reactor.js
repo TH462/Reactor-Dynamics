@@ -26,6 +26,30 @@ var C = function (f) { return (f - 32) / 1.8; }, MPA = function (g) { return (g 
 var LAM = [3.0890, 1.1566, 0.3057, 0.1134, 0.0306, 0.0125], BET = [0.000354, 0.001, 0.002958, 0.001431, 0.001543, 0.000223],
     B = 0.007509, LIFE = 2.7e-5;
 
+/* +dollars at 10 MW, coolant held, 10 s in 1e-5 s steps (Heun), nothing taken from the module: heat to the water in kJ, peak MW.
+ * Fuel 5.0 F/MW mean and 5.7 s, power 43.6/56.4, Doppler -0.33/-0.81e-5 x 1.41, the six decay heat groups of ML050910161. */
+var DH0 = [0.0268319, 0.0193747, 0.00772324, 0.00597980, 0.00179550, 0.00077507], DHL = [0.0303948, 0.00130630, 0.0000794659, 0.000004476, 3.2932e-7, 2.7328e-8];
+function reference(dollars) {
+  var h = 1e-5, n = 15, y = new Float64Array(n), a = new Float64Array(n), b = new Float64Array(n), z = new Float64Array(n), f0 = 0, pk = 10, i, j, k;
+  y[0] = 10; for (j = 0; j < 6; j++) { y[1 + j] = BET[j] / LAM[j] / LIFE * 10; y[7 + j] = DH0[j] * 10; f0 += DH0[j]; }
+  y[13] = 10 * 0.436 * 10; y[14] = 10 * 0.564 * 10;         /* rise over the water, F: 10 F/MW in each half of the fuel */
+  var r2 = y[13], r3 = y[14], E = 0;
+  function rate(v, o) {
+    var S = 0, q = v[0] * (1 - f0), m, rho = dollars * B - 1.41e-5 * (0.33 * (v[13] - r2) + 0.81 * (v[14] - r3));
+    for (m = 0; m < 6; m++) { S += LAM[m] * v[1 + m]; q += v[7 + m]; o[1 + m] = BET[m] / LIFE * v[0] - LAM[m] * v[1 + m]; o[7 + m] = DHL[m] * (DH0[m] * v[0] - v[7 + m]); }
+    o[0] = (rho - B) / LIFE * v[0] + S;
+    o[13] = (4.36 * q - v[13]) / 5.7; o[14] = (5.64 * q - v[14]) / 5.7;
+  }
+  for (i = 0; i < 1e6; i++) {
+    rate(y, a); for (k = 0; k < n; k++) z[k] = y[k] + h * a[k];
+    rate(z, b); E += h * 50 * (y[13] + y[14] + z[13] + z[14]);  /* 100 kW per F in each half, mean of the two ends */
+    for (k = 0; k < n; k++) y[k] += h / 2 * (a[k] + b[k]);
+    if (y[0] > pk) pk = y[0];
+  }
+  return { e: E, pk: pk };
+}
+var REF15 = reference(1.5);
+
 function suite(R, say) {
   var rec = [];
   function ck(id, text, ok, val) { rec.push({ id: id, ok: !!ok }); if (say) console.log((ok ? '  pass  ' : '  FAIL  ') + id.padEnd(6) + text + ': ' + val); }
@@ -69,6 +93,18 @@ function suite(R, say) {
     var o = run(s, Object.assign({ external_cents: p[0] }, d), 240, 0.5);
     near('R1.' + p[0], 'startup rate at ' + p[0] + ' cents, decades per minute', o.startup_rate_dpm, p[1], 0.06 * p[1], 'dpm');
   });
+  (function () {
+    var v = [0.02, 0.5].map(function (dt) { var d = Object.assign({ external_cents: 24 }, flat(508)), s = R.create({ power_mw: 80e-7, rods: { A: 25.5 }, drivers: flat(508) }); R.setCritical(s, flat(508)); run(s, d, 100, 0.5); var p = s.power, o = R.step(s, dt, d); return o.startup_rate_dpm / (Math.log(s.power / p) / Math.LN10 * 60 / dt); });
+    ck('K10', 'startup rate is decades per minute whatever the step', v.every(function (x) { return Math.abs(x - 1) < 1e-6; }), v.map(f).join(' and '));
+  })();
+  /* What void and pressure do to POWER, through step(): 20 s against the same cents given from outside. */
+  (function () {
+    function end(change) { var d = R.nominalDrivers(40), s = R.create({ power_mw: 40, rods: { A: 25.5 }, drivers: d }); R.setCritical(s, d); change(d); return run(s, d, 20, 0.5).fission_mw; }
+    var v = end(function (d) { d.pass3.void_pct = 10; }), v0 = end(function (d) { d.external_cents = -10 * 1.7e-4 * 0.558 / B * 100; });
+    ck('V1', '10 % void in pass 3 lowers power in step() by its 12.6 cents', v < 38 && Math.abs(v / v0 - 1) < 1e-6, v.toFixed(3) + ' MW from 40, wanted ' + v0.toFixed(3));
+    var p = end(function (d) { d.pressure_mpa = MPA(1935); }), p0 = end(function (d) { d.external_cents = 6; });
+    ck('V2', '200 psi more pressure raises power in step() by its 6 cents', p > 41 && Math.abs(p / p0 - 1) < 2e-3, p.toFixed(3) + ' MW from 40, wanted ' + p0.toFixed(3));
+  })();
   /* The inhour equation, solved here, against 1 dollar with nothing to stop it. */
   (function () {
     var lo = 0, hi = 1000, i, w; for (i = 0; i < 200; i++) { w = (lo + hi) / 2; if (LIFE * w + BET.reduce(function (a, b, j) { return a + b * w / (w + LAM[j]); }, 0) > B) hi = w; else lo = w; }
@@ -83,7 +119,7 @@ function suite(R, say) {
   (function () {
     function rise(cents, dt) {
       var d = R.nominalDrivers(10), s = R.create({ power_mw: 10, rods: { A: 25.5 }, drivers: d }), pk = 0, e = 0; R.setCritical(s, d);
-      for (var t = 0; t < 10 - 1e-9; t += dt) { var o = R.step(s, dt, Object.assign({ external_cents: cents }, d)); pk = Math.max(pk, o.fission_mw); e += (o.heat_kw[0] + o.heat_kw[1]) * dt; }
+      for (var t = 0; t < 10 - 1e-9; t += dt) { var o = R.step(s, dt, Object.assign({ external_cents: cents }, d)); pk = Math.max(pk, o.peak_mw); e += (o.heat_kw[0] + o.heat_kw[1]) * dt; }
       return { pk: pk, e: e, f: s.fuel_f[1], end: o.fission_mw, rho: o.rho_cents.total };
     }
     var out = [rise(100, 0.02), rise(100, 0.5)], big = [rise(150, 0.02), rise(150, 0.5)];
@@ -91,6 +127,8 @@ function suite(R, say) {
        'peak ' + out[0].pk.toFixed(0) + ' MW, reactivity after 10 s ' + out[0].rho.toFixed(1) + ' cents');
     ck('K7', '+1.5 dollars, prompt critical: finite, and the heat agrees within 1 %', big.every(function (o) { return isFinite(o.end) && isFinite(o.pk); }) && Math.abs(big[1].e / big[0].e - 1) < 0.01,
        big[0].e.toFixed(0) + ' and ' + big[1].e.toFixed(0) + ' kJ in 10 s');
+    near('K8', '...and the heat is that of a 1e-5 s calculation done here, both step sizes: worst ratio', big.map(function (o) { return o.e / REF15.e; }).sort(function (a, b) { return Math.abs(b - 1) - Math.abs(a - 1); })[0], 1, 0.02, 'ratio');
+    near('K9', '...and the published peak inside a 0.5 s step is its peak (' + REF15.pk.toFixed(0) + ' MW)', big[1].pk / REF15.pk, 1, 0.05, 'ratio');
     near('K5', '...and 0.5 s steps give the same heat to the water as 0.02 s', out[1].e / out[0].e, 1, 0.01, 'ratio');
   })();
   (function () {   /* reading 30 counts/s of 1e5 at 1e-7 of full power */
@@ -101,7 +139,7 @@ function suite(R, say) {
   /* ------------------------------------------------------------ steady plant, step size, energy */
   (function () {
     var d = R.nominalDrivers(80), s = R.create({ power_mw: 80, rods: { A: 25.5, E: 50, D: 58, C: 12 }, drivers: d }), q = R.setCritical(s, d);
-    note('fit', '80 MW with xenon at the clean hot critical pattern, C 12: excess must rise ' + q.off_fit_cents.toFixed(1) + ' cents, that is xenon 160 and power defect about 96');
+    note('fit', '80 MW with xenon at the clean hot critical pattern, C 12: excess must rise ' + q.off_fit_cents.toFixed(1) + ' cents, xenon 160 and the rest nearly all power defect');
     var o = run(s, d, 600, 0.5);
     near('P1', '80 MW, critical by the one constant, still 80 MW after 10 min', o.fission_mw, 80, 0.01, 'MW');
     near('P2', '...and all of it reaches the water', (o.heat_kw[0] + o.heat_kw[1]) / 1000, 80, 0.01, 'MW');
@@ -164,6 +202,21 @@ function suite(R, say) {
     near('C6', 'a pass reads the mean of its inlet and outlet: 500 and 516 F is 508, cents', R.reactivity(s, t).total - R.reactivity(s, d).total, 0, 1e-9, 'cents');
   })();
 
+  /* One pass at a time. Moderator from 508 to 500 F by hand from the ship's table, A in, Doppler taken out. */
+  (function () {
+    var d = flat(508), s = R.create({ power_mw: 1e-9, drivers: d }), z = R.reactivity(s, d).total, dop = 1.14e-5 * 1.41 / B * 100;
+    var whole = 6 * (2.62 + 2.7) / 2 + 2 * (2.7 + 2.726) / 2 - 8 * dop;
+    function mod(p) { var e = flat(508); e[p].in_c = e[p].out_c = C(500); return R.reactivity(s, e).total - z; }
+    function vd(p) { var e = flat(508); e[p].void_pct = 10; return (R.reactivity(s, e).total - z) * B / 100; }
+    function fuel(i) { var q = R.create({ power_mw: 1e-9, drivers: d }); q.fuel_f[i] += 100; return (R.reactivity(q, d).total - z) * B / 100 / 100; }
+    near('Q1', 'water 8 F colder in pass 2 alone, cents (0.442)', mod('pass2'), 0.442 * whole, 0.01, 'cents');
+    near('Q2', '...in pass 3 alone (0.558)', mod('pass3'), 0.558 * whole, 0.01, 'cents');
+    ck('Q3', 'Doppler, fuel of one pass alone: -0.33e-5 and -0.81e-5 x 1.41 dk/F', Math.abs(fuel(0) / (-0.33e-5 * 1.41) - 1) < 1e-6 && Math.abs(fuel(1) / (-0.81e-5 * 1.41) - 1) < 1e-6, fuel(0).toExponential(3) + ', ' + fuel(1).toExponential(3));
+    ck('Q4', '10 % void in one pass alone, dk: 44.2 and 55.8 % of the whole [estimate]', Math.abs(vd('pass2') / (-1.7e-3 * 0.442) - 1) < 1e-6 && Math.abs(vd('pass3') / (-1.7e-3 * 0.558) - 1) < 1e-6, vd('pass2').toExponential(3) + ', ' + vd('pass3').toExponential(3));
+    near('Q5', 'A group effect stops at 475 F: at 400 F, A banked, cents', rhoAt(400, { A: 25.5 }).a_group, 0.7 * 33, 0.01, 'cents');
+    near('Q6', 'coefficient at 540 F, A in: 2.7 + 0.013 x 34 [estimate], cents/F', rhoAt(540.5, {}).total - rhoAt(539.5, {}).total, -3.142, 0.01, 'cents/F');
+  })();
+
   /* ------------------------------------------------------------ rods */
   (function () {
     var tot = { A: 435, B: 400, C: 512, D: 280, E: 272, X: 260 }, bad = '', up = true, g, z;
@@ -183,8 +236,8 @@ function suite(R, say) {
     var d = R.nominalDrivers(0), s = parked({ C: 20, D: 58 });
     run(s, withRods(d, { group: { C: 1 }, rod: { C3: -1 }, speed_in_min: 12 }), 60, 0.5);
     ck('M1', 'group and single motion: C out 12 in in a minute, C3 in, D still', Math.abs(s.rods.C1.height_in - 32) < 1e-6 && Math.abs(s.rods.C3.height_in - 8) < 1e-6 && s.rods.D1.height_in === 58, s.rods.C1.height_in.toFixed(2) + ', ' + s.rods.C3.height_in.toFixed(2) + ', ' + s.rods.D1.height_in);
-    var z = [2, 40].map(function (v) { var q = parked({ C: 20 }); run(q, withRods(d, { group: { C: 1 }, speed_in_min: v }), 60, 0.5); return q.rods.C1.height_in - 20; });
-    ck('M2', 'speed is held to 5 to 15 in per minute', Math.abs(z[0] - 5) < 1e-6 && Math.abs(z[1] - 15) < 1e-6, z.map(f).join(' and '));
+    var z = [2, 40, 0].map(function (v) { var q = parked({ C: 20 }); run(q, withRods(d, { group: { C: 1 }, speed_in_min: v }), 60, 0.5); return q.rods.C1.height_in - 20; });
+    ck('M2', 'speed is held to 5 to 15 in per minute', Math.abs(z[0] - 5) < 1e-6 && Math.abs(z[1] - 15) < 1e-6 && Math.abs(z[2] - 5) < 1e-6, 'asked 2, 40, 0: ' + z.map(f).join(', '));
     var lo = [590, 610].map(function (g) { var q = parked({ C: 20, B: 20 }); run(q, withRods(flat(508, g), { group: { C: 1, B: -1 }, speed_in_min: 12 }), 60, 0.5); return [q.rods.C1.height_in, q.rods.B1.height_in]; });
     ck('M3', 'no lift at 590 psig, lift at 610, insertion at both', lo[0][0] === 20 && Math.abs(lo[1][0] - 32) < 1e-6 && Math.abs(lo[0][1] - 8) < 1e-6 && Math.abs(lo[1][1] - 8) < 1e-6, JSON.stringify(lo.map(function (p) { return p.map(Math.round); })));
   })();
@@ -207,12 +260,12 @@ function suite(R, say) {
     ck('D6', 'no pull while the drop order stands', p.rods.C1.height_in === 0 && p.rods.C1.latched, p.rods.C1.height_in + ' in');
   })();
   (function () {
-    var d = R.nominalDrivers(0), s = parked({ C: 58, A: 25.5 });
+    var d = R.nominalDrivers(0), s = parked({ C: 58, A: 25.5, B: 58, D: 58, E: 58, X: 58 });
     R.step(s, 0.5, withRods(d, { fast_insert: true })); run(s, withRods(d, { group: { C: 1 } }), 119.5, 0.5);
     var half = s.rods.C1.height_in, a = s.rods.A1.height_in;
     R.step(s, 0.5, withRods(d, { fast_insert: false })); run(s, d, 30, 0.5);
-    var held = s.rods.C1.height_in; R.step(s, 0.5, withRods(d, { fast_insert: true })); run(s, d, 121, 0.5);
-    ck('D7', 'fast insertion: half in after 2 min, stops when told, all in after 4', Math.abs(half - 29) < 0.1 && a === 0 && held === half && s.rods.C1.height_in === 0, half.toFixed(2) + ' in, held ' + held.toFixed(2));
+    var held = s.rods.C1.height_in, all = R.rodIds.every(function (i) { return i[0] === 'A' || s.rods[i].height_in === held; }); R.step(s, 0.5, withRods(d, { fast_insert: true })); run(s, d, 121, 0.5);
+    ck('D7', 'fast insertion, every rod: half in after 2 min, stops when told, all in after 4', Math.abs(half - 29) < 0.1 && a === 0 && all && held === half && R.rodIds.every(function (i) { return s.rods[i].height_in === 0; }), half.toFixed(2) + ' in, held ' + held.toFixed(2));
   })();
 
   /* ------------------------------------------------------------ xenon and decay heat */
@@ -247,19 +300,30 @@ function suite(R, say) {
   if (say) (function () {
     var FL = [[0, 100], [0.5, 57], [1, 35], [2, 20], [3, 13], [4, 9.5], [5, 7], [6, 5.5], [7, 4.5], [9, 3]];   /* 14.3 design curve */
     function flow(t) { for (var i = 1; i < FL.length; i++) if (t <= FL[i][0]) return (FL[i - 1][1] + (FL[i][1] - FL[i - 1][1]) * (t - FL[i - 1][0]) / (FL[i][0] - FL[i - 1][0])) / 100; return 0.03; }
-    ['licence', 'test'].forEach(function (cv) {
-      var d = R.nominalDrivers(80), s = R.create({ power_mw: 80, rods: { A: 25.5, E: 50, D: 58, C: 12 }, drivers: d, drop_curve: cv }), out = []; R.setCritical(s, d);
+    /* C at 27.8 in is about critical at 80 MW with xenon. worth 0: the rods drop; else that many cents on the licence times. */
+    var FULL = { A: 25.5, E: 50, D: 58, C: 27.8 };
+    function ride(cv, worth, still) {
+      var d = R.nominalDrivers(80), s = R.create({ power_mw: 80, rods: FULL, drivers: d, drop_curve: cv }), out = [], ok = true, k = 0; R.setCritical(s, d);
       /* Each pass: its own water, heated by the fuel, fed at a fixed inlet temperature. 0.62 and 0.77 s at 8.63e6 lb/hr (4.2). */
-      var w0 = 9.38e6 / 3600 * 0.88 * 0.4536, cp = 4.94, M = [0.62, 0.77].map(function (x) { return x * 8.63e6 / 3600 * 0.4536; }), o = { heat_kw: [34880, 45120] };
-      for (var i = 0; i < 1000; i++) {
-        var t = i * 0.02, w = w0 * flow(t); if (t < 1e-9) o = R.step(s, 0.02, withRods(d, { drop: true })); else o = R.step(s, 0.02, d);
-        d = { pass2: { in_c: d.pass2.in_c, out_c: d.pass2.out_c + 0.02 * (o.heat_kw[0] - w * cp * (d.pass2.out_c - d.pass2.in_c)) / (M[0] * cp) },
-              pass3: { in_c: d.pass3.in_c, out_c: Math.min(327, d.pass3.out_c + 0.02 * (o.heat_kw[1] - w * cp * (d.pass3.out_c - d.pass3.in_c)) / (M[1] * cp)) }, pressure_mpa: d.pressure_mpa };
-        if ([2, 5, 10].some(function (x) { return Math.abs(t + 0.02 - x) < 1e-6; })) out.push((t + 0.02).toFixed(0) + ' s ' + o.fission_pct.toFixed(1) + ' / ' + (o.thermal_mw / 0.8).toFixed(1) + ' / ' + ((o.heat_kw[0] + o.heat_kw[1]) / 800).toFixed(1));
+      var w0 = 9.38e6 / 3600 * 0.88 * 0.4536, cp = 4.94, M = [0.62, 0.77].map(function (x) { return x * 8.63e6 / 3600 * 0.4536; });
+      for (var i = 0; i < 500; i++) {
+        var t = i * 0.02, w = w0 * flow(t), u = t + 0.01, z = u < 0.5 ? 0 : u < 1.5 ? (u - 0.5) * 2 / 3 : u < 4 ? 2 / 3 + (u - 1.5) / 7.5 : 1;
+        var o = R.step(s, 0.02, Object.assign({}, d, worth ? { external_cents: -worth * z } : { rods: i === 0 ? { drop: true } : {} }));
+        if (!still) d = { pass2: { in_c: d.pass2.in_c, out_c: d.pass2.out_c + 0.02 * (o.heat_kw[0] - w * cp * (d.pass2.out_c - d.pass2.in_c)) / (M[0] * cp) },
+          pass3: { in_c: d.pass3.in_c, out_c: Math.min(327, d.pass3.out_c + 0.02 * (o.heat_kw[1] - w * cp * (d.pass3.out_c - d.pass3.in_c)) / (M[1] * cp)) }, pressure_mpa: d.pressure_mpa };
+        if (k < 3 && Math.abs(t + 0.02 - [2, 5, 10][k]) < 1e-6) { ok = ok && Math.abs(o.fission_pct - [18, 9, 5][k]) <= 3; out.push(o.fission_pct.toFixed(1)); k++; }
       }
-      note('R3', 'pumps lost, ' + cv + ' drop from 80 MW, % fission / made in fuel / to water: ' + out.join(', ') + ' (study: 18, 9, 5 +-3)');
-    });
+      return { text: out.join(' / '), ok: ok };
+    }
+    var all = rhoAt(508, FULL).rods - rhoAt(508, {}).rods, band = [];
+    note('R3', 'pumps lost at 80 MW, % fission at 2 / 5 / 10 s (study 18 / 9 / 5 +-3). Rods worth ' + all.toFixed(0) + ' cents: licence drop ' + ride('licence', 0).text + ', test drop ' + ride('test', 0).text + ', licence with the water held ' + ride('licence', 0, true).text);
+    for (var W = 300; W <= 1200; W += 20) if (ride('licence', W).ok) band.push(W);
+    note('R3', 'all three points fit only a scram worth ' + band[0] + ' to ' + band[band.length - 1] + ' cents; at 600: ' + ride('licence', 600).text);
   })();
+  if (say) note('stuck', 'stuck out at 85 F, all else in, cents: ' + 'ABCDE'.split('').map(function (g) {
+    function n(k) { var r = {}; for (var i = 1; i <= k; i++) r[g + i] = 58; return rhoAt(85, r).total.toFixed(0); }
+    return g + ' four ' + n(4) + ', three ' + n(3);
+  }).join('; ') + '. The ship: subcritical with 4 out, 3 if one is a B rod (record 12.4)');
   return rec;
 }
 
@@ -269,7 +333,7 @@ var FAULTS = [
   ['core fitted 1.7 % down instead of 2.7', 'data', 'D: 16.5, E: 58', 'D: 0, E: 34'],
   ['cold end of the coefficient table halved', 'data', '[256, 1.0], [271, 1.2], [323, 1.3]', '[256, 0.5], [271, 0.6], [323, 0.65]'],
   ['Doppler counted twice', 'engine', '- DOP_SUM * (T - T0); }', '; }'],
-  ['Doppler factor left out', 'data', 'doppler_factor:   N(1.46', 'doppler_factor:   N(1.0'],
+  ['Doppler factor left out', 'data', 'doppler_factor:   N(1.41', 'doppler_factor:   N(1.0'],
   ['A group effect left out', 'data', 'a_group_cents_f:  N(0.7', 'a_group_cents_f:  N(0.0'],
   ['pass read at its outlet', 'engine', '(dr.pass2.in_c + dr.pass2.out_c) / 2', 'dr.pass2.out_c'],
   ['void sign', 'data', 'N(-1.7e-4', 'N(1.7e-4'],
@@ -296,10 +360,11 @@ var FAULTS = [
   ['a lone rod counts for the group', 'engine', '.height_in) / COUNT[IDS[i][0]];', '.height_in) / (IDS[i][0] === "A" ? 2 : 4);'],
   ['a rod missing from the map', 'data', 'E3: [5, 4], ', ''],
   ['rod order does not win over its group', 'engine', '(o.rod && o.rod[id] !== undefined) ? o.rod[id] : ', ''],
-  ['speed not limited', 'engine', 'Math.max(D.rods.speed_min.value, Math.min(D.rods.speed_max.value, o.speed_in_min || D.rods.speed_default.value))', '(o.speed_in_min || 10)'],
+  ['speed not limited', 'engine', "Math.max(D.rods.speed_min.value, Math.min(D.rods.speed_max.value, typeof o.speed_in_min === 'number' ? o.speed_in_min : D.rods.speed_default.value))", '(o.speed_in_min || 10)'],
+  ['speed 0 read as no order', 'engine', "typeof o.speed_in_min === 'number' ?", 'o.speed_in_min ?'],
   ['lift at any pressure', 'engine', 'psig >= D.rods.lift_psig.value', 'true'],
-  ['drop without delay', 'data', '[[0.24, 0], [0.5, 2 / 3]', '[[0.0, 0], [0.5, 2 / 3]'],
-  ['licence drop as the tests', 'data', '[[0.5, 0], [1.5, 2 / 3], [4.0, 1]]', '[[0.24, 0], [0.5, 2 / 3], [1.6, 1]]'],
+  ['drop without delay', 'data', 'N(0.24,', 'N(0.0,'],
+  ['licence drop nearly as fast as the tests', 'data', "N(1.5, 's to", "N(0.76, 's to"],
   ['pull without the carriage', 'engine', 'if (r.drop_s < 0 && r.carriage_in <= r.height_in) r.latched = true;', 'if (r.drop_s < 0) { r.latched = true; r.carriage_in = r.height_in; }'],
   ['carriages twice as slow', 'data', 'carriage_run_s:   N(240', 'carriage_run_s:   N(480'],
   ['a named drop drops all', 'engine', 'if (dropOrdered(o, IDS[i]) && r.latched', 'if (r.latched'],
@@ -313,6 +378,18 @@ var FAULTS = [
   ['long decay groups missing', 'data', '0.00179550, 0.00077507]', '0.0, 0.0]'],
   ['decay heat total 7.5 %', 'data', 'N([0.0268319,', 'N([0.0393,'],
   ['history ignores the length of the run', 'engine', 'if (h.hours === undefined) {', 'if (true) {'],
+  ['void left out of the one sum', 'engine', "q.moderator + q['void'] + q.pressure", 'q.moderator + q.pressure'],
+  ['pressure left out of the one sum', 'engine', "q['void'] + q.pressure +", "q['void'] +"],
+  ['void left out in step() only', 'engine', 'var base = steadyCents(q);', "var base = steadyCents(q) - q['void'];"],
+  ['pressure left out in step() only', 'engine', 'var base = steadyCents(q);', 'var base = steadyCents(q) - q.pressure;'],
+  ['moderator split swapped', 'data', "moderator_split:  N([0.442, 0.558]", "moderator_split:  N([0.558, 0.442]"],
+  ['Doppler passes swapped', 'data', 'N([-0.33e-5, -0.81e-5]', 'N([-0.81e-5, -0.33e-5]'],
+  ['all void in pass 2', 'data', 'void_split:       N([0.442, 0.558]', 'void_split:       N([1, 0]'],
+  ['startup rate for a fixed 0.5 s', 'engine', 'Math.LN10 * 60 / dt', 'Math.LN10 * 60 / 0.5'],
+  ['A group effect below 475 F', 'engine', 'Math.max(T, D.feedback.a_group_from_f.value)', 'T'],
+  ['no rise above 506 F', 'data', 'N(0.013', 'N(0.0'],
+  ['fast insertion skips D', 'engine', 'if (s.fast_insert) dz', "if (s.fast_insert && id[0] !== 'D') dz"],
+  ['peak is the end of the step', 'engine', 'if (s.power > peak) peak = s.power;', 'peak = s.power;'],
   ['step() decays at half rate', 'engine', 'advanceDecay(s, a.mean, h);', 'advanceDecay(s, a.mean, h / 2);']
 ];
 
