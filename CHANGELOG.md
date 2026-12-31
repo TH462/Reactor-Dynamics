@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.5-rc2] — 2026-12-31
+## [1.12.5] — 2026-12-31
 
 ### The step lists of the scenarios are short (2026-12-31)
 
