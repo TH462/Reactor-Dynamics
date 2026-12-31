@@ -371,7 +371,7 @@ Decay heat: standard fission product groups, about 6 % at shutdown. Generic phys
 |---|---|---|---|---|---|---|---|---|---|---|
 | cents | 0.28 | 0.74 | 1.0 | 1.2 | 1.3 | 1.4 | 1.9 | 2.5 | 2.5 | 2.7 |
 
-- **This table was measured with the whole plant at one temperature, so it already holds Doppler (0.22 cents/°F with the factor).** Subtract that before using it as the moderator. Adding Doppler on top counts it twice, about 90 cents of defect.
+- **This table was measured with the whole plant at one temperature, so it already holds Doppler (0.21 cents/°F with the factor).** Subtract that before using it as the moderator. Adding Doppler on top counts it twice, about 90 cents of defect.
 - **Above 506 °F** continue at 0.013 cents/°F more per °F [estimate].
 - **A group effect.** With A banked the ship measured 3.1 to 3.5 near 508 °F, not 2.7. That is a change of rod pattern, not of temperature. Add 0.7 cents/°F, times A position / 25.5 in (1 at most), above 475 °F only, zero at 508 °F [estimate on the shape].
 - **Build both as reactivity, not as slopes:** integrate from 508 °F. Then a round trip in temperature and rods returns to zero.

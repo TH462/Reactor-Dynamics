@@ -8,7 +8,8 @@
  * WHY ANALYTIC: PWR2_PHYSICS.md 15. The prompt term here is -278 /s, so a plain 0.02 s step diverges; the
  * exponential is exact for any step while reactivity is fixed. step() splits a long step only because reactivity itself
  * moves inside it (falling rods, Doppler in a fast rise), never for stability.
- * Limit: against 1e-5 s steps the heat of a prompt burst in 0.5 s steps is 1 % low at +1.5 dollars and 5 % low at +2.
+ * Limit: against 1e-5 s steps the heat of a prompt burst in 0.5 s steps is 1 % low at +1.5 dollars and 5 % low
+ * at +2, counted over 10 s; over the first 3 s it is up to 13 % low at +2.
  *
  * Inside: power as a fraction of 80 MW, reactivity in cents, rod heights in inches withdrawn, temperatures in C at the
  * interface and F in the ship's coefficient tables.
