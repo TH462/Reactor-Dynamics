@@ -839,11 +839,11 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | **Power, ship, MW** | 45 | 29.7 | 18.5 | 13.5 | 11.7 | 11.1 | 11.4 | 2, then 1 from 3 min |
 | CHECK | 45 | 31.3 | 19.6 | 14.4 | 12.2 | 11.5 | 11.5 | **all meet** |
 | **True average, rise, ship, °F** | 0 | 6.6 | 11.6 | 13.0 | 13.0 | 11.9 | 10.4 | 1 |
-| CHECK | 0 | 6.9 | 10.8 | **11.8** | **11.7** | 11.3 | 10.9 | misses at 3 and 4 min, by 0.2 and 0.3 |
+| CHECK | 0 | 6.9 | 10.8 | **11.8** | **11.6** | 11.2 | 10.9 | misses at 3 and 4 min, by 0.2 and 0.4 |
 | **Steam, ship, psig** | 540 | 660 | 700 | 718 | 724 | 726 | 725 | 10 |
 | CHECK | **565** | **708** | **740** | **749** | **749** | **746** | **744** | misses, 19 to 48 high |
 | Thermometers, (hot + cold)/2, ship, °F | 508 | 510 | 514.6 | 516.7 | 517.6 | 517.6 | 516.7 | report only |
-| CHECK, with 20 s lag | 508 | 513.1 | 518.3 | 520.0 | 520.2 | 519.9 | 519.5 | 2 to 4 high |
+| CHECK, with 20 s lag | 508 | 513.1 | 518.3 | 520.0 | 520.1 | 519.8 | 519.5 | 2 to 4 high |
 
 - **Limits** are 3 % of each axis (power 35 MW, rise 15 °F, steam 250 psi), rounded up, with more on power while it moves fast.
 - **The true average is the test, not the thermometers.** The ship worked it out from pressurizer level. Of the thermometers the report says: "The poor comparison ... cannot be readily explained." Its own model read up to about 6 °F too high on them, and 1.5 at most on the true average. So the disagreement noted earlier in draft 3 was the thermometers, not the rods.
