@@ -132,7 +132,7 @@ Read this before reusing any habit from the current PWR.
 5. Every number in code carries its tag and its § reference.
 6. **Operator rules are not interlocks.** If the ship let a man do it and then scrammed, so does the sim.
 7. **The ship's procedures beat the 1960 to 1962 design papers**; measured results beat calculated ones.
-8. **Where trips and controllers live:** `layers/control/nss_control.js`, and nowhere else. The PWR also has trips inside its engine and runs two protection systems at once; do not copy that. Register the engine in `engineCtor` (`layers/simulation_service.js`) and add it to `test/run_hr3.js`.
+8. **Where trips and controllers live:** `layers/control/nss_control.js`, and nowhere else. The PWR also has trips inside its engine and runs two protection systems at once; do not copy that. Register the engine in `engineCtor` (`layers/simulation_service.js`) and add it to `test/run_hr3.js`. **What this means for equipment, 2026-12-30** [design choice]: reactor protection and every controller of the console live there. A device that is part of a machine (protective relay, automatic start switch, transfer switch, self-acting valve) stays with its machine in the engine, but reads its own named sensor, which can fail.
 9. **A test that misses is a finding.** Do not tune a [sourced] number to pass. Only [estimate] values may move, and only with a note.
 
 | Layer | Reuse |
@@ -588,7 +588,7 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
 - Heater banks 1 to 5: 16.7, 16.7, 33.4, 56 and 100 kW (two halves of 50) [sourced] §32.2.
 - **Pump load** [derived]: 200 kW each at full speed, hot, as an average of four. At half speed a pump takes an eighth of that, 25 kW; its motor is rated 50 hp [sourced]. **Pump current** for the gauge and windows 41 to 44: power over (1.732 x 450 V x 0.80 [estimate]), so about 321 A at full and **40 A at half**. Scale the full speed load with water density. Panel spec 6.3.
-- Bus tie closed in normal running (§14.4). **Motor boards A, B and C move by themselves to the other main section when theirs dies** [sourced] SA1 PDF p 383, so one dead section stops two primary pumps but not cooling or air.
+- Bus tie closed in normal running (§14.4). **Motor boards A, C and D move by themselves to the other main section when theirs dies** [sourced] SA1 PDF p 383, so one dead section stops two primary pumps but not cooling or air.
 - **Least to keep the reactor on:** one turbine generator with one auxiliary diesel ready, or both auxiliary diesels running [sourced] §39.1. A scoring rule, not a trip.
 
 ### 5.10 Auxiliaries that must work
@@ -957,7 +957,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Steel conduction | layers of the real thickness (4.5); pumps, valves and boiler heads taken as 3 in walls | their drawings |
 | Electric plant, cooling water, air (step 2) | all in `nss_data_services.js`, each marked. The ones that matter to a player: overcurrent signal at 125 % for 2 s; board transfer 0.3 s; second diesel 5 s after the first; a full speed primary pump stays off after a power loss until its switch is worked again; compressors fail after 10 min hot; gauges fade from 20 to 3 psig of air | relay settings and the electric plant's test record |
 | One generator, no diesels, two pumps stopped | the engine gives 1,423 kW, the ship's paper 1,373 (limit 27): **declared miss**. The paper counts 230 kW a pump, this spec 200 | a pump power reading |
-| Air loss and the primary pumps | their cooling return valves need air to open (final safety report PDF p 63), so losing air also starts the pumps' 15 min without cooling. EOP 4 does not list those alarms | the drawing of those valves |
+| Air loss and the primary pumps | their cooling return valves need air to open (final safety report PDF p 63), so losing air also starts the pumps' 15 min without cooling. EOP 4 has the crew stop the pumps (B6) and says all integrity valves close as air is lost (A4) | the drawing of those valves |
 | Steam plant and ship (step 2) | all in `nss_data_steam.js`, each marked. Fitted to the two endurance runs, 69.5 and 75.7 MW, so agreement there proves little. **Declared misses:** the 1960 design balance (the ship as built used about 5 % more heat); 80 MW feed 333 °F for 345 and total steam 299,800 lb/hr for 307,400; base load with the shaft stopped 14.3 MW for 12.5; reversal times that depend on the operator's hand; astern to ahead 108 rpm at 5:00 for 112 | weight and valve times on the trial |
 | Main condenser relief | none built: with cooling lost and steam still let in, one ride reached 150 °C. Needs the trips of step 3, or a sourced relief | drawing of the condenser |
 | Turbine wide open at 80 MW | takes about 212,000 lb/hr, so the dump carries about 20,000 [derived] | - |
@@ -989,7 +989,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Westinghouse option: make, head and flow of the 1965 spares | make derived (§46); head and flow taken as those of the original pumps | the 1965 outage report; a dated photo of the pumps |
 | Trip and isolation reset rules; feed suction lost at gauge zero; emergency switchboard on port; pump lineups and histories of the starting points and of T10, T13, T14 | as written in 5.7, 5.9, 5.11, 6, 8 | the Operating Manual; the test logs |
 | Makeup SL-121V | port boiler only; the safety report says both (§43.1) | drawing SL-37 as revised |
-| Boiler running dry; loads dropped when a generator is lost; mending times | UA in proportion to water left; 500 kW; 30 min to 4 h | an accident trace; the load list; - |
+| Boiler running dry; loads dropped when a generator is lost; mending times | UA in proportion to water left; 336 kW (5.9); 30 min to 4 h | an accident trace; the load list; - |
 | Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
 | Neutron source | 3e-11 of full power with all rods in, from 30 counts/s in record §26.8 | the startup channel's calibration |
