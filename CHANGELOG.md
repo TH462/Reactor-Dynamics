@@ -38,10 +38,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Marks.** A browser says once that it passed a mark (`d5`, `t60`), so adding the reports up counts players without linking visits.
 - **Worker:** doubles 18 and 19, blobs 16 to 18 (one double and two blobs are left of Analytics Engine's 20 each), the D1 table `players_daily` (daily totals only, two years), and the section "Players who come back" on the Visitors page. **Deploy the Worker before the site**: `worker/README.md`.
 - **Privacy page:** "two visits cannot be linked together" is gone. It now says that no code follows you, that from the second visit on the numbers often show which visits are one player's, that the owner's page makes that guess, that a feedback message can be matched to a visit by its time, and that numbers already sent stay for three months. "Anonymous" is gone.
-- **Sampling.** Analytics Engine keeps only some rows at busy moments, so marks and visits are sums of `_sample_interval`; with any above 1 the page says "estimated" and the nightly run notes it.
+- **Sampling.** Analytics Engine keeps only some rows at busy moments, so marks and visits are sums of `_sample_interval`; with any above 1 the page says how much of the count comes from such reports ("10 of them come from one report that stands for 10"), players and visits apart, and the nightly run notes it. A visit that says no mark no longer makes the player count an estimate.
+- **An offline or blocked browser raises no page error** when a report cannot be sent (`flush` in `site/telemetry.js`).
 - **A mark is sent at once,** and the nightly job makes up for days it missed while the rows are kept.
 - **Settings, alarm buttons, rewind and stop are not "free play".** One list in `site/telemetry.js` and `worker/src/players.js`, held equal by a test.
-- **Tests:** `run_players.js`, new, 90 checks, 91 injections, all red. Five runners load the Worker's modules through `test/esm_dir.js`: the nested `data:` addresses no longer fitted in a string.
+- **Tests:** `run_players.js`, new, 97 checks, 102 injections, all red. Five runners load the Worker's modules through `test/esm_dir.js`: the nested `data:` addresses no longer fitted in a string.
 
 ## [1.12.4] — 2026-12-30
 

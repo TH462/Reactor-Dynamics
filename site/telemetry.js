@@ -718,7 +718,12 @@
       if (useBeacon && G.navigator && G.navigator.sendBeacon) {
         return G.navigator.sendBeacon(url, body);
       }
-      if (G.fetch) { G.fetch(url, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' }); return true; }
+      if (G.fetch) {
+        var sent = G.fetch(url, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' });
+        // Offline or blocked, the promise rejects later, outside this try: a page error for nothing.
+        if (sent && sent.catch) sent.catch(function () { /* lost; privacy and the Visitors page allow for it */ });
+        return true;
+      }
     } catch (e) { /* telemetry must never break the sim */ }
     return false;
   }

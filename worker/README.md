@@ -431,7 +431,7 @@ who came between a site release and a late Worker deployment would be missing fo
 
 **Count players by adding up marks, never by linking visits.** A mark whose report was lost is missing, so the counts
 are a little low. The store samples, so marks and visits are sums of `_sample_interval`; with any above 1 the page says
-"estimated" and the nightly run notes `players-sampled:N`. The marks are written in the client and in `src/players.js`; `test/run_players.js` keeps them equal.
+how much of the count comes from such reports, players and visits apart (rows `sampled` and `sampled_reports`), and the nightly run notes `players-sampled:N`. The marks are written in the client and in `src/players.js`; `test/run_players.js` keeps them equal.
 
 `players_daily` (D1) holds one row per day, kind and value, never one per player. A row `read` marks a day as done;
 the nightly job makes up for days without one, oldest first, 7 a night, while the rows are kept (`players-refilled:N`). The page reads it only for days

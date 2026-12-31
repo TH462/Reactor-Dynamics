@@ -56,7 +56,7 @@
 <main class="doc has-toc">
   <div class="doc-head">
     <h1>Privacy</h1>
-    <p>There are no accounts and no ads, and I do not track you across other sites. The simulator runs in your browser.</p>
+    <p>There are no accounts and no ads, and I do not track you across other sites. The simulator runs in your browser. It sends me counts of how it is used. There is no name in them, but I can often tell which visits come from the same browser.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
@@ -74,7 +74,7 @@
   </div>
   <div class="body">
   <h2 id="what-stays-on-your-machine">What stays on your machine</h2>
-  <p>Your saved plants and your progress are kept in your browser. They are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment.</p>
+  <p>Your saved plants and your progress are kept in your browser. Saved plants are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment. What is sent about your progress is listed under <a href="#usage-data">Usage data</a>.</p>
 
   <h2 id="page-views">Page views</h2>
   <p><strong>Cloudflare</strong>, who host this site, count page views. The count records the page, the link you came from, your country, and your device type, browser and operating system. It sets <strong>no cookies</strong> and does not follow you to other sites. If your browser blocks it, the site works the same.</p>
@@ -84,7 +84,7 @@
   <p>The simulator and the pages of this site send usage data, so I can see which parts are confusing and where people stop. It sends:</p>
 
   <ul>
-    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago. The dates behind that stay in your browser</li>
+    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago</li>
     <li data-collects="session_start.days_played session_start.minutes_played session_start.walkthroughs_done session_start.first_kind session_start.passed session_end.active_minutes session_end.passed">how many days and minutes this browser has used the simulator, and what it began with. <a href="#days-and-minutes">More on that below</a></li>
     <li data-collects="command.action command.blocked command.count">the <em>names</em> of the controls you use, how many presses a run of repeats took, and whether the plant refused. The values you set are not sent</li>
     <li data-collects="panel_open.panel session_end.last_panel">the panels you open, and the last one you were on</li>
@@ -105,12 +105,15 @@
 
   <h2 id="days-and-minutes">Your days and minutes</h2>
   <p>I want to know what kind of people come back, so I can make the simulator better for them. I do not need to know who they are.</p>
-  <p>So your browser keeps a small count for itself: on how many days you used the simulator, how many minutes you were active in it, whether you began with a walkthrough, a scenario or free play, and how many walkthroughs you finished. A minute counts only while the simulator is in view and you have used the mouse, keyboard or screen in the last five minutes.</p>
-  <p>When you open the simulator it sends those numbers, and when you leave it sends the minutes of that visit. It also says once when you pass a mark, such as your fifth day or your first hour. The dates stay in your browser.</p>
+  <p>So your browser keeps a small count: the days you used the simulator, the minutes you were active in it, whether you began with a walkthrough, a scenario or free play, and how many walkthroughs you finished. A minute counts only while the simulator is in view and you have used the mouse, keyboard or screen in the last five minutes.</p>
+  <p>When you open the simulator it sends those numbers, and when you leave it sends the minutes of that visit. It also says once when you pass a mark, such as your fifth day or your first hour. The date of your last visit, which your browser keeps to count the days, is not sent.</p>
   <p>There is no name and no code in this. But from your second visit on, these numbers, together with your country, device and browser, <strong>often show which visits belong to the same player</strong>. The page I use to read them makes that guess and lists the players with the most time, so I can see how long people keep playing.</p>
-  <p>I do not know who you are unless you tell me, for example in a feedback message. A message arrives at almost the same time as the note that you pressed Send, so I could match it to your visit, and from there to your other visits.</p>
-  <p>Clearing this site&rsquo;s data in your browser deletes the count there. If your browser sends the Global Privacy Control signal, your days and minutes are not counted or sent. You can also stop the count in this browser with the button below. Numbers already sent stay for up to three months.</p>
-  <p><button type="button" class="btn" id="playCountBtn" hidden></button> <span id="playCountState" role="status"></span></p>
+  <p>I do not know who you are unless you tell me, for example in a feedback message. A message arrives at almost the same time as the usage record that says you pressed Send, so I could match it to your visit, and from there to your other visits.</p>
+  <p>Clearing this site&rsquo;s data in your browser deletes the count there. Some browsers have a setting called Global Privacy Control, which asks sites not to track you. If yours is on, your days and minutes are not counted or sent.</p>
+  <p>You can also stop the count in this browser with the button below. The other usage data above is still sent. To play without sending any of it, use the <a href="#the-offline-download">offline download</a>.</p>
+  <p>Numbers already sent stay for up to three months. The daily totals made from them stay for two years; those are only counts.</p>
+  <p><button type="button" class="btn" id="playCountBtn" hidden></button></p>
+  <p id="playCountState" role="status"></p>
   <noscript><p>The button needs JavaScript. So does the simulator, so nothing is counted without it.</p></noscript>
 
   <h2 id="feedback-you-send">Feedback you send</h2>
@@ -158,9 +161,9 @@
     var s = p.state();
     b.hidden = s !== 'on' && s !== 'off';
     b.textContent = s === 'off' ? 'Count my days and minutes again' : 'Stop counting my days and minutes';
-    t.textContent = s === 'off' ? 'Stopped. The count in this browser is deleted. Numbers already sent stay for up to three months.'
-      : s === 'browser' ? 'Your browser sends Global Privacy Control, so nothing is counted.'
-        : s === 'none' ? 'Your browser does not allow storage, so nothing is counted.' : '';
+    t.textContent = s === 'off' ? 'Stopped. The count in this browser is deleted. The other usage data is still sent.'
+      : s === 'browser' ? 'Global Privacy Control is on in your browser, so your days and minutes are not counted.'
+        : s === 'none' ? 'Your browser does not allow storage, so your days and minutes are not counted.' : '';
   }
   b.addEventListener('click', function () { p.setOff(p.state() !== 'off'); show(); });
   show();

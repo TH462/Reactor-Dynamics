@@ -116,8 +116,8 @@ const OWN_KEY = ['day', 'channel', 'country', 'referrer_host', 'referrer_kind', 
                  'bot', 'bot_kind', 'device', 'browser', 'os'];
 
 /* Players who come back (1.12.5): daily counts of the marks passed and of the visits by kind. `who` is 'new',
- * 'back' or ''. TOTALS ONLY, never a row per player: privacy.html says so. Two rows are not counts of people:
- * 'read' says that the day was read, also when nobody came, and 'sampled' that its numbers are estimates. */
+ * 'back' or ''. TOTALS ONLY, never a row per player: privacy.html says so. 'read' says that the day was read, also
+ * when nobody came; 'sampled' and 'sampled_reports' say how much of a count is an estimate (players.js, tally). */
 const PLAYERS_KEY = ['day', 'what', 'key_str', 'who'];
 
 export const SCHEMA = [
@@ -428,7 +428,7 @@ export async function fetchOwnTraffic(token, win, sqlFn) {
 export async function fetchPlayers(token, win, sqlFn, days) {
   const at = (ms) => `toDateTime('${iso(ms).replace('T', ' ').replace('Z', '')}')`;
   const read = await readVisits((q) => (sqlFn || sql)(token, q), `timestamp >= ${at(win.fromMs)} AND timestamp < ${at(win.toMs)}`);
-  const si = Math.max(1, ...read.sampled.values()), notes = [];
+  const si = read.marks.concat([...read.visits.values()]).reduce((a, r) => Math.max(a, r.w), 1), notes = [];
   if (read.capped) notes.push('players-capped');
   if (si > 1) notes.push('players-sampled:' + si);
   const own = days || [win.day];

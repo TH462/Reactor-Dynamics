@@ -8,8 +8,8 @@
  * report never arrived is missing.
  *
  * THE STORE SAMPLES (sessions.js, limit 1), so every row weighs its `_sample_interval`: marks and visits
- * are sums of those, and a day with any above 1 carries a row 'sampled', which makes the page say
- * "estimated". What a visit USED is not weighed: a dropped press can only make "nothing yet" too large.
+ * are sums of those. The part of a sum that comes from rows above 1 is kept beside it, for every mark and for
+ * the visits apart (tally), and the page says how large it is. What a visit USED is not weighed: a dropped press can only make "nothing yet" too large.
  *
  * TWO STORES. Analytics Engine keeps rows about three months; players_daily (D1, rollup.js) keeps DAILY
  * TOTALS for two years, never a row per player. The page reads the rows for the days that are kept
@@ -41,7 +41,7 @@ const FROM = (names) => `FROM ${DATASET} WHERE blob1 IN (${names.map((n) => "'" 
  * 1.12.5 visit that is what naming the counters gives; any other failure is a failure. */
 const absent = (e) => /unable to find type of column/i.test(String((e && e.message) || e));
 
-/* run: (query) -> rows. win: the window as SQL. -> { visits: Map id -> visit, marks, sampled: Map day -> largest interval, capped }
+/* run: (query) -> rows. win: the window as SQL. -> { visits: Map id -> visit, marks, capped }
  * A visit is one session id. It can start several times (another starting condition): the first row stands,
  * and the lightest one gives the weight `w`, the number of visits this one stands for. */
 export async function readVisits(run, win) {
@@ -55,8 +55,7 @@ export async function readVisits(run, win) {
       OR blob5 NOT IN (${NOT_PLAY.map((a) => "'" + a + "'").join(', ')})) AND ${win} GROUP BY s, e, id ORDER BY t${lim}`),
     run(`SELECT blob4 AS s, blob9 AS host, blob10 AS kind ${FROM(['page_view', 'session_start'])}blob10 <> 'internal' AND ${win} GROUP BY s, host, kind${lim}`),
   ]);
-  const visits = new Map(), marks = new Map(), sampled = new Map();
-  starts.concat(counters).forEach((r) => { if (weight(r) > 1) sampled.set(etDay(r.t), Math.max(weight(r), sampled.get(etDay(r.t)) || 1)); });
+  const visits = new Map(), marks = new Map();
   starts.forEach((r) => {
     const seen = visits.get(r.s);
     if (seen) { seen.w = Math.min(seen.w, weight(r)); return; }
@@ -79,11 +78,13 @@ export async function readVisits(run, win) {
   });
   /* The simulator itself is nearly always opened from a page of this site; the page before it knows where they came from. */
   refs.forEach((r) => { const v = visits.get(r.s); if (v && (r.host || !v.from)) v.from = r.host || (r.kind === 'direct' ? 'direct' : v.from); });
-  return { visits, marks: [...marks.values()], sampled, capped: [starts, counters, used, refs].some((r) => r.length > CAP) };
+  return { visits, marks: [...marks.values()], capped: [starts, counters, used, refs].some((r) => r.length > CAP) };
 }
 
 /* The visits as totals: rows { day, what, key_str, who, n }. what 'mark' has no `who`; the others say 'new' or 'back'.
- * 'sampled' is a flag for the day: its n is the largest sample interval. */
+ * TWO ROWS ARE NOT KINDS. 'sampled' is how much of a count comes from reports that stand for more than one, and
+ * 'sampled_reports' how many such reports there are: key_str 'mark' with the mark in `who`, or 'visit' with
+ * 'new' or 'back'. A visit without a mark never touches the first: it says nothing about players. */
 export const KINDS = ['visit', 'country', 'device', 'browser', 'from', 'first', 'used'];
 export function tally(read) {
   const by = new Map();
@@ -91,11 +92,11 @@ export function tally(read) {
     const k = [day, what, key, who].join('\u0001'), r = by.get(k) || { day, what, key_str: key, who, n: 0 };
     r.n += w; by.set(k, r);
   };
-  read.marks.forEach((m) => add(m.day, 'mark', m.mark, '', m.w));
-  read.sampled.forEach((si, day) => add(day, 'sampled', '', '', si));
+  const thin = (day, key, who, w) => { if (w > 1) { add(day, 'sampled', key, who, w); add(day, 'sampled_reports', key, who, 1); } };
+  read.marks.forEach((m) => { add(m.day, 'mark', m.mark, '', m.w); thin(m.day, 'mark', m.mark, m.w); });
   read.visits.forEach((v) => {
     const who = v.back ? 'back' : 'new';
-    add(v.day, 'visit', '', who, v.w);
+    add(v.day, 'visit', '', who, v.w); thin(v.day, 'visit', who, v.w);
     add(v.day, 'country', v.country, who, v.w); add(v.day, 'device', v.device, who, v.w); add(v.day, 'browser', v.browser, who, v.w);
     add(v.day, 'from', v.from, who, v.w);
     /* A first visit has begun nothing when it opens: what it went on to do says it. A later one carries it. */

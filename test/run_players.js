@@ -64,9 +64,16 @@ var INJECTIONS = {
   'sampled-heaviest': [P, 'Math.min(seen.w, weight(r))', 'Math.max(seen.w, weight(r))'],
   'sampled-not-read': [P, 'double13 AS back, _sample_interval AS si', 'double13 AS back'],
   'sampled-mark-not-read': [P, 'blob18 AS passed, _sample_interval AS si', 'blob18 AS passed'],
-  'sampled-not-said': [V, "(sampled(rows) ? ' (estimated)' : '')", "''"],
-  'sampled-kinds-not-said': [V, "(sampled(inRange) ? ' (estimated)' : '')", "''"],
-  'sampled-always-said': [P, 'if (weight(r) > 1) sampled.set', 'sampled.set'],
+  'sampled-not-said': [V, " + thin(rows, 'mark', 'new', all) + ", ' + '],
+  'sampled-kinds-not-said': [V, " + thin(inRange, 'visit', '', nBack + nNew) + ", ' + '],
+  'sampled-always-said': [P, 'if (w > 1) { add(', '{ add('],
+  'sampled-visit-taints-players': [V, "thin(rows, 'mark', 'new', all)", "thin(rows, 'visit', '', all)"],
+  'sampled-any-mark-taints-players': [V, "thin(rows, 'mark', 'new', all)", "thin(rows, 'mark', '', all)"],
+  'sampled-size-wrong': [P, "add(day, 'sampled', key, who, w)", "add(day, 'sampled', key, who, 1)"],
+  'sampled-reports-wrong': [P, "add(day, 'sampled_reports', key, who, 1)", "add(day, 'sampled_reports', key, who, w)"],
+  'sampled-later-mark-unsaid': [V, 'also.length ?', 'false ?'],
+  'sampled-always-a-little': [V, '4 * k > of', 'false'],
+  'offline-page-error': [T, 'if (sent && sent.catch) sent.catch(function () {', 'if (false) (function () {'],
   'exactly-again': [V, 'counts players without having', 'counts players exactly, without having'],
   'rollup-sampled-silent': [RO, "if (si > 1) notes.push('players-sampled:' + si);", ''],
   'health-alarms-on-refill': ['worker/src/health.js', '|players-sampled:\\d+|players-refilled:\\d+', ''],
@@ -103,7 +110,11 @@ var INJECTIONS = {
   'privacy-no-guess': [H, 'makes that guess', 'adds them up'],
   'privacy-never-know-who': [H, 'I do not know who you are unless you tell me, for example in a feedback message.', 'I do not know who you are.'],
   'privacy-no-report-match': [H, 'so I could match it to your visit', 'so it is quick'],
-  'privacy-sent-stays-unsaid': [H, "is deleted. Numbers already sent stay for up to three months.'", "is deleted.'"],
+  'privacy-sent-stays-unsaid': [H, "is deleted. The other usage data is still sent.'", "is deleted.'"],
+  'privacy-totals-unsaid': [H, ' The daily totals made from them stay for two years; those are only counts.', ''],
+  'privacy-button-stops-all': [H, 'The other usage data above is still sent. To play', 'To play'],
+  'privacy-opening-silent': [H, 'but I can often tell which visits come from the same browser', 'so nobody can be told apart'],
+  'privacy-progress-not-sent': [H, 'Saved plants are not uploaded', 'They are not uploaded'],
   'site-anonymous-again': [T, 'numbers about use, never a code. They', 'anonymous. They'],
   'privacy-minutes-undisclosed': [H, ' session_start.minutes_played', ''],
 };
@@ -134,7 +145,7 @@ function Browser(opts) {
       RD_TELEMETRY_ENDPOINT: 'endpoint' in opts ? opts.endpoint : 'https://x.invalid/', RD_CHANNEL: 'public',
       addEventListener: function (n, f) { (L[n] = L[n] || []).push(f); }, setInterval: function (f, ms) { timers.push({ f: f, ms: ms, at: B.mono + ms }); },
       setTimeout: function () { return 1; }, clearTimeout: function () {},
-      fetch: function (u, o) { posted.push(JSON.parse(o.body).events.map(function (e) { return e.e; }).join()); return Promise.resolve({}); } };
+      fetch: function (u, o) { posted.push(JSON.parse(o.body).events.map(function (e) { return e.e; }).join()); return opts.offline ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve({}); } };
     Object.defineProperty(g, 'localStorage', { get: function () { if (opts.blocked) throw new Error('blocked'); return B.local; } });
     g.window = g; g.globalThis = g; vm.createContext(g);
     vm.runInContext(telJs, g);
@@ -311,6 +322,13 @@ async function visit(mod, t, o) {
 }
 var td = function (h, a, c) { return new RegExp('<td>' + a + '</td><td class="num">' + c + '</td>').test(h); };
 
+async function offlinePart() {
+  var errors = 0, on = function () { errors++; }; process.on('unhandledRejection', on);
+  var t = Browser({ offline: true }).tab(); t.open(); await new Promise(function (r) { setTimeout(r, 30); });
+  process.removeListener('unhandledRejection', on);
+  ck('a browser that is offline or blocks the report: sent once, no page error', t.posted.length === 1 && errors === 0, t.posted.length + ' sent, ' + errors + ' errors');
+}
+
 async function workerPart() {
   head('6. the Worker\'s columns');
   var mod = await esm('index.js');
@@ -403,17 +421,28 @@ async function workerPart() {
   ck('the kinds follow the picked dates, the players do not', /1 returning visit against 1 first visit,/.test(h2) && /<b>20 players<\/b>/.test(h2), (h2.match(/\d+ returning visits against \d+/) || [])[0]);
 
   head('8a. a store that keeps only some of the rows');
-  ck('every row kept: nothing is called estimated or exact', !/stimated/.test(h.replace(/<details[\s\S]*$/, '')) && !/exact/i.test(h));
+  ck('every row kept: no word of reports that stand for several, and none of "exact"', !/stands? for|different\./.test(h.replace(/<details[^>]*><summary>How players[\s\S]*$/, '')) && !/exact/i.test(h), (h.match(/.{40}(stands? for|different\.)/) || [])[0]);
   var keep = ROWS; ROWS = [];
   await visit(mod, '2027-01-10 15:00:00', { c: 'CA', days: 1, passed: 'new', use: [{ e: 'command', p: { action: 'acknowledge_alarm' } }] });
   var two = await visit(mod, '2027-01-11 15:00:00', { c: 'DE', days: 1, passed: 'new', si: 2 });
   await post(mod, '2027-01-11 15:05:00', two, [{ e: 'session_start', p: { plant: 'pwr', days_played: 1, minutes_played: 0, first_kind: 'none', passed: 'none', returning: false, days_since_last: 0 } }], { c: 'DE', si: 5 });
   var hs = await VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30'), hc = await VM.playersSection(run, null, '2027-01-10', '2027-01-10', '2027-01-30');
-  ck('a kept report that stands for 2 counts as 2 players', /<b>3 players<\/b> \(estimated\) counted/.test(hs), hs.slice(0, 200));
-  ck('... and as 2 visits, by its lightest row', /0 returning visits against 3 first visits \(estimated\)/.test(hs) && /<td>Germany<\/td><td class="num">0 \([^)]*\)<\/td><td class="num">2 /.test(hs), (hs.match(/\d+ returning visits against [^,]+/) || [])[0]);
-  ck('dates without such a day are not called estimated', /against 1 first visit,/.test(hc), (hc.match(/\d+ returning visits against [^,]+/) || [])[0]);
+  ck('a kept report that stands for 2 counts as 2 players', /<b>3 players<\/b> counted since Jan 10, whatever dates are picked above\. 2 of them come from one report that stands for 2, so the true number can be quite different\./.test(hs), hs.slice(0, 200));
+  ck('... and as 2 visits, by its lightest row', /0 returning visits against 3 first visits, Jan 1 to Jan 30\. 2 of them come from one report that stands for 2,/.test(hs) && /<td>Germany<\/td><td class="num">0 \([^)]*\)<\/td><td class="num">2 /.test(hs), (hs.match(/\d+ returning visits against [^,]+/) || [])[0]);
+  ck('dates without such a report do not speak of one', /against 1 first visit, Jan 10 to Jan 10\. These are/.test(hc), (hc.match(/\d+ returning visits against [^,]+/) || [])[0]);
   ck('a first visit that only answered an alarm began nothing', /<td>Nothing yet<\/td><td class="num">0 \([^)]*\)<\/td><td class="num">3 /.test(hs), hs.slice(hs.indexOf('Began with'), hs.indexOf('Began with') + 400));
-  var sampledRows = ROWS; ROWS = keep;
+  var sampledRows = ROWS, all = function () { return VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30'); }, cutAt = function (x) { return x.split('What kind of people'); };
+  ROWS = []; await visit(mod, '2027-01-04 15:00:00', { c: 'NO', si: 10 });
+  for (var f = 0; f < 5; f++) await visit(mod, '2027-01-1' + f + ' 15:00:00', { c: 'US', days: 1, passed: 'new' });
+  var ha = cutAt(await all());
+  ck('(a) an old visit that stands for 10 and five new players: "5 players", with no doubt cast on it', /<b>5 players<\/b> counted since Jan 10, whatever dates are picked above\. A player is one browser\.<\/p><p class="sub">Only 5/.test(ha[0]) && !/stands? for/.test(ha[0]), ha[0].slice(0, 300));
+  ck('... and the visits say it: 15, of which 10 are that one report', /against 15 first visits, Jan 1 to Jan 30\. 10 of them come from one report that stands for 10, so the true number can be quite different\./.test(ha[1]), ha[1].slice(0, 300));
+  await sixty(mod); var hb = cutAt(await all());
+  ck('(b) 60 reports, one of them for 10: 69 players, and how many of them come from it', /<b>69 players<\/b> counted since Jan 1, whatever dates are picked above\. 10 of them come from one report that stands for 10, so the true number can be a little different\. A player/.test(hb[0]), hb[0].slice(0, 300));
+  await visit(mod, '2027-01-20 15:00:00', { c: 'US', days: 1, passed: 'new', si: 4 }); await visit(mod, '2027-01-21 15:00:00', { c: 'US', back: 1, days: 5, min: 70, kind: 'free_play', passed: 'd5.t60', si: 3 });
+  hb = cutAt(await all());
+  ck('two such reports are counted as two; a later mark is said by its own line', /<b>73 players<\/b>[^<]*\. 14 of them come from 2 reports that stand for several each, so the true number can be a little different\./.test(hb[0]) && /Counted below from reports that stand for several: day 5 \(3 of 3\), 1 hour \(3 of 3\)\./.test(hb[0]), hb[0].slice(0, 600));
+  ROWS = keep;
 
   head('8b. the nightly totals');
   var RU = await esm('rollup.js'), puts = [], READ = null, prep = function (q) { var o = { q: q, a: [], all: function () { return Promise.resolve({ results: READ || EVERY }); }, bind: function () { return { q: q, a: [].slice.call(arguments) }; }, run: function () { return Promise.resolve({}); } }; return o; };
@@ -447,10 +476,10 @@ async function workerPart() {
   ck('a read that was cut off stores nothing and says so', !/2027-01-05/.test(stored().join()) && /players-refill-capped/.test(done.notes.join()), JSON.stringify(done.notes));
   READ = null; ROWS = sampledRows;
   done = await night('2027-01-12T06:00:00Z'); pl = stored();
-  ck('a day the store thinned out: weighed counts, a flag for the page and a note', pl.indexOf('2027-01-11|mark|new||2') >= 0 && pl.indexOf('2027-01-11|sampled|||5') >= 0 && /players-sampled:5/.test(done.notes.join()), JSON.stringify([done.notes, pl]));
-  var old = { prepare: function () { return { bind: function () { return { all: function () { return Promise.resolve({ results: [{ day: '2026-10-01', what: 'mark', key_str: 'new', who: '', n: 4 }, { day: '2026-10-01', what: 'sampled', key_str: '', who: '', n: 2 }, { day: '2026-10-01', what: 'read', key_str: '', who: '', n: 1 }] }); } }; } }; } };
+  ck('a day the store thinned out: weighed counts, a flag for the page and a note', pl.indexOf('2027-01-11|mark|new||2') >= 0 && pl.indexOf('2027-01-11|sampled|mark|new|2') >= 0 && pl.indexOf('2027-01-11|sampled_reports|mark|new|1') >= 0 && pl.indexOf('2027-01-11|sampled|visit|new|2') >= 0 && !/2027-01-10\|sampled/.test(pl.join()) && /players-sampled:2/.test(done.notes.join()), JSON.stringify([done.notes, pl]));
+  var old = { prepare: function () { return { bind: function () { return { all: function () { return Promise.resolve({ results: [{ day: '2026-10-01', what: 'mark', key_str: 'new', who: '', n: 4 }, { day: '2026-10-01', what: 'sampled', key_str: 'mark', who: 'new', n: 2 }, { day: '2026-10-01', what: 'sampled_reports', key_str: 'mark', who: 'new', n: 1 }, { day: '2026-10-01', what: 'read', key_str: '', who: '', n: 1 }] }); } }; } }; } };
   ROWS = [];
-  ck('... and the page still says so when it has only the stored day', /<b>4 players<\/b> \(estimated\)/.test(await VM.playersSection(run, old, '2027-01-01', '2027-01-30', '2027-01-30')));
+  ck('... and the page still says so when it has only the stored day', /<b>4 players<\/b>[^<]* 2 of them come from one report that stands for 2,/.test(await VM.playersSection(run, old, '2027-01-01', '2027-01-30', '2027-01-30')));
   var quiet = /const QUIET_NOTE = (\/.*\/);/.exec(src('worker/src/health.js')), q = quiet ? vm.runInNewContext(quiet[1]) : /x/;
   ck('the health page stays quiet for both notes and warns for the others', q.test('players-sampled:5') && q.test('players-refilled:2') && !q.test('players-refill-capped') && !q.test('players-capped') && !q.test('players refill failed: x'));
 
@@ -458,7 +487,13 @@ async function workerPart() {
   if (out) await picture(mod, out[1]);
 }
 
-/* A page of made-up data, to look at. */
+/* 60 first visits, one of them kept for ten. */
+async function sixty(mod) {
+  ROWS = [];
+  for (var i = 0; i < 60; i++) await visit(mod, '2027-01-' + ('0' + (1 + i % 28)).slice(-2) + ' 15:00:00', { c: 'US', days: 1, passed: 'new', si: i === 30 ? 10 : 1 });
+}
+
+/* Two pages of made-up data, to look at: 140 players, and the 60 reports above. */
 async function picture(mod, file) {
   ROWS = []; var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function pick(a) { return a[Math.floor(rnd() * a.length)]; }
@@ -477,7 +512,7 @@ async function picture(mod, file) {
   }
   var VM = await esm('players_view.js'), RM = await esm('render.js'), CM = await esm('charts.js');
   var style = /const STYLE = `([\s\S]*?)`;/.exec(src('worker/src/analytics.js'))[1];
-  var body = await VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30'); ROWS = [];
+  var body = await VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30'); await sixty(mod);
   fs.writeFileSync(file, '<!doctype html><html lang="en"><head><meta charset="utf-8">' + RM.PAGE_HEAD + style + CM.CHART_CSS + VM.PLAYERS_CSS + '</head><body><div class="vp"><div class="box"><h2>Players who come back</h2>' + body + '</div>'
     + '<div class="box"><h2>Players who come back</h2>' + (await VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30')) + '</div></div></body></html>');
 }
@@ -488,6 +523,8 @@ function privacyPart() {
   ck('no old claim: visits that cannot be linked, only for those who play a lot, anonymous', !/cannot be linked|if you play a lot|very regular|anonym/i.test(text), (text.match(/.{40}(cannot be linked|if you play a lot|very regular|anonym).{20}/i) || [])[0]);
   ck('it says that from the second visit on the numbers often show which visits are one player\'s, and that my page makes that guess', /from your second visit on, these numbers, together with your country, device and browser, often show which visits belong to the same player/.test(text) && /The page I use to read them makes that guess/.test(text));
   ck('... that I do not know who it is unless told, and that a message can be matched to a visit', /I do not know who you are unless you tell me, for example in a feedback message/.test(text) && /I could match it to your visit/.test(text));
+  ck('it says so at the top, and what the button and the browser setting leave running', /It sends me counts of how it is used\. There is no name in them, but I can often tell which visits come from the same browser\./.test(text) && /with the button below\. The other usage data above is still sent\. To play without sending any of it, use the offline download/.test(text));
+  ck('... how long numbers and totals stay, and that progress is sent though saved plants are not', /stay for up to three months\. The daily totals made from them stay for two years; those are only counts\./.test(text) && /Saved plants are not uploaded/.test(text) && /What is sent about your progress is listed under Usage data/.test(text));
   var said = ['index.html', 'about.html', 'download.html', 'legal.html', 'known-issues.html', 'roadmap.html', 'physics.html', 'changelog.html', 'README.md', 'worker/README.md', 'ui/shell.html', 'ui/app.js'].filter(function (f) { return /anonymous|cannot be linked|very regular/i.test(src(f)); });
   var tl = src(T).split('\n').filter(function (l) { return /anonymous|cannot be linked|very regular/i.test(l) && !/the data being anonymous and session-scoped, AND SINCE 1\.12\.5 IT IS NOT/.test(l); });
   ck('nor anywhere else on the site, in the simulator, or in the comments of telemetry.js', !said.length && !tl.length, said.concat(tl).join());
@@ -497,12 +534,12 @@ function privacyPart() {
   var g = { document: { getElementById: function (i) { return i === 'playCountBtn' ? el : note; } }, RD: { Telemetry: { play: { state: function () { return st; }, setOff: function (o) { st = o ? 'off' : 'on'; } } } } }; g.window = g;
   vm.runInNewContext(js ? js[1] : '', g);
   var a = el.textContent; if (el.press) el.press();
-  ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /^Stopped\. The count in this browser is deleted\. Numbers already sent stay for up to three months\.$/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
+  ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /^Stopped\. The count in this browser is deleted\. The other usage data is still sent\.$/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
   ck('nothing opens by itself: no dialog, banner or alert for it', !/<dialog|role="(alert)?dialog"|alert\(|confirm\(/.test(html));
 }
 
 (async function () {
-  browserPart(); await workerPart(); privacyPart();
+  browserPart(); await offlinePart(); await workerPart(); privacyPart();
   console.log('\n' + (nFail ? 'FAIL' : 'PASS') + '  PLAYERS: ' + nPass + ' passed, ' + nFail + ' failed, ' + (nPass + nFail) + ' checks');
   process.exit(nFail ? 1 : 0);
 }()).catch(function (e) { console.error(e); process.exit(1); });

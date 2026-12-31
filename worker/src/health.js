@@ -147,8 +147,8 @@ const STALE_HOURS = 30;
  *                            sets; same table, same reasoning.
  *   'own:N'                 a bare row count, pushed unconditionally every run — never a
  *                            failure signal by itself.
- *   'players-sampled:N'     the store kept only some of that day's visits; the Visitors page
- *                            marks those counts "estimated".
+ *   'players-sampled:N'     the store kept only some of that day's reports, one of them for N; the
+ *                            Visitors page says how much of its counts comes from such reports.
  *   'players-refilled:N'    N earlier days of players_daily were made up for: the repair, not
  *                            the failure, which had its own note on its own night.
  *

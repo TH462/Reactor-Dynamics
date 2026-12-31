@@ -4,12 +4,12 @@ import { fold } from './charts.js';
 import { windowClause } from './returning.js';
 import { KEPT_DAYS, back, shortDate } from './range.js';
 import { countryName, spelled, walkthroughName, SCENARIOS } from './names.js';
-import { DAY_MARKS, readVisits, tally, guessPlayers } from './players.js';
+import { DAY_MARKS, MINUTE_MARKS, readVisits, tally, guessPlayers } from './players.js';
 
 export const SMALL = 20;          // under this many, a share says little
 const LARGEST = 10, SHOWN = 6;
 export const PLAYERS_CSS = `<style>
-  .pl { display:grid; grid-template-columns:1fr 1fr; gap:4px 28px; } .pl > div { min-width:0; } .pl .bar { min-width:90px; } .ppl td { overflow-wrap:normal; }
+  .pl { display:grid; grid-template-columns:1fr 1fr; gap:4px 28px; } .pl > div { min-width:0; } .pl .bar { min-width:60px; margin-right:54px; } .pl .bar b { position:absolute; left:100%; top:0; white-space:nowrap; } .ppl td { overflow-wrap:normal; }
   @media (max-width:720px) { .pl { grid-template-columns:1fr; } .ppl td, .ppl th { padding-left:5px; padding-right:5px; } .ppl .top td { white-space:nowrap; } }
 </style>`;
 
@@ -56,15 +56,24 @@ export async function playersSection(run, db, fromDay, toDay, today) {
   const all = mark.get('new') || 0, warn = read.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '';
   const small = (n, what) => (n < SMALL ? '<p class="sub">Only ' + count(n) + ' ' + what + ' so far: too few to read much into the shares.</p>' : '');
 
-  const EST = '<p class="sub">Estimated: at busy moments the store keeps only some of the reports, and each one kept stands for several.</p>';
-  const sampled = (list) => list.some((r) => r.what === 'sampled');
+  /* How much of a count comes from reports that stand for more than one. Marks and visits apart: a visit that says no mark is not in the players. */
+  const part = (list, what, key, who) => list.reduce((a, r) => a + (r.what === what && r.key_str === key && (!who || r.who === who) ? r.n : 0), 0);
+  const thin = (list, key, who, of) => {
+    const k = part(list, 'sampled', key, who), reports = part(list, 'sampled_reports', key, who);
+    return k ? ' ' + count(k) + ' of them come from ' + (reports > 1 ? count(reports) + ' reports that stand for several each' : 'one report that stands for ' + count(k))
+      + ', so the true number can be ' + (4 * k > of ? 'quite' : 'a little') + ' different.' : '';
+  };
   let players;
   if (!since) {
     players = '<p>Nobody has been counted yet. The simulator counts days and minutes from version 1.12.5 on; a player shows up here with the first visit after that version is public.</p>';
   } else {
     const days = DAY_MARKS.map((n) => ({ what: 'Day ' + n, n: mark.get('d' + n) || 0 })), b = bands(mark);
+    /* Whoever is counted exactly can still pass a later mark in a report that stands for several. */
+    const also = DAY_MARKS.map((n) => ['d' + n, 'day ' + n]).concat(MINUTE_MARKS.map((n) => ['t' + n, n < 60 ? n + ' minutes' : n === 60 ? '1 hour' : n / 60 + ' hours']))
+      .map(([k, name]) => [name, part(rows, 'sampled', 'mark', k), mark.get(k)]).filter((x) => x[1]).map(([name, k, of]) => name + ' (' + count(k) + ' of ' + count(of) + ')');
     const top = guessPlayers(read.visits.values()).slice(0, LARGEST);
-    players = '<p><b>' + count(all) + ' players</b>' + (sampled(rows) ? ' (estimated)' : '') + ' counted since ' + esc(shortDate(since, today)) + ', whatever dates are picked above. A player is one browser.</p>' + (sampled(rows) ? EST : '') + small(all, 'players')
+    players = '<p><b>' + count(all) + ' players</b> counted since ' + esc(shortDate(since, today)) + ', whatever dates are picked above.' + thin(rows, 'mark', 'new', all) + ' A player is one browser.</p>'
+      + (also.length ? '<p class="sub">Counted below from reports that stand for several: ' + also.join(', ') + '.</p>' : '') + small(all, 'players')
       + '<div class="pl"><div><h3>How many came on another day</h3>' + table(days.map((d) => ({ what: d.what, n: count(d.n), bar: bar(d.n, all) })),
         [{ key: 'what', label: 'Reached' }, { key: 'n', label: 'Players', num: true }, { key: 'bar', label: 'Of all counted', raw: true }]) + '</div>'
       + '<div><h3>How long they have played in all</h3>' + table(b.map((d) => ({ what: d.name, n: count(d.n), bar: bar(d.n, all) })),
@@ -98,15 +107,15 @@ export async function playersSection(run, db, fromDay, toDay, today) {
       + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>';
   };
   const visits = (n, w) => count(n) + ' ' + w + (n === 1 ? ' visit' : ' visits');
-  const people = '<h3>What kind of people come back</h3>' + (!(nBack + nNew) ? '<p>No visits in these dates.</p>' : '<p>' + visits(nBack, 'returning') + ' against ' + visits(nNew, 'first') + (sampled(inRange) ? ' (estimated)' : '') + ', ' + esc(shortDate(fromDay, today)) + ' to ' + esc(shortDate(toDay, today))
-    + '. These are visits, so a regular player counts each time. A share larger under Returning than under First visits means those people come back more, or that one of them comes very often.</p>' + (sampled(inRange) ? EST : '') + small(nBack, 'returning visits')
+  const people = '<h3>What kind of people come back</h3>' + (!(nBack + nNew) ? '<p>No visits in these dates.</p>' : '<p>' + visits(nBack, 'returning') + ' against ' + visits(nNew, 'first') + ', ' + esc(shortDate(fromDay, today)) + ' to ' + esc(shortDate(toDay, today))
+    + '.' + thin(inRange, 'visit', '', nBack + nNew) + ' These are visits, so a regular player counts each time. A share larger under Returning than under First visits means those people come back more, or that one of them comes very often.</p>' + small(nBack, 'returning visits')
     + '<div class="pl">' + kind('Country', 'country', countryName) + kind('Began with', 'first', began, since ? 'For a returning visit: the first thing that browser ever did, counted since ' + esc(shortDate(since, today)) + '.' : 'For a returning visit this is counted from version 1.12.5 on.')
     + kind('Device', 'device', device) + kind('Browser', 'browser', browser) + kind('Where from', 'from', from)
     + kind('Used on the visit', 'used', used, 'A visit can use more than one, so these do not add up to 100%.', 8) + '</div>');
 
   return '<div class="ppl">' + warn + players + people + '</div>' + fold('How players are counted without a name',
     '<p class="sub">There is no player code. A browser counts its own days and minutes and says once when it passes a mark: its 2nd day, its 10th, an hour in all. Adding up those reports counts players without having to know which visits belong together. '
-    + 'At busy moments the store keeps only some of the reports and says how many each one stands for; the counts are then marked “estimated”. '
+    + 'At busy moments the store keeps only some of the reports and says how many each one stands for; the page then says how many players or visits come from such reports. '
     + 'A report that never arrived is missing, so the real numbers are a little higher. A visit whose end was not reported adds its minutes at the next visit, so someone who came once and closed the browser suddenly can stand under 10 minutes. '
     + 'The same person on a phone and a computer is two players, and clearing the browser starts again at day 1. Someone who was here before the count began also starts at day 1, marked “here before the count”. '
     + 'A minute counts while the simulator is in view and was used in the last five minutes. Only the public site; test copies and bots are left out.</p>');
