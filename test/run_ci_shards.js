@@ -258,8 +258,9 @@ fan = fan || {};
 
 // A `name:` REPLACES the id as the reported check context, so a display name here would
 // un-report the required check just as surely as the matrix would.
-check('FANIN', RESERVED, 'declares no display name (name = ' + JSON.stringify(fan.name || null) + ')',
-  !fan.name || fan.name === RESERVED ? 'the reported context stays the job id' : null);
+// ONE name is right (2026-12-30): `docs-gate` when the shards were skipped for a documents-only push, so that green never answers for the suite.
+check('FANIN', RESERVED, 'reports as itself, and as docs-gate only on a documents-only push (name = ' + JSON.stringify(fan.name || null) + ')',
+  fan.name === "${{ needs.scope.outputs.mode == 'docs' && 'docs-gate' || 'aggregate-gate' }}" ? 'a release cannot merge on a run that tested nothing' : null);
 jobIds.filter(function (id) { return id !== RESERVED; }).forEach(function (id) {
   check('FANIN', id, 'does not claim the name "' + RESERVED + '"',
     jobs[id].name !== RESERVED ? 'only one job may report under that context' : null);
@@ -296,9 +297,25 @@ var scopeEnv = {}; (scopeJob.steps || []).forEach(function (s) { if (s.id === 's
 check('DOCS', 'scope', 'may skip only on: ' + scopeEnv.MAY_SKIP,
   scopeEnv.MAY_SKIP === "${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}"
     ? 'a pull request and main always run the full suite' : null);
-check('DOCS', 'scope', 'starts from mode=full and runs docs_only.js with --check, failing when it fails',
-  /^mode=full$/m.test(scopeRun) && /docs_only\.js "\$BASE" "\$HEAD" --check/.test(scopeRun) && /PIPESTATUS\[0\]\}" = "0" \|\| exit 1/.test(scopeRun)
-    ? 'a red document check is a red run' : null);
+check('DOCS', 'scope', 'outputs.mode = ' + ((scopeJob.outputs || {}).mode),
+  (scopeJob.outputs || {}).mode === '${{ steps.scope.outputs.mode }}' ? 'the step decides, not a constant' : null);
+// RUN the scope step under GitHub's shell flags with a stand-in for node: a check that only reads it passed seven broken versions (critic, 2026-12-30).
+var os = require('os'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-scope-'));
+function runScope(may, stub) {
+  var bin = path.join(TMP, 'bin'), out = path.join(TMP, 'out'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(out, '');
+  fs.writeFileSync(path.join(bin, 'node'), '#!/bin/bash\necho "$@" > "' + TMP + '/args"\n' + stub + '\n', { mode: 493 });
+  var r = cp.spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', scopeRun], { env: { PATH: bin + ':' + process.env.PATH, MAY_SKIP: may, BASE: 'b1', HEAD: 'h1', RUNNER_TEMP: TMP, GITHUB_OUTPUT: out }, encoding: 'utf8' });
+  return (r.status === 0 ? 'ok' : 'red') + ' ' + fs.readFileSync(out, 'utf8').trim();
+}
+[['not a develop push', 'false', 'echo docs', 'ok mode=full'], ['a full push', 'true', 'echo full; echo why', 'ok mode=full'],
+ ['a documents push', 'true', 'echo docs; echo why; echo mode: full', 'ok mode=docs'], ['a failing document check', 'true', 'echo docs; exit 1', 'red ']].forEach(function (c) {
+  var g = runScope(c[1], c[2]); check('DOCS', 'scope step', c[0] + ' gives "' + g + '"', g === c[3] ? 'run, not read' : null);
+});
+check('DOCS', 'scope step', 'calls: node ' + fs.readFileSync(path.join(TMP, 'args'), 'utf8').trim(),
+  fs.readFileSync(path.join(TMP, 'args'), 'utf8').trim() === 'tools/docs_only.js b1 h1 --check' ? 'base, head and the document checks' : null);
+check('DOCS', 'scope', 'checks out the whole history', (scopeJob.steps || []).some(function (s) { return /checkout/.test(s.uses || '') && s['with'] && s['with']['fetch-depth'] === 0; })
+  ? 'without it every push reads as full' : null);
+check('DOCS', RESERVED, 'needs scope too', needs.indexOf('scope') >= 0 ? 'or it could not see the mode' : null);
 check('DOCS', shardId, 'needs scope, and runs if: ' + shardJob['if'],
   [].concat(shardJob.needs || []).indexOf('scope') >= 0 && shardJob['if'] === "needs.scope.outputs.mode != 'docs'" ? 'only the word docs skips it' : null);
 // RUN the fan-in script on every pair of results, not only read it: exactly one skip is a pass.
@@ -328,6 +345,29 @@ check('DOCS', 'READ', 'every document the manual checks read is on the full list
   marked.length && marked.every(function (f) { return dox.READ.indexOf('Blueprint/' + f) >= 0; }) ? 'tools/manual_tables.js reads these' : null);
 check('DOCS', 'scope()', 'no base, an all-zero base and an unknown one are full',
   ['', '0000000000000000000000000000000000000000', 'nosuchcommit'].every(function (b) { return dox.scope(b, 'HEAD').mode === 'full'; }) ? 'doubt means full' : null);
+
+check('DOCS', 'CHECKS', dox.CHECKS.join(', '), dox.CHECKS.join() === 'run_doc_budget,run_hardrules,run_session_labels' ? 'all three' : null);
+// A real repository: renames, a marked record, a rewritten history, and the exit code of --check.
+var REPO = path.join(TMP, 'repo'); fs.mkdirSync(REPO);
+function g() { var r = cp.spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'].concat([].slice.call(arguments)), { cwd: REPO, encoding: 'utf8' }); return r.stdout.trim(); }
+function put(f, t) { fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.writeFileSync(path.join(REPO, f), t); }
+function commit() { g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); }
+var BODY = new Array(40).join('a line of text\n'), MARK = '<!-- manual-record -->\n';
+g('init', '-q'); put('engines/e.md', BODY); put('Blueprint/a.md', BODY); put('Blueprint/rec.md', MARK + BODY); put('tools/docs_only.js', fs.readFileSync(path.join(ROOT, 'tools', 'docs_only.js'), 'utf8'));
+put('test/run_all.js', 'process.exit(process.env.RD_T === "red" ? 3 : 0);\n'); var c0 = commit();
+[['a document', 'docs', function () { put('Blueprint/a.md', BODY + 'more\n'); }],
+ ['a file moved into Blueprint/', 'full', function () { g('mv', 'engines/e.md', 'Blueprint/e.md'); }],
+ ['a new marked record', 'full', function () { put('Blueprint/new.md', '# t\n' + MARK); }],
+ ['a marked record that loses its marker', 'full', function () { put('Blueprint/rec.md', BODY); }]].forEach(function (c) {
+  g('checkout', '-q', '-B', 'w', c0); c[2](); var m = dox.scope(c0, commit(), REPO).mode;
+  check('DOCS', 'scope()', c[0] + ' is ' + m, m === c[1] ? 'on a real repository' : null);
+});
+g('checkout', '-q', '-B', 'w', c0); put('Blueprint/a.md', 'one\n'); var c1 = commit(); g('checkout', '-q', '-B', 'w', c0); put('Blueprint/a.md', 'two\n'); var c2 = commit();
+check('DOCS', 'scope()', 'a rewritten history is ' + dox.scope(c1, c2, REPO).mode, dox.scope(c1, c2, REPO).mode === 'full' ? 'the old tip is not behind the new one' : null);
+var codes = ['green', 'red'].map(function (x) { return cp.spawnSync(process.execPath, ['tools/docs_only.js', c0, c2, '--check'], { cwd: REPO, env: Object.assign({}, process.env, { RD_T: x }) }).status; });
+check('DOCS', '--check', 'exits ' + codes.join(' and ') + ' on green and red document checks', codes.join() === '0,1' ? 'a red check is a red exit' : null);
+check('DOCS', 'classify', 'an added line that looks like a diff header is ' + dcase([RA], two(row(1), row(2)) + '+++ process.exitCode;\n'), dcase([RA], two(row(1), row(2)) + '+++ process.exitCode;\n') === 'full' ? 'only the lines before the first hunk are headers' : null);
+fs.rmSync(TMP, { recursive: true, force: true });
 
 // ---------------------------------------------------------------- artifact names
 var uploads = steps.filter(function (s) { return /upload-artifact/.test(s.uses || ''); });

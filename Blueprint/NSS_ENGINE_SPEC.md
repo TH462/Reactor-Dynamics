@@ -915,7 +915,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 **Largest technical risk:** flashing with two loops (B1). If the plain step swings, a two-ring version of the core's ring step is needed. That is new math, so it comes first in step 2, and a rough two-loop trial with a plain break comes right after the L2 changes in step 1.
 **Before step 1, on paper:** a one-page list of the couplings this ship teaches (`DESIGN_CRITERIA.md` §5), which sets the order of the auxiliaries.
 
-**Copied from the current engine** (`engines/pwr2`): L0 as is; L2, kinetics and pressurizer after 3.4; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
+**Read unchanged from the current engine** (`engines/pwr2`): L0. **Copied into her own files** (3.4): L2, kinetics and pressurizer; the test tools; the pattern, not the numbers, for protection, instruments, failures, saves and the engine interface.
 **New:** two loops with four pumps, the three-pass core, pressure zones, boiler swell, the shaft and the ship.
 
 ---

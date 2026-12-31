@@ -323,7 +323,11 @@ jobs:
   # `gate-shard (1..3)`; nothing there can ever satisfy a required context of `aggregate-gate`,
   # so without this job every release pull request would block for ever on a check that is
   # never reported. Give it no `name:` — a display name would replace the id as the context.
+  # ONE EXCEPTION, 2026-12-30: a documents-only push reports as `docs-gate`. A release pull request's head is develop's tip, so a green
+  # `aggregate-gate` from a run that skipped the shards would satisfy the ruleset before the pull request's own run had tested anything.
+  # Do not turn this into an `if:` on the job: GitHub counts a SKIPPED required job as passed.
   aggregate-gate:
+    name: ${{ needs.scope.outputs.mode == 'docs' && 'docs-gate' || 'aggregate-gate' }}
     runs-on: ubuntu-24.04
     needs: [scope, gate-shard]
     # always(), so a failed or cancelled shard still produces a REPORTED red rather than a
@@ -339,7 +343,7 @@ jobs:
           r="${{ needs.gate-shard.result }}"
           # skipped is a pass in ONE case: the scope job succeeded, its document checks with it, and said "docs"
           if [ "${{ needs.scope.result }}" = "success" ] && [ "${{ needs.scope.outputs.mode }}" = "docs" ] && [ "$r" = "skipped" ]; then
-            echo "documents only: document checks passed, the simulator was NOT tested by this run"
+            echo "::warning::documents only: the simulator was NOT tested by this run. Its state is that of the last full run"
             exit 0
           fi
           if [ "$r" != "success" ]; then

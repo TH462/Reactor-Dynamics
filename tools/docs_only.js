@@ -25,7 +25,8 @@ function classify(files, baseDiff) {
   for (var i = 0; i < files.length; i++) {
     var f = files[i];
     if (f === BASE) {
-      var ch = String(baseDiff || '').split('\n').filter(function (l) { return /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l); });
+      var d = String(baseDiff || ''), at = d.indexOf('\n@@ ');   /* from the first hunk on, so an added line that looks like a file header still counts */
+      var ch = at < 0 ? [] : d.slice(at + 1).split('\n').filter(function (l) { return /^[+-]/.test(l); });
       if (ch.length !== 2 || ch[0][0] !== '-' || ch[1][0] !== '+' || !ch.every(function (l) { return countLine(l.slice(1)); }))
         return { mode: 'full', why: BASE + ' changes more than the ruling count' };
     } else if (READ.indexOf(f) >= 0) return { mode: 'full', why: f + ' is read by a simulator check' };
@@ -33,14 +34,21 @@ function classify(files, baseDiff) {
   }
   return { mode: 'docs', why: files.length + ' file(s), documents only' };
 }
-function git(a) { return cp.execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); }
-function scope(base, head) {
+function git(a, root) { return cp.execFileSync('git', a, { cwd: root || ROOT, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); }
+/* the manual checks read any document of Blueprint/ with this marker near its top (tools/manual_tables.js), before or after the push */
+function isRecord(rev, f, root) {
+  var t; try { t = git(['show', rev + ':' + f], root); } catch (e) { return false; }   /* not there at that revision */
+  return t.split('\n').slice(0, 12).some(function (l) { return l.trim() === '<!-- manual-record -->'; });
+}
+function scope(base, head, root) {
   if (!base || /^0+$/.test(base) || /^-/.test(base) || /^-/.test(head)) return { mode: 'full', why: 'no base to compare with' };
   try {
-    git(['merge-base', '--is-ancestor', base, head]);
+    git(['merge-base', '--is-ancestor', base, head], root);
     /* --no-renames: a file moved INTO Blueprint/ must show the path it left */
-    var files = git(['diff', '--name-only', '--no-renames', '-z', base, head]).split('\0').filter(Boolean);
-    return classify(files, files.indexOf(BASE) >= 0 ? git(['diff', '-U0', '--no-color', '--no-ext-diff', base, head, '--', BASE]) : '');
+    var files = git(['diff', '--name-only', '--no-renames', '-z', base, head], root).split('\0').filter(Boolean);
+    var rec = files.filter(function (f) { return /\.md$/.test(f) && (isRecord(base, f, root) || isRecord(head, f, root)); });
+    if (rec.length) return { mode: 'full', why: rec[0] + ' is read by the manual checks' };
+    return classify(files, files.indexOf(BASE) >= 0 ? git(['diff', '-U0', '--no-color', '--no-ext-diff', base, head, '--', BASE], root) : '');
   } catch (e) { return { mode: 'full', why: 'git could not compare ' + base + ' with ' + head }; }
 }
 module.exports = { classify: classify, scope: scope, CHECKS: CHECKS, READ: READ };
