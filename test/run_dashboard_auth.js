@@ -146,29 +146,20 @@ if (INJECT) {
   SRC[inj.file] = SRC[inj.file].split(inj.from).join(inj.to);
 }
 
-/* LOADING THE WORKER'S ES MODULES FROM A CommonJS RUNNER — the idiom from run_rollup.js,
- * which took it from run_dashboard_time.js. There is no package.json declaring module
- * type (the repo root is gated against gaining one), so a module is base64'd into a
- * `data:` URL and imported. A data: URL has no base to resolve `./render.js` against, so
- * the graph is built BOTTOM-UP: each dependency is built first and its own data: URL
- * substituted for the relative specifier in the importer. dashboard.js pulls the whole
- * worker graph this way — render, analytics, usage, sessions, features, cfapi, rollup.
- *
- * It reads from SRC, not from disk, so an injection above reaches the loaded module. */
+/* LOADING THE WORKER'S ES MODULES: esm_dir.js, from SRC and not from disk, so an injection above reaches the
+ * loaded module. dashboard.js pulls the whole worker graph this way; a cycle in it is an error. */
 function loadEsm(entry) {
-  var built = {};
-  function build(rel) {
-    if (built[rel]) return built[rel];
+  var seen = {};
+  (function walk(rel) {
     if (!SRC[rel]) throw new Error('no such worker module: ' + rel);
-    built[rel] = 'PENDING';   // a cycle would otherwise recurse for ever
-    var src = SRC[rel].replace(/from\s+'\.\/([\w.]+\.js)'/g, function (_, dep) {
-      if (built[dep] === 'PENDING') throw new Error('import cycle at ' + rel + ' -> ' + dep);
-      return "from '" + build(dep) + "'";
+    seen[rel] = 'PENDING';
+    SRC[rel].replace(/from\s+'\.\/([\w.]+\.js)'/g, function (_, dep) {
+      if (seen[dep] === 'PENDING') throw new Error('import cycle at ' + rel + ' -> ' + dep);
+      if (!seen[dep]) walk(dep);
     });
-    built[rel] = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
-    return built[rel];
-  }
-  return import(build(entry));
+    seen[rel] = 'DONE';
+  }(entry));
+  return require('./esm_dir.js')(entry, function (rel) { return SRC[rel]; });
 }
 
 // ---------------------------------------------------------------- crypto, independently

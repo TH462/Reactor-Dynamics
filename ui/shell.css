@@ -1883,7 +1883,7 @@ select.num-input { width: auto; }
    turn that step yellow.")*: the board's caution amber, and a "!" in the tick's gutter so it does not rest on colour alone. */
 .sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
 .sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; top: 1px; font-weight: 700; }
-.sl-time { white-space: normal; padding-right: 16px !important; padding-left: 6px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-time { white-space: nowrap; /* "from 21 min" took a second line beside a one-line step (2026-12-31) */ padding-right: 16px !important; padding-left: 6px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* The current step *(OWNER, 2026-12-15: "Lets make the current step cyan")*: the board-glow cyan, and a bar in the
    gutter left of the time (6 px kept on every row, so the current row moving moves no text; a bar outside the cell is
    clipped by the panel) so it does not rest on colour alone. Current and overdue: the amber and "!" above win the
