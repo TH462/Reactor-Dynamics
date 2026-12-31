@@ -38,7 +38,7 @@
     /* Plant times are MEASURED full stack from the press, seeds 42 and 7 (#934); 1979 times are
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
     /* SHORT ROWS (owner, 2026-12-31: "we went WAY TOO FAR in the direction of too much tesxt. we went from too concise to TLDR."; "Lets just stick with the actions and if it needs it a very small explanation."). The action or event in one
-     * bold line; the second text is '' or one tiny explanation, only where a newcomer would be lost. Everything always shows, nothing folds. The reasons are in Manuals/ch7. test/run_start_row_time.js holds the lengths. The same in all five lists. */
+     * bold line; the second text is '' or one tiny explanation, only where a newcomer would be lost. Everything always shows, nothing folds. The reasons for this accident are in Manuals/ch7; for the other four, in the comments of their files. test/run_start_row_time.js holds the lengths of all five. */
     /* A row is [time, what happens, why, { done, hl }]. `done` checks it off against true_state once
      * the accident has begun (simulation_service.js `_checkStartRows`): equal to `v`, or at or past
      * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways until a later row on the same value checks
@@ -238,8 +238,8 @@
        * 4 h 20 min, or the AFW at 2 h 50 min, melts it; the automatic feed control then stands down with the core (control_kernel.js `dead`), the steam
        * generator boils dry or overfills, and every order of the last steps tried ends in lifting safety valves. */
       verdict: { after: 'rcp_on', cases: [
-        { now: true, if: { p: 'melted', v: true }, text: 'Result: the core melted, worse than in 1979, and no step here can make the plant stable. To save it, open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min.' },
-        { if: [{ p: 'letdown_flow_actual', min: 1e-5 }, { p: 'fuel_damaged', v: true }], text: 'Result: the plant is stable, with the fuel damaged as in 1979. To save it, open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min.' },
+        { now: true, if: { p: 'melted', v: true }, text: 'Result: the core melted, worse than in 1979, and no step here can make the plant stable. Next time, open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min.' },
+        { if: [{ p: 'letdown_flow_actual', min: 1e-5 }, { p: 'fuel_damaged', v: true }], text: 'Result: the plant is stable, with the fuel damaged as in 1979. Next time, open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min.' },
         { if: { p: 'letdown_flow_actual', min: 1e-5 }, text: 'Result: the plant is stable and the fuel was never damaged. In 1979 it was damaged by about 2½ h.' }] },
       /* Text review 2026-12-15. MEASURED seed 42: on this list's route (AFW at 8 min) the block valve shut and ECCS START at
        * 1 h 40 min keep the core covered (at 2 h 20 min it uncovers 1:42:10 but the fuel is never damaged); with the AFW never

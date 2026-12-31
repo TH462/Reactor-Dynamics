@@ -64,7 +64,7 @@
           ['0 s', 'Main feed reads NO FLOW.', 'The steam generator gets no water.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
           // MEASURED 2026-12-27 with the 9 % dump valve, seeds 42 / 7: no steam leaves from 1:03 to 1:16; the atmospheric dump opens at 1:17, is 39-40 % open at 1:20, 88-89 % at 1:30 and 96-97 % at most, never full to 2:40; coolant 551.9 degF at 1:00, 558.0 at 1:30.
-          ['1 min', 'The main steam valve (MSIV) shuts by itself.', 'No steam leaves, so the coolant heats up.',
+          ['1 min', 'The main steam valve (MSIV) shuts by itself.', 'Less steam leaves, so the coolant heats up.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
           ['1 min', 'The relief valve (PORV) opens and sticks open.', 'Water leaks out, but Relief valve reads CLOSED.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],

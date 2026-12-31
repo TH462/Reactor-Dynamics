@@ -88,7 +88,7 @@
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 (psi) in Dump setting and press Enter.', 'Letting steam out cools the plant, and the pressure follows.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 (psi) in Dump setting and press Enter.', 'Letting steam out cools the plant, and the pressure follows. Do it before 15 min.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).

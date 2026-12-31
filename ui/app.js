@@ -4180,8 +4180,8 @@
     }
     return '';   // the clock at the top of the panel counts from the accident now
   }
-  /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
-   * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
+  /* A TIME STAYS ON ONE LINE, its prefix too (.sl-time nowrap, 2026-12-31: "from 21 min" took a second line beside a one-line step). From 2026-12-15
+   * it could break after the prefix, because `from 3 h 39 min` pushed the long Three Mile Island list past its tab under Verdana. */
   function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');

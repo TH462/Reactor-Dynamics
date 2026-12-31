@@ -34,7 +34,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### The step lists of the scenarios are short (2026-12-31)
 
-- **All five accident lists: one bold line per step or event, and at most one tiny explanation** (`scenarios/start_*.js`; owner, 2026-12-31: "we went from too concise to TLDR."; "Lets just stick with the actions and if it needs it a very small explanation."). Three Mile Island goes from about 1,200 words to 470. Every condition and number a step waits for is still there, nothing folds or hides, and rows, times, checks and saves are unchanged. The closing lines are shorter too. The reasons stand in chapter 7 of the manual. `run_start_row_time.js` holds the lengths, five injections, all red.
+- **All five accident lists: one bold line per step or event, and at most one tiny explanation** (`scenarios/start_*.js`; owner, 2026-12-31: "we went from too concise to TLDR."; "Lets just stick with the actions and if it needs it a very small explanation."). Three Mile Island goes from about 1,200 words to 470. Every condition a step waits for is still there, except "still over 1,300 psi" at 7 h 30 min of Three Mile Island, which every measured ride met; nothing folds or hides, and rows, times, checks and saves are unchanged. The closing lines are shorter too. Chapter 7 of the manual gives the reasons for Three Mile Island; those of the other four are in the comments of their files. `run_start_row_time.js` holds the lengths, five injections, all red.
 
 ### Days and minutes played (2026-12-31)
 
