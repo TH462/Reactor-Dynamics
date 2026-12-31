@@ -57,7 +57,7 @@ Best: HAER 138, boiler steam flow (one pointer) and pressurizer (four); `TIM/IMG
 | Jewel lamp | `TIM/IMG_1988.JPG`, THROTTLE WRONG DIRECTION | black ring, bright metal ring, dome. Dark when off | sure; the two colors are likely |
 | Scram | `ROOM/NS Savannah SCRAM MD2.jpg` center; HAER 138 | deep red collar around a flat gray button | sure |
 | Bridge order to scram | same | red lamp under a black plate with **two red arrows** | sure |
-| Fast insert | `controls_counting.pgm.jpg` right | tall red collar, knurled foot; a clear cover lies loose on the desk | sure |
+| Fast insert | `controls_counting.pgm.jpg` right | tall red collar, knurled foot, drawn from the chair so that its wall shows; a clear cover lies loose on the desk | sure; the red is taken from the Scram collar, the photo is gray |
 | General alarm | `controls.ppm.jpg` | red cylinder | likely; drawn from one small view |
 | Legend lamp | `IMG_1989.JPG` (in the owner's folder) | small case, blue over red: PLANT TAVE, SYSTEM TEST | sure, but seen only in later photographs |
 
@@ -79,7 +79,7 @@ Best: HAER 138, boiler steam flow (one pointer) and pressurizer (four); `TIM/IMG
 |---|---|---|---|
 | Hand and automatic station, 124 by 176 | `SITE/2022/fulls/SL_PP_CW_controls.pgm.jpg` | two curved scales, ridged knob at the top, small star knob, large round knob at the foot; four screws; name strip | shape sure. Figures on the scales were **not readable**: 0 to 100 is an estimate. H and A are inference |
 | Loader, 74 by 176 | same | one scale, one knob, BAILEY and METERS on the rails | same |
-| Throttle levers | `controls.ppm.jpg` right | chrome arm on a bracket; ASTERN red ball, behind; AHEAD black ball, in front; amber CLOSE and green OPEN lamp at each | sure; how far the lever travels is inference |
+| Throttle levers | `controls.ppm.jpg` right | chrome arm on a bracket; ASTERN red ball, behind; AHEAD black ball, in front; amber CLOSE and green OPEN lamp at each. Drawn as seen from the chair, in slight perspective | sure; how far the lever travels is inference |
 
 ## Telegraph, selectors, shaft speed
 
@@ -111,7 +111,7 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 - Valve: bow-shaped body, stem and T handle, black tag across the body.
 - Pump: disc with a straight outlet at the top and a slot-shaped suction line drawn into it.
 - Check valve: a Z. Breaker: an ocher C with a lamp in its opening.
-- Boiler: yellow disc behind a blue trapezoid, red discs at its feet. Reactor: red block with a neck.
+- Boiler: a full disc, yellow over blue, on a blue skirt with a red disc at each foot; the twin gauge sits on the disc and the name plate on the skirt. Proportions read off HAER 138. Reactor: red block with a neck.
 - Pressurizer: yellow over red, domed at top and foot. **Two rows of five lamps**, white over dark, with 1729, 1729, 1733, 1735, 1760 above and 1675, 1685, 1695, 1705, 1745 between; NO. 5 to NO. 1. Color of the lower row when lit: inference (red).
 
 ## Desk and frame
@@ -121,6 +121,16 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 - **Seam between panels 4 and 5** (`TIM/IMG_1988.JPG`, right edge): a thin dark joint. Sure.
 - **Screws**: slotted on the meters and cases, cross-headed on some switch plates. Sure.
 
+## Later fixes (2026-12-30)
+
+- Bridge scram lamp: a faceted red jewel in a knurled ring (`NS Savannah SCRAM MD2.jpg`). Sure.
+- Throttle wrong direction: both lamps dark red (`IMG_1988.JPG`). Likely; both were off.
+- Strip gauges: the card curves like part of a drum and the glass has a bright edge (HAER 138). Sure. Our pointer has a pale edge so that it can be read; the ship's has none.
+- Voltmeter, shore and diesel emergency switches: black plates (`NS Savannah control room MD1.jpg`). Sure.
+- Filters on panel 2: crosshatched (`NS Savannah control room MD2.jpg`). Sure.
+
 ## Photographs without a console part
+
+`IMG_1931 2.PNG`: a piping drawing of the plant on yellowed paper, no console part. `switchgear.pgm.jpg` (2017 and 2018): the switchboard aisle, not the console. `control_room_floor.ppm.jpg`: the emblem on the floor, and the desk edge with its rail.
 
 `IMG_2008` and `IMG_2010` to `IMG_2016` (added 2026-12-30): reactor mock-up, heat exchanger, the ship, vessel data plate. `IMG_1941`: a brass shaft gauge from another place on the ship, scale to 140. The Flickr set: only `8368851313` (1964 sketch), `8368853327` and `8368855541` show the console.

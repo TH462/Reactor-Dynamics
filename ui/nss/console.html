@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NS Savannah, control room console (drawing)</title>
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<header id="top">
+  <div id="title"><h1>NS Savannah <span>control room console, 1965</span></h1>
+    <p id="notice"><b>Drawing only. Nothing is connected.</b> <span>Every reading here is made up.</span></p></div>
+  <nav id="strip" aria-label="The six panels, left to right as the operator sees them"></nav>
+  <details id="set"><summary>Settings</summary><div id="tools">
+    <fieldset id="viewset"><legend>Show</legend><button data-view="up">Upright</button><button data-view="desk">Desk</button><button data-view="both">Both</button><button data-zoom="1.4" aria-label="Zoom in">+</button><button data-zoom="0.714" aria-label="Zoom out">&minus;</button></fieldset>
+    <fieldset><legend>Words</legend><button data-learn="0">Industry</button><button data-learn="1">Learning</button></fieldset>
+    <fieldset><legend>Units</legend><button data-si="0">US</button><button data-si="1">SI</button></fieldset>
+    <fieldset><legend>Paint</legend><button data-paint="1965">1965 green</button><button data-paint="later">Later blue</button></fieldset>
+    <fieldset><legend>Demo</legend><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button><button data-do="again">Start over</button></fieldset>
+  </div></details>
+</header>
+<main>
+  <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Drag to move, wheel to zoom." role="group"></svg>
+  <div id="cards" hidden></div>
+</main>
+<div id="bar" role="group" aria-label="Always at hand">
+  <button id="scram"><b>SCRAM</b><span>all rods in</span></button>
+  <button data-do="silence">Silence</button><button data-do="ack">Ack&shy;nowledge</button><button data-do="reset">Reset</button>
+  <p id="horn" aria-live="polite"></p>
+</div>
+<div id="tip" role="status"></div>
+<aside id="sheet" hidden aria-label="Details"></aside>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<noscript><p>This page needs scripts to draw the console.</p></noscript>
+<script src="nss_console_data.js"></script>
+<script src="nss_console_parts.js"></script>
+<script src="nss_console_draw.js"></script>
+<script src="nss_demo.js"></script>
+<script src="nss_console.js"></script>
+</body>
+</html>
