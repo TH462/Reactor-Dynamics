@@ -25,7 +25,7 @@
       history: { power_mw: 12.5, hours: 100, down_h: 24 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: {} },
     /* 150 F and 125 psig, the 1961 start condition (13.1); two pumps a loop at half (SOP 1101 II 2f); deaerator cold, no feed; the pressurizer
      * reads 30 in, 46 true [spec 8]; shut down 30 days. No seal water needed: SOP 1101 keeps it on */
-    cold: { scram: true /* low pressure stands in [spec 6] */, power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 40,
+    cold: { scram: true /* low pressure stands in [spec 6] */, power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 40, contain: { o2: 0.21 } /* nitrogen goes in before 400 F [sourced] record 30.2 */,
       history: { power_mw: 12.5, hours: 100, down_h: 720 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: { tanks: { 'PD-T2': 1500, 'PD-T3': 200 } } }
   };
   root.RD.nss.data.whole = { HANDS: HANDS, LINEUPS: LINEUPS, sea_c: 12, settle_s: 2400, leg_fix_kJkg: 5 };

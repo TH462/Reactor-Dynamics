@@ -11,7 +11,7 @@
 'use strict';
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js'), ENG = path.join(__dirname, '..', 'engines');
 ['water', 'vtable', 'break'].forEach(function (f) { require(path.join(ENG, 'pwr2', 'pwr2_' + f + '.js')); });
-var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_protection', 'protection', 'data_whole', 'whole'], SRC = {};
+var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_protection', 'protection', 'data_containment', 'containment', 'data_whole', 'whole'], SRC = {};
 FILES.forEach(function (f) { SRC[f] = fs.readFileSync(path.join(ENG, 'nss', 'nss_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); });
 var TAIL = "(typeof globalThis !== 'undefined' ? globalThis : this)", W = globalThis.RD.pwr2.water, PSI = 6.894757e-3, GPM = 6.30902e-5 * 992, IN = 0.0254;
 function load(file, from, to) {
@@ -36,8 +36,8 @@ function suite(N, say, groups) {
   /* own sums over a ride, from read() alone */
   function sums() { var o = { aux: 0, feed: 0, steam: 0, letdown: 0, first: null }; o.each = function (r, dt) { o.aux += r.aux.net_kgs * dt; o.feed += (r.steam.feed.kgs[0] + r.steam.feed.kgs[1]) * dt; o.steam += r.core.steam_kgs * dt; }; return o; }
   function books(id, what, st, r) {
-    var c = H.closure(st), kg = Math.max.apply(null, ['core_kg', 'boilers_kg', 'steam_kg', 'aux_kg', 'steam_given_kg', 'blow_given_kg', 'feed_given_kg'].map(function (k) { return Math.abs(c[k]); }));
-    var kJ = Math.max.apply(null, ['steam_kJ', 'aux_kJ', 'feed_given_kJ', 'shaft_given_kJ'].map(function (k) { return Math.abs(c[k]); }));
+    var c = H.closure(st), kg = Math.max.apply(null, ['core_kg', 'boilers_kg', 'steam_kg', 'aux_kg', 'contain_kg', 'steam_given_kg', 'blow_given_kg', 'feed_given_kg'].map(function (k) { return Math.abs(c[k]); }));
+    var kJ = Math.max.apply(null, ['steam_kJ', 'aux_kJ', 'contain_kJ', 'feed_given_kJ', 'shaft_given_kJ'].map(function (k) { return Math.abs(c[k]); }));
     ck(id, what + ': books of every part and of what is handed over', !r.held && kg < 1e-3 && kJ < 1 && Math.abs(c.core_kJ) < 1000 && Math.abs(c.ship_J) < 10, r.held ? 'STOPPED: ' + r.held_why : f(kg) + ' kg, ' + f(kJ) + ' kJ, core ' + f(c.core_kJ) + ' kJ of 53 million');
   }
   var st, r, r0, x, y, z, i;
@@ -125,7 +125,7 @@ function suite(N, say, groups) {
 
 /* what, file, text, new text, groups to replay */
 var FAULTS = [
-  ['heats not handed to the cooling water', 'whole', 'heat_kW: a0.heat_kW, ', '', ['E']],
+  ['heats not handed to the cooling water', 'whole', ' }, a0.heat_kW), calls', ' }), calls', ['E']],
   ['calls of the auxiliaries not heard', 'whole', 'calls: a0.calls, ', '', ['E', 'S']],
   ['isolation not told to the cooling water', 'whole', 'isolate: a0.isolate, ', '', ['E']],
   ['generators always see full steam', 'whole', 'steam_mpa: Ph, heat_kW', 'steam_mpa: 4.6, heat_kW', ['E', 'S']],

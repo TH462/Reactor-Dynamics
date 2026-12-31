@@ -1011,6 +1011,9 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
 | Reactor power in port, parts joined | 10.3 MW with all known users of steam on, against the 12.5 ruled. Ship's load 1,430 kW, feed 65 gpm on the port pump against the "about 100" of section 8 | a heat balance in port; who takes the other 2 MW |
 | Hot shutdown does not stand still | cools 40 °F an hour: letdown takes 1,250 kW, ship's steam 350, decay heat and pumps give 120 (measured, parts joined). Whether the watch cut letdown back is not known | SOP for hot standby |
+| Containment pressure in the largest rupture | against the ship's own study: peak 179 psig (1.24 MPa) for 173, 50 at an hour for 52, but 100 at 10 s for 132 and 97 at 300 s for 128 (measured; pinned as misses). Inside steel surface, stirring by the jet and touch of the lead are moved to that study | SA4 PDF pp 81, 82, 114 |
+| Level rise in a false isolation | 15 in in 4 min; EOP 7 says "will probably take about 15 minutes". 15 in is about 73 gal hot, or 5 gpm, but the seals alone take in 10 gpm in normal running and 16 with their return shut (measured). Pinned as a miss | EOP 7 B4 |
+| Containment air in port | 94 °F (34 °C) average with sea at 54 °F; the ship's 128 °F comes out with 95 °F water on the coils. Whether the watch throttled the coils in cold water is not known | FSR 9.2.7.2 |
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 

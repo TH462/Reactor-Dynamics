@@ -75,7 +75,8 @@
     };
   }
   var LEDGER = ['core_kJ', 'pump_kJ', 'feed_kJ', 'steam_kJ', 'drain_kJ', 'heater_kJ', 'loss_kJ', 'relief_kJ', 'other_kJ', 'seam_kJ',
-    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ', 'tube_kept_kJ'];
+    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ', 'tube_kept_kJ',
+    'break_kg', 'break_kJ', 'vent_kg', 'vent_kJ', 'vent_air_kg'];      /* parts of the above that end in containment; the vent is the quench tank's */
   function newLedger(st) { var l = {}; LEDGER.forEach(function (k) { l[k] = 0; }); l.start = books(st); return l; }
   /* what the books miss: inside now, less inside at the start, less all that crossed the edge. Both should be 0 */
   function closure(st) {
@@ -203,6 +204,7 @@
     var restM = st.loop.ledger.mass_kg - m0 + ow.spray_kg + ow.aux_kg - inKg;
     l.other_kJ += inKJ - R.break_kJ; l.seam_kJ += rest;
     l.other_kg += inKg - R.break_kg; l.seam_kg += restM + R.break_kg;
+    l.break_kg += R.break_kg; l.break_kJ += R.break_kJ;
     l.pump_kJ += R.pump_kJ; l.boiler_kJ += Qb; l.kept_kJ += sum(back);
 
     /* 4 */
@@ -211,6 +213,7 @@
     /* emergency cooling: its cooler takes the difference between the leg and spray_aux_h, outside this plant's edge */
     var haux = R.h[PZ.AUX_NODE], cooler = Z.spray_aux_kg > 0 ? Z.spray_aux_kg * (haux - o.spray_aux_h) : 0;
     st.owed = { spray_kg: Z.spray_kg, aux_kg: Z.spray_aux_kg, spray_kJ: Z.spray_kg * hc + Z.spray_aux_kg * haux, vessel_kg: Z.external_kg, surge_kJ: Z.surge_misfit_kJ };
+    var vt = Z.to_containment; l.vent_kg += vt.kgs * dt; l.vent_kJ += vt.kgs * vt.h * dt; l.vent_air_kg += vt.air_kgs * dt;
     l.surge_owed_kJ += Math.abs(st.owed.surge_kJ);
     l.heater_kJ += Z.heater_kW * dt; l.loss_kJ += Z.loss_kW * dt + cooler; l.relief_kJ += Z.relief_kgs * Z.relief_h * dt; l.relief_kg += Z.relief_kgs * dt;
     for (k = 0; k < 2; k++) {
