@@ -1472,6 +1472,7 @@ var BASELINES = {
   'run_nss_containment.js': { code: 0, score: '37checks 0failed', secs: 110 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah containment, step 2: the ship's own rupture study, isolation.
   'run_nss_radiation.js': { code: 0, score: '21checks 0failed', secs: 90 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah activity and the 13 radiation channels, step 2.
   'run_nss_instruments.js': { code: 0, score: '28checks 0failed', secs: 150 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah gauges and alarm windows, step 2; the thirteen false alarms of EOP 4.
+  'run_nss_desk.js': { code: 0, score: '30checks 0failed', secs: 100 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah interface: every command in, every reading out; 47 faults, 0 blind
   'run_nss_reactor.js':    { code: 0, score: '68checks 0failed', secs: 28 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah reactor, step 1 part B; S6c is a declared miss, pinned.
   'run_nss_console.js':    { code: 0, score: '57checks 0failed', secs: 1 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah console, its data, orders and readings.
   'verify_nss_console.js': { code: 0, score: '27checks 0failed', secs: 130 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the same console by finger, mouse and keys, 28 faults.
