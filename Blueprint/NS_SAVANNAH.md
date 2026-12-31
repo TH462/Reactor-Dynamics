@@ -126,7 +126,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | [BAW-1277](https://www.osti.gov/servlets/purl/4700634) | core cooling during refueling, 1963 | used, section 50 |
 | [BAW-1269](https://www.osti.gov/servlets/purl/4693774) | ultrasonic inspection of primary piping, 1963 | used, section 50 |
 | [ORNL-3336](https://www.osti.gov/servlets/purl/4777778) | shield survey at 69 MW, May 1962: measured dose rates outside the containment, grid by grid | in the archive; skimmed 2026-12-31 |
-| [ORNL-3361](https://www.osti.gov/servlets/purl/4623051) | maximum credible accident, 1963: time to fuel failure for five power histories, release against time; harbor power patterns | in the archive; first part read. **Read before the casualty and radiation work** |
+| [ORNL-3361](https://www.osti.gov/servlets/purl/4623051) | maximum credible accident, 1963: time to fuel failure for five power histories, release against time; harbor power patterns | **read to PDF p 46, section 51.** Exposure results not read |
 | [NSEC-72](https://www.osti.gov/servlets/purl/4059925) | radiochemistry in start-up and early operation, 1962: activity in the primary water | in the archive, not read |
 | [ORNL-TM-1845](https://www.osti.gov/servlets/purl/4359329) | fuel temperature after loss of water from the transfer cask, 1967 | in the archive, not read |
 | [ORNL-TM-569](https://www.osti.gov/servlets/purl/4727489) | port evaluation surveys, 1963 | in the archive, not read |
@@ -4034,3 +4034,22 @@ Samples depend on the light and the camera. **Whether the purple and the red are
 - Makeup water enters through a nozzle in PS-6V, reactor side: 1.5 in Schedule 160 pipe with a thermal sleeve, 115 F, 0 to 15 ft/s. Primary water in the pipe: 30 ft/s, 494 to 521 F (p 11).
 
 **Listed at OSTI without a file (2026-12-31):** BAW-1225, zero power tests on Core II (record 4519656); TID-3582, a literature search on the ship (4591681). **Wanted most:** main coolant pump motor failure and repair, 1967 (4582903; may show the pump's inside); BAW-1187, reactivity manual (4014913); control rod operation, 1960 (4119627); TODD/SML-NSS-6, operations May 1962 to March 1963 (4059622); primary system inspection at the first refueling, 1969 (4741887).
+
+## 51. Fuel failure and release after the worst accident (added 2026-12-31)
+
+**Source: ORNL-3361, 1963** (OSTI 4623051), PDF pages. Calculated, and on the safe side by its own words: loss of coolant, no emergency cooling credited. **For the casualty stage; nothing in the engine uses it yet.**
+
+| Power before the accident | First fuel fails | Time constant of the rest [derived] | Page |
+|---|---|---|---|
+| 100 %, long | 500 s | 1,150 s | 37 |
+| then 50 % for 5 h | 1,090 s | 1,290 s | 37 |
+| then 50 % for 5 h, 15 % for 12 h | 2,450 s | 2,480 s | 37 |
+| then 50 % for 5 h, zero for 12 h | 3,600 s | 2,840 s | 37 |
+
+- Share of fuel failed: 1 - exp(-(t - first) / time constant) (p 36). Failure is taken as cladding at its melting point; about 2 % of the gas comes out then, the rest as the fuel itself heats past about 3,200 F (p 22).
+- **In the core after long full power:** krypton and xenon about 11 million curies (seven nuclides added), iodine 131 1.67 million (p 27).
+- **Reaches the containment:** noble gases 100 %, halogens 50 % and half of that plates out, solids 1 % (p 46).
+- **Containment leak:** 1.5 % a day at most (pp 15, 37).
+- **Reactor compartment:** 30,000 ft3 taken as swept, half its volume. Normal ventilation 4,000 cfm, emergency 200 cfm plus 1,800 cfm dilution air (p 37).
+- **Filters, assumed:** iodine 90 % normal, 99 % emergency; particles at least 99.9 %; noble gases none (pp 45, 46).
+- Hotel load in port is given as 15 % of full power (p 18).
