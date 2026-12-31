@@ -165,7 +165,7 @@ function groups(N) {
         var o = blow('stbd_hot_reactor', 12.56, 0.02, x[0], false, x[1], true); o.text = x[0] + ' kg/s into ' + x[1] + ': ' + o.text.split(': ')[1]; return o;
       });
       ck('12.56 in hot leg break refilled at 20 to 80 kg/s: rides that hold, of 6', rows.reduce(function (n, o) { return n + o.held; }, 0), 0, 0, '3.4; ruled 1 %',
-         { at: 5, band: 1, why: 'cold water condenses steam near 15 psia and a node is swept or out of balance at the shortest sub-step; cause not cured. Which rides hold moves with small changes. No ride with the plant\'s own water alone holds' });
+         { at: 1, band: 1, why: 'cold water condenses steam near 15 psia and a node is swept or out of balance at the shortest sub-step; 5 of 6 held until the solver learned the slope for falling pressure. Which rides hold moves with small changes. No ride with the plant\'s own water alone holds' });
       ck('12.56 in hot leg break refilled: lowest pressure, psia', rows.reduce(function (n, o) { return Math.min(n, o.low); }, 1e9), 14.7, 200, 'the containment is at 14.7',
          { at: 4.7, band: 2, why: 'a break lets water out and nothing back in: no air or steam returns, so condensing pulls the plant under the containment' });
       note('   12.56 in hot leg break refilled, 0.02 s: ' + rows.map(function (o) { return o.text; }).join(' | '));

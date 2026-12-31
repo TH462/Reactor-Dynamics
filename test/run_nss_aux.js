@@ -256,6 +256,72 @@ function suite(A, say, groups) {
     s = mk(d); A.order(s, 'hydrogen', 'open'); r = ride(s, d, 300, 0.5); x = PSIG(r.surge_tank.pressure_mpa); A.order(s, 'hydrogen', 'close'); A.order(s, 'WL-34V', 'open'); r = ride(s, d, 600, 0.5); ck('G7', 'hydrogen raises the tank pressure, the vent lowers it', x > 34 && x < 40 && PSIG(r.surge_tank.pressure_mpa) < 20, f(x) + ', ' + f(PSIG(r.surge_tank.pressure_mpa)) + ' psig');
     s = mk(d, { level_in: 60 }); A.fault(s, 'tank_break', 20); ride(s, d, 60, 0.5); x = level2(s); s = mk(d, { level_in: 41 }); A.order(s, 'backflush', 'open'); A.order(s, 'fresh_extra', 'open'); r = ride(s, d, 60, 0.5); ck('G8', 'break out of the tank; backflush 30 gpm (EOP 1) brings it back (FIT)', x < 58.5 && x > 56 && Math.abs(level2(s) - 41 - 30 / 7.83) < 0.4, f(x) + ', ' + f(level2(s)) + ' in');
   }
+  if (on('K')) {
+    if (say) console.log('\nK  what it tells the others, against its own tanks');
+    /* Every tank and the shell are summed here from the state; what went out is summed from what read() tells the loop, the cooling
+     * water and the condensing tank. Motor work is the only thing taken from inside; the poison tank stands at its temperature */
+    var held = function (s) { var t = [s.tank, s.waste['PD-T2'], s.waste['PD-T3'], s.poison]; return { kg: t.reduce(function (a, x) { return a + x.M; }, 0), kJ: t.reduce(function (a, x) { return a + x.H; }, 0) + 280 / 12 * 4.18 * s.shell_c.reduce(function (a, x) { return a + x; }, 0) }; };
+    var tell = function (d, o, act, secs) {
+      var s = mk(d, o), b, kg = 0, kJ = 0, net = 0, all = 0, seen = {}, r; if (act) act(s); b = held(s);
+      r = ride(s, d, secs, 0.5, function (r) {
+        var into = 0; r.flows.forEach(function (x) { seen[x.what] = x.node; into += x.mdot; kg -= x.mdot * 0.5; kJ -= x.mdot * 0.5 * (x.h === undefined ? d.hot_h : x.h); });
+        net = Math.max(net, Math.abs(into - r.net_kgs)); all += r.net_kgs * 0.5;
+        kJ -= r.spray_aux.kgs * 0.5 * (r.spray_aux.h - d.hot_h);      /* the pressurizer takes this water from the leg itself */
+        var fresh = r.from_deaerator_kgs, out = r.letdown.to_quench_kgs + r.surge_tank.steam_kgs + r.surge_tank.lost_kgs;
+        kg += 0.5 * (fresh + r.makeup.backflush_kgs - out);
+        kJ += 0.5 * (fresh * W.h_l(C(270), 6) + r.makeup.backflush_kgs * W.h_l(C(100), 0.5) - r.letdown.to_quench_kgs * r.letdown.to_quench_h - r.heat_kW.letdown - r.heat_kW.seal - r.emergency_cooling.cooler_kW + s.now.kWc + s.now.kWb + (r.emergency_cooling.flow_kgs > 0 ? 11 : 0));
+      });
+      var a = held(s); return { kg: a.kg - b.kg - kg, kJ: a.kJ - b.kJ - kJ, net: net, seen: seen, r: r, s: s, all: all };
+    };
+    d = drv({ motors: lineup({ 'DK-P1': RUN, 'DK-P2': RUN, 'DK-P3': RUN }) });
+    x = tell(d, {}, function (s) { ['SL-113V', 'DK-17V', 'DK-25V'].forEach(function (t) { A.order(s, t, 'open'); }); A.order(s, 'SL-6V', 0.1); [1, 2, 3, 4].forEach(function (k) { A.order(s, 'flush_' + k, k < 3 ? 1 : 0.5); }); A.order(s, 'emergency_cooling', 'start'); A.order(s, 'makeup_pump', 'start'); }, 300);
+    ck('K1', 'water told to the others is water the tanks lost', Math.abs(x.kg) < 0.01, f(x.kg) + ' kg of ' + f(x.all));
+    ck('K2', 'and so is the heat', Math.abs(x.kJ) < 1, f(x.kJ) + ' kJ');
+    ck('K3', 'the net told is the sum of the flows told', x.net < 1e-9, x.net);
+    var want = { letdown: 'port_hot_reactor', seal_in: 'dead', makeup: 'port_outlet_head', alt: 'stbd_cold_reactor', flush_port: 'port_pump_leg', flush_stbd: 'stbd_pump_leg', dk_suction: 'port_hot_reactor', dk_return: 'stbd_cold_reactor', dk_makeup: 'stbd_cold_reactor' };
+    ck('K4', 'every flow at its own place (record 21, 43; spec 5.10)', Object.keys(want).every(function (k) { return x.seen[k] === want[k]; }) && Object.keys(x.seen).length === 9, Object.keys(x.seen).length + ' flows');
+    near('K5', 'canned pump gives the water it returns, kW (FSR; est)', x.r.flows.reduce(function (a, w) { return a + (/^dk_(suction|return)/.test(w.what) ? w.mdot * (w.h === undefined ? d.hot_h : w.h) : 0); }, 0) + x.r.spray_aux.kgs * (x.r.spray_aux.h - d.hot_h) + x.r.emergency_cooling.cooler_kW, 11, 0.5, 'kW');
+    /* a rod up, seal water gone, SL-8V stuck: water leaves the vessel and must be told */
+    x = tell(drv({ motors: lineup({ 'SL-P1': OFF, 'SL-P2': OFF, 'SL-P3': OFF }) }), {}, function (s) { A.fault(s, 'SL-8V', true); }, 60);
+    ck('K6', 'seals leaking out of the vessel: told, netted, booked', x.seen.from_vessel === 'dead' && Math.abs(x.kg) < 0.01 && x.net < 1e-9, f(x.kg) + ' kg, net ' + x.net);
+    r = tell(drv(), {}, null, 60).r; near('K7', 'charge pump load by hand: 35 gpm at half speed through 1,718 psi is 41 hp, 0.41 of its 100', r.load['SL-P1'] * 0.5, 0.41, 0.05, '');
+    near('K8', 'seal water after the pumps, F over the tank: 1,765 psi at 0.85 and 45 at 0.5, over what each pound takes up', F(r.seals.supply_c) - F(r.surge_tank.temp_c), 1.5, 1.2, 'F');
+    s = mk(drv({ motors: lineup({ 'SL-P4': OFF }) })); s.tank.gas *= 0; r = ride(s, drv({ motors: lineup({ 'SL-P4': OFF }) }), 2, 0.5);
+    ck('K9', 'pumps turning with nothing to pump: a load all the same, no blank', r.load['SL-P1'] === 0.2 && s.now.charge === 0, r.load['SL-P1']);
+
+    /* isolation, valve by valve: FSR p 113, spec 5.11 */
+    s = mk(d); s.want['PP-6V'] = s.pos['PP-6V'] = 0.2; r = ride(s, drv({ isolate: true }), 90, 0.5); x = r.valves;
+    ck('K10', 'isolation shuts each of its valves', ['PP-1V', 'PP-57V', 'PP-6V', 'PP-7V', 'SL-8V'].every(function (t) { return x[t] === 0; }), 'all');
+    s = mk(d, { want: { 'PP-7V': 1 }, letdown_gpm: 45 }); s.want['PP-7V'] = s.pos['PP-7V'] = 1; r = ride(s, drv({ isolate: true }), 20, 0.5); within('K11', 'PP-7V goes slowly then, share after 20 s of its 60', r.valves['PP-7V'], 0.6, 0.72, '');
+    /* no power */
+    s = mk(d); x = Object.assign({}, d, { services: undefined }); s.want['DK-21V'] = 1; y = SV.create({}); SV.advance(y, 5, {}); y = SV.read(y); y = JSON.parse(JSON.stringify(y)); y.electric.valves.emergency_cooling = false; y.electric.boards.D1.live = false; Object.keys(y.electric.boards).forEach(function (b) { y.electric.boards[b].live = false; });
+    A.order(s, 'makeup_pump', 'start'); r = ride(s, Object.assign({}, d, { services: y }), 60, 0.5); ck('K12', 'without power an emergency cooling valve stays, the makeup pump and the poison heater stop', r.valves['DK-21V'] === 0 && r.makeup.waste_pump_kgs === 0 && chill() > 0.1, f(chill()) + ' F lost by the tank in 2 h');
+    function chill() { var t = mk(d), T0 = A.read(ride2(t, 1)).poison.tank_c, n = ride(t, Object.assign({}, d, { services: y }), 7200, 0.5); return 1.8 * (T0 - n.poison.tank_c); }
+    function ride2(t, sec) { ride(t, d, sec, 0.5); return t; }
+    /* tanks chosen by hand */
+    s = mk(d, { level_in: 58 }); A.order(s, 'PD-32V', 'auto'); A.order(s, 'drain_to', 'PD-T3'); A.order(s, 'makeup_from', 'PD-T3'); x = s.waste['PD-T3'].M; y = s.waste['PD-T2'].M; r = ride(s, d, 60, 0.5); i = s.waste['PD-T3'].M - x; A.order(s, 'PD-32V', 'close'); s.stuck['see:level'] = 47; A.order(s, 'makeup_pump', 'start'); x = s.waste['PD-T3'].M; r = ride(s, d, 60, 0.5);
+    ck('K13', 'drain and makeup use the tank chosen', i > 20 && s.waste['PD-T3'].M < x - 20 && s.waste['PD-T2'].M === y, f(i) + ' kg in, ' + f(x - s.waste['PD-T3'].M) + ' out');
+    d = drv({ motors: lineup({ 'DK-P3': RUN }) }); s = mk(d); r = ride(s, d, 30, 0.5); ck('K14', 'DK-17V shut: DK-P3 gives nothing', r.emergency_cooling.makeup_kgs === 0, r.emergency_cooling.makeup_kgs);
+    /* resets and calls */
+    d = drv(); s = mk(d); s.oil.tripped = true; r = ride(s, d, 5, 0.5); x = r.cut['RH-1']; A.order(s, 'oil_reset'); r = ride(s, d, 5, 0.5); s.calls['SL-P5'] = s.calls['SL-P3'] = true; A.order(s, 'standby_reset', 'SL-P5'); y = !s.calls['SL-P5'] && s.calls['SL-P3']; ride(s, drv({ motors: lineup({ 'SL-P3': OFF }) }), 1, 0.5);
+    ck('K15', 'oil trip and calls: reset by hand, and a call ends when its switch leaves auto', x === true && !r.cut['RH-1'] && y && !s.calls['SL-P3'], 'yes');
+    r = ride(s, d, 30, 0.5); x = r.load['RH-1']; A.fault(s, 'oil_leak', 2); r = ride(s, d, 30, 0.5); ck('K16', 'an oil pump that gives more draws more', r.load['RH-1'] > x + 0.05, f(x) + ', ' + f(r.load['RH-1']));
+    s = mk(d); s.seal_off_s = 20000; ride(s, drv({ motors: lineup({ 'SL-P1': OFF, 'SL-P2': OFF, 'SL-P3': OFF }) }), 5, 0.5); x = s.seal_wait_s; ride(s, d, 100, 0.5); ck('K17', 'rods wait 4 h at most (POS PP-21), and it runs down by the clock', x === 14400 && Math.abs(14400 - s.seal_wait_s - 100) < 3, f(x) + ', ' + f(s.seal_wait_s));
+    /* the surge tank with no cooling water: a boiling pot */
+    d = drv({ letdown_cw: { flow_kgs: 0, in_c: 35 }, seal_cw: { flow_kgs: 0, in_c: 35 } }); s = mk(d); b0 = held(s); x = 0; y = 0; var b0, top = 0, blank = false;
+    r = ride(s, d, 5400, 0.5, function (r, t) { top = Math.max(top, PSIG(r.surge_tank.pressure_mpa)); if (!x && s.now.charge === 0) x = t; y += r.surge_tank.steam_kgs * 0.5; blank = blank || !(r.load['SL-P1'] >= 0.2); });
+    ck('K18', 'no cooling water at all: the tank boils, the pumps lose their water, SL-10V holds 100 psig', x > 60 && y > 10 && top > 90 && top < 108 && !blank, 'pumps dry after ' + f(x / 60) + ' min, ' + f(y) + ' kg of steam, ' + f(top) + ' psig');
+    ck('K19', 'the tank\'s pressure is never under that of its steam', r.surge_tank.pressure_mpa >= W.P_sat(r.surge_tank.temp_c) - 1e-9 && r.surge_tank.boiling, f(PSIG(W.P_sat(r.surge_tank.temp_c))) + ' psig');
+    ck('K20', 'books through all that', Math.abs(r.books.kg) < 1e-3 && Math.abs(r.books.kJ) < 1, f(r.books.kg) + ' kg, ' + f(r.books.kJ) + ' kJ');
+    /* overfilled */
+    d = drv(); s = mk(d, { level_in: 70 }); s.stuck['see:level'] = 47; A.order(s, 'PD-32V', 'close'); A.order(s, 'backflush', 'open'); r = ride(s, d, 900, 0.5); ck('K21', 'an overfull tank spills, and the books know', Math.abs(r.books.kg) < 1e-3 && r.surge_tank.lost_kgs > 1, f(r.books.kg) + ' kg, ' + f(r.surge_tank.lost_kgs) + ' kg/s');
+    /* low reliefs, FSR p 112: 60 psig on each bed and filter */
+    d = drv(); s = mk(d, { letdown_gpm: 30 }); A.fault(s, 'filter_plugged', 50); r = ride(s, d, 60, 0.5); x = r.letdown; ck('K22', 'filter plugged: its relief opens at 60 psig and the water still gets to the tank', x.low_relief_kgs / GPM > 15 && (x.filter_dp_mpa / PSI + PSIG(r.surge_tank.pressure_mpa)) > 60 && x.to_quench_kgs === 0 && x.filter_dp_mpa / PSI + PSIG(r.surge_tank.pressure_mpa) < 65, f(x.low_relief_kgs / GPM) + ' gpm at ' + f(x.filter_dp_mpa / PSI + PSIG(r.surge_tank.pressure_mpa)) + ' psig');
+    s = mk(d, { letdown_gpm: 60, want: { 'PP-11V': 1, 'PP-30V': 1 } }); r = ride(s, d, 60, 0.5); ck('K23', 'and stays shut at the 60 gpm the ship allowed (RST p 30)', r.letdown.low_relief_kgs === 0 && Math.abs(r.letdown.flow_kgs / GPM - 60) < 1, f(r.letdown.flow_kgs / GPM) + ' gpm');
+    /* header at rest, orders */
+    d = drv({ motors: lineup({ 'SL-P1': OFF, 'SL-P2': OFF, 'SL-P3': OFF, 'SL-P4': OFF, 'SL-P5': OFF }) }); s = mk(drv()); ride(s, drv(), 5, 0.5); ['SL-8V', 'SL-9V', 'SL-60V'].forEach(function (t) { A.order(s, t, 'close'); }); r = ride(s, d, 60, 0.5); ck('K24', 'all pumps off, every way back shut: the header is down at the tank\'s pressure', Math.abs(r.seals.header_mpa - r.surge_tank.pressure_mpa) / PSI < 2, f(PSIG(r.seals.header_mpa)) + ' psig');
+    s = mk(d); x = JSON.stringify(s); ck('K25', 'an order without a position is refused and moves nothing', [null, '', undefined, 'shut', true].every(function (p) { return ['SL-121V', 'flush_1', 'makeup_pump', 'emergency_cooling', 'backflush', 'hydrogen', 'fresh_extra', 'isolation_bypass'].every(function (k) { return A.order(s, k, p) !== ''; }); }) && A.order(s, 'toString', 1) !== '' && JSON.stringify(s) === x, 'yes');
+  }
   function level2(s) { return A.read(s).surge_tank.level_m / IN; }
 
   if (on('S')) {
@@ -363,7 +429,53 @@ var FAULTS = [
   ['backflush 15 gpm', 'data', 'flush_gpm: 30,', 'flush_gpm: 15,', 'G'],
   ['letdown heat not given to the cooling water', 'aux', "letdown: Math.max(0, kw('Q_letdown'))", 'letdown: 0', 'S'],
   ['no spare booster', 'aux', 'call(a); call(b);', '', 'BS'],
-  ['canned pump not called', 'aux', "'DK-P2': st.dk.on }", "'DK-P2': false }", 'DS']
+  ['canned pump not called', 'aux', "'DK-P2': st.dk.on }", "'DK-P2': false }", 'DS'],
+  ['seal water told 30 C hot', 'aux', 'n.seal_c = T_h(hh, Math.max(hd.P, 1));', 'n.seal_c = T_h(hh, Math.max(hd.P, 1)) + 30;', 'K'],
+  ['seal water priced at the tank\'s pressure', 'aux', 'n.seal_c = T_h(hh, Math.max(hd.P, 1));', 'n.seal_c = T_h(hh, 0.3);', 'K'],
+  ['pump work not in the water', 'aux', 'hh = ws > 0 ? hT + (kWc + kWb) / ws : hT, back', 'hh = hT, back', 'K'],
+  ['charge pump load a third', 'aux', '/ 0.9 / full, 0.2, 1.25)', '/ 0.9 / full / 3, 0.2, 1.25)', 'K'],
+  ['load left blank without water', 'aux', 'n.charge > 0 ? clip(', 'true ? clip(', 'K'],
+  ['spray heat half', 'aux', 'h: R.dk_spray ? R.dk_spray.h : 0', 'h: R.dk_spray ? R.dk_spray.h / 2 : 0', 'K'],
+  ['spray not taken off the suction', 'aux', 'r(\'dk_suction\') - r(\'dk_spray\')', 'r(\'dk_suction\')', 'K'],
+  ['makeup told 10 % low', 'aux', 'flows.push({ node: node, mdot: r(k), h: R[k].h, what: k })', 'flows.push({ node: node, mdot: r(k) * (k === \'makeup\' ? 0.9 : 1), h: R[k].h, what: k })', 'K'],
+  ['seal water told 50 kJ/kg hot', 'aux', 'flows.push({ node: node, mdot: r(k), h: R[k].h, what: k })', 'flows.push({ node: node, mdot: r(k), h: R[k].h + (k === \'seal_in\' ? 50 : 0), what: k })', 'K'],
+  ['leak at the seals not told', 'aux', 'from(N.seals, r(\'from_vessel\'), \'from_vessel\'); ', '', 'K'],
+  ['leak at the seals not netted', 'aux', ' - r(\'from_vessel\'),      /*', ',      /*', 'K'],
+  ['pump flush not netted', 'aux', ' + r(\'flush_port\') + r(\'flush_stbd\') + r(\'dk_makeup\')', ' + r(\'dk_makeup\')', 'K'],
+  ['pump flush to the wrong loops', 'data', 'flush: [\'port_pump_leg\', \'stbd_pump_leg\']', 'flush: [\'stbd_pump_leg\', \'port_pump_leg\']', 'K'],
+  ['emergency cooling draws from starboard', 'data', 'dk_suction: \'port_hot_reactor\'', 'dk_suction: \'stbd_hot_reactor\'', 'K'],
+  ['emergency cooling returns to port', 'data', 'dk_return: \'stbd_cold_reactor\'', 'dk_return: \'port_cold_reactor\'', 'K'],
+  ['seal water into the wrong place', 'data', 'seals: \'dead\'', 'seals: \'upper_plenum\'', 'K'],
+  ['SL-6V into port', 'data', 'makeup_alt: \'stbd_cold_reactor\'', 'makeup_alt: \'port_cold_reactor\'', 'K'],
+  ['PP-57V open on isolation', 'data', '\'PP-57V\': { s: 5, air: \'shut\', iso: 1 }', '\'PP-57V\': { s: 5, air: \'shut\' }', 'K'],
+  ['PP-1V open on isolation', 'data', '\'PP-1V\': { s: 5, air: \'shut\', iso: 1 }', '\'PP-1V\': { s: 5, air: \'shut\' }', 'K'],
+  ['PP-6V open on isolation', 'data', '\'PP-6V\': { s: 10, air: \'shut\', iso: 1 }', '\'PP-6V\': { s: 10, air: \'shut\' }', 'K'],
+  ['PP-7V isolates fast', 'data', '\'PP-7V\': { s: 10, air: \'shut\', iso: 1, iso_s: 60 }', '\'PP-7V\': { s: 10, air: \'shut\', iso: 1 }', 'K'],
+  ['emergency cooling valves need no power', 'aux', 'if (v.el && !q.el) return;', '', 'K'],
+  ['makeup pump needs no power', 'aux', 'st.pump === \'on\' && q.waste', 'st.pump === \'on\'', 'K'],
+  ['poison heater needs no power', 'aux', 'q.heater ? s.M * 4.2', 'true ? s.M * 4.2', 'K'],
+  ['SL-10V gone', 'aux', 'if (Ps > Pr) boilTo(Pr, 1);', '', 'K'],
+  ['the water\'s steam gives no pressure', 'aux', 'return gasP(st, vol) + W.P_sat(tankT(st));', 'return gasP(st, vol);', 'K'],
+  ['boiling water still runs to the pumps', 'aux', 'suck = clip(gasP(st) / (TK.suction_psi * C.psi), 0, 1)', 'suck = 1', 'K'],
+  ['boiled water not booked', 'aux', 'came(-x / h, W.h_g(P));', '', 'K'],
+  ['spilled water not booked', 'aux', 'B.kg -= over; B.kJ -= over * hT;', '', 'K'],
+  ['letdown told 2 % low', 'aux', "from(N.letdown, r('letdown'), 'letdown')", "from(N.letdown, 0.98 * r('letdown'), 'letdown')", 'K'],
+  ['drain goes to T2 whatever is chosen', 'aux', 'var to = st.waste[st.drain_to]', 'var to = st.waste[\'PD-T2\']', 'K'],
+  ['makeup comes from T2 whatever is chosen', 'aux', 'var wt = st.waste[st.from]', 'var wt = st.waste[\'PD-T2\']', 'K'],
+  ['DK-17V not needed', 'aux', '&& p[\'DK-17V\'] > 0.5, w', '&& true, w', 'K'],
+  ['canned pump gives no heat', 'data', 'pump_kW: 11,', 'pump_kW: 0,', 'K'],
+  ['oil reset does nothing', 'aux', 'st.oil.tripped = false; }', '}', 'K'],
+  ['standby reset does nothing', 'aux', 'delete st.calls[id]; }, oil_reset', '}, oil_reset', 'K'],
+  ['a call outlives its switch', 'aux', 'if (sw !== undefined && sw !== \'auto\') delete st.calls[id]', 'if (false) delete st.calls[id]', 'K'],
+  ['oil pump load constant', 'aux', '0.3 + 0.7 * (n.oil_pumps', '0.3 + 0 * (n.oil_pumps', 'K'],
+  ['rod wait runs double', 'aux', 'st.seal_wait_s = Math.max(0, st.seal_wait_s - h)', 'st.seal_wait_s = Math.max(0, st.seal_wait_s - 2 * h)', 'K'],
+  ['rod wait without end', 'data', 'wait_most_s: 14400', 'wait_most_s: 1e9', 'K'],
+  ['seal heat not told', 'aux', 'seal: kw(\'Q_seal\') }', 'seal: 0 }', 'K'],
+  ['low reliefs never lift', 'data', 'low_relief_psig: 60,', 'low_relief_psig: 600,', 'K'],
+  ['low reliefs lift at 40', 'data', 'low_relief_psig: 60,', 'low_relief_psig: 40,', 'K'],
+  ['header keeps its last pressure', 'aux', 'if (!(sup.charge > 0) && !(sum(r) > 0)) {', 'if (false) {', 'K'],
+  ['no position means shut', 'aux', '(typeof p === \'string\' && p.trim()) ? +p : NaN;', 'true ? +p : NaN;', 'K'],
+  ['any word stops the makeup pump', 'aux', 'makeup_pump: function (st, p) { if (word(p, \'start\', \'stop\')) return \'position\'; ', 'makeup_pump: function (st, p) { ', 'K']
 ];
 
 console.log('\nNS Savannah reactor auxiliaries, spec 5.10, 5.11, 5.3, T8; EOP 1, 4, 5, 6, 7');

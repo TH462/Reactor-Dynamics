@@ -366,7 +366,7 @@
 
   /* ---------------------------------------------------------------- one sub-step */
   /* Tries to advance by dt. Returns null when dt is too long (state restored), else the core's result. */
-  function attempt(st, dt, src, heat, stirOn) {
+  function attempt(st, dt, src, heat, stirOn, dPs) {
     var sys = st.sys, P0 = sys.P, i, e, k, c;
     /* cz: which pressure each node lives at, 0 the reactor side; Pz: those pressures at the start; own: loop -> its number, or 0 */
     var own = [0, 0], Pz = [P0], cz = new Uint8Array(NN), zone0 = [null, null];
@@ -436,10 +436,10 @@
       for (i = 0; i < NN; i++) {
         Pk = Pz[cz[i]] + dPz[cz[i]];
         var hk = h0[i] + dhk[i], rk = mk[i] / NODES[i].V;
-        rh[i] = (RHO(hk + 0.5, Pk) - rk) / 0.5; rp[i] = (RHO(hk, Pk + 0.005) - rk) / 0.005;
+        rh[i] = (RHO(hk + 0.5, Pk) - rk) / 0.5; rp[i] = (RHO(hk, Pk + dPs) - rk) / dPs;
       }
       Pk = P0 + dPk;
-      var exk = ex ? ex(Pk) : 0, exp = ex ? (ex(Pk + 0.005) - exk) / 0.005 : 0;
+      var exk = ex ? ex(Pk) : 0, exp = ex ? (ex(Pk + dPs) - exk) / dPs : 0;
       for (var turn = 0; turn < (nP > 1 ? 30 : 4); turn++) {           /* again if a flow changed direction, or a split loop's gate its share */
         for (i = 0; i < NE; i++) {
           e = EDGES[i];
@@ -699,10 +699,14 @@
             }
             heat[tn] = can; keptT[i][k - 1] = (ask - can) * h;
           }
-          heat[NI[LOOPS[i] + '_pump_leg']] = D.PUMP.heat_kW_each * (Math.pow(st.speed[2 * i], 3) + Math.pow(st.speed[2 * i + 1], 3));
+          /* a pump turning in steam has little to push on: its work goes as the density of what is in it */
+          var pl = NI[LOOPS[i] + '_pump_leg'], pP = nodeP(st, pl), wet = Math.min(1, RHO(sys.nodes[pl].h, pP) / W.rho_l(W.T_sat(pP), pP));
+          heat[pl] = wet * D.PUMP.heat_kW_each * (Math.pow(st.speed[2 * i], 3) + Math.pow(st.speed[2 * i + 1], 3));
         }
         var stir = D.DEAD_EXCHANGE_GPM * C.gpm * RHO(sys.nodes[NI.upper_plenum].h, sys.P) * Math.min(1, st.flowFrac);
-        r = attempt(st, h, src, heat, stir);
+        /* water just short of boiling answers a falling pressure some hundred times more than a rising one: if the slope
+         * taken upward fails, the one taken downward is tried before the sub-step is cut */
+        r = attempt(st, h, src, heat, stir, 0.005) || attempt(st, h, src, heat, stir, -0.005);
         if (r) break;
         st.speed = speed0; st.gates = gate0;
         if (last1) { st.beyond_model = true; st.held_why = st.refused; break; }

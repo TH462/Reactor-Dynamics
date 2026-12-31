@@ -32,7 +32,7 @@
   function root2(k, dp) { return dp > 0 ? k * dp / Math.sqrt(dp + SOFT) : 0; }
   function kOf(gpm, psi) { return gpm * GPM / Math.sqrt(psi * C.psi); }
   function kSeal(gpm, psi) { return gpm * GPM * SL.rods / Math.pow(psi * C.psi, SL.power); }
-  var K = { let: kOf(PP.valve_gpm, PP.valve_psi), by: kOf(PP.bypass_gpm, PP.bypass_psi), rel4: PP.relief_gpm * GPM / (PP.relief_full_psi * C.psi),
+  var K = { let: kOf(PP.valve_gpm, PP.valve_psi), by: kOf(PP.bypass_gpm, PP.bypass_psi), rel4: PP.relief_gpm * GPM / (PP.relief_full_psi * C.psi), relLow: PP.low_relief_gpm * GPM / (PP.low_relief_full_psi * C.psi),
     sealIn: kSeal(SL.in_gpm, SL.dp_psi), sealOut: kSeal(SL.out_gpm, 1735 + SL.dp_psi - TK.gas_psig), spill: kOf(SL.spill_gpm, SL.spill_psi), hand: kOf(SL.hand_gpm, SL.spill_psi),
     make: kOf(SL.makeup_gpm, SL.makeup_psi), flush: kOf(SL.flush_gpm, SL.makeup_psi), through: kOf(SL.through_gpm, SL.through_psi), relief: 3 * SL.charge_gpm * GPM / (SL.relief_full_psi * C.psi),
     drain: kOf(TK.drain_gpm, TK.drain_psi), lineBreak: 1 / Math.sqrt(SL.break_psig * C.psi) };
@@ -68,10 +68,12 @@
   }
 
   /* ---------------------------------------------------------------- tank SL-T1 */
-  function tankT(st) { return T_h(st.tank.H / st.tank.M, 0.5); }
-  function tankVol(st) { return st.tank.M / W.rho_l(clip(tankT(st), 20, 150), 0.5); }
+  function tankT(st) { return T_h(st.tank.H / st.tank.M, 1); }
+  function tankVol(st) { return st.tank.M / W.rho_l(clip(tankT(st), 20, 175), 1); }
   function level_in(st) { return (tankVol(st) - HEEL) / AREA / C.inch; }
-  function tankP(st, vol) { return st.tank.gas / Math.max(FULL - (vol === undefined ? tankVol(st) : vol), 0.005 * FULL); }
+  /* hydrogen, and the water's own steam, which counts once the tank gets hot */
+  function gasP(st, vol) { return st.tank.gas / Math.max(FULL - (vol === undefined ? tankVol(st) : vol), 0.005 * FULL); }
+  function tankP(st, vol) { return gasP(st, vol) + W.P_sat(tankT(st)); }
 
   /* ---------------------------------------------------------------- create */
   /* options: services: read() of a plant that has run a moment (a motor that is
@@ -87,7 +89,7 @@
     for (var c = 0; c < PP.cells; c++) st.shell_c.push(35);
     TAGS.forEach(function (t) { st.want[t] = (o.want && o.want[t] !== undefined ? o.want[t] : D.NORMAL[t]) || 0; });
     var vol = HEEL + (o.level_in === undefined ? TK.normal_in : o.level_in) * C.inch * AREA, vn = HEEL + TK.normal_in * C.inch * AREA;
-    st.tank.M = vol * W.rho_l(F2C(TK.temp_f), 0.5); st.tank.H = st.tank.M * hT; st.tank.gas = psig(TK.gas_psig) * (FULL - vn);
+    st.tank.M = vol * W.rho_l(F2C(TK.temp_f), 0.5); st.tank.H = st.tank.M * hT; st.tank.gas = (psig(TK.gas_psig) - W.P_sat(tankT(st))) * (FULL - vn);
     ['PD-T2', 'PD-T3'].forEach(function (id) { var g = o.tanks && o.tanks[id] !== undefined ? o.tanks[id] : WS.start_gal[id]; st.waste[id] = { M: g * GAL, H: g * GAL * W.h_l(F2C(WS.temp_f), 0.2) }; });
     var r = SP.id_ft / 2 * SP.id_ft / 2 * Math.PI * C.ft2, wp = (SP.ft3 * C.ft3 - r * SP.down_in * C.inch) * W.rho_l(F2C(SP.hold_f), 0.2);
     st.poison.M = wp; st.poison.H = wp * W.h_l(F2C(SP.hold_f), 0.2);
@@ -115,26 +117,28 @@
   }
 
   /* ---------------------------------------------------------------- orders. '' or why it was refused */
+  function word(p, yes, no) { return p === yes || p === no ? '' : 'position'; }
   var ORDERS = {
-    emergency_cooling: function (st, p) { st.dk.on = p === 'start'; D.DK_OPENS.forEach(function (t) { st.want[t] = st.dk.on ? 1 : 0; }); },
-    makeup_pump: function (st, p) { st.pump = p === 'start' ? 'on' : 'off'; },
+    emergency_cooling: function (st, p) { if (word(p, 'start', 'stop')) return 'position'; st.dk.on = p === 'start'; D.DK_OPENS.forEach(function (t) { st.want[t] = st.dk.on ? 1 : 0; }); },
+    makeup_pump: function (st, p) { if (word(p, 'start', 'stop')) return 'position'; st.pump = p === 'start' ? 'on' : 'off'; },
     makeup_from: function (st, p) { if (!st.waste[p]) return 'tank'; st.from = p; }, drain_to: function (st, p) { if (!st.waste[p]) return 'tank'; st.drain_to = p; },
-    backflush: function (st, p) { st.backflush = p === 'open'; }, fresh_extra: function (st, p) { st.extra = p === 'open'; }, hydrogen: function (st, p) { st.h2 = p === 'open'; },
-    isolation_reset: function (st) { if (st.now && st.now.signal) return 'signal'; st.iso.shut = false; }, isolation_bypass: function (st, p) { st.iso.bypass = p === 'on'; },
+    backflush: function (st, p) { if (word(p, 'open', 'close')) return 'position'; st.backflush = p === 'open'; }, fresh_extra: function (st, p) { if (word(p, 'open', 'close')) return 'position'; st.extra = p === 'open'; }, hydrogen: function (st, p) { if (word(p, 'open', 'close')) return 'position'; st.h2 = p === 'open'; },
+    isolation_reset: function (st) { if (st.now && st.now.signal) return 'signal'; st.iso.shut = false; }, isolation_bypass: function (st, p) { if (word(p, 'on', 'off')) return 'position'; st.iso.bypass = p === 'on'; },
     poison_add: function (st, lb) { var kg = +lb * C.lb, p = st.poison; if (!(kg > 0) || p.solid + p.acid + kg > SP.most_lb * C.lb * 1.0001) return 'amount'; p.solid += kg; },
     standby_reset: function (st, id) { delete st.calls[id]; }, oil_reset: function (st) { st.oil.tripped = false; }
   };
   /* id: a valve tag with open | close | 0..1 (| auto for PD-32V and PP-43V), flush_1 .. flush_4 with 0..1 (behind SL-113V), or a name above */
   function order(st, id, pos) {
-    if (ORDERS[id]) return ORDERS[id](st, pos) || '';
-    if (/^flush_[1-4]$/.test(id)) { if (!(+pos >= 0 && +pos <= 1)) return 'position'; st.flush[+id[6] - 1] = +pos; return ''; }
-    if (!V[id]) return 'no such order';
+    if (ORDERS.hasOwnProperty(id)) return ORDERS[id](st, pos) || '';
+    if (/^flush_[1-4]$/.test(id)) { if (!(share(pos) >= 0 && share(pos) <= 1)) return 'position'; st.flush[+id[6] - 1] = share(pos); return ''; }
+    if (!V.hasOwnProperty(id)) return 'no such order';
     if (pos === 'auto') { if (id !== 'PD-32V' && id !== 'PP-43V') return 'by hand only'; st.want[id] = 'auto'; return ''; }
-    var x = pos === 'open' ? 1 : pos === 'close' ? 0 : +pos;
+    var x = pos === 'open' ? 1 : pos === 'close' ? 0 : share(pos);
     if (!(x >= 0 && x <= 1)) return 'position';
     if (id === 'SL-8V' && x > 0) st.sl8 = false;                   /* opening it again is the reset */
     st.want[id] = x; return '';
   }
+  function share(p) { return typeof p === 'number' || (typeof p === 'string' && p.trim()) ? +p : NaN; }      /* null and '' are no position, not shut */
   /* fault(st, id, value): true, a size, or false to mend.
    *   false_isolation   header_break, drive_break: gpm at 1,795 psig, before and after check valve SL-5V   tank_break: gpm at 30 psig
    *   bed_plugged, filter_plugged: times the loss   seals_worn: true   oil_leak: gpm   gas_A1 ..: share of gas lost
@@ -148,15 +152,18 @@
     var p = st.pos, f = st.faults, pair = Math.max(Math.min(p['PP-1V'], p['PP-3V']), Math.min(p['PP-2V'], p['PP-4V'])), at = PP.at_gpm;
     function bank(tags, by, psi, plug) { var k = 0; tags.forEach(function (t) { k += p[t]; }); return k * kOf(at, psi) / Math.sqrt(plug || 1) + p[by] * kOf(at, psi * PP.bypass_share); }
     var kb = bank(['PP-11V', 'PP-12V', 'PP-13V'], 'PP-29V', PP.bed_psi, f.bed_plugged), kf = bank(['PP-30V', 'PP-31V'], 'PP-34V', PP.filter_psi, f.filter_plugged), kp = kOf(at, PP.pipe_psi);
-    return { up: Math.min(pair, p['PP-57V']) * (K.let * (p['PP-7V'] + p['PP-8V']) + K.by * p['PP-6V']), down: kb > 0 && kf > 0 ? 1 / Math.sqrt(1 / (kb * kb) + 1 / (kf * kf) + 1 / (kp * kp)) : 0,
+    return { up: Math.min(pair, p['PP-57V']) * (K.let * (p['PP-7V'] + p['PP-8V']) + K.by * p['PP-6V']), down: kb > 0 && kf > 0 ? 1 / Math.sqrt(1 / (kb * kb) + 1 / (kf * kf) + 1 / (kp * kp)) : 0, front: kb > 0 ? 1 / Math.sqrt(1 / (kb * kb) + 1 / (kp * kp)) : 0,
       bed: kb, filter: kf, beds: p['PP-29V'] < 0.5 };
   }
   function purify(st, q, Pt, on) {
     var k = legs(st), dead = psig(MK.pump_shut_psig), kp = kOf(MK.pump_gpm, MK.pump_shut_psig - MK.pump_psig), fresh = q.feed ? st.pos['PP-43V'] * (MK.fresh_gpm + (st.extra ? MK.extra_gpm : 0)) * GPM : 0;
     var pump = function (P) { return on ? st.pos['PD-35V'] * root2(kp, dead - P) : 0; }, rel = function (P) { return Math.max(0, P - psig(PP.relief_psig)) * K.rel4; };
-    var P = settle(function (P) { return root2(k.up, q.P - P) + pump(P) + fresh - root2(k.down, P - Pt) - rel(P); }, PA, Math.max(q.P, dead) + 1);
-    var a = root2(k.up, q.P - P), b = pump(P), out = rel(P);
-    return { P: P, letdown: a, pump: b, fresh: fresh, relief: out, on: a + b + fresh - out, k: k };
+    /* Pm: between beds and filters, where the low reliefs are; ahead(): the pressure in front of the beds that sends w through them */
+    var low = function (Pm) { return Math.max(0, Pm - Math.max(Pt, psig(PP.low_relief_psig))) * K.relLow; }, on1 = function (Pm) { return root2(k.filter, Pm - Pt) + low(Pm); };
+    var ahead = function (Pm, w) { var r = w * w / (k.front * k.front); return Pm + (r + Math.sqrt(r * r + 4 * r * SOFT)) / 2; }, into = function (P) { return root2(k.up, q.P - P) + pump(P) + fresh - rel(P); }, top = Math.max(q.P, dead) + 1, P, Pm = null;
+    if (k.bed > 0) { Pm = settle(function (x) { var w = on1(x); return into(ahead(x, w)) - w; }, Pt, top); P = ahead(Pm, on1(Pm)); } else P = settle(into, PA, top);
+    var a = root2(k.up, q.P - P), b = pump(P), out = rel(P), lo = Pm === null ? 0 : low(Pm);
+    return { P: P, letdown: a, pump: b, fresh: fresh, relief: out, on: a + b + fresh - out, low: lo, k: k };
   }
   function inner(dp) { return dp > 0 ? K.sealIn * Math.pow(dp, SL.power) : dp < 0 ? -K.sealIn * Math.pow(-dp, SL.power) : 0; }
   function header(st, q, Pt, sup) {
@@ -172,6 +179,8 @@
     }
     function sum(x) { var s = 0; for (var k in x) s += x[k]; return s; }
     var P = settle(function (P) { return sup.charge + root2(K.through * sup.open, sup.P - P) - sum(flows(P)); }, PA, psig(SL.relief_psig + 2 * SL.relief_full_psi)), r = flows(P);
+    /* nothing in, nothing out: any pressure between the two would do. It has bled down to what the tank side gives */
+    if (!(sup.charge > 0) && !(sum(r) > 0)) { P = Math.min(P, Math.max(PA, sup.P)); r = flows(P); }
     /* no seal water: the primary comes out past its own seals, if a rod is up and the return open, or the line broken */
     r.from_vessel = 0;
     if (r.seal_in + r.seal_back <= 0 && out > 0) {
@@ -187,7 +196,8 @@
     ['SL-P4', 'SL-P5'].forEach(function (id) { if (q.motor(id).running && !f[id] && !st.low) boost = true; });
     ['SL-P1', 'SL-P2', 'SL-P3'].forEach(function (id) { var m = q.motor(id); if (m.running && !f[id]) { gal += SL.charge_gpm * m.speed; n++; } });
     var cap = boost ? Infinity : SL.bare_gpm[0] + (SL.bare_gpm[1] - SL.bare_gpm[0]) * Math.max(0, toPsig(Pt)) / (SL.bare_psig[1] - SL.bare_psig[0]);
-    var w = Math.min(gal, cap, most / GPM), dry = most / GPM < 1;
+    /* water at its boiling point does not run to a pump: it flashes in the suction line */
+    var suck = clip(gasP(st) / (TK.suction_psi * C.psi), 0, 1), w = Math.min(gal, cap, most / GPM) * suck, dry = most / GPM < 1 || suck <= 0; boost = boost && suck > 0;
     return { charge: w * GPM, P: dry ? PA : Pt + (boost ? (SL.boost_psi - SL.boost_droop_psi * Math.pow(w / 140, 2)) * C.psi : 0), boost: boost, open: dry ? 0 : 1, n: n };
   }
 
@@ -282,14 +292,19 @@
     tk.M += dM * h; tk.H += dH * h;
     var over = tk.M - 0.99 * FULL * C.rho; if (over > 0) { hT = tk.H / tk.M; tk.M -= over; tk.H -= over * hT; B.kg -= over; B.kJ -= over * hT; add('lost', over / h, hT); }
     if (st.h2) tk.gas += TK.h2_psi_s * C.psi * h * (FULL - HEEL - TK.normal_in * C.inch * AREA);
-    if (st.pos['WL-34V'] > 0) tk.gas = Math.max(PA * (FULL - vol), tk.gas * Math.exp(-h * st.pos['WL-34V'] / TK.vent_s));
-    if (Pt > psig(TK.relief_psig)) tk.gas *= psig(TK.relief_psig) / Pt;
+    if (st.pos['WL-34V'] > 0) tk.gas = Math.max(Math.max(0, PA - W.P_sat(tankT(st))) * (FULL - vol), tk.gas * Math.exp(-h * st.pos['WL-34V'] / TK.vent_s));
+    /* SL-10V, and boiling: gas goes first; then steam goes, and takes its heat, until the water no longer boils at that pressure */
+    var Ps = W.P_sat(tankT(st)), Pr = psig(TK.relief_psig), steam = 0;
+    if (Pt > Pr) tk.gas = Math.min(tk.gas, Math.max(0, Pr - Ps) * Math.max(FULL - vol, 0.005 * FULL));
+    if (Ps > Pr) boilTo(Pr, 1);
+    if (st.pos['WL-34V'] > 0 && Ps > PA) boilTo(PA, 1 - Math.exp(-h * st.pos['WL-34V'] / TK.vent_s));
+    function boilTo(P, part) { var x = part * Math.max(0, tk.H - tk.M * W.h_f(P)) / (W.h_g(P) - W.h_f(P)); tk.M -= x; tk.H -= x * W.h_g(P); came(-x / h, W.h_g(P)); add('tank_steam', x / h, W.h_g(P)); steam += x; }
 
     /* 7 the rest */
     emergency(st, h, q, add, came, n); poison(st, h, q, pu, n); oil(st, h, q, n);
     var sealOn = hd.seal_in + hd.seal_back >= SL.flow_ok * (SL.in_gpm + SL.out_gpm) * SL.rods * GPM || (hd.seal_in >= SL.flow_ok * SL.in_gpm * SL.rods * GPM);
     if (!sealOn) { st.seal_off_s += h; st.seal_wait_s = Math.min(SL.wait_most_s, SL.wait_s + st.seal_off_s); } else { st.seal_off_s = 0; st.seal_wait_s = Math.max(0, st.seal_wait_s - h); }
-    n.P_pur = pu.P; n.P_seal = hd.P; n.seal_dp = hd.P - q.P; n.booster = sup.P; n.boost = sup.boost; n.letdown_c = pu.letdown > 0 ? T_h(hl, 0.6) : null; n.boiling = boil; n.seal_c = T_h(hh, 1); n.back_c = back > 0 ? T_h(hBack, 0.5) : null;
+    n.P_pur = pu.P; n.P_seal = hd.P; n.seal_dp = hd.P - q.P; n.booster = sup.P; n.boost = sup.boost; n.letdown_c = pu.letdown > 0 ? T_h(hl, 0.6) : null; n.boiling = boil; n.seal_c = T_h(hh, Math.max(hd.P, 1)); n.low = pu.low; n.tank_boils = steam > 0 || gasP(st, vol) < TK.suction_psi * C.psi; n.back_c = back > 0 ? T_h(hBack, 0.5) : null;
     n.shut = shut; n.kWc = kWc; n.kWb = kWb; n.k = pu.k; n.on = pu.on; n.charge = sup.charge; n.nc = sup.n; n.sealed = sealOn;
     add('Q_letdown', 1, Qw); add('Q_seal', 1, Qs); add('Q_cooler', 1, Ql); add('spill', hd.spill, hh); add('seal_back', sb, hBack); add('charge_relief', hd.relief, hh); add('to_tank', pu.on, hp);
     st.now = n; st.t += h;
@@ -378,7 +393,7 @@
     from(N.letdown, r('letdown'), 'letdown'); into(N.seals, 'seal_in'); from(N.seals, r('from_vessel'), 'from_vessel'); into(N.makeup, 'makeup'); into(N.makeup_alt, 'alt');
     into(N.flush[0], 'flush_port'); into(N.flush[1], 'flush_stbd'); from(N.dk_suction, r('dk_suction') - r('dk_spray'), 'dk_suction'); into(N.dk_return, 'dk_return'); into(N.dk_return, 'dk_makeup');
     var full = 100 * C.hp / 0.9, load = {}, cut = {};
-    if (n.nc) ['SL-P1', 'SL-P2', 'SL-P3'].forEach(function (id) { load[id] = clip(n.kWc / (n.charge / (SL.charge_gpm * GPM)) / 0.9 / full, 0.2, 1.25); });
+    if (n.nc) ['SL-P1', 'SL-P2', 'SL-P3'].forEach(function (id) { load[id] = n.charge > 0 ? clip(n.kWc / (n.charge / (SL.charge_gpm * GPM)) / 0.9 / full, 0.2, 1.25) : 0.2; });
     if (st.low) { cut['SL-P4'] = cut['SL-P5'] = true; load['SL-P4'] = load['SL-P5'] = 0; }
     if (o.tripped) ['RH-1', 'RH-2', 'RH-3'].forEach(function (id) { cut[id] = true; load[id] = 0; }); else ['RH-1', 'RH-2', 'RH-3'].forEach(function (id) { load[id] = 0.3 + 0.7 * (n.oil_pumps ? n.oil_gpm / n.oil_pumps / OIL.pump_gpm : 0); });
     var calls = Object.assign({ 'DK-P1': st.dk.on, 'DK-P2': st.dk.on }, st.calls), rods = {}, ready = 0;
@@ -388,12 +403,12 @@
       t: st.t, flows: flows, spray_aux: { kgs: r('dk_spray'), h: R.dk_spray ? R.dk_spray.h : 0 },      /* DK-25: for the pressurizer's spray_aux orders */
       heat_kW: { letdown: Math.max(0, kw('Q_letdown')), seal: kw('Q_seal') }, calls: calls, load: load, cut: cut, isolate: !!n.shut,
       letdown: { flow_kgs: r('letdown'), temp_c: n.letdown_c === undefined ? null : n.letdown_c, pressure_mpa: n.P_pur, cooler_kW: kw('Q_cooler'), boiling: !!n.boiling, shell_c: Math.max.apply(null, st.shell_c), to_quench_kgs: r('quench'), to_quench_h: R.quench ? R.quench.h : 0,
-        filter_dp_mpa: n.k && n.k.filter > 0 ? Math.pow(n.on / n.k.filter, 2) : 0, bed_dp_mpa: n.k && n.k.bed > 0 ? Math.pow(n.on / n.k.bed, 2) : 0 },
+        filter_dp_mpa: n.k && n.k.filter > 0 ? Math.pow((n.on - n.low) / n.k.filter, 2) : 0, bed_dp_mpa: n.k && n.k.bed > 0 ? Math.pow(n.on / n.k.bed, 2) : 0, low_relief_kgs: n.low || 0 },
       seals: { header_mpa: n.P_seal, dp_mpa: n.seal_dp, in_kgs: r('seal_in'), back_kgs: r('seal_back'), from_vessel_kgs: r('from_vessel'), spill_kgs: r('spill'), relief_kgs: r('charge_relief'), supply_c: n.seal_c, after_cooler_c: n.back_c,
         booster_mpa: n.booster, on: !!n.sealed, off_s: st.seal_off_s, rod_wait_s: st.seal_wait_s, return_tripped: st.sl8 },
       makeup: { main_kgs: r('makeup'), alt_kgs: r('alt'), flush_kgs: [r('flush_port'), r('flush_stbd')], fresh_kgs: r('fresh'), waste_pump_kgs: r('waste_pump'), backflush_kgs: r('backflush') },
       net_kgs: r('seal_in') + r('makeup') + r('alt') + r('flush_port') + r('flush_stbd') + r('dk_makeup') - r('letdown') - r('from_vessel'),      /* into the primary */
-      surge_tank: { level_m: lv, pressure_mpa: tankP(st, vol), temp_c: tankT(st), boosters_cut: st.low, drain_kgs: r('drain'), lost_kgs: r('lost') },
+      surge_tank: { level_m: lv, pressure_mpa: tankP(st, vol), temp_c: tankT(st), boosters_cut: st.low, boiling: !!n.tank_boils, steam_kgs: r('tank_steam'), drain_kgs: r('drain'), lost_kgs: r('lost') },
       waste: { 'PD-T2': waste('PD-T2'), 'PD-T3': waste('PD-T3') }, from_deaerator_kgs: r('fresh') + (n.dk3_fresh ? n.dk3 : 0),
       emergency_cooling: { on: st.dk.on, cooler_kW: n.dk_kW || 0, flow_kgs: n.dk_flow || 0, out_c: n.dk_out_c === undefined ? null : n.dk_out_c, makeup_kgs: n.dk3 || 0, containment_coil_kgs: n.coil || 0 },
       poison: { tank_c: n.poison_c, tank_kg: st.poison.M, dissolved_kg: st.poison.acid, solid_kg: st.poison.solid, primary_g_kg: n.acid_g_kg || 0, holddown_pct: (n.acid_g_kg || 0) / SP.g_per_kg_pct },

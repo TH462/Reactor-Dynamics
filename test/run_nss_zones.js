@@ -5,6 +5,7 @@
  * Loop and pressurizer are joined here for Z1 to Z3 and the breaks; Z4, R6 and N1 ride the whole plant.
  * Water and energy sums are kept HERE, from what this file sent in, not read from the engine's ledger.
  * EVERY CHECK MUST BE SEEN RED: the second half injects one fault at a time and names the check it has to turn.
+ * Measured and left out: a split that keeps the loop's leftover mass on its own books (grams, no check here moves).
  * Two processes at a time. Run: node test/run_nss_zones.js [--no-mutations] [--verbose] */
 'use strict';
 var fs = require('fs'), path = require('path');
@@ -51,6 +52,7 @@ function groups(N) {
     for (var i = 1; i <= Math.round(T / dt); i++) { r = both(j, dt, drv); if (each) each(r, i * dt, was); was = r.P; if (r.held) break; }
     return r;
   }
+  function loopWater(r) { return L.NODES.reduce(function (s, n) { return s + (n.zone === 'port' ? n.V * globalThis.RD.pwr2.vtable.rho_from_h(r.h[n.id], r.loops[0].P) : 0); }, 0); }
   function closed(ck, h, j, r) {
     ck(h + 'mass', r.held ? NaN : (mass(j) - j.m0 - j.M) / j.m0, -L2, L2, '3.4: L2 budget'); ck(h + 'energy', r.held ? NaN : (energy(j) - j.e0 - j.E) / j.e0, -L2, L2, '3.4: L2 budget');
   }
@@ -93,9 +95,7 @@ function groups(N) {
       apart(ck, 'Z2', [['pressure over, psi', 1], ['level, in', 0.1]], all);
       var e = join({ gates: SHUT }), eMost = 0, er = L.read(e.s);
       for (var i = 0; i < 3000 && !er.held; i++) { er = both(e, 0.1, { flows: [{ node: 'port_pump_leg', mdot: -100, h: er.h.port_pump_leg }, { node: 'port_hot_loop', mdot: 100, h: er.h.port_pump_leg + kW / 100 }] }); eMost = Math.max(eMost, er.loops[0].P - er.P); }
-      /* the design accident of the bypass: a pump started in a shut loop (SA1 PDF pp 158, 237). Report only */
-      var j = join({ gates: SHUT }), top = 0, r = run(j, 300, 0.1, { pumps: ['full', 'full', 'off', 'off'] }, function (r) { top = Math.max(top, r.loops[0].P - r.P); });
-      note('   Z2: ' + tx.join(' | ') + '. The same heat stirred through the loop: ' + (eMost / PSI).toFixed(1) + ' psi over. Both pumps started in the shut loop, 5 min: loop at most ' + (top / PSI).toFixed(0) + ' psi over the reactor side, at the end ' + ((r.loops[0].P - r.P) / PSI).toFixed(0) + ' (the pumps\' own head pushes the bypass open)');
+      note('   Z2: ' + tx.join(' | ') + '. The same heat stirred through the loop: ' + (eMost / PSI).toFixed(1) + ' psi over');
     },
     z3: function (ck, note) {
       var tx = [];
@@ -133,6 +133,65 @@ function groups(N) {
         tx.push(dt + ' s ' + (r.loops[0].P / PSI).toFixed(1) + ' psia'); return [r.loops[0].P / PSI, r.P / PSI];
       }));
       note('   4 in break in a shut loop, 120 s: ' + tx.join(' | '));
+    },
+    mirror: function (ck, note) {
+      /* the starboard loop is the same piece of plant: shut and warmed as in Z2 it must answer as the port loop does */
+      var a = [0, 1].map(function (k) {
+        var g = {}, q = [0, 0], o = { most: 0, low: 1e9 }; g[L.LOOPS[k]] = { hot: 0, cold: 0 }; q[k] = -755;
+        var j = join({ gates: g }), r = run(j, 300, 0.1, { Q_boiler_kW: q }, function (r) { o.most = Math.max(o.most, r.loops[k].P - r.P); });
+        o.up = j.x.level_in; q[k] = 700; j = join({ gates: g }); r = run(j, 60, 0.1, { Q_boiler_kW: q }); o.gone = r.P - r.loops[k].P; return o;
+      });
+      ck('starboard loop shut and warmed: most over the reactor side, psi more than port', (a[1].most - a[0].most) / PSI, -2, 2, '4.6 [estimate]');
+      ck('starboard loop shut and cooled: under the reactor side, psi more than port', (a[1].gone - a[0].gone) / PSI, -20, 20, '4.6 [estimate]');
+      note('   Port and starboard, warmed: ' + a.map(function (x) { return (x.most / PSI).toFixed(1); }).join(' and ') + ' psi over; cooled 1 min: ' + a.map(function (x) { return (x.gone / PSI).toFixed(0); }).join(' and ') + ' psi under');
+    },
+    pumped: function (ck, note) {
+      /* the design accident of the bypass: both pumps started in a shut loop (SA1 PDF pp 158, 237) */
+      var j = join({ gates: SHUT }), out = 0, top = 0, m0 = loopWater(L.read(j.s)), e0 = energy(j), lost = 0;
+      var r = run(j, 300, 0.1, { pumps: ['full', 'full', 'off', 'off'] }, function (r) { out += 0.1 * r.loops[0].to_reactor_kgs; top = Math.max(top, r.loops[0].P - r.P); lost += 0.1 * (j.x.loss_kW + j.x.relief_kgs * j.x.relief_h); });
+      /* 5 gpm at 25 psi, as the root of what stands across it: the loop's pressure over the reactor side and the pumps' own head */
+      var rho = W.rho_l(r.T.port_pump_leg, r.loops[0].P), over = (r.loops[0].P - r.P) / PSI + r.loops[0].head_ft * 0.3048 * 9.80665 * rho / 1e6 / PSI;
+      ck('pumps started in a shut loop: it sends water to the reactor side, kg in 5 min', out, 20, 2000, '4.6 [estimate]');
+      ck('and what it sent is what it lost, kg apart', out - (m0 - loopWater(r)), -1, 1, '[estimate]');
+      ck('through the bypass, share of 5 gpm at 25 psi by its root', r.loops[0].to_reactor_kgs / (5 * D.CONV.gpm * rho * Math.sqrt(over / 25)), 0.85, 1.15, '4.6 [estimate]');
+      ck('the pumps\' 300 kW is in the plant after 5 min, share', (energy(j) - e0 + lost) / (300 * 300), 0.93, 1.01, '4.4; they take seconds to reach speed [estimate]');
+      ck('the mass told, share of what nodes and pressurizer hold', r.mass_kg / (j.pz.m_pzr + L.NODES.reduce(function (s, n) { return s + n.V * globalThis.RD.pwr2.vtable.rho_from_h(r.h[n.id], n.zone === 'port' ? r.loops[0].P : r.P); }, 0)), 0.9995, 1.0005, '[estimate]');
+      note('   Both pumps started in the shut loop, 5 min: loop at most ' + (top / PSI).toFixed(0) + ' psi over the reactor side, at the end ' + ((r.loops[0].P - r.P) / PSI).toFixed(0) + ', pump head ' + r.loops[0].head_ft.toFixed(0) + ' ft; ' + out.toFixed(0) + ' kg sent, water ' + F(r.T.port_pump_leg).toFixed(0) + ' F');
+    },
+    joining: function (ck, note) {
+      /* a loop cooled by hundreds of psi and opened again */
+      var j = join({ gates: SHUT }), r = run(j, 60, 0.1, { Q_boiler_kW: [700, 0] }), was = (r.P - r.loops[0].P) / PSI, last = NaN, at = NaN, e = energy(j), worst = 0, a = j.E, d0 = debt();
+      function debt() { return j.s.eDebt.reduce(function (s, x) { return s + x; }, 0); }      /* booked by a node, on its way into it */
+      run(j, 90, 0.02, { gates: { port: { hot: 'open', cold: 'open' } } }, function (r, t) {
+        if (r.loops[0].split) last = Math.abs(r.P - r.loops[0].P) / PSI; else if (at !== at) at = t;
+        worst = Math.max(worst, Math.abs(energy(j) - e - (j.E - a) - (debt() - d0)));
+      });
+      ck('cooled loop opened: last seen apart by, psi', last, 3, 15, '4.6: joined under 5 psi, seen 0.02 s before [estimate]');
+      ck('cooled loop opened: energy closes at every step, kJ', worst, 0, 2, '3.4 [estimate]');
+      note('   ' + was.toFixed(0) + ' psi under, opened: one system after ' + at.toFixed(1) + ' s, last seen ' + last.toFixed(2) + ' psi apart; energy within ' + worst.toFixed(1) + ' kJ');
+    },
+    emptied: function (ck, note) {
+      /* a 4 in break in the shut loop, with its boiler hot beside it: steel and tubes go by the loop's own pressure */
+      var st = P.create({ power_mw: 20, pumps: ['off', 'off', 'full', 'full'], gates: SHUT }), r, q = 0;
+      for (var i = 0; i < 1200; i++) { r = P.step(st, 0.1, { breaks: [{ node: 'port_pump_leg', area_m2: area(4), P_mpa: 14.7 * PSI }] }); if (r.held) break; }
+      var T = r.loop.T, far = 0, w = 0; st.loop.steel.forEach(function (x) { if (x.loop === 0) { far += x.w.C * Math.abs(x.w.T[0] - T[L.NODES[x.n].id]); w += x.w.C; } });
+      far *= 1.8 / w; var tb = F(r.boilers[0].T_sat_c), t8 = F(T.port_tube_8);
+      ck('shut loop emptied by a break: its steel off its steam, F', r.held ? NaN : far, 0, 20, '4.5, 4.6: by its own pressure [estimate]');
+      ck('shut loop emptied by a break: last tube cell under its boiler, F', r.held ? NaN : tb - t8, 0, 25, '4.6 [estimate]');
+      var j = join({ gates: SHUT }), B = { breaks: [{ node: 'port_pump_leg', area_m2: area(4), P_mpa: 14.7 * PSI }] }, kJ = 0; run(j, 120, 0.1, B);
+      run(j, 60, 0.1, merge(B, { pumps: ['full', 'full', 'off', 'off'] }), function (r) { kJ += r.pump_kJ; });
+      ck('pumps started in the empty loop: heat they give, share of 300 kW', kJ / 60 / 300, 0, 0.05, '[estimate]: work goes as density');
+      note('   Shut loop emptied, 2 min: ' + (r.loop.loops[0].P / PSI).toFixed(1) + ' psia, steel ' + far.toFixed(1) + ' F off its steam, tubes ' + F(T.port_tube_1).toFixed(0) + ' to ' + t8.toFixed(0) + ' F beside a boiler at ' + tb.toFixed(0) + ' F');
+    },
+    stops: function (ck) {
+      /* Two moments out of 145 random rides with breaks, gates and pumps, half a second before each stopped (fixtures/nss_stops.json). In both a
+       * node stands within 1 kJ/kg of boiling, where water gives way to falling pressure some hundred times more than to rising. */
+      var X = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'nss_stops.json'), 'utf8'));
+      Object.keys(X).forEach(function (k) {
+        var least = 1e9;
+        [0.05, 0.1, 0.4, 0.5].forEach(function (dt) { var st = P.restore(X[k].save), r, t = 0; for (var i = 0; i < 20 / dt; i++) { r = P.step(st, dt, X[k].orders); if (r.held) break; t += dt; } least = Math.min(least, t); });
+        ck('a node just short of boiling, ' + k + ': shortest of 4 rides of 20 s', least, 19.9, 20.1, '3.4: no stop');
+      });
     },
     z4: function (ck, note) {
       var tx = [];
@@ -269,6 +328,21 @@ var FAULTS = [
   ['buoyancy flips every minute', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = buoy[c] * (st.simTime % 120 < 60 ? 1 : 0.5);', ['n1'], ['N1 loop flow, swing']],
   ['the loops draw the wrong way', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = c < 2 ? -3 * Math.abs(buoy[c]) : buoy[c];', ['n1'], ['N1 the outer pass']],
   ['pump speed moves per sub-step, not per second', 'nss_loop', 'Math.exp(-h / (t > x', 'Math.exp(-0.002 / (t > x', ['r6'], ['R6, 0.02 to 0.5 s apart']],
+  ['starboard never splits', 'nss_loop', 'if (isShut(st, k)) split(st, k);', 'if (k === 0 && isShut(st, k)) split(st, k);', ['mirror'], ['starboard loop shut and warmed', 'starboard loop shut and cooled']],
+  ['no bypass on the starboard side', 'nss_loop', 'yb = byp[li] > 0 ?', 'yb = byp[li] > 0 && li === 0 ?', ['mirror'], ['starboard loop shut and warmed']],
+  ['starboard shown at the reactor\'s pressure', 'nss_loop', 'split: !!z, P: z ? z.P : P', 'split: !!z, P: z && k === 0 ? z.P : P', ['mirror'], ['starboard loop shut and cooled']],
+  ['the pumps do not push on the bypass', 'nss_loop', 'headL[k] = pumpPair(', 'headL[k] = 0 * pumpPair(', ['pumped'], ['through the bypass']],
+  ['pumps give a shut loop no heat', 'nss_loop', 'heat[pl] = wet *', 'heat[pl] = (zoneOf(st, i) ? 0 : 1) * wet *', ['pumped'], ['the pumps\' 300 kW', 'pumps started in a shut loop']],
+  ['what the loop sends has the wrong sign', 'nss_loop', "z ? st.q[e] - st.q[EI[L + '_hot_gate']] : 0", "z ? st.q[EI[L + '_hot_gate']] - st.q[e] : 0", ['pumped'], ['and what it sent']],
+  ['the mass told leaves the shut loop out', 'nss_loop', 'mass_kg: sys.M_total + (zoneOf(st, 0) ? st.zone[0].M : 0)', 'mass_kg: sys.M_total', ['pumped'], ['the mass told']],
+  ['joined at 100 psi', 'nss_data_loop', 'merge_psi: 5 }', 'merge_psi: 100 }', ['joining'], ['cooled loop opened: last seen']],
+  ['joined at 0.2 psi', 'nss_data_loop', 'merge_psi: 5 }', 'merge_psi: 0.2 }', ['joining'], ['cooled loop opened: last seen']],
+  ['joined with the energy debt the wrong way', 'nss_loop', 'st.eDebt[i] += m1 * h1 - m[i] * h0[i]', 'st.eDebt[i] -= m1 * h1 - m[i] * h0[i]', ['joining'], ['cooled loop opened: energy']],
+  ['joined with the pressurizer\'s share not booked', 'nss_loop', 'st.surge_kg += out; st.surge_kJ += out * hs; st.ledger.energy_kJ -= out * hs; st.exHeld = ex(P);', 'st.exHeld = ex(P);', ['joining'], ['cooled loop opened: energy']],
+  ['steel of a shut loop goes by the vessel\'s pressure', 'nss_loop', 'var P = nodeP(st, x.n), h = sys.nodes[x.n].h', 'var P = sys.P, h = sys.nodes[x.n].h', ['emptied'], ['shut loop emptied by a break: its steel', 'shut loop emptied by a break: last tube']],
+  ['tubes of a shut loop go by the vessel\'s pressure', 'nss_plant', 'var P = L.loops[k].P, Ts', 'var P = L.P, Ts', ['emptied'], ['shut loop emptied by a break: last tube']],
+  ['the solver knows only the slope for rising pressure', 'nss_loop', ' || attempt(st, h, src, heat, stir, -0.005)', '', ['stops'], ['a node just short of boiling, stop11', 'a node just short of boiling, stop101']],
+  ['pumps heat steam as if it were water', 'nss_loop', 'heat[pl] = wet *', 'heat[pl] =', ['emptied'], ['pumps started in the empty loop']],
   ['a save forgets the shut loop', 'nss_plant', "      if (v instanceof Float64Array) return { f64", "      if (k === 'zone') return [null, null];\n      if (v instanceof Float64Array) return { f64", ['saves'], ['a save with a loop']],
   ['a save without zones is stepped another way', 'nss_loop', 'function zones(st, after) {', 'function zones(st, after) { if (!st.zone) st.hTry = 0.01;', ['saves'], ['a save from before']]
 ];

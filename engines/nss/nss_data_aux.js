@@ -27,10 +27,13 @@
                                            * first run: both must pass 60 at 350 F and lower pressure (RST pp 29, 30) */
     bypass_gpm: 200, bypass_psi: 100,     /* [estimate]: PP-6V. 60 gpm at 125 psig (SOP 1101 II) needs about 150. From 150 after the first run */
     /* 20 psi at 20 gpm over all: 50 psig ahead of the beds with 30 in the tank [derived] FSR p 111, 113. The split is [estimate]; it
-     * keeps one filter under 25 psi at 30 gpm (POS PP-21). Beds and filters: each as if alone. */
+     * keeps one filter under 25 psi at 30 gpm (POS PP-21). Beds and filters: each as if alone.
+     * The pipe's share lies ahead of the beds: behind them it would lift the 60 psig reliefs at the 60 gpm the ship allowed (RST p 30) */
     pipe_psi: 4, bed_psi: 8, filter_psi: 8, at_gpm: 20,
     bypass_share: 0.1,                    /* [estimate]: loss of an open bypass PP-29V, 34V, against one bed or filter */
     relief_psig: 150, relief_full_psi: 15, relief_gpm: 100,   /* PR-4V: set [sourced] FSR p 112; the rest [estimate] */
+    low_relief_psig: 60, low_relief_full_psi: 5, low_relief_gpm: 60,    /* PP-61V to 65V, one on each bed's outlet and each filter: set [sourced] FSR p 112, the rest
+                                           * [estimate]. The filters' go to the surge tank [sourced]; the beds' go to a filter's flush nozzle and are taken with them [estimate] */
     /* One pair of coolers. Its conductance is [derived] from this point: 44 gpm from 521 F with the 94 gpm and 95 F of cooling
      * water (nss_data_services.js) comes out at 130 F, the most the ship allowed (POS PP-21). It goes with both flows as
      * the rule of nss_data_services.js has it: half the resistance on each side, each as flow^0.8 [estimate]. */
@@ -77,6 +80,7 @@
     normal_in: 47,                        /* [estimate] spec 5.10 */
     gas_psig: 30,                         /* [sourced] FSR p 114, hydrogen */
     relief_psig: 100,                     /* [estimate]: SL-10V; the tank is built for 186 (FSR p 113) */
+    suction_psi: 3,                       /* [estimate]: with less gas than this over the water's own steam pressure the pumps begin to lose suction */
     vent_s: 600, h2_psi_s: 0.02,          /* [estimate]: WL-34V, time constant; hydrogen bottle open, psi per second at normal level */
     /* Level switches: open at the alarms, 55 and 40 [sourced] record 23.2; both shut at normal level [sourced] RST p 32, 47 [estimate] */
     drain_in: [55, 47], fill_in: [40, 47],
