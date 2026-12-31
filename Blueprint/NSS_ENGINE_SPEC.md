@@ -1052,6 +1052,6 @@ Twelve findings of an independent reader who drove her as one plant. Each has a 
 | Purge ran on through isolation | shut by its attendant at the signal | manned valves [sourced] CC-CI-49; at once [estimate] |
 | A feed valve taken by hand needed no air ever after | the console is refused until he hands it back (`release`) | [estimate] |
 | Unknown faults accepted | refused | |
-| Boric acid could not be pumped in | job `emergency_makeup` runs DK-P3 | |
+| Boric acid could not be pumped in | job `emergency_makeup` runs DK-P3 and opens its discharge DK-17V, shut in standby | valve [sourced] POS DK-48; record §21.6 has it locked open: the procedure wins |
 
 `standby_reset` needs no command: a spare pump's call ends when its switch leaves AUTO.
