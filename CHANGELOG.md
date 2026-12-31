@@ -36,6 +36,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The released site no longer carries the "TEST BUILD" text in its html.** It was hidden by the stylesheet only, so search engines still read it. `site/build_site.js` deletes it from the public build; the test site keeps the banner.
 - **The simulator page has a description, a canonical address and a link preview.** The offline copy leaves the address and the preview out.
+- **Four new pages for people who arrive from a search:** the Three Mile Island simulator, how to start up a nuclear reactor, xenon and decay heat, and a page for students and teachers with a 45-minute lesson. The home, About and Physics pages link to them.
+- **The manual's chapters have search titles and descriptions on the website** (`WEB` in `site/build_manuals.js`). The manual in the simulator keeps its chapter names.
 
 ### Days and minutes played (2026-12-31)
 

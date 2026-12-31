@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How to start up a nuclear reactor, step by step</title>
+    <meta name="description" content="How a pressurized water reactor goes from cold shutdown to full power: heating up, going critical, connecting to the grid and raising power. Try it yourself.">
+    <link rel="canonical" href="https://reactordynamics.com/how-to-start-up-a-nuclear-reactor.html">
+    <meta property="og:site_name" content="Reactor Dynamics">
+    <meta property="og:url" content="https://reactordynamics.com/how-to-start-up-a-nuclear-reactor.html">
+    <meta property="og:title" content="How to start up a nuclear reactor, step by step">
+    <meta property="og:description" content="How a pressurized water reactor goes from cold shutdown to full power: heating up, going critical, connecting to the grid and raising power. Try it yourself.">
+    <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
+    <meta property="og:image:width" content="1915">
+    <meta property="og:image:height" content="1045">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="How to start up a nuclear reactor, step by step">
+    <meta name="twitter:description" content="How a pressurized water reactor goes from cold shutdown to full power: heating up, going critical, connecting to the grid and raising power. Try it yourself.">
+    <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="site/site.css">
+    <script src="site/channel.js"></script>
+    <!-- TEST-BUILD markers (site.css). Reads the channel site/stamp_version.js stamped
+         at deploy: 'public' on the released site, 'preview' on the test site,
+         'dev' on a local checkout. Inline and in <head> so the banner is present in the
+         first paint rather than appearing after it and shoving the page down. -->
+    <script>(function (c) {
+      document.documentElement.setAttribute('data-channel', c);
+      if (c !== 'public') document.title = '[TEST] ' + document.title;
+    }(window.RD_CHANNEL || 'dev'));</script>
+</head>
+<body>
+
+<div class="dev-bar" role="status">
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+</div>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
+      <a href="physics.html">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
+  </div>
+</header>
+
+<main class="doc parts">
+  <!-- A page for people who arrive from a search (2026-12-31). Its plant numbers are the manual's: change them there first. -->
+  <div class="doc-head">
+    <h1>How to start up a nuclear reactor</h1>
+    <p>A pressurized water reactor (PWR) gets from cold shutdown to full power in four stages. You heat up the plant, make the reactor critical, connect the generator to the grid and then raise the power. The times and readings below are from the plant in my simulator, where you can do the whole startup yourself.</p>
+  </div>
+  <div class="body">
+  <section class="part">
+    <h2 id="try-it">Try it yourself</h2>
+    <div>
+      <p>The startup takes about 11 hours of plant time. The walkthroughs speed up the long waits, so you can do it in under an hour. They show you what to press and explain why, and you don&rsquo;t need to know anything about reactors first.</p>
+      <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs"><i></i>Start with a walkthrough</a></p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="heat-up">Heat up the plant</h2>
+    <div>
+      <p>The plant is heated before the reactor is started. The coolant pump does most of it, because the work it puts into the water ends up as heat. That warms the coolant by about 55 to 70 °F (30.6 to 38.9 °C) an hour. After about three hours the heaters in the pressurizer are turned on to raise the pressure, so the water doesn&rsquo;t boil as it gets hotter.</p>
+      <table class="facts">
+        <tr><th scope="col">Plant time</th><th scope="col">Coolant</th><th scope="col">Pressure</th></tr>
+        <tr><td>0</td><td>122 °F (50 °C)</td><td>363 psi (2.50 MPa)</td></tr>
+        <tr><td>3 h 20 min</td><td>350 °F (176.7 °C)</td><td>384 psi (2.65 MPa)</td></tr>
+        <tr><td>5 h 50 min</td><td>500 °F (260 °C)</td><td>1700 psi (11.72 MPa)</td></tr>
+        <tr><td>7 h 20 min</td><td>547 °F (286.1 °C)</td><td>2200 psi (15.17 MPa)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="critical">Make the reactor critical</h2>
+    <div>
+      <p>Critical means the chain reaction keeps itself going without growing or shrinking. It doesn&rsquo;t mean anything is wrong, and a reactor can be critical at a power too small to warm the water.</p>
+      <p>First you set the boron in the coolant. Boron absorbs neutrons, so it decides how far out the control rods will be when the reactor goes critical. Then you pull the rods in stages. After each pull you wait for the neutron count to settle and plot a point on a 1/M plot, which predicts where the reactor will go critical.</p>
+      <p>The closer you get, the longer the count takes to settle. If you plot too early the prediction comes out too high, and you would pull the rods too far. Once the reactor is critical you let the power rise slowly, so that it grows less than tenfold each minute.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="grid">Connect to the grid</h2>
+    <div>
+      <p>At about 1 % power you change over from the small auxiliary feedwater pumps to the main ones. Above 5 % you start the turbine and connect the generator. With the generator making 10 MWe, the reactor settles at about 9 % power.</p>
+      <p>Here one button brings the turbine up to speed and connects it. A real crew matches the generator to the grid first.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="full-power">Raise it to full power</h2>
+    <div>
+      <p>From here you raise the load on the turbine and the reactor follows. The turbine takes more steam, so the coolant gets cooler, and cooler water slows neutrons better and speeds up the chain reaction. You lower the boron and move the rods to keep the coolant at the right temperature. In the simulator the climb from 10 to 100 MWe takes about 60 minutes.</p>
+      <figure class="fig">
+        <img loading="lazy" src="site/shots/turbine.webp" width="1400" height="1000" alt="Steam pipes lead to the turbine and generator. Below them the condenser is cooled by water from the cooling tower.">
+        <figcaption>FIG. 1. THE TURBINE AND GENERATOR AT 100 % POWER</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="mistakes">What can go wrong</h2>
+    <div>
+      <p>These are some easy mistakes to make, and what the simulated plant does:</p>
+      <table class="facts">
+        <tr><th scope="col">Mistake</th><th scope="col">What happened</th></tr>
+        <tr><td>The pressurizer heaters were left off during the heatup</td><td>The coolant boiled after about 4 hours 40 minutes</td></tr>
+        <tr><td>The source range trip wasn&rsquo;t blocked before pulling more rods</td><td>The reactor tripped within 3 minutes</td></tr>
+        <tr><td>The main feedwater was left off at 10 % power</td><td>The steam generator ran low and the reactor tripped after 7½ minutes</td></tr>
+      </table>
+      <p>If you want every step and limit, read <a href="manuals/ch5-running.html">the startup and shutdown chapter</a> of the manual. If the reactor was shut down a few hours ago, <a href="xenon-and-decay-heat.html">xenon</a> makes the startup harder.</p>
+      <p>This is for learning about the simulated plant. Its times and limits don&rsquo;t apply to a real one.</p>
+    </div>
+  </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="known-issues.html">Known issues</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
+  </div>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
+</footer>
+
+<script src="site/version.js"></script>
+<script src="site/release.js"></script>
+<!-- Usage data (#764). ENDPOINT FIRST: telemetry.js reads it at load. Both are
+     generated at deploy, so a clone or a local checkout has no endpoint and sends
+     nothing. See privacy.html and the header of site/telemetry.js. -->
+<script src="site/telemetry_endpoint.js"></script>
+<script src="site/telemetry.js"></script>
+<script src="site/nav.js"></script>
+</body>
+</html>

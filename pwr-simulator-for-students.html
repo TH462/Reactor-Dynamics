@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free PWR simulator for students and teachers</title>
+    <meta name="description" content="A free pressurized water reactor simulator for the classroom. It runs in the browser with no accounts, and there is a 45-minute lesson you can use.">
+    <link rel="canonical" href="https://reactordynamics.com/pwr-simulator-for-students.html">
+    <meta property="og:site_name" content="Reactor Dynamics">
+    <meta property="og:url" content="https://reactordynamics.com/pwr-simulator-for-students.html">
+    <meta property="og:title" content="Free PWR simulator for students and teachers">
+    <meta property="og:description" content="A free pressurized water reactor simulator for the classroom. It runs in the browser with no accounts, and there is a 45-minute lesson you can use.">
+    <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
+    <meta property="og:image:width" content="1915">
+    <meta property="og:image:height" content="1045">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Free PWR simulator for students and teachers">
+    <meta name="twitter:description" content="A free pressurized water reactor simulator for the classroom. It runs in the browser with no accounts, and there is a 45-minute lesson you can use.">
+    <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="site/site.css">
+    <script src="site/channel.js"></script>
+    <!-- TEST-BUILD markers (site.css). Reads the channel site/stamp_version.js stamped
+         at deploy: 'public' on the released site, 'preview' on the test site,
+         'dev' on a local checkout. Inline and in <head> so the banner is present in the
+         first paint rather than appearing after it and shoving the page down. -->
+    <script>(function (c) {
+      document.documentElement.setAttribute('data-channel', c);
+      if (c !== 'public') document.title = '[TEST] ' + document.title;
+    }(window.RD_CHANNEL || 'dev'));</script>
+</head>
+<body>
+
+<div class="dev-bar" role="status">
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+</div>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
+      <a href="physics.html">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
+  </div>
+</header>
+
+<main class="doc parts">
+  <!-- A page for people who arrive from a search (2026-12-31). Its plant numbers are the manual's: change them there first. -->
+  <div class="doc-head">
+    <h1>A free PWR simulator for students and teachers</h1>
+    <p>Students can run a pressurized water reactor in the browser and see for themselves how it responds. There are no accounts, and it&rsquo;s free to use in class.</p>
+  </div>
+  <div class="body">
+  <section class="part">
+    <h2 id="learn">What students can learn</h2>
+    <div>
+      <p>Students can change one thing, watch what moves and work out why. It&rsquo;s a good way to see reactor feedback, decay heat, xenon, boiling and pressure, and how heat gets from the fuel to the turbine. The <a href="physics.html">Physics page</a> has the full list.</p>
+      <p>The <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">walkthroughs</a> explain the terms as they come up, so students don&rsquo;t need to know about reactors first. The readings can be in US or metric units.</p>
+      <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Open the simulator</a></p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="lesson">A 45-minute lesson</h2>
+    <div>
+      <p>Each student or pair needs a computer. The simulator works on phones too, but you see more of the plant on a bigger screen.</p>
+      <table class="facts">
+        <tr><th scope="col">Time</th><th scope="col">What to do</th></tr>
+        <tr><td>5 minutes</td><td>Open <strong>Free Play</strong> at <strong>Hot Full Power</strong>. Find the reactor, the steam generator, the turbine and the six readings across the top.</td></tr>
+        <tr><td>10 minutes</td><td>Ask what will happen to reactor power if the turbine makes less electricity and nobody moves the rods. Type 80 in <strong>LOAD</strong> and press Enter, then press <strong>10×</strong> and watch for five minutes of plant time.</td></tr>
+        <tr><td>10 minutes</td><td>Press <strong>SCRAM</strong> twice to shut the reactor down. The clock goes back to 1×, so press <strong>10×</strong> again. Ask why the plant still needs cooling, and look at the steam dump after ten minutes of plant time.</td></tr>
+        <tr><td>15 minutes</td><td>Play <a href="three-mile-island-simulator.html">Three Mile Island</a> at <strong>60×</strong> and follow the list. Stop after one hour of plant time and compare the pressurizer level with the subcooling margin.</td></tr>
+        <tr><td>5 minutes</td><td>Talk about why the crew turned the water off, and what they could have looked at instead.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="answers">What they should find</h2>
+    <div>
+      <p>For the load change, the readings should be close to these:</p>
+      <table class="facts">
+        <tr><th scope="col">Reading</th><th scope="col">Before</th><th scope="col">After 5 minutes</th></tr>
+        <tr><td>Electrical output</td><td>100 MWe</td><td>80 MWe</td></tr>
+        <tr><td>Reactor power</td><td>100 %</td><td>79 %</td></tr>
+        <tr><td>Average coolant temperature</td><td>580 °F (304.4 °C)</td><td>590 °F (310 °C)</td></tr>
+      </table>
+      <p><strong>Why does reactor power fall when the rods don&rsquo;t move?</strong> The turbine takes less steam, so the coolant gets warmer. Warmer water is less dense and slows neutrons less well, so fewer atoms split.</p>
+      <p><strong>Why does the plant still need cooling after a shutdown?</strong> The pieces left when atoms split are radioactive and keep giving off heat. Ten minutes after the shutdown the core still makes about 7 MW of heat. There&rsquo;s more about this on the <a href="xenon-and-decay-heat.html">xenon and decay heat</a> page.</p>
+      <p><strong>Why was the pressurizer level misleading at Three Mile Island?</strong> The coolant was boiling, and the steam pushed water up into the pressurizer. The level went up while the plant was losing water. In the simulator the level reads 100 % after one hour and the subcooling margin is 0, although the loop has lost a quarter of its water.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="practical">Using it in your class</h2>
+    <div>
+      <ul>
+        <li>If your school blocks websites or the internet is slow, you can <a href="download.html">download</a> the simulator as one file that runs offline.</li>
+        <li>Students don&rsquo;t sign in or give a name. The website records how the simulator is used, and also the country and the kind of device and browser. The <a href="privacy.html">Privacy page</a> says exactly what is recorded. The offline file doesn&rsquo;t send anything.</li>
+        <li>You can copy and change the <a href="manuals/index.html">manual</a> for your own handouts, as long as you credit it (CC BY 4.0).</li>
+        <li>The plant is my own design. It behaves a lot like a real one, but don&rsquo;t use its numbers for a real plant, and it doesn&rsquo;t replace operator training.</li>
+      </ul>
+      <p>If you use it in a class, I&rsquo;d like to hear how it went and what would make it more useful. My email is <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
+    </div>
+  </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="known-issues.html">Known issues</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
+  </div>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
+</footer>
+
+<script src="site/version.js"></script>
+<script src="site/release.js"></script>
+<!-- Usage data (#764). ENDPOINT FIRST: telemetry.js reads it at load. Both are
+     generated at deploy, so a clone or a local checkout has no endpoint and sends
+     nothing. See privacy.html and the header of site/telemetry.js. -->
+<script src="site/telemetry_endpoint.js"></script>
+<script src="site/telemetry.js"></script>
+<script src="site/nav.js"></script>
+</body>
+</html>

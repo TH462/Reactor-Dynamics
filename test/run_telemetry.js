@@ -1229,7 +1229,9 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
    * nothing for ever — invariant (b) makes that the correct behaviour for an unset
    * endpoint, which is exactly why the mistake would never announce itself. */
   var SITE_PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
-    'changelog.html', 'changelog-archive.html', 'known-issues.html', 'download.html', 'privacy.html', 'legal.html', '404.html'];
+    'changelog.html', 'changelog-archive.html', 'known-issues.html', 'download.html', 'privacy.html', 'legal.html', '404.html',
+    'three-mile-island-simulator.html', 'how-to-start-up-a-nuclear-reactor.html',
+    'xenon-and-decay-heat.html', 'pwr-simulator-for-students.html'];
   SITE_PAGES.forEach(function (f) {
     var src = '';
     try { src = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { /* reported below */ }

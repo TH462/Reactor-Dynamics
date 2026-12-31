@@ -220,6 +220,12 @@ html[data-channel="dev"] .brand-test {
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
 .part .fig { margin: 16px 0 12px; max-width: 680px; }
+/* the tables of the pages for search visitors */
+.facts { border-collapse: collapse; width: 100%; max-width: 680px; margin: 4px 0 16px; font-size: 15px; line-height: 1.5; }
+.facts th, .facts td { border-top: 1px solid var(--border); padding: 8px 16px 8px 0; text-align: left; vertical-align: top; color: var(--text-2); }
+.facts th { border-top: 0; color: var(--muted); font-weight: 500; }
+.facts th:last-child, .facts td:last-child { padding-right: 0; }
+.part .fig.tall { max-width: 380px; }
 .compare td { padding-right: 16px; }
 .compare tr:first-child > * { color: var(--muted); }
 .compare td:last-child, .compare th:last-child { padding-right: 0; }
