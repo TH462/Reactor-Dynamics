@@ -8,7 +8,7 @@
  * The plate inside the steam generator is no such box. INJECTED: a box pushed onto a pipe -> red.
  * FRAME (coordinator's look at the picture, 2026-12-28): no frame round a reading runs through its own letters or a neighbour's, with the steam valve shut and the steam safety valve open, Main and All, in four windows. From the glyphs' ink.
  * Fonts: it must hold in each. GitHub draws DejaVu Sans, the Mac its own. The Windows look on a Linux machine, once per change here: npm's @fontsource/selawik (Microsoft's open font with Segoe UI's widths, OFL), its 400, 600 and 700 faces renamed "Segoe UI",
- *   "Segoe UI Semibold" and "Segoe UI Bold" (hhea ascent 2210, descent -514 of 2048, as in Segoe UI), in a folder that a fonts.conf of its own names beside DejaVu's; then FONTCONFIG_FILE=<that file> node test/verify_reading_boxes_ui.js. A machine with Inter installed is a fourth.
+ *   "Segoe UI Semibold" and "Segoe UI Bold" (hhea ascent 2210, descent -514 of 2048, as in Segoe UI), in a folder that a fonts.conf of its own names beside DejaVu's; then FONTCONFIG_FILE=<that file> node test/verify_reading_boxes_ui.js. system-ui must answer Segoe UI too (the panel and the gauges use it): Chrome asks for it with no name at all, so the file adds Segoe UI to every pattern, and CDP CSS.getPlatformFontsForNode says what was really drawn (2026-12-31). A machine with Inter installed is a fourth.
  * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it] [-f: FRAME alone]
  */
 'use strict';
@@ -197,5 +197,14 @@ var J = function (x) { return Math.round(x * 10) / 10; };
   ck('FRAME 1863x998 All, a large break: no frame runs through Containment pressure or Injection', G.length === 2 && !G.some(through), G.map(function (q) { return q.n + ' ' + J(q.own) + ' ' + q.at + ' ' + q.by; }).join('; '));
   await pl.addStyleTag({ content: '.cc.pp:not(.cc-small) .cc-tag:is([data-tag="bdCtmtPress"], [data-tag="ims3w1cb6jc"]):not(.pp-in)[data-tag]::before { inset: 2px 0 !important; border-width: 2px !important; }' }); G = (await pl.evaluate(frames)).filter(function (q) { return stacked.test(q.id); });
   ck('INJECTED: the frames as they were are found in their letters', G.length === 2 && G.every(through), G.map(function (q) { return J(q.own); }).join(' ')); await pl.close();
+  /* RELIEF OPEN after a trip: Relief and Pipe are both framed, side by side in one corner. No other state here shows the two together, and Relief moved to its valve ran 3 px into Pipe unseen (review, 2026-12-31) */
+  var side = function () { var F = ['ims2jf7fv7m', 'imrsgch20pv'].map(function (i) { var e = document.querySelector('.cc-tag[data-tag="' + i + '"]'), q = e.getBoundingClientRect(), k = q.width / e.offsetWidth, c = getComputedStyle(e, '::before'); return { on: q.width > 0 && c.content !== 'none', l: q.left + parseFloat(c.left) * k, r: q.right - parseFloat(c.right) * k }; }); return { both: F[0].on && F[1].on, gap: F[1].l - F[0].r }; };
+  for (var o of [[1366, 768], [1280, 720]]) {
+    var po = await b.newPage({ viewport: { width: o[0], height: o[1] } }); await po.goto(URL); await po.waitForTimeout(1500);
+    await po.evaluate(async function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.handleCommand({ action: 'open_porv_manual' }); s.advanceCycles(20); s.handleCommand({ action: 'scram' }); s.advanceCycles(300); s._broadcast(s._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 500); }); });
+    var A = await po.evaluate(side); ck('RELIEF OPEN ' + o.join('x') + ': its frame stands clear of Pipe, 2 px or more', A.both && A.gap >= 2, J(A.gap) + ' px');
+    if (o[0] === 1366) { await po.addStyleTag({ content: '.cc.pp.cc-small .cc-tag[data-tag="ims2jf7fv7m"][data-tag][data-tag] { left: auto !important; right: calc(100% - 880px) !important; }' }); A = await po.evaluate(side); ck('INJECTED: Relief 12 further right, as it was, is found on Pipe', A.both && A.gap < 2, J(A.gap) + ' px'); }
+    await po.close();
+  }
   await b.close(); console.log('least gap ' + J(low[0]) + ' px, ' + low[1]); console.log('RESULT: ' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + e.stack); process.exit(1); });
