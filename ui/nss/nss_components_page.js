@@ -52,8 +52,12 @@
   kind('rodctl', 'Rod control switches', 'Same casting, painted grips: green at the left, red brown at the right.', 90, 92, [S('Left, in', rc('g', 0)), S('Left, off', rc('g', 1)), S('Right, in', rc('r', 0)), S('Right, out', rc('r', 2))], 1.5);
   var kr = function (i) { return P.knob(96, 92, { k: 'round', t: 'TAVG SELECT.', pos: ['NO. 1', 'NO. 2'], i: i }); };
   kind('round', 'Mushroom knob', 'Selects a signal or transfers a controller. Bailey pattern, on a hex nut.', 96, 92, [S('No. 1', kr(0)), S('No. 2', kr(1))], 1.4);
-  var ov = function (i) { return P.knob(84, 94, { k: 'oval', pos: ['OFF', 'LOW', 'HIGH'], i: i }); };
-  kind('oval', 'Oval knob', 'Pump current selectors on the desk. They pick what the meter reads, not what the pump does.', 84, 94, [S('Off', ov(0)), S('High', ov(2))], 1.4);
+  var ov = function (i) { return P.knob(88, 88, { k: 'egg', pos: ['OFF', 'LOW', 'HIGH'], i: i, cy: 0.61 }); };
+  kind('tablamp', 'Channel lamps', 'Small square holders over the counting meters. A is the higher channel. Dark glass when off.', 26, 34, [S('Off', P.button(26, 34, { k: 'tab', t: '3', lamp: 1 })), S('Lit', P.button(26, 34, { k: 'tab', t: 'A', lamp: 1, on: 1 }))], 2.2);
+  kind('pads', 'CLOSE button and white pads', 'Desk 4, beside the throttle levers. The three pads carry no words; what they were for is not known.', 92, 94, [S('Ready', P.pads(92, 94, { t: 'CLOSE' })), S('Pressed', P.pads(92, 94, { t: 'CLOSE', on: 1 }))], 1.4);
+  kind('fclose', 'Fast close knob', 'Chrome collar with a raised bar, black for ahead and red for astern. No switch plate.', 142, 54, [S('Normal', P.fclose(142, 54, { c: 'k', pos: ['NORMAL', 'FAST CLOSE'], i: 0 })), S('Fast close', P.fclose(142, 54, { c: 'r', pos: ['NORMAL', 'FAST CLOSE'], i: 1 }))], 1.3);
+  kind('mush', 'Small desk knob', 'Two of them stand on desk 5 without a plate. Their use is not known.', 30, 38, [S('', P.mush(30, 38))], 2.2);
+  kind('oval', 'Egg knob', 'Average temperature selector and pump current selectors, on a plate painted like the frames. The pump ones pick what the meter reads, not what the pump does.', 88, 88, [S('Off', ov(0)), S('High', ov(2))], 1.4);
   var br = function (i) { return P.knob(96, 102, { k: 'bar', t: ['PRESSURIZER', 'LEVEL SELECTOR'], pos: ['1', '2'], i: i }); };
   kind('bar', 'Pointer knob, Bailey plate', '', 96, 102, [S('1', br(0)), S('2', br(1))], 1.4);
   var RODS = ['OFF', 'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'D1', 'D2', 'D3', 'D4', 'E1', 'E2', 'E3', 'E4', 'X'], RAT = RODS.map(function (_, i) { return -88 - i * 360 / 22; });

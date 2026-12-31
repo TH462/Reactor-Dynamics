@@ -9,8 +9,8 @@ Sure = read or measured in a photo. Likely = seen, but small, blurred or at a sl
 
 | Part | 1965, in service | Later | Sure? |
 |---|---|---|---|
-| Round meter frames, strip gauge frames, switch plates, reactor recorder | **green**, about `#5d7a5f` | mid blue, about `#4681ab` | Green on panels 2, 3 and 4 is sure: `TIM/IMAGE-1.jpg`, and `TIM/IMG_1986.JPG` (left print). The exact shade is an estimate, because both prints have a color cast. Panel 1, 5 and 6 frames: likely |
-| Panel | pale gray green, about `#c0c9c0` | nearly white | likely |
+| Round meter frames, strip gauge frames, switch plates, reactor recorder | **green**, drawn as `#6f8d72`, the reactor recorder as a deeper teal `#35675d`, desk stations as a darker `#48654f` | mid blue, about `#4f8ab3` | Green on panels 2, 3 and 4 is sure: `TIM/IMAGE-1.jpg`, and `TIM/IMG_1986.JPG` (left print). The exact shade is an estimate, because both prints have a color cast. Panel 1, 5 and 6 frames: likely |
+| Panel | pale gray green, drawn as `#cdd5cb` | nearly white | likely |
 | Telegraph and shaft gauge | **already pale blue**, about `#7d9ab2` | brighter blue | sure, `TIM/IMG_1986.JPG` right print |
 | Startup recorder | dark navy, about `#21406c` | mid blue | sure, same print |
 | Reactor red, boiler blue, steam yellow, seal orange | same hues | same hues | sure |
@@ -34,7 +34,7 @@ Other changes: the in-service prints show round temperature dials beside the rea
 | Startup rate, 118 by 84 | HAER 138, desk | Westinghouse, wide case. -.4, 0, 1, 2, 3, 4; START UP RATE; DECADES PER MINUTE | sure |
 | Steam pressure, 194 | `SITE/2023/fulls/bucky_owens_controlroom.ppm.jpg` upper left | round flange, 0 to 1000 by 200, STEAM PRESSURE PSIG | figures sure; flange screws likely |
 | Upright small meter | same photo, right of it | window in the upper half, blank foot; VALVE POSITION; right end reads OPEN | left end CLOSED is inference |
-| Clock, 172 | `TIM/IMG_1986.JPG`, right print, top left | round, metal rim, pale face; **only its lower part is in the picture** | figures and hands are inference |
+| Clock, 214 | `TIM/IMG_1986.JPG`, right print, top left; size from the blank disc in `control_room_08.ppm.jpg` | round, metal rim, pale face; **only its lower part is in the picture** | figures and hands are inference |
 
 ## Strip gauges
 
@@ -68,7 +68,7 @@ Best: HAER 138, boiler steam flow (one pointer) and pressurizer (four); `TIM/IMG
 | Pistol grip | `SCRAM MD2.jpg` right (RUN); HAER 138 (START) | plate 1.14 times as high as wide, engraved line inside the edge; black grip, wide at the hub, hanging well below the plate. START at the left, RUN at the top | sure |
 | Rod control | `controls.ppm.jpg`, desk | same switch; left grip greenish, right grip red brown under worn black | color sure; IN, OFF, OUT are inference |
 | Mushroom knob | `controls_counting.pgm.jpg` | Bailey plate, hex nut, name arcs left and right (NO. 1, NO. 2) | sure; the white line on the knob is ours |
-| Oval knob | same, bottom left | Westinghouse black plate, long knob with a white triangle; plate over it ends in "... LOAD ... SPEED ... WINDINGS" | shape sure; words on the plate mostly hidden |
+| Egg knob: average temperature and pump current selectors | same, left and bottom left | large egg-shaped black knob on a plate painted like the frames; plate over it ends in "... LOAD ... SPEED ... WINDINGS" | shape sure; words on the plate mostly hidden |
 | Pointer knob | same, left | Bailey plate: PRESSURIZER LEVEL SELECTOR, BAILEY METER COMPANY, CLEVELAND, OHIO | sure; position 1 is hidden |
 | Rod selector | same, bottom | black plate, fluted knob, white wedge, 22 places. Clockwise: OFF, X, E4 to E1, D4 to D1, C4 to C1, B4 to B1, A4 to A1. The top is hidden by the knob | visible names sure, hidden ones follow the pattern |
 | Exhaust fan switch | `control_room_08.ppm.jpg` right | black plate, round knob with a white arrow, diamond marks; OFF at the top, P-1 or P-2 run or stand by, both at the foot | likely, blurred |
@@ -128,6 +128,20 @@ HAER 138; `control_room_08.ppm.jpg` for the electrical lines.
 - Strip gauges: the card curves like part of a drum and the glass has a bright edge (HAER 138). Sure. Our pointer has a pale edge so that it can be read; the ship's has none.
 - Voltmeter, shore and diesel emergency switches: black plates (`NS Savannah control room MD1.jpg`). Sure.
 - Filters on panel 2: crosshatched (`NS Savannah control room MD2.jpg`). Sure.
+
+## Second look (after the design review)
+
+- **Lamps**: dark glass when off, on every photo with the ship shut down (HAER 138, `IMG_1988.JPG`). STOP caps are opal and stay pale. Sure.
+- **Channel lamps**: small square black holders, a number above, the lamp in the foot (HAER 138, `controls.ppm.jpg`). Sure.
+- **Throttle sheet, desk 4** (`controls.ppm.jpg`): square corners, a thin raised edge, round head screws along the border. Sure. The number of screws is ours.
+- **CLOSE** (`controls.ppm.jpg`, large print): on each side a chrome-collared button with a dark cap, and **three** white pads with rounded corners that fill a square with it. The pads carry no words. Sure; their purpose is not known.
+- **FAST CLOSE and NORMAL**: one black plate, at its end a chrome-collared knob with a raised bar. Red cap on the upper right one, black on the lower left one. Two positions on the plate, so we read it as a knob, not a lamp. Likely.
+- **Throttle meters**: THROTTLE OPERATION above; AHEAD VALVE or ASTERN VALVE below. Sure.
+- **Throttle valve reset**: pale cap in a collar painted red, now faded to pink. Sure.
+- **Desk 5**: two small black mushroom knobs beside the lower left station, no plate. Sure; use not known.
+- **Startup recorder**: a raised door with a latch at the left edge and a deep window. Sure. The two hinges at the right are inference.
+- **Painted STBD and PORT**: on no photo of the panel. The words stand above the panel, on the page.
+- **Beside the console**: painted cabinet doors, round latches, the hand rail (`TIM/IMG_1987.JPG`, `control_room_08.ppm.jpg`). Size and number are not measured.
 
 ## Photographs without a console part
 
