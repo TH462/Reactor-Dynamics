@@ -3244,8 +3244,8 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 |---|---|
 | Level set point in their controller | 0.3333 x steam flow (lb/s, both boilers) - 19.5 in. **Steeper than the ship's own program (15.1); do not use** |
 | Controller | level error plus steam flow gives the feed flow wanted; a second controller moves the feed valve to get it. Gains not shown |
-| Power 46 to 108 % | swell +15 in, 63 % done in about 12 s; shrink from extra feed about -7.5 in |
-| Level left to itself in that run | peaks about +11 in at 35 s; -13.5 in on the way down |
+| Power 46 to 108 % | swell +15 in, 63 % done in about 12 s; shrink from feed **settles** at about -7.3 in once feed has risen with steam (first dip -4.3 in at 15 s, lowest -9 at 100 s). Not a dip from feed above steam flow *(corrected 2026-12-30)* |
+| Level in that run, **controller working** (it returns to 0 after both steps) | peaks about +11 in at 35 s; -13.5 in on the way down |
 | Feed valve | flow goes as valve curve times root of pressure drop |
 | Steam pressure at rated load | 472 psia |
 | Controller at start | level controller output 50, feed valve 53 (percent) |
