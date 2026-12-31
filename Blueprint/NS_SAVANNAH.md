@@ -130,6 +130,10 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | [NSEC-72](https://www.osti.gov/servlets/purl/4059925) | radiochemistry in start-up and early operation, 1962: activity in the primary water | in the archive, not read |
 | [ORNL-TM-1845](https://www.osti.gov/servlets/purl/4359329) | fuel temperature after loss of water from the transfer cask, 1967 | in the archive, not read |
 | [ORNL-TM-569](https://www.osti.gov/servlets/purl/4727489) | port evaluation surveys, 1963 | in the archive, not read |
+| [ORNL-3775](https://www.osti.gov/servlets/purl/4622129) | ship reactor program, annual progress, 1963 | in the archive, not read |
+| [ORNL-TM-1844](https://www.osti.gov/servlets/purl/4370778) | water chemistry with Zircaloy in place of steel, 1967 | in the archive, not read |
+| [CF-59-7-143](https://www.osti.gov/servlets/purl/4206096) | brittle transition temperature of the vessel steel, 1959 | in the archive, not read |
+| [ORNL-3726](https://www.osti.gov/servlets/purl/4660092) | iodine filter tests, 1965 | in the archive, not read |
 | [BAW-1249 Vol I](https://www.osti.gov/servlets/purl/4524567) | replacement rod drives, 1962 | used |
 | [BAW-1124](https://www.osti.gov/servlets/purl/4212571) | quarterly, 1958, design stage | used |
 | [BAW-1203 Vol I](https://www.osti.gov/servlets/purl/4063851) | zero power tests | part |
@@ -4029,4 +4033,4 @@ Samples depend on the light and the camera. **Whether the purple and the red are
 - **Wall:** thicker than the 1 3/8 in of UFSAR PDF p 87. The engine keeps 1 3/8 in: the difference is about 500 Btu/F a loop [estimate], inside that row's 40 %.
 - Makeup water enters through a nozzle in PS-6V, reactor side: 1.5 in Schedule 160 pipe with a thermal sleeve, 115 F, 0 to 15 ft/s. Primary water in the pipe: 30 ft/s, 494 to 521 F (p 11).
 
-**Listed at OSTI without a file (2026-12-31):** BAW-1225, zero power tests on Core II (record 4519656); TID-3582, a literature search on the ship (4591681).
+**Listed at OSTI without a file (2026-12-31):** BAW-1225, zero power tests on Core II (record 4519656); TID-3582, a literature search on the ship (4591681). **Wanted most:** main coolant pump motor failure and repair, 1967 (4582903; may show the pump's inside); BAW-1187, reactivity manual (4014913); control rod operation, 1960 (4119627); TODD/SML-NSS-6, operations May 1962 to March 1963 (4059622); primary system inspection at the first refueling, 1969 (4741887).
