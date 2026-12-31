@@ -17,9 +17,17 @@
  * at 107 psi per F (4.6), swings on such a lag. A node pair would need two temperatures and a moving wall in one node.
  * The assembler, each step:
  *   1. loop = LOOP.create({ extraMass: PZ.seat(pz), surge_node: PZ.SURGE_NODE }), once.
- *   2. LOOP.step(loop, dt, { surge_h: pz.h_line, flows: [{ node: PZ.SPRAY_NODE, mdot: -spray_kgs of the step before }] })
- *   3. out = PZ.step(pz, dt, { P: loop.sys.P, h_hot: that node's enthalpy, h_cold, flow_frac, heaters, spray, relief, ... })
- *   4. loop.sys.M_total += out.external_kg      (spray in less relief out: the vessel's part of the core's total)
+ *   2. LOOP.step(loop, dt, { surge_h: pz.h_line, vessel_kg: last.external_kg, flows: [
+ *        { node: PZ.SPRAY_NODE, mdot: -last.spray_kg / dt }, { node: PZ.AUX_NODE, mdot: -last.spray_aux_kg / dt }] })
+ *      `last` is the step before. The loop owes KILOGRAMS: dt may have changed, and a rate would make or lose water.
+ *      Emergency cooling draws from the port hot leg (record 21.2); what its cooler takes out is the caller's to book.
+ *   3. out = PZ.step(pz, dt, { P: loop.sys.P, h_hot: that node's enthalpy, h_cold, flow_frac, heaters, spray, relief, ...,
+ *        surge_kJ: what the loop booked for the surge in this step, + into the vessel })
+ *      LOOP.step returns it. Left out, the vessel prices an insurge at h_hot and the loop at each of its sub-steps' own heat:
+ *      measured joined at dt 0.5, 556 kJ apart after a 765 kg insurge (0.06 %), 18 kJ at dt 0.02. Given, they agree.
+ *   4. external_kg is spray in less relief out, the vessel's part of the core's total. LOOP.step adds vessel_kg to M_total
+ *      itself. With the core alone: sys.M_total += out.external_kg, after PZ.step. One or the other, never both.
+ *   5. out.surge_misfit_kW * dt is heat the loop is still owed at SURGE_NODE. It is 0 unless one step empties the surge line.
  * Between steps the vessel changes by itself (heaters, spray, wall), so m(P) at the old pressure is no longer what it holds:
  * the difference is the next surge. seat(pz).held() is what it truly holds. A loop that takes surge as m(P1) - m(P0) must take
  * held() for the first m(P0), or those kilograms never cross the surge line in its own books.
@@ -330,7 +338,7 @@
 
   /* step(state, dt, drivers)
    *   P                the solved primary pressure, MPa; or surge_kgs, a surge imposed from outside
-   *   h_hot            enthalpy at the loop end of the surge line, kJ/kg
+   *   h_hot            enthalpy at the loop end of the surge line, kJ/kg; surge_kJ  what the loop booked for the surge
    *   heaters          five numbers 0 to 1. Bank 1 is smooth; the others are on from 0.5 up. Energized, not covered
    *   spray            valve 0 to 1; flow_frac  vessel flow over rated; h_cold  enthalpy at the starboard cold leg
    *   spray_aux_kgs, spray_aux_h    emergency cooling through DK-25, by its own pump
@@ -346,12 +354,13 @@
 
     /* 1. The solve settled the mass: take it, and the change is the surge */
     var dm = seatMass(pz, P) - m0, dP = P - pz.P_ref, surge = dm / dt, H_surge = 0, H_line = 0, h_hot = drv.h_hot === undefined ? pz.h_line : drv.h_hot;
+    var booked = isFinite(drv.surge_kJ) ? +drv.surge_kJ : dm < 0 ? dm * pz.h_line : dm * h_hot;      /* by the loop */
     if (pz.m_stm > 0) pz.h_stm += pz.v_stm * dP;
     if (pz.m_sub > 0) pz.h_sub += pz.v_sub * dP;
     if (pz.m_sat > 0) pz.h_sat += pz.v_sat * dP;
     if (dm > 0) {                             /* the line's own water first, then the leg's */
       var first = Math.min(dm, pz.m_line);
-      H_line = dm * h_hot; H_surge = first * pz.h_line + (dm - first) * h_hot;
+      H_line = booked; H_surge = first * pz.h_line + (dm - first) * h_hot;
       var hin = H_surge / dm, mw = dm;
       if (hin > hf) { var x = hin >= hg ? 1 : (hin - hf) / hfg; addSteam(pz, x * dm, Math.max(hin, hg)); mw = dm * (1 - x); hin = hf; }
       if (mw > 0) { pz.h_sub = (pz.m_sub * pz.h_sub + mw * hin) / (pz.m_sub + mw); pz.m_sub += mw; }
@@ -361,9 +370,9 @@
       take = Math.min(out, pz.m_sat); pz.m_sat -= take; out -= take; H_surge -= take * pz.h_sat;
       take = Math.min(out, pz.m_stm); pz.m_stm -= take; H_surge -= take * pz.h_stm;
       var f2 = Math.min(-dm, pz.m_line);
-      H_line = -f2 * pz.h_line + (dm + f2) * (H_surge / dm);
+      H_line = f2 < -dm ? -f2 * pz.h_line + (dm + f2) * (H_surge / dm) : booked;
     }
-    var priced = dm < 0 ? dm * pz.h_line : H_line;                 /* what a loop that was given h_line has booked */
+    if (dm === 0) H_line = booked;
     pz.h_line += (H_line - H_surge) / pz.m_line;
 
     /* 2. One phase to a region: hot water flashes, wet steam rains */
@@ -386,9 +395,13 @@
     var Q = kW * wetted, dH = Q * dt;
     if (dH > 0) {
       if (pz.m_sub > NUM.liq_floor_kg && inverted(pz)) { e = dH / (pz.m_sub + pz.m_sat); pz.h_sub += e; pz.h_sat += e; }
-      else if (pz.m_sub > NUM.liq_floor_kg) pz.h_sub += dH / pz.m_sub;
-      else if (pz.m_sat > 0) pz.h_sat += dH / pz.m_sat;
-      else { Q = 0; }
+      else {                                  /* each layer gets the heat of the rods that stand in it */
+        var low = pz.m_sub > NUM.liq_floor_kg ? clip((heightOf(pz.m_sub / RHO(pz.h_sub, P)) - Z_ROD[0]) / (Math.min(zTop, Z_ROD[1]) - Z_ROD[0]), 0, 1) : 0;
+        if (!(pz.m_sat > NUM.liq_floor_kg)) low = pz.m_sub > 0 ? 1 : 0;
+        if (low > 0) pz.h_sub += low * dH / pz.m_sub;
+        if (low < 1 && pz.m_sat > 0) pz.h_sat += (1 - low) * dH / pz.m_sat;
+        else if (low < 1) Q = 0;
+      }
     }
 
     /* 5. Steel, and the loss through the insulation */
@@ -436,10 +449,11 @@
     return {
       P: P, beyond_model: beyond, m_pzr: pz.m_pzr,
       surge_kgs: surge, surge_kW: H_line / dt,                     /* + into the vessel; the heat it carried at the loop end */
-      surge_misfit_kW: (priced - H_line) / dt,                     /* not 0 only when a step empties the surge line */
+      surge_misfit_kW: (booked - H_line) / dt,                     /* not 0 only when a step empties the surge line */
       surge_h: pz.h_line, T_surge_c: TFH(pz.h_line, P),
-      external_kg: (loopSpray + aux - gone) * dt,                  /* add to the core's M_total */
-      spray_kgs: loopSpray, spray_aux_kgs: aux, spray_cond_kgs: sprayCond,     /* take spray_kgs from SPRAY_NODE */
+      external_kg: (loopSpray + aux - gone) * dt,                  /* the core's M_total is owed this, once */
+      spray_kg: loopSpray * dt, spray_aux_kg: aux * dt,            /* what the loop owes for this step, kg */
+      spray_kgs: loopSpray, spray_aux_kgs: aux, spray_cond_kgs: sprayCond,
       level_in: lvl, level_gauge_in: gauge, level_frac: pz.V_liq / V, heater_cutout: gauge < D.HEATERS.cutout.value,
       heater_kW: Q, heater_energized_kW: kW, heater_wetted: wetted,
       wall_kW: w.water, wall_cond_kgs: w.cond, wall_boil_kgs: w.boil, loss_kW: w.loss, surface_cond_kgs: cond / dt,
@@ -461,7 +475,7 @@
   RD.nss.pressurizer = {
     create: create, step: step, seat: seat, seatMass: seatMass, energy: energy, criticalFlux: criticalFlux, areas: areas,
     levelIn: levelIn, volumeAtLevel: volumeAtLevel, gaugeIn: gaugeIn,
-    SURGE_NODE: D.SURGE_LINE.node, SPRAY_NODE: D.SPRAY_NODE, BANK_KW: BANK_KW,
+    SURGE_NODE: D.SURGE_LINE.node, SPRAY_NODE: D.SPRAY_NODE, AUX_NODE: D.AUX_NODE, BANK_KW: BANK_KW,
     GEOM: { V_m3: V, length_m: H, inside_d_m: 2 * R, zero_m: Z0, steel_kg: SHELL.mass_kg, loss_UA: LOSS_UA }, NUM: NUM, WALL: WALL
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

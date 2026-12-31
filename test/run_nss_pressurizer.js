@@ -3,6 +3,12 @@
  * The vessel alone, with the surge imposed. Limits are those of NSS_ENGINE_SPEC 5.5 and 11, or are marked [estimate], and were
  * written before the engine was run; the ship's numbers are retyped here, not read from the engine's data.
  * FIT: the number was used to set the engine, so it shows only that the build is right (11.0). "study" lines cannot fail.
+ * Corrected after the first run, each a mistake of mine and none to let the engine pass:
+ *   W1   level over 104 in -> 99.85 % full by volume. The flag is set at 99.9 %, and that is 103.6 in; 104 could not be met
+ *   W2   stiffness over the first 0.2 kg after the flag (it read -103 psi per kg: the last steam was collapsing) -> between lifts
+ *   Q3, Q4  the vessel fed 521 F water, so it went solid and blew water: peak 216 psig -> fed steam: 52 psig. Q3 was 141 s, is 142.8
+ *   T6n, T6p  one check at 2,267 +-10 (it read 2,250.8) -> T6n over the band, T6p the 2,267 as a declared miss, T6o its cause
+ *   B1   round 1: steel within 3 C of saturation, a guess (it read 3.2) -> a hand sum, 25 % either way
  * A DECLARED MISS goes red if its value moves either way. After the clean run every fault in FAULTS is put into the source in turn:
  * each must turn a check red, and every check must be turned red by some fault.
  *
@@ -11,8 +17,8 @@
 'use strict';
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js');
 var ENG = path.join(__dirname, '..', 'engines');
-require(path.join(ENG, 'pwr2', 'pwr2_water.js')); require(path.join(ENG, 'pwr2', 'pwr2_vtable.js'));
-var W = globalThis.RD.pwr2.water;
+require(path.join(ENG, 'pwr2', 'pwr2_water.js')); require(path.join(ENG, 'pwr2', 'pwr2_vtable.js')); require(path.join(ENG, 'nss', 'nss_core.js'));
+var W = globalThis.RD.pwr2.water, CORE = globalThis.RD.nss.core;
 function text(f) { return fs.readFileSync(path.join(ENG, 'nss', f), 'utf8').replace(/\r\n/g, '\n'); }
 var SRC = { data: text('nss_data_pressurizer.js'), engine: text('nss_pressurizer.js') };
 function load(data, engine) {
@@ -56,6 +62,16 @@ function suite(Z, say) {
     function kW(h) { return Z.step(Z.create(), 0.1, { surge_kgs: 0, heaters: h }).heater_kW; }
     near('H2', 'bank 1 at half', kW([0.5]), 222 * 12 / 160 / 2, 1e-6, 'kW');
     ck('H3', 'banks 2 to 5 are on or off', kW([0, 0.4, 0.4, 0.4, 0.4]) === 0 && Math.abs(kW([0, 0, 0, 0, 0.6]) - 99.9) < 1e-6, n(kW([0, 0.4, 0.4, 0.4, 0.4])) + ' and ' + n(kW([0, 0, 0, 0, 0.6])) + ' kW (0 and 99.9)');
+    /* after an 8 in insurge of 521 F water, in a minute */
+    var s = Z.create(), r, i, m8 = 8 * 1.3254 * FT3 * W.rho_l(C(521), 1750 * PSI);
+    for (i = 0; i < 600; i++) r = Z.step(s, 0.1, { surge_kgs: m8 / 60, h_hot: W.h_l(C(521), 1750 * PSI) });
+    var P0 = r.P, q = JSON.parse(JSON.stringify(s)), off = JSON.parse(JSON.stringify(s)); q.wall = null; off.wall = null;
+    var zb = Z.levelIn(q.m_sub / W.rho_from_h(q.h_sub, P0)) + 28.78, part = (zb - 10) / (28.78 + 5.87 - 10);     /* rods from 10 in to where 34 ft3 stands */
+    q.layer_s = off.layer_s = q.surface_s = off.surface_s = 1e30;
+    Z.step(q, 0.1, { P: P0, heaters: ALL }); Z.step(off, 0.1, { P: P0 });
+    near('H5', 'share of the heat taken by the cold bottom water, by rod length', (q.h_sub - off.h_sub) * q.m_sub / 22.2, +part.toFixed(3), 0.01, 'of 222 kW');
+    for (i = 0; i < 1800; i++) r = Z.step(s, 0.1, { surge_kgs: 0, heaters: ALL });
+    ck('H6', 'all banks for 3 min after it raise the pressure', r.P > P0, n(psia(r.P - P0)) + ' psi');
     function cut(l) { return Z.step(Z.create({ level_in: l, P_mpa: g2(1735) }), 0.1, { surge_kgs: 0 }).heater_cutout; }
     ck('H4', 'cutout flag below 6 in', cut(5.5) && !cut(6.5), 'at 5.5 in ' + cut(5.5) + ', at 6.5 in ' + cut(6.5));
   })();
@@ -95,8 +111,10 @@ function suite(Z, say) {
   near('T6o', 'and that is steam squeezed to the ' + no.room.toFixed(1) + ' ft3 left to it', no.end, Math.round(psia(p)), 3, 'psia');
   miss('T6p', 'the same against CHECK', no.end, 2250.8, 2, 'psia', '2,267 +-10',
        'CHECK lets the steam lose all 21 ft3; the water below shrinks by 0.5 ft3 as pressure rises (T6o)');
+  var film = surge({ surface_s: Infinity, layer_s: Infinity, safety_shut: true }, 90, 0.1).end;
+  ck('T6w', 'the wall alone condenses steam', no.end - film > 30, n(film) + ' psia, ' + n(no.end - film) + ' under the bound (30 [estimate])');
   if (say) {
-    note('T6', 'wall alone condensing, 90 s: ' + n(surge({ surface_s: Infinity, layer_s: Infinity, safety_shut: true }, 90, 0.1).peak) + ' psia; no wall: ' + n(surge({ wall: false }, 90, 0.1).peak));
+    note('T6', 'no wall, 90 s: ' + n(surge({ wall: false }, 90, 0.1).peak));
     var q3 = surge({}, 3, 0.02); note('T6', 'all 21 ft3 in 3 s, as 26.3 can be read: ' + n(q3.peak) + ' psia, ' + q3.lifts + ' lifts');
     note('T6', 'with the bottom water mixing in 300 s and never: ' + n(surge({ layer_s: 300 }, 90, 0.1).peak) + ', ' + n(surge({ layer_s: Infinity }, 90, 0.1).peak));
   }
@@ -106,6 +124,15 @@ function suite(Z, say) {
     function one(d) { return Z.step(Z.create(), 0.1, Object.assign({ surge_kgs: 0, spray: 1, h_cold: h496 }, d)); }
     var full = one({ flow_frac: 1 }).spray_kgs, half = one({ flow_frac: 0.5 }).spray_kgs, off = one({ flow_frac: 0 }).spray_kgs;
     ck('S1', 'spray goes as vessel flow; no pumps, no spray', Math.abs(half / full - 0.5) < 1e-6 && off === 0, n(half / full) + ' of full at half flow, ' + off + ' at none');
+    /* external_kg against what the vessel gained beyond its surge */
+    var bad = [], d3 = { spray: { spray: 1, flow_frac: 1 }, aux: { spray_aux_kgs: 1.3, spray_aux_h: 200 }, relief: { relief: 1 }, all: { spray: 1, flow_frac: 1, spray_aux_kgs: 1.3, spray_aux_h: 200, relief: 1 } };
+    Object.keys(d3).forEach(function (k) {
+      var s = Z.create(), m = s.m_pzr, r = Z.step(s, 0.1, Object.assign({ surge_kgs: 0.5, h_cold: h496 }, d3[k])), got = s.m_pzr - m - 0.05;
+      var sum = r.spray_kg + r.spray_aux_kg - r.relief_kgs * 0.1;
+      if (Math.abs(got - r.external_kg) > 1e-9 || Math.abs(got - sum) > 1e-9 || !(k === 'relief' ? got < -0.1 : got > 0.1 || k === 'all')) bad.push(k + ' ' + n(got) + ' against ' + n(r.external_kg));
+    });
+    ck('S3', 'external_kg is what crossed besides the surge: spray, aux, relief, all', !bad.length, bad.join('; ') || 'four cases, within 1e-9 kg');
+    ck('S4', 'nodes it asks for', Z.SPRAY_NODE === 'stbd_cold_reactor' && Z.SURGE_NODE === 'stbd_hot_reactor' && Z.AUX_NODE === 'port_hot_reactor', [Z.SPRAY_NODE, Z.SURGE_NODE, Z.AUX_NODE].join(', ') + ' (record 21.2)');
     var x = one({ flow_frac: 0, spray_aux_kgs: 1, spray_aux_h: 200 });
     ck('S2', 'emergency cooling can spray with the pumps off', x.spray_cond_kgs > 0 && x.external_kg > 0.0999, n(x.spray_cond_kgs) + ' kg/s of steam condensed by 1 kg/s');
   })();
@@ -148,7 +175,7 @@ function suite(Z, say) {
     }
     ck('W1', 'fills solid', r && solidAt < 4000 && frac > 0.9985, 'solid after ' + n(solidAt) + ' s at ' + n(lvl) + ' in, ' + n(100 * frac) + ' % full (99.9 is the flag\'s own line)');
     ck('W2', 'solid is stiff', hard > 20 * soft, n(hard / PSI) + ' psi per kg against ' + n(soft / PSI) + ' with steam (20 times [estimate])');
-    ck('W3', 'solid: the safety cycles on water, nothing runs away', lifts > 1 && water > 0 && psig(peak) < 2100 && !bad, lifts + ' lifts, up to ' + n(water / LBHR) + ' lb/hr, peak ' + n(psig(peak)) + ' psig, ' + bad + ' bad steps');
+    ck('W3', 'solid: the safety cycles on water, nothing runs away', lifts > 1 && r.safety_lifts === lifts && water > 0 && psig(peak) < 2100 && !bad, r.safety_lifts + ' lifts counted, ' + lifts + ' seen, up to ' + n(water / LBHR) + ' lb/hr, peak ' + n(psig(peak)) + ' psig (2,100 [estimate]), ' + bad + ' bad steps');
     bad = 0;
     for (i = 0; i < 12000 && !r.emptied; i++) go({ surge_kgs: -8 });
     var e1 = r.emptied, L = r.level_in; for (i = 0; i < 300; i++) go({ surge_kgs: -0.3, heaters: ALL });
@@ -164,8 +191,8 @@ function suite(Z, say) {
       r = Z.step(s, dt, { surge_kgs: was ? 0 : 10, h_hot: h521 });
       if (r.safety_open && !was) { open = r.P; flow = r.safety_kgs; } if (!r.safety_open && was) shut = r.P; was = r.safety_open;
     }
-    near('V1', 'safety opens', open === null ? 0 : psig(open), 2000, 2, 'psig'); near('V2', 'and passes', flow / LBHR, 18000, 360, 'lb/hr of steam');
-    near('V3', 'reseats', shut === null ? 0 : psig(shut), 1890, 2, 'psig');
+    near('V1', 'safety opens', open === null ? 0 : psig(open), 2000, 2, 'psig, [estimate]'); near('V2', 'and passes', flow / LBHR, 18000, 360, 'lb/hr of steam, [estimate]');
+    near('V3', 'reseats', shut === null ? 0 : psig(shut), 1890, 2, 'psig, [estimate]');
     function p(d) { return Z.step(Z.create({ P_mpa: g2(2000), safety_shut: true }), 0.02, Object.assign({ surge_kgs: 0 }, d)).pilot_kgs / LBHR; }
     ck('V4', 'PR-3V follows its position, and its block valve', Math.abs(p({ relief: 1 }) - 18000) < 360 && Math.abs(p({ relief: 0.5 }) / p({ relief: 1 }) - 0.5) < 0.01 && p({}) === 0 && p({ relief: 1, relief_block: 0 }) === 0,
        n(p({ relief: 1 })) + ' open, ' + n(p({ relief: 0.5 })) + ' half, ' + p({}) + ' with no order, ' + p({ relief: 1, relief_block: 0 }) + ' blocked (18,000 +-360)');
@@ -174,16 +201,18 @@ function suite(Z, say) {
   /* ---- quench tank */
   (function () {
     /* hold the vessel at the safety's pressure, feed it steam, and let PR-3V pass its 18,000 lb/hr */
-    var s = Z.create({ P_mpa: g2(2000), safety_shut: true }), r, dt = 0.1, lift = 0, pk = 0, m = 0, t0 = s.quench.level_in, first = s.quench.P;
+    var s = Z.create({ P_mpa: g2(2000), safety_shut: true }), r, dt = 0.1, lift = 0, pk = 0, m = 0, Hin = 0, Hout = 0, U0 = s.quench.U, hv = 0, t0 = s.quench.level_in, first = s.quench.P;
     for (var i = 0; i < 6000; i++) {
       r = Z.step(s, dt, { P: g2(2000), h_hot: W.h_g(g2(2000)), relief: 1 }); pk = Math.max(pk, r.quench.P); m += r.to_containment.kgs * dt;
+      Hin += r.relief_kgs * r.relief_h * dt; Hout += (r.to_containment.kgs * r.to_containment.h + r.to_containment.air_kgs * (1.005 * r.quench.T_c + 78.4)) * dt; hv = r.to_containment.h;
       if (!lift && r.to_containment.kgs + r.to_containment.air_kgs > 0) lift = i * dt;
       if (i * dt < 100 && i * dt > 99.85 && i * dt < 99.95 && say) note('Q', 'after 100 s: ' + n(psig(r.quench.P)) + ' psig, ' + n(r.quench.T_c * 1.8 + 32) + ' F');
     }
     near('Q1', 'at rest', psig(first), 0, 0.1, 'psig'); near('Q2', 'at rest, level', t0, 30.5, 0.1, 'in');
     miss('Q3', 'full discharge before its relief lifts', lift, QUENCH_LIFT, 5, 's', '300 at least (26.4)',
-         '5 min is 1,500 lb of steam, and 60 ft3 of 100 F water boils at 50 psig after 900; squeezed air lifts the relief at 714');
-    ck('Q4', 'relief holds it: peak', psig(pk) > 50 && psig(pk) < 56, n(psig(pk)) + ' psig (50 to 56), ' + n(m / 0.45359237) + ' lb of steam to containment in 10 min');
+         '5 min is 1,500 lb of steam, and 60 ft3 of 100 F water boils at 50 psig after 900; squeezed air lifts the relief at 714. No allowed change of inputs reaches 300: 227 s at most');
+    ck('Q4', 'relief holds it: peak', psig(pk) > 50 && psig(pk) < 56, n(psig(pk)) + ' psig (50 to 56 [estimate]), ' + n(m / 0.45359237) + ' lb of steam to containment in 10 min');
+    ck('Q5', 'the vent carries steam\'s own heat, and the tank\'s heat closes over it', Math.abs(hv / W.h_g(r.quench.P) - 1) < 0.01 && Math.abs(s.quench.U - U0 - Hin + Hout) < 1e-3 * Hin, n(hv) + ' kJ/kg (' + n(W.h_g(r.quench.P)) + ' +-1 %), off by ' + n((s.quench.U - U0 - Hin + Hout) / Hin) + ' (1e-3)');
   })();
 
   /* ---- step size, 2 psi [estimate] */
@@ -193,7 +222,67 @@ function suite(Z, say) {
     ck('D2', 'spray test, dt 0.02, 0.1, 0.5', Math.abs(s1 - s2) < 2 && Math.abs(s1 - psia(b.P)) < 2, [s1, psia(b.P), s2].map(n).join(', ') + ' psia (2)');
   })();
 
+  /* ---- steel */
+  (function () {
+    /* by hand: a deep wall under a surface cooling at an even rate gives q = 2 k rate sqrt(t / (pi alpha)); its first 1.5 mm and
+     * Jens and Lottes at the face are then what keeps the steel over saturation */
+    var s = Z.create(), r, boil = 0, i, P0 = g2(1735);
+    for (i = 0; i < 200; i++) { r = Z.step(s, 0.1, { P: P0 - i * 0.01, h_hot: h521 }); boil = Math.max(boil, r.wall_boil_kgs); }
+    var over = s.wall[1][0] - W.T_sat(r.P), qw = 2 * 43.5 * (W.T_sat(P0) - W.T_sat(r.P)) / 20 * Math.sqrt(20 / (Math.PI * 43.5 / (7849 * 569.4)));
+    var hand = qw * 0.0015 / 43.5 + 25 * Math.pow(qw / 1e6, 0.25) * Math.exp(-r.P / 6.2);
+    ck('B1', 'as pressure falls the steel boils the water beside it', boil > 0 && Math.abs(over / hand - 1) < 0.25, n(boil) + ' kg/s, first 3 mm of steel ' + n(over) + ' C over saturation (' + n(hand) + ' by hand, +-25 % [estimate])');
+    /* up the shell: the outer layer of the slice over a hot one, against k dT t / (rho cp dz^2) */
+    var a = Z.create(), b = Z.create(), dz = 134.2 / 10 * 0.0254; a.wall[4] = a.wall[4].map(function (t) { return t + 50; });
+    for (i = 0; i < 100; i++) { Z.step(a, 0.1, { surge_kgs: 0 }); Z.step(b, 0.1, { surge_kgs: 0 }); }
+    var up = a.wall[5][4] - b.wall[5][4], want = 43.5 * 50 * 10 / (7849 * 569.4 * dz * dz);
+    near('B2', 'heat goes up the shell, C in 10 s', up, +want.toFixed(4), 0.1 * want, 'C, 10 % [estimate]');
+    function loss(d) { return Z.step(Z.create(), 0.1, Object.assign({ surge_kgs: 0 }, d)).loss_kW; }
+    var Ts = W.T_sat(P0);
+    near('B3', 'loss follows the air: 200 F against 120 F', loss({ T_air_c: C(200) }) / loss({}), +((Ts - C(200)) / (Ts - C(120))).toFixed(4), 0.005, '');
+  })();
+
+  /* ---- a solid vessel turns over only with the hotter water below */
+  (function () {
+    function left(h) {
+      var s = Z.create({ P_mpa: 400 * PSI, level_in: 200, wall: false, h_hot: h }), r, i, m;
+      for (i = 0; i < 100; i++) r = Z.step(s, 0.1, { surge_kgs: 1, h_hot: h });
+      m = s.m_sub; for (i = 0; i < 1200; i++) r = Z.step(s, 0.5, { surge_kgs: 0, h_hot: h });
+      return r.water_solid ? s.m_sub / m : NaN;
+    }
+    var hot = left(1100), cold = left(700);
+    ck('W6', 'solid: hot bottom water turns over, cold lies still, 600 s', Math.abs(hot - Math.exp(-1)) < 0.02 && Math.abs(cold - 1) < 0.02, n(hot) + ' and ' + n(cold) + ' of it left (0.368, 1, +-0.02)');
+  })();
+
+  /* ---- surge line */
+  (function () {
+    var one = 2 * FT3 * W.rho_l(C(508), g2(1735)), s = Z.create(), r, i;
+    for (i = 0; i < 100; i++) r = Z.step(s, 0.1, { surge_kgs: one / 10, h_hot: h521 });
+    var part = (r.T_surge_c - C(508)) / (C(521) - C(508)); for (i = 0; i < 900; i++) r = Z.step(s, 0.1, { surge_kgs: one / 10, h_hot: h521 });
+    ck('U1', 'its gauge follows the hot leg as it is swept', Math.abs(part - 0.632) < 0.03 && Math.abs(r.T_surge_c - C(521)) < 0.3, n(part) + ' of the way after one filling (0.632), ' + n(r.T_surge_c * 1.8 + 32) + ' F after ten (521)');
+    s = Z.create({ wall: false }); var E = Z.energy(s), h = s.h_line; r = Z.step(s, 0.5, { surge_kgs: -3 * one / 0.5 });
+    var owed = -3 * one * h - (Z.energy(s) - E), Tb = r.T_surge_c;
+    ck('U2', 'three fillings out in a step: the heat the loop did not book is reported, the line is left at the pool\'s', owed > 1000 && Math.abs(r.surge_misfit_kW * 0.5 / owed - 1) < 0.02 && Math.abs(Tb - r.T_pool_c) < 2, n(r.surge_misfit_kW * 0.5) + ' kJ (' + n(owed) + ' +-2 %), line ' + n(Tb) + ' C, pool ' + n(r.T_pool_c));
+    s = Z.create({ wall: false }); E = Z.energy(s); r = Z.step(s, 0.5, { surge_kgs: 6, h_hot: h521, surge_kJ: 3 * h521 + 100 });
+    ck('U3', 'given surge_kJ, the vessel takes exactly what the loop booked', Math.abs(r.surge_kW * 0.5 - 3 * h521 - 100) < 1e-6 && Math.abs(Z.energy(s) - E - 3 * h521 - 100) < 1, n(Z.energy(s) - E) + ' kJ (' + n(3 * h521 + 100) + ' +-1)');
+    function room(d) { var s = Z.create(); Z.step(s, 0.1, Object.assign({ P: g2(1735) }, d)); return Z.step(s, 0.1, { P: g2(1760) }).surge_kgs * 0.1; }
+    ck('U4', 'a hot leg nearly dry gives no more than it has', room({}) > 5 && Math.abs(room({ surge_avail_kg: 1 }) - 1) < 1e-9, n(room({})) + ' kg freely, ' + n(room({ surge_avail_kg: 1 })) + ' of 1 kg');
+  })();
+
   /* ---- the join to a pressure solve */
+  /* the assembler's recipe on one node of primary water in the ship's own core, dt changing with the spray valve */
+  (function () {
+    var s = Z.create(), sys = CORE.createSystem({ P: g2(1735), nodes: [{ id: 'loop', V: 30, h: h496 }], extraMass: Z.seat(s) });
+    var M0 = sys.M_total, owed = 0, gone = 0, sprayed = 0, worst = 0, split = 0, r, i, t = 0;
+    while (t < 60) {
+      var on = t % 10 < 5, dt = on ? 0.02 : 0.5;
+      CORE.step(sys, dt, { flows: [], heats: {}, sources: owed ? [{ node: 'loop', mdot: -owed / dt, h: sys.nodes[0].h }] : [] });
+      r = Z.step(s, dt, { P: sys.P, h_hot: sys.nodes[0].h, h_cold: sys.nodes[0].h, flow_frac: 1, spray: on ? 1 : 0, heaters: ALL, relief: t > 40 && t < 41 ? 1 : 0 });
+      sys.M_total += r.external_kg; owed = r.spray_kg; sprayed += r.spray_kg; gone += r.relief_kgs * dt; t += dt;
+      worst = Math.max(worst, Math.abs(sys.M_total - owed + gone - M0));
+      split = Math.max(split, Math.abs(sys.nodes[0].V * W.rho_from_h(sys.nodes[0].h, sys.P) + s.m_pzr - sys.M_total));
+    }
+    ck('J3', 'the recipe keeps the plant\'s water, dt 0.02 spraying and 0.5 not', worst < 1e-6 && split < 0.5 && sprayed > 30 && gone > 1, n(worst) + ' kg (1e-6) with ' + n(sprayed) + ' sprayed and ' + n(gone) + ' relieved; loop and vessel against the core ' + n(split) + ' kg (0.5 [estimate])');
+  })();
   (function () {
     var A = Z.create(), B = Z.create(), f = Z.seat(B), worst = 0, off = 0, i, mono = true, last = 0;
     for (i = 0; i < 600; i++) {
@@ -223,7 +312,7 @@ var FAULTS = [
   ['bank 1 on or off', 'engine', "(i === 0 ? p : p >= 0.5 ? 1 : 0)", "(p >= 0.5 ? 1 : 0)"],
   ['all banks smooth', 'engine', "(i === 0 ? p : p >= 0.5 ? 1 : 0)", "p"],
   ['cutout at 9 in', 'data', "cutout:    N(6,", "cutout:    N(9,"],
-  ['heat loss doubled', 'data', "N(7.8, 'kW'", "N(15.6, 'kW'"],
+  ['heat loss doubled', 'data', "N(8.15, 'kW'", "N(16.3, 'kW'"],
   ['spray 20 gpm', 'data', "N(29, 'gpm'", "N(20, 'gpm'"],
   ['spray does not condense', 'engine', "Math.min(or0(ms * (hf - s[1])) / Math.max(pz.h_stm - hf, 1), pz.m_stm)", "0"],
   ['spray blind to flow', 'engine', "or0(drv.flow_frac) * D.SPRAY", "D.SPRAY"],
@@ -256,6 +345,30 @@ var FAULTS = [
   ['spray in kg a step', 'engine', "var ms = s[0] * dt,", "var ms = s[0] * 0.1,"],
   ['steel film explicit in dt', 'engine', "m = s.C[j] / dt", "m = s.C[j] / 0.1"],
   ['held() is stale', 'engine', "return pz.m_pzr; };", "return pz.m_liq; };"],
+  ['all heat to the bottom layer', 'engine', "if (!(pz.m_sat > NUM.liq_floor_kg)) low = pz.m_sub > 0 ? 1 : 0;", "low = pz.m_sub > 0 ? 1 : 0;"],
+  ['no heat to the bottom layer', 'engine', "if (!(pz.m_sat > NUM.liq_floor_kg)) low = pz.m_sub > 0 ? 1 : 0;", "low = 0;"],
+  ['relief added to external_kg', 'engine', "(loopSpray + aux - gone) * dt", "(loopSpray + aux + gone) * dt"],
+  ['spray left out of external_kg', 'engine', "(loopSpray + aux - gone) * dt", "(aux - gone) * dt"],
+  ['aux left out of external_kg', 'engine', "(loopSpray + aux - gone) * dt", "(loopSpray - gone) * dt"],
+  ['spray owed as a rate', 'engine', "spray_kg: loopSpray * dt,", "spray_kg: loopSpray * 0.1,"],
+  ['spray reported 10 % high', 'engine', "spray_kgs: loopSpray,", "spray_kgs: 1.1 * loopSpray,"],
+  ['spray from the port leg', 'data', "'stbd_cold_reactor'", "'port_cold_reactor'"],
+  ['surge from the port leg', 'data', "'stbd_hot_reactor'", "'port_hot_reactor'"],
+  ['misfit always 0', 'engine', "(booked - H_line) / dt", "0"],
+  ['line keeps its heat when emptied', 'engine', "H_line = f2 < -dm ? -f2 * pz.h_line + (dm + f2) * (H_surge / dm) : booked;", "H_line = H_surge;"],
+  ['line never mixes', 'engine', "pz.h_line += (H_line - H_surge) / pz.m_line;", ""],
+  ['surge_kJ ignored', 'engine', "isFinite(drv.surge_kJ) ? +drv.surge_kJ : ", ""],
+  ['surge gauge reads the pool', 'engine', "T_surge_c: TFH(pz.h_line, P)", "T_surge_c: W.T_sat(P)"],
+  ['surge_avail_kg ignored', 'engine', "drv.surge_avail_kg === undefined ? null : drv.surge_avail_kg", "null"],
+  ['vent carries no heat', 'engine', "if (out.kgs > 0) out.h = H_out / (out.kgs * dt);", ""],
+  ['air temperature ignored', 'engine', "drv.T_air_c === undefined ? T_AIR : drv.T_air_c", "T_AIR"],
+  ['steel does not boil water', 'engine', "if (Tw > Ts) h = Math.max", "if (false) h = Math.max"],
+  ['nothing goes up the shell', 'engine', "var axial = ", "var axial = 0 * "],
+  ['nothing condenses on steel', 'engine', "cond_c: 1.13", "cond_c: 0"],
+  ['solid never turns over', 'engine', "return pz.water_solid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;", "return false;"],
+  ['lifts counted twice', 'engine', "pz.safety_lifts++", "pz.safety_lifts += 2"],
+  ['relief draws water under steam', 'engine', "pz.m_stm > 0 && !pz.water_solid ? 'stm' :", "false ? 'stm' :"],
+  ['steel heat capacity 0.2', 'data', "N(0.136,", "N(0.2,"],
   ['seat uses the wrong room', 'engine', "if (slack >= 0) return sum + Math.min(slack * pz.rho_in", "if (slack >= 0) return sum - Math.min(slack * pz.rho_in"]
 ];
 
