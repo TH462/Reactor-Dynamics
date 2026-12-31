@@ -35,6 +35,8 @@ function classify(files, baseDiff) {
       var ch = at < 0 ? [] : d.slice(at + 1).split('\n').filter(function (l) { return /^[+-]/.test(l); });
       if (!ch.length || !ch.every(function (l) { return baseLine(l.slice(1)); }))
         return { mode: 'full', why: BASE + ' changes more than the baselines of the light checks' };
+      /* a changed count runs the check it belongs to */
+      ch.forEach(function (l) { if (/^.  'run_nss_/.test(l)) ship = true; if (/^.  'run_ci_shards/.test(l)) gate = true; });
     } else if (READ.indexOf(f) >= 0) return { mode: 'full', why: f + ' is read by a simulator check' };
     else if (SHIP.test(f)) ship = true;
     else if (GATE.indexOf(f) >= 0) gate = true;

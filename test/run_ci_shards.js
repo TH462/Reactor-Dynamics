@@ -297,6 +297,9 @@ var scopeEnv = {}; (scopeJob.steps || []).forEach(function (s) { if (s.id === 's
 check('LIGHT', 'scope', 'may skip only on: ' + scopeEnv.MAY_SKIP,
   scopeEnv.MAY_SKIP === "${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}"
     ? 'a pull request and main always run the full suite' : null);
+check('LIGHT', 'scope', 'compares ' + scopeEnv.BASE + ' with ' + scopeEnv.HEAD,
+  scopeEnv.BASE === '${{ github.event.before }}' && scopeEnv.HEAD === '${{ github.sha }}' ? 'the whole push, not its last commit' : null);
+check('LIGHT', 'workflow', 'no job or step may fail and count as green', !/^\s*(?:- )?['"]?continue-on-error/m.test(fs.readFileSync(path.join(ROOT, WF_REL), 'utf8')) ? 'no continue-on-error' : null);
 check('LIGHT', 'scope', 'outputs.mode = ' + ((scopeJob.outputs || {}).mode),
   (scopeJob.outputs || {}).mode === '${{ steps.scope.outputs.mode }}' ? 'the step decides, not a constant' : null);
 // RUN the scope step under GitHub's shell flags with a stand-in for node: a check that only reads it passed seven broken versions (critic, 2026-12-30).
@@ -340,7 +343,9 @@ var two = function (a, b) { return '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-' + a + '\n+
  ['manual_new_board.txt', 'full', ['Blueprint/manual_new_board.txt']],
  ['another baseline', 'full', [RA], two(row(1).replace('hardrules', 'm4'), row(2).replace('hardrules', 'm4'))],
  ['the ruling count with code after it', 'full', [RA], two(row(1), row(2, " 'run_m4.js': {},"))],
- ['a second changed line', 'full', [RA], two(row(1), row(2)) + '+x\n'], ['the suite without a diff', 'full', [RA], '']].forEach(function (c) {
+ ['a second changed line', 'full', [RA], two(row(1), row(2)) + '+x\n'], ['the suite without a diff', 'full', [RA], ''],
+ ['a deleted code line', 'full', [RA], two('  var fast = 1;', row(2))], ['a baseline that expects a red exit', 'full', [RA], two(row(1), row(2).replace('code: 0', 'code: 1'))],
+ ['a baseline that expects a failure', 'full', [RA], two(row(1), row(2).replace(' 0failed', ' 1failed'))], ['a scenario', 'full', ['scenarios/pwr_scenarios.js']], ['a layer', 'full', ['layers/control/pwr_control.js']]].forEach(function (c) {
   check('LIGHT', 'classify', c[0] + ' is ' + c[1], dcase(c[2], c[3]) === c[1] ? 'as ruled' : null);
 });
 var marked = fs.readdirSync(path.join(ROOT, 'Blueprint')).filter(function (f) {
@@ -366,7 +371,7 @@ function put(f, t) { fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive:
 function commit() { g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); }
 var BODY = new Array(40).join('a line of text\n'), MARK = '<!-- manual-record -->\n';
 g('init', '-q'); put('engines/e.md', BODY); put('Blueprint/a.md', BODY); put('Blueprint/rec.md', MARK + BODY); put('tools/push_scope.js', fs.readFileSync(path.join(ROOT, 'tools', 'push_scope.js'), 'utf8'));
-put('test/run_all.js', 'process.exit(process.env.RD_T === "red" ? 3 : 0);\n'); var c0 = commit();
+put('test/run_all.js', 'if (process.env.RD_ARGS) require("fs").writeFileSync(process.env.RD_ARGS, process.argv.slice(2).join(" "));\nprocess.exit(process.env.RD_T === "red" ? 3 : 0);\n'); var c0 = commit();
 [['a document', 'light', function () { put('Blueprint/a.md', BODY + 'more\n'); }],
  ['a file moved into Blueprint/', 'full', function () { g('mv', 'engines/e.md', 'Blueprint/e.md'); }],
  ['a new marked record', 'full', function () { put('Blueprint/new.md', '# t\n' + MARK); }],
@@ -376,6 +381,17 @@ put('test/run_all.js', 'process.exit(process.env.RD_T === "red" ? 3 : 0);\n'); v
 });
 g('checkout', '-q', '-B', 'w', c0); put('Blueprint/a.md', 'one\n'); var c1 = commit(); g('checkout', '-q', '-B', 'w', c0); put('Blueprint/a.md', 'two\n'); var c2 = commit();
 check('LIGHT', 'scope()', 'a rewritten history is ' + dox.scope(c1, c2, REPO).mode, dox.scope(c1, c2, REPO).mode === 'full' ? 'the old tip is not behind the new one' : null);
+g('checkout', '-q', '-B', 'w', c0); put('engines/e.md', 'x\n'); commit(); put('Blueprint/a.md', 'three\n'); var c3 = commit();
+check('LIGHT', 'scope()', 'an engine change under a later document commit is ' + dox.scope(c0, c3, REPO).mode, dox.scope(c0, c3, REPO).mode === 'full' ? 'every commit of the push' : null);
+// --check must RUN the list, not only print it: the stand-in for run_all writes down what it was given.
+[['a document', '', function () { put('Blueprint/a.md', 'four\n'); }], ['this gate', ',run_ci_shards', function () { put('test/run_ci_shards.js', '1;\n'); }],
+ ['Savannah code', ',run_portable,run_site_build,run_nss_a', function () { put('engines/nss/nss_a.js', '1;\n'); put('test/run_nss_a.js', '1;\n'); }]].forEach(function (c) {
+  g('checkout', '-q', '-B', 'w', c0); c[2](); var to = commit(), f = path.join(TMP, 'ran'); fs.writeFileSync(f, '');
+  cp.spawnSync(process.execPath, ['tools/push_scope.js', c0, to, '--check'], { cwd: REPO, env: Object.assign({}, process.env, { RD_T: 'green', RD_ARGS: f }) });
+  var got = fs.readFileSync(f, 'utf8'); check('LIGHT', '--check', c[0] + ' ran: ' + got, got === '--only ' + dox.CHECKS.join() + c[1] ? 'what was run, not what was printed' : null);
+});
+var rows = function (n) { var r = dox.classify([RA], two(row(1).replace('hardrules', n), row(2).replace('hardrules', n))); return [r.mode, !!r.ship, !!r.gate].join(); };
+check('LIGHT', 'classify', 'a changed count runs its own check', rows('nss_core') === 'light,true,false' && rows('ci_shards') === 'light,false,true' && rows('hardrules') === 'light,false,false' ? 'a wrong count cannot go through' : null);
 var codes = ['green', 'red'].map(function (x) { return cp.spawnSync(process.execPath, ['tools/push_scope.js', c0, c2, '--check'], { cwd: REPO, env: Object.assign({}, process.env, { RD_T: x }) }).status; });
 check('LIGHT', '--check', 'exits ' + codes.join(' and ') + ' on green and red light checks', codes.join() === '0,1' ? 'a red check is a red exit' : null);
 check('LIGHT', 'classify', 'an added line that looks like a diff header is ' + dcase([RA], two(row(1), row(2)) + '+++ process.exitCode;\n'), dcase([RA], two(row(1), row(2)) + '+++ process.exitCode;\n') === 'full' ? 'only the lines before the first hunk are headers' : null);
