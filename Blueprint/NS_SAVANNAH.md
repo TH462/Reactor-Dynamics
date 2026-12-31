@@ -2360,7 +2360,7 @@ U-shaped heat exchanger lying flat, steam drum above, joined by 13 risers and 8 
 Tubes: 812, 3/4 in. Risers: twelve 8 in and one 6 in. Downcomers: 6 in (U 8.1.3.1).
 **Steam drum size (Derived, scaled from the printed dimensions on scans 161, 162 and 164, 2026-12-29):** outside diameter about 55.7 in, straight part 144 in between the end welds, ends about 15 in deep. No wall thickness or inside detail is given there. HAER sheet 15 shows a wall of about 1.85 in (Derived, scaled).
 **Heights (Derived, scaled from HAER sheets 15 and 16, good to about 0.5 ft), above the outside bottom of the reactor vessel:** inlet nozzles 3.6 ft; core center 11.9; exchanger center 12.9; pump casings and pressurizer bottom 16.5; outlet nozzles 17.6; drum center 24.4.
-**Pumps off:** 1260 section 6.5.1 (PDF pp 79 to 81) describes natural circulation inside the vessel: up through both fuel passes, down through the control rod channels. Second-pass flow reverses at 5 to 6 s.
+**Pumps off:** 1260 section 6.5.1 (PDF pp 79 to 81) describes natural circulation inside the vessel: up through both fuel passes, down through the control rod channels. Second-pass flow reverses at 5 to 6 s, in the **hot channel**: the curves on PDF pp 153, 158 and 160 are marked "Flow Reversal (Hot Channel)".
 **Likely level taps (Derived):** three pairs of small unlabeled nozzles on the drum head, 12.5 in above and 18.1 in below its centerline, so 30.6 in apart with the midpoint 2.8 in below center.
 In the safety report cutaway the label "boiler risers" may also point at downcomers. Trust the counts above.
 

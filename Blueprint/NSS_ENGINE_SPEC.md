@@ -242,7 +242,7 @@ So the engine's flow falls fast and **the flow gauge lags 1.6 s**. If this is wr
 CHECK: inertia and flow loss alone come within 3.4 points of it.
 **Natural circulation, pumps off. There are two paths, and the engine needs both.**
 1. **Through the loops: weak.** The boiler sits only **about 1 ft above the core** (4.2). CHECK, a hand balance with both loops open and the stopped pumps resisting as in the pump law: **0.9 to 1.6 % of full flow** for 0.8 to 4 MW, with a rise of 27 to 78 °F across the core. Without the pumps' resistance, 1.2 to 2.1 %. The height is known to 0.5 ft. **All of it assumes the check valves swing open on about 0.02 ft of head [estimate].** If they stay shut, loop flow is near zero.
-2. **Inside the vessel: this is what protects the fuel** [sourced], 1260 section 6.5.1 (PDF p 79): water goes **up through both the second and the third pass, and down through the control rod channels.** So flow in the outer 16 elements **reverses**. The studies put the reversal at 6 s (68 MW, 3 pumps, 4 s scram; 1260 PDF p 81) and 5 s (80 MW, 4 pumps, 4 s scram; 1264 PDF p 26).
+2. **Inside the vessel: this is what protects the fuel** [sourced], 1260 section 6.5.1 (PDF p 79): water goes **up through both the second and the third pass, and down through the control rod channels.** So flow in the outer 16 elements **reverses**, hottest channels first. The studies put the reversal of the **hot channel** at 6 s (68 MW, 3 pumps, 4 s scram; 1260 PDF p 81) and 5 s (80 MW, 4 pumps, 4 s scram; 1264 PDF p 26).
 
 **Build it so** [sourced layout: UFSAR Rev VI 6.1.3, PDF p 71; 1260 PDF p 79]. Pass 2 does **not** open to the upper plenum. Its top is a turnaround manifold, fed by pass 1. Four paths, each with its own flow that may change sign:
 
@@ -271,19 +271,24 @@ No ship test of either path is in hand.
 
 ### 4.5 Metal
 
-**Total heat capacity of primary, boilers and steel: about 200,000 Btu/°F** [sourced] §15.3. The source calls it "primary heat capacity". If it includes the boilers, water is about 95,000 and steel is **about 105,000 Btu/°F (199 MJ/K)** [derived]. If it does not, steel is about 127,000. Use 105,000.
+**Rewritten 2026-12-30, before the engine had run T1.** The first version took a total of 105,000 Btu/°F and put 42,400 of it in the shields. The shields cannot hold that. The steel is now counted part by part, at 0.13 Btu/lb-°F.
 
-| Lump | Share | Coupled to | Time constant |
-|---|---|---|---|
-| Thin, reactor: shields, core barrel | 42,400 Btu/°F | pass 1 | 15 s [estimate] |
-| Boiler tubes, **per loop** | 1,300 Btu/°F [derived], 812 tubes of 3/4 in | boiler tubes node | 1 s or less |
-| Thick, reactor: vessel, plenums | 40,000 Btu/°F | upper plenum | 120 s [estimate] |
-| Thick, **per loop**: legs, pumps, boiler heads | 10,000 Btu/°F [estimate] | hot leg **beyond the gate valve** | 120 s [estimate] |
+| Part | Weight | Btu/°F | Touches | From |
+|---|---|---|---|---|
+| Shields and core barrel, stainless, 1, 2 and 1 in thick, wet on both sides | 1.70 m³, 29,700 lb | 3,900 | pass 1 | volumes [sourced] decommissioning report 2006 Table D.2 (`marad/6291`, PDF p 121); thickness SA1 PDF p 175 |
+| Basket, nozzles, grid plates, baffles, shrouds | 1.43 m³, 24,900 lb | 3,200 | half lower, half upper plenum [estimate] | same table |
+| Vessel, carbon steel, 98 in inside, wall 6 1/2 in, heads 6 in, 26 ft 10 1/2 in high | about 212,000 lb | 28,000 | pass 1 up the wall, upper plenum at the head | [derived] from those sizes, 15 % added for flanges |
+| Boiler tubes, **per loop** | 812 of 3/4 in | 1,300 | boiler tubes node | [derived] |
+| Boiler shell and drum, **per boiler** | 44,100 lb whole boiler, less tubes and heads | 3,500 | **the steam side**, at drum temperature | weight [sourced] SA5 Part 1 PDF p 264; split [estimate] |
+| Pipes, pumps, valves, boiler heads, **per loop** | 16 1/4 x 1 3/8 in and 11 x 1 1/8 in stainless pipe; two pumps at 10,000 lb [estimate] | 5,000 | its own loop | pipe [sourced] UFSAR PDF p 87; the rest [estimate], good to 40 % |
 
-- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in]. **Lag 30 s, not 120** [derived]: a 3/4 in wall follows the water in 13 s if carbon steel, 35 s if stainless. The 120 s is for thick parts. Count both out of the 10,000, which leaves about 9,535 beyond the valves.
+**Total about 55,000 Btu/°F, not 105,000.** K's "primary heat capacity about 200,000 Btu/°F" (§15.3) does not say what it counts. Water, 62,000 primary and 22,000 in the boilers, plus this steel makes 139,000. **The difference is open.**
+
+- **Conduct heat into the real thickness,** in layers. The vessel wall is 6 1/2 in: its inner inch answers in seconds, the whole of it in 10 to 15 minutes. A single 120 s lag is wrong for it.
+- **What this does to T1** (paper model, one lag per lump): power at 2, 3 and 4 min becomes 16.1, 11.4 and 10.1 MW against the ship's 18.5, 13.5 and 11.7. **It misses, where 105,000 met.** So the large steel was covering for something else, not proven by T1. Run T1 both ways: this table, and 105,000 as the first version had it (42,400 at 15 s on pass 1, 40,000 at 120 s on the upper plenum, 10,000 a loop at 120 s, 1,300 tubes). Do not pick by which one passes.
+- The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in]. **Lag 30 s, not 120** [derived]: a 3/4 in wall follows the water in 13 s if carbon steel, 35 s if stainless. The 120 s is for thick parts. Count both out of the loop's own steel.
 - **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
-- The boiler shells are inside the 105,000 if the source counted boilers, and really follow steam temperature. Left in the primary lumps until their weight is known: a lead for T1.
-- CHECK used two lumps, 45,000 and 60,000, both on the reactor side.
+- The CHECK numbers in this spec still use the first version: two lumps, 45,000 and 60,000, both on the reactor side.
 
 **Do not leave this out.** CHECK, 1962 test, power at 2 minutes: 12.6 MW without steel, 19.2 with it; the ship had 18.5.
 
@@ -810,10 +815,10 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | R1 | Test | 8, 16, 24 cents | 0.21, 0.55, 1.05 decades per minute, ±6 % | 0.22, 0.55, 1.05 |
 | R2 | Fit | Xenon after shutdown from full | peak 4 to 9 % over equilibrium, 3 to 5 h | 6.5 % at 3.5 h |
 | R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | the module alone, coolant imposed, rods at the 80 MW pattern: 6.6, 3.6, 2.3. **Outside at 2 and 5 s.** Coolant temperature hardly matters. A scram worth of 360 to 520 cents would meet all three; ours is 1,174. The study does not print its worth |
-| R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2 | not run: the check model has one flow direction |
+| R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the **hottest channel** of the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2. Worked out from the pass 2 pressure drop and a channel at its peak power, not from the pass's mean flow | by hand: turns at about 5 s with a radial peak of 2.0. **Corrected 2026-12-30:** 1260's curves say "Flow Reversal (Hot Channel)" (PDF pp 153, 158, 160). The mean flow cannot turn that early: buoyancy is some 80 times too small |
 | R4 | Fit | Coastdown, true flow | design curve in 4.4, ±3 points (curve reading) | 3.4 with inertia and flow loss alone: **needs pump friction too** |
 | R4b | **Test** | Coastdown **on the flow gauge**, against the ship's recorder, 0 to 5 s | ±4 points: 3 % of scale, plus 1 for time | 2.5 with the design curve and a 1.65 s lag. The lag was fitted, the shape was not |
-| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). In step 1: a cold step imposed at the boiler tube outlet | 7.5 ±0.5 s ("about 7.5") | 6.5: **misses**. The time may include the boiler cooling first, so run it again after a real steam break in step 2 |
+| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). EOP 3: the colder water "arrives at the core inlet some 7.5 second after the rupture". In step 1: the water's travel time from the boiler tube outlet, steel left out | 7.5 ±0.5 s | 6.5: **misses**, 0.5 s below the limit. The ship counts from the rupture, so the boiler's own cooling is inside its number: run it with a real steam break in step 2 |
 | Z1 | Test | Shut a loop, then open it with nothing changed | mass and energy return to start within the L2 budget; no pressure step over 5 psi | not run |
 | Z2 | Test | Shut loop, warming | loop never more than 25 psi over the reactor side; pressurizer level rises | a sealed loop gains 107 psi per °F |
 | Z3 | Test | Shut loop, cooling, flush off | loop pressure falls away from the reactor side, which does not move; never below saturation | falls 107 psi per °F at first |
@@ -848,7 +853,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - **Limits** are 3 % of each axis (power 35 MW, rise 15 °F, steam 250 psi), rounded up, with more on power while it moves fast.
 - **The true average is the test, not the thermometers.** The ship worked it out from pressurizer level. Of the thermometers the report says: "The poor comparison ... cannot be readily explained." Its own model read up to about 6 °F too high on them, and 1.5 at most on the true average. So the disagreement noted earlier in draft 3 was the thermometers, not the rods.
 - **Steam pressure:** the 1962 model also ran high: up to about 54 psi at 2 min, and about 30 at the end, the figure its text gives. Ours also runs high, but peaks earlier and ends smaller: 48 psi at 1 min, 19 at 6. **The start differs:** that model began at the ship's 540 psig and ours begins 25 high, so the boiler formula in 5.6 is part of it.
-- **Steel is confirmed:** without it, power misses at four of seven points.
+- **Steel matters, but how much is open** (4.5): without any, power misses at four of seven points; with 105,000 Btu/°F it meets all; with the 55,000 her drawings support, it misses at three.
 - **The feed number carries weight.** With 270 °F feed, the section 5.7 value at base load, CHECK gives 15.6, 13.5, 12.9 and 12.9 MW at 3 to 6 min, and all four miss.
 - **What T1 checks:** timing, steel and heat balance, the last only as far as the feed estimate allows. **Not the power coefficient:** that was set beforehand to the value of the report's model, which was itself fitted to this ship (5.2).
 - **What must hold for step 1 to close:** with rods untouched, power follows the load down by itself, and temperature rises and levels off. The numbers are then scored, and each miss gets a written cause.
@@ -929,9 +934,9 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Vessel paths: loss shared 56 to 44 between passes 2 and 3; rod channel volume 3.3 ft³ | from the flow split | core pressure drops; orifice sizes |
 | Boiler heat transfer: flow or load | flow | more steady points at four pumps and part load |
 | Boiler water mass | 8,500 lb; the report also says 9,700 | same as the free surface |
-| Steel total | 105,000 Btu/°F; 127,000 if the source left out the boilers | K p 555 |
+| Steel total | 55,000 Btu/°F from sizes and weights (4.5), against 105,000 implied by K p 555 | what K counts; pump, valve and vessel weights |
 | Pressurizer steel | 23,000 lb shell, from the wall sizes; the whole unit is 34,223 lb with heaters and valves (§22.4) | vessel drawing |
-| Steel per loop | 10,000 Btu/°F plus tubes; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end, both with a 30 s lag | pipe and pump weights |
+| Steel per loop | 5,000 Btu/°F plus tubes, good to 40 %; of it about 400 on the hot leg before the gate valve and 65 on the cold leg end | pump, valve and pipe weights |
 | Pump seizure without cooling | at the time limits, §28.2 | not found |
 | Gate valve trips the pumps of its own loop only | yes | EOP 1; wiring diagram |
 | Water carried along by the ship | 8 % of her mass | V2, V2b |
@@ -944,7 +949,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Fuel rise, or Doppler | 5.0 °F per MW, the same in both passes, with Doppler times 1.41, to reach -1.2 cents per MW (1.46 until 2026-12-30: the check model had an unsupported 0.87 on the pass 2 rise). **The other way:** 7.3 °F per MW with nominal Doppler. T1 comes out nearly the same (within 0.7 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | a model of the fuel gap. Run R3, T10 and T13 both ways |
 | Feed enthalpy in T1 | 326 Btu/lb, a balancing number | the ship's feed temperature during run 3D |
 | Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
-| Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
+| Steel conduction | layers of the real thickness (4.5); pumps, valves and boiler heads taken as 3 in walls | their drawings |
 | Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
 | Loop volume beyond the gate valves | 124 of 155 ft³, good to about 3 | a pipe drawing with lengths |
 | Boiler module, chosen while building | drum to header loss 15 psi at rated flow; throttle opening 1 = rated flow at 460 psig; stop valve 0.5 s; 60 % of flashed steam lifts the level; void as a power of steam volume; water carried over when steam space is under 5 % of the drum; line flow no more than 45 % of drum pressure; which safety opens first | a level trace of the ship; valve drawings |
