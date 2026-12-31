@@ -63,7 +63,7 @@ band, the cliff at 1.0 s, the in-loop lockout, the step budget).
   (~35 min), the escape hatch if a runner is suspected of not being isolated. `--only a,b`,
   `--record` (print observed results as a BASELINES block), `--shard=i/5 --list` (what a CI
   shard runs — derived, never a hand list).
-- **A push of documents only** (`tools/docs_only.js` says `docs`) skips the shards on `develop`; the fan-in then reports as `docs-gate`, never as `aggregate-gate`. It says nothing about the simulator: read the last full run for that.
+- **A light push** (`tools/push_scope.js` says `light`: documents, NS Savannah code, or that gate itself) runs its own checks and skips the shards on `develop`; the fan-in then reports as `light-gate`, never as `aggregate-gate`. It says nothing about the SLS-100: read the last full run for that.
 - Per-runner times in a parallel run are **contention times, not costs**. The `secs:` hints only nudge scheduling — never maintain them.
 - **CI is a 5-way matrix of `run_all --shard=i/5`** (4 → 5 on 2026-10-15: run 38700124714 shard 1
   hit 30.4 min of 30; times vary ~2×); the fan-in job is named exactly `aggregate-gate` because

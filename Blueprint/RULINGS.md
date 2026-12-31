@@ -77,9 +77,10 @@ and a quote.
 - **Push develop without asking.** *(OWNER DIRECTIVE, 2026-12-12: "You can push develop whenever you
   want you don't have to wait for my permission any more."; re-issued 2026-12-18: "From now on, you may push to develop as needed")* — supersedes 2026-09-14's never-push for
   `develop`; `main` remains a release (skill `release-to-main`). One aggregate per push still binds.
-- **A push of documents only skips the full suite**, here and on GitHub. `tools/docs_only.js` decides: files of `Blueprint/` that no simulator
-  check reads, plus the ruling count. The document checks still run. Everything else, and `main`, gets the full suite. *(OWNER DIRECTIVE,
-  2026-12-30: "Change as recommended", to that recommendation.)*
+- **Test only the plant a push touches,** here and on GitHub. *(OWNER DIRECTIVE, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."
+  and "Also, if a push doesn't touch the Savannah it shouldn't test it.")* `tools/push_scope.js` decides: documents no simulator check reads, NS
+  Savannah code and that gate itself are a light push and run their own checks; any doubt, and `main`, gets the full suite. A file both plants
+  read touches both. Widens the same day's rule for documents only ("Change as recommended"). The second half follows once her tests are on `develop`.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
