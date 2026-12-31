@@ -74,7 +74,7 @@ band, the cliff at 1.0 s, the in-loop lockout, the step budget).
   that `main` does not have). A new file, a file no runner is recorded for, the harness, the workflow and the chooser select everything.
 - **The record** `test/runner_loads.json` is measured: `node tools/record_loads.js --only run_x` for a new runner (or `run_ci_shards` is red). The night run and every full run
   of an everyday push (never a release's) are red with `loads N file(s) its record does not name` when a runner loads more than its record says:
-  `node tools/record_loads.js --log <run-id>` takes the lines over. A runner that starts to read a file only shows there, up to a day late.
+  `node tools/record_loads.js --log <run-id>` takes the lines over. A runner that starts to read a file only shows there, up to a day late, longer after a release (its full run does not check the record).
 - `run_all --tests=a.js,b.js` runs exactly those and ends with CHOSEN TESTS, not AGGREGATE GATE.
 - Per-runner times in a parallel run are **contention times, not costs**. The `secs:` hints only nudge scheduling — never maintain them.
 - **CI is a matrix of `run_all --shard=i/N`**, N = `SHARDS` in `tools/push_scope.js`, fewer for a chosen set (4 → 5 on 2026-10-15: run 38700124714 shard 1
