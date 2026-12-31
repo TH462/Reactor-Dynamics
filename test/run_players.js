@@ -119,7 +119,7 @@ var INJECTIONS = {
   'privacy-no-reason': [H, 'I use this data for one thing: to make the simulator better.', ''],
   'about-no-reason': ['about.html', 'I use them to make it better', 'I read them'],
   'about-no-address': ['about.html', 'or you have an idea for the simulator, press <strong>Feedback</strong> in the simulator or email me at', 'or you have an idea, tell me:'],
-  'privacy-blocked-silent': [H, "if (t) t.textContent = 'Your browser blocks", "if (0) t.textContent = 'Your browser blocks"],
+  'privacy-blocked-silent': [H, "if (t) t.textContent = 'The script that counts did not load", "if (0) t.textContent = 'The script that counts did not load"],
   'privacy-refused-silent': [H, "if (stop && p.state() === 'on')", 'if (0)'],
   'stop-needs-room': [T, "if (off) { forget(); store('localStorage').setItem(PLAY_KEY, 'off'); }", "if (off) { store('localStorage').setItem(PLAY_KEY, 'off'); forget(); }"],
   'privacy-minutes-undisclosed': [H, ' session_start.minutes_played', ''],
@@ -546,7 +546,7 @@ function privacyPart() {
   ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /^Stopped\. The count in this browser is deleted\. The other usage data is still sent\.$/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
   g.RD.Telemetry.play.setOff = function () {}; st = 'on'; el.press(); var refused = note.textContent;
   delete g.RD.Telemetry; note.textContent = ''; vm.runInNewContext(js ? js[1] : '', g);
-  ck('... and says so when the browser refuses to save it, or blocks the script that counts', /^Your browser refused to save this/.test(refused) && /^Your browser blocks the script that counts/.test(note.textContent), refused + ' | ' + note.textContent);
+  ck('... and says so when the browser refuses to save it, or blocks the script that counts', /^Your browser refused to save this.*Press the button again when there is room\.$/.test(refused) && /^The script that counts did not load/.test(note.textContent), refused + ' | ' + note.textContent);
   var why = /to make the simulator better\. It shows me where people get stuck/.test(text), ab = src('about.html').replace(/\s+/g, ' '), help = (/<h2 id="help">[\s\S]*?<\/section>/.exec(ab) || [''])[0];
   ck('Privacy, at the top, and About say why the numbers are kept, and ask for feedback with the address (owner, 2026-12-31)', why && text.indexOf('to make the simulator better. It shows') < text.indexOf('What stays on your machine') && /I use them to make it better/.test(help) && /href="privacy\.html"/.test(help) && /<strong>Feedback<\/strong> in the simulator or email me at <a href="mailto:reactordynamics@gmail\.com">/.test(help));
   ck('nothing opens by itself: no dialog, banner or alert for it', !/<dialog|role="(alert)?dialog"|alert\(|confirm\(/.test(html));
