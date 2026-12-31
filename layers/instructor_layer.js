@@ -3819,8 +3819,8 @@
     return n;
   };
   InstructorLayer.prototype.consumeWatchDrop = function () {
-    /* ask the rules again on the reading `step()` has just been given. On a slow machine the step budget ends a broadcast before the walkthrough is graded inside it; the rule then fell due only in the instructor block, built AFTER this
-     * drop was taken, so the page slowed the clock itself: no reason told, and the player's own speed forgotten (1.12.3, MEASURED 6 of 6 with the budget spent, 0 of 6 without) */
+    /* ask the rules again on the reading `step()` has just been given. On a slow machine the step budget ends a broadcast before the walkthrough is graded inside it; `assembleSnapshot` then builds its instructor block from
+     * the reading before, and the rule fell due only in the block built AFTER this drop was taken, so the page slowed the clock itself: no reason told, and the player's own speed forgotten (1.12.3, MEASURED 6 of 6 with the budget spent, 0 of 6 without) */
     if (this.checklist) this._shortWhen();
     var r = this._watchDrop; this._watchDrop = null; return r;
   };

@@ -5830,7 +5830,7 @@
     var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
     /* the same for the drop to 10× when a rule asks for the rods (InstructorLayer._lookNow): the reading back in its range, a player's own speed is put back too. */
     var why = s.metadata && s.metadata.speed_snap && s.metadata.speed_snap.reason;
-    if (slowedByStep(why)) cklAuto.look = cklAuto.was || 0;   // the continuous action's drop too
+    if (slowedByStep(why)) cklAuto.look = s.metadata.speed_snap.from || cklAuto.was || 0;   // the continuous action's drop too
     else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
     cklAuto.was = cur;
     if (cklHand && cklHand.v !== cur) cklHand = null;
@@ -5894,6 +5894,8 @@
     if (cur === want) return;
     try { service.handleCommand({ action: 'set_speed', value: want }); }
     catch (e) { return; }                                 // a refusal is not a crash (#505/#506)
+    /* the page takes the clock down itself before the service has: a save loaded into a game that runs at 10×. The player's own speed is kept to go back to, as at the service's drop */
+    if (want < cur && !moved && cklAuto.over) { cklAuto.look = cur; cklAuto.was = want; }
     if (want > cur) autoSpeedNote = { rate: want, step: cklNoteStepKey(s) };   // announce it in #warpInfo (#818)
     else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) {
       autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
