@@ -619,6 +619,8 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel and the phone; port to sea and back; EOP 2, 4 and 8 played through |
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
 
+**Stage A goes part by part.** *(OWNER RULING, 2026-12-30: "When we build the console we should go through the pictures and design each component as accurately as possible.")* List every kind of part on the console; for each, note its shape, colors, scale and lettering from the best photos; draw it once as a reusable part; lay it beside the photo and correct it. Tim sees the comparison sheets before the panels are finished. The sheets hold other people's photos, so they never go into the repository (rule 9). Where today's photos and the 1960s ones differ, 1965 wins (P2).
+
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
 **Low pressures:** the gauges run 0 to 2,000 psig, too coarse for the 110 to 125 psig of a cold start. Use pressurizer temperature, 344 to 353 °F, and a **pressure and temperature chart** (PS-09 Figure II) in the heatup scenario.
 **Rod dials** must be readable to 1/2 in: SOP 1104 pulls that much at a time.
