@@ -1054,4 +1054,15 @@ Twelve findings of an independent reader who drove her as one plant. Each has a 
 | Unknown faults accepted | refused | |
 | Boric acid could not be pumped in | job `emergency_makeup` runs DK-P3 and opens its discharge DK-17V, shut in standby | valve [sourced] POS DK-48; record §21.6 has it locked open: the procedure wins |
 
+**Review round 2, 2026-12-31.** Ten of the twelve held. Changed:
+
+| Found | Now | Measured |
+|---|---|---|
+| Low header: the bus took power steam had not made, and flickered | what the bus took too much is owed: steam makes it good beside the load, or it comes off the next limits, within about 1 s [estimate, numerical] | 48 min of cooldown to 94 psig: 0.1 kJ, was 22,800 |
+| Boric acid reached the primary and did nothing | its holddown goes to the core as reactivity, 1 % for 0.3 g/kg | 1.8 g/kg: 10.3 MW to 0.07 in 60 s, no rod moved |
+| One boiler flooded, one steaming: header and users jumped from step to step | the steam main holds 25 kg (about 60 ft3) [estimate] and mixes; the weight of water is counted once, in the boilers' valve law | bus holds 450 V, was 418; flow 45 kg/s at most, was 360 |
+| A save from before a field was there broke the next order | `whole.restore` fills it; the new books start there | |
+
+Not changed: a seized pump is mended by the instructor only; the ship has no job for it at sea. Shutting both steam stops at full load gives the bus one step it had not been told of (144 kJ at 0.05 s); it is owed, and taken back when the set carries load again.
+
 `standby_reset` needs no command: a spare pump's call ends when its switch leaves AUTO.

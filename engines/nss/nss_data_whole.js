@@ -29,5 +29,5 @@
     cold: { boiler_lb: 11400, scram: true /* low pressure stands in [spec 6] */, power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 40, contain: { o2: 0.21 } /* nitrogen goes in before 400 F [sourced] record 30.2 */,
       history: { power_mw: 12.5, hours: 100, down_h: 720 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: { tanks: { 'PD-T2': 1500, 'PD-T3': 200 } } }
   };
-  root.RD.nss.data.whole = { HANDS: HANDS, LINEUPS: LINEUPS, sea_c: 12, settle_s: 2400, leg_fix_kJkg: 5 };
+  root.RD.nss.data.whole = { HANDS: HANDS, LINEUPS: LINEUPS, sea_c: 12, settle_s: 2400, leg_fix_kJkg: 5, MAIN_KG: 25 /* [estimate] what the steam mains hold: about 60 ft3 at 455 psig */, TG_LIMIT: { owed_s: 1 } /* [estimate], numerical */ };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

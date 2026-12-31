@@ -480,6 +480,8 @@
     if (DB) {
       var Pr = DB.psig(DB.STEAM.valve_ref_psig), k = 2 * DB.RATED.steam_lbhr * LBH / Math.sqrt(Pr * W.rho_v_sat(Pr)), back = DB.STEAM.back_psia * PSI;
       if (Ph > 1.01 * back) o = w / (k * Math.sqrt(Ph * W.rho_v_sat(Ph) * (1 - Math.pow(back / Ph, 2))));
+      /* w is what all of it weighs, water too: the boilers' valve law adds the water's weight by itself, so it is taken off here */
+      var rg = W.rho_v_sat(Ph), wet = clip((hg(Ph) - h) / (hg(Ph) - hf(Ph)), 0, 1); o *= Math.sqrt(rg * (wet / W.rho_l_sat(tl(hf(Ph))) + (1 - wet) / rg));
     }
     return { steam_kgs: w, steam_valve: o };
   }
