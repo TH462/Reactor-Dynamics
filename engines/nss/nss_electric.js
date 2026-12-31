@@ -8,29 +8,56 @@
  * BOOKS. What the machines give is worked out from their ratings, what the loads take is added up load by load. The two are
  * compared on every live bus at every tick (books.worst_kW).
  * SWITCHES. sw[id] is where the operator left the switch. Losing power never moves it; it only stops the motor.
- * Relays are data (nss_data_services.js: RELAY, SIGNALS). They read bus volts and machine load, as the ship's did. */
+ * Relays are data (nss_data_services.js: RELAY, SIGNALS). Each reads its own sensor, which can fail (sense(), fail()). */
 (function (root) {
   'use strict';
   var RD = root.RD || {}, D = RD.nss && RD.nss.data && RD.nss.data.services;
   if (!D) throw new Error('nss_electric: load nss_data_services first');
   var G = D.GENERATORS, R = D.RELAY, V = D.VOLTS, VT = D.VITAL, FN = D.FINAL, C = D.CONV, H = D.TICK_S;
   var MIDS = Object.keys(D.MOTORS), HIDS = Object.keys(D.HEATERS), KIDS = Object.keys(D.BLOCKS), BIDS = Object.keys(D.BOARDS);
-  var SIDS = Object.keys(D.SIGNALS), EPS = 1e-9;
+  var EPS = 1e-9;
   /* names used at every tick, made once */
   var TGN = ['tg_1', 'tg_2'], DGN = ['dg_1', 'dg_2'], BUSN = ['bus_1', 'bus_2'], ACDC = ['acdc_1', 'acdc_2'], HN = HIDS.map(function (b) { return 'heater_' + b; });
   var MOVE = BIDS.filter(function (b) { return D.BOARDS[b].feed.length > 1; }), MOVEN = MOVE.map(function (b) { return 'board_' + b; });
+  /* the sensors, spec 3.4 item 8: under_ diesel start and load shedding; edg_ start of the emergency diesel; dead_bus_ a diesel's closing
+   * relay; over_, reverse_ of each machine; transfer_<board>_1, _2 its normal and other feed (EM: port A, starboard B, diesel) */
+  function pair(n) { return [n + '_1', n + '_2']; }
+  var UNDER = pair('under'), EDGV = pair('edg'), DEADV = pair('dead_bus'), OTG = pair('over_tg'), ODG = pair('over_dg'), REV = pair('reverse');
+  var MOVES = MOVE.map(function (b) { return pair('transfer_' + b); }), EMS = pair('transfer_EM').concat('transfer_EM_3'), SCALE = {};
+  function scale(kind, list) { list.forEach(function (n) { SCALE[n] = D.SENSORS[kind]; }); }
+  scale('volts', UNDER.concat(EDGV, DEADV, EMS)); MOVES.forEach(function (m) { scale('volts', m); }); scale('amps', OTG.concat(ODG, 'over_edg', 'over_shore'));
+  scale('power', REV); scale('final', ['transfer_final']);
+  scale('control_air', ['switch_NI-P1', 'switch_NI-P2']); scale('start_air', ['switch_SA-P1', 'switch_SA-P2']); scale('water', ['CW-29V']);
+
+  /* what a device sees. undefined: a dead sensor, and the device does nothing */
+  function sense(st, name, truth) {
+    var f = st.sensors[name]; if (!f) return truth;
+    if (f.mode === 'stuck') { if (f.at === undefined) f.at = truth; return f.at; }
+    return f.mode === 'dead' ? undefined : f.at;
+  }
+  /* fail(st, sensor, 'stuck' | 'high' | 'low' | 'dead' | number | false). '' or why it was refused */
+  function fail(st, name, how) {
+    var s = SCALE[name]; if (!s) return 'unknown sensor';
+    if (how === false || how === undefined || how === null) { delete st.sensors[name]; return ''; }
+    if (typeof how === 'number' && isFinite(how)) st.sensors[name] = { mode: 'value', at: how };
+    else if (how === 'high' || how === 'low') st.sensors[name] = { mode: how, at: s[how === 'high' ? 1 : 0] };
+    else if (how === 'stuck' || how === 'dead') st.sensors[name] = { mode: how };
+    else return 'how';
+    return '';
+  }
 
   function machine() { return { on: false, speed: 0, closed: false, tripped: '', over: 0, over_s: 0, rev_s: 0, kW: 0, max_kW: 0 }; }
   function diesel() { return { mode: 'auto', on: false, call: false, run_s: 0, sync_s: 0, want: false, closed: false, since_s: 0, tripped: '', over: 0, kW: 0, starts: 0, why: '' }; }
 
-  /* create({ sources: 'tg' | 'dg' | 'shore' | 'none', switches: {id: position}, heaters: {bank: 0..1} }) */
+  /* create({ sources: 'tg' | 'dg' | 'shore' | 'none', switches: {id: position}, heaters: {bank: 0..1}, scram: true if one stands at
+   * the start, so that it is no new signal }) */
   function create(o) {
     o = o || {};
     var src = o.sources || 'tg', st = {
-      t: 0, ticks: 0, V: [0, 0], V_em: 0, tie: { closed: true, lock_open: false }, tg: [machine(), machine()], dg: [diesel(), diesel()],
+      t: 0, ticks: 0, V: [0, 0], V_em: 0, tie: { closed: true }, tg: [machine(), machine()], dg: [diesel(), diesel()],
       edg: { mode: 'auto', on: false, run_s: 0, closed: false, tripped: '', over: 0, kW: 0 }, shore: { closed: false, over: 0, kW: 0 },
       em: { prefer: 0, at: 0, lost_s: 0, back_s: 0 },         /* at: 0, 1 main sections (breakers 52-A, 52-B), 2 its diesel (52-C) */
-      boards: {}, sw: {}, dropped: {}, in: {}, heaters: {}, shed: false, was: {}, under_s: [0, 0], both_s: 0,
+      boards: {}, sw: {}, pos: {}, dropped: {}, in: {}, heaters: {}, shed: false, was: { scram: !!o.scram }, out: {}, sensors: {}, under_s: [0, 0], both_s: 0,
       vital_live: true, final_live: true, dcac: [true, true], acdc: [true, true], vital_kWh: 0, final_kWh: FN.battery_kWh, final_battery: false,
       take_home: 0, faults: {}, kW: {}, root: {}, ledger: { made_kWh: 0, used_kWh: 0 }, books: { worst_kW: 0, now_kW: 0 }
     };
@@ -69,11 +96,12 @@
         if (st.shore.closed) return 'shore power is on';
         if (faulted(st, k)) return 'bus fault';
         g.closed = true; g.rev_s = 0; return '';
-      case 'dg_1': case 'dg_2':                       /* auto | manual | start | stop | close | open | reset */
+      case 'dg_1': case 'dg_2':                       /* auto | manual | start | stop | close | open | reset (clears a trip, starts nothing) */
         g = st.dg[k];
         if (pos === 'auto') { g.mode = 'auto'; g.tripped = ''; } else if (pos === 'manual') { g.mode = 'manual'; g.call = false; }
         else if (pos === 'start') { g.call = true; g.tripped = ''; g.over = 0; }
-        else if (pos === 'stop') { g.mode = 'manual'; g.call = g.on = g.want = g.closed = false; }
+        else if (pos === 'stop') { g.mode = 'manual'; g.call = g.on = g.want = g.closed = false; if (st.take_home === k + 1) st.take_home = 0; }
+        else if (pos === 'reset') { g.tripped = ''; g.over = 0; }
         else if (pos === 'close') { if (!g.on) return 'not running'; if (st.take_home === k + 1) return 'on the take-home motor'; g.want = true; }
         else if (pos === 'open') { g.want = g.closed = false; } else return 'position';
         return '';
@@ -81,11 +109,11 @@
         if (pos === 'auto') { g.mode = 'auto'; g.tripped = ''; } else if (pos === 'start') { g.on = true; g.tripped = ''; g.over = 0; }
         else if (pos === 'stop') { g.mode = 'manual'; g.on = g.closed = false; g.run_s = 0; } else return 'position';
         return '';
-      case 'tie':                                     /* close | open (locked open: the loads that are not vital stay on) */
-        if (pos === 'open') { st.tie.closed = false; st.tie.lock_open = true; return ''; }
+      case 'tie':                                     /* close | open. Open by hand drops no loads (FSR p 102). By itself it opens only on a fault */
+        if (pos === 'open') { st.tie.closed = false; return ''; }
         if (faulted(st, 0) || faulted(st, 1)) return 'bus fault';
         if (st.shore.closed && machinesOn(st)) return 'shore power is on';
-        st.tie.closed = true; st.tie.lock_open = false; return '';
+        st.tie.closed = true; return '';
       case 'shore_power':
         if (pos !== 'on') { st.shore.closed = false; return ''; }
         if (machinesOn(st)) return 'a generator is on the bus';     /* [estimate]: the ship has no gear to run in step with the shore */
@@ -93,8 +121,12 @@
         st.shore.closed = true; st.shore.over = 0; return '';
       case 'shed_load':
         if (pos === 'shed') { st.shed = true; return ''; }
-        if (st.V[0] < R.under_V && st.V[1] < R.under_V) return 'no power';
+        if (st.under_s[0] > 0 || st.under_s[1] > 0 || st.V[0] < R.under_V || st.V[1] < R.under_V) return 'a main section is dead or low';   /* its relay would drop them again */
         st.shed = false; return '';
+      case 'machinery_1': case 'machinery_2':         /* small auxiliaries, BLOCKS: on | off */
+        if (pos !== 'on') { st.out[id] = true; return ''; }
+        if (!has(st, D.BLOCKS[id].board)) return 'no power';
+        delete st.out[id]; return '';
       case 'take_home':                               /* off | diesel1 | diesel2 */
         k = pos === 'diesel1' ? 1 : pos === 'diesel2' ? 2 : 0;
         if (k && !st.dg[k - 1].on) return 'diesel not running';
@@ -127,7 +159,7 @@
   /* where a motor should run now: '' or a speed. auto: runs when called (its pressure switch, or the module that owns it) */
   function wanted(st, id, calls) {
     var p = st.sw[id];
-    if (p === 'auto') { p = calls && calls[id]; if (p === true) p = SPEEDS[id].on ? 'on' : 'half'; }
+    if (p === 'auto') { p = calls && calls[id]; if (p && !SPEEDS[id][p]) p = SPEEDS[id].on ? 'on' : 'half'; }
     return !p || p === 'off' || st.faults[id] ? '' : p;
   }
   function boardOf(id, pos) { var m = D.MOTORS[id]; return m.board || m[pos]; }
@@ -144,16 +176,22 @@
    * emergency_cooling: its actuator also starts the emergency diesel (EOP 4 B6); start_air: true if the bottles can turn a diesel over;
    * calls: {motor: speed or true} for switches on auto; load: {motor or block: share of its normal power}; take_home: 0..1 load */
   function tick(st, dr) {
-    var i, k, g, now = {}, load = dr.load || {}, Pg = dr.steam_mpa !== undefined ? D.toPsig(dr.steam_mpa) : G.tg.full_psig;
+    var i, k, g, act = false, x, load = dr.load || {}, Pg = dr.steam_mpa !== undefined ? D.toPsig(dr.steam_mpa) : G.tg.full_psig;
+
+    /* Signals. Each machine and each section has its own, so one that stands hides no other. signal: acts when it comes in */
+    function raise(kind) { if (D.SIGNALS[kind]) act = true; }
+    function signal(key, kind, on) { if (on && !st.was[key]) raise(kind); st.was[key] = on; }
 
     /* relays look at the last tick */
-    for (k = 0; k < 2; k++) st.under_s[k] = st.V[k] < R.under_V ? st.under_s[k] + H : 0;
-    var under = st.under_s[0] > R.under_s - EPS || st.under_s[1] > R.under_s - EPS;
-    st.both_s = st.V[0] < R.under_V && st.V[1] < R.under_V ? st.both_s + H : 0;
+    for (k = 0; k < 2; k++) {
+      st.under_s[k] = sense(st, UNDER[k], st.V[k]) < R.under_V ? st.under_s[k] + H : 0;
+      if (st.under_s[k] > R.under_s - EPS) raise('undervoltage');      /* asks for as long as it lasts */
+    }
+    st.both_s = sense(st, EDGV[0], st.V[0]) < R.under_V && sense(st, EDGV[1], st.V[1]) < R.under_V ? st.both_s + H : 0;
 
     /* faults open breakers */
     for (k = 0; k < 2; k++) if (faulted(st, k)) {
-      st.tie.closed = false; if (st.tg[k].closed) { st.tg[k].closed = false; st.tg[k].tripped = 'bus fault'; }
+      st.tie.closed = false; if (st.tg[k].closed) { st.tg[k].closed = false; st.tg[k].tripped = 'bus fault'; raise('tg_trip'); }
       st.dg[k].closed = false; if (k === 0) st.shore.closed = false;
     }
 
@@ -163,27 +201,19 @@
     for (k = 0; k < 2; k++) {
       g = st.tg[k];
       var why = st.faults[TGN[k]] ? 'fault' : (dr.tg_trip && dr.tg_trip[k]) || '';
-      var share = amps(g.kW / G.tg.kW, st.V[k]);
+      var share = sense(st, OTG[k], amps(g.kW / G.tg.kW, st.V[k])) || 0;
       g.over_s = share > R.over_share + EPS ? g.over_s + H : 0;
       g.over = Math.max(0, g.over + (share - R.trip_share) * H); if (share < 1) g.over = 0;
       if (g.over > R.trip_sum) why = why || 'overload';
-      if (g.rev_s > R.reverse_s - EPS) { why = why || 'reverse power'; now.tg_reverse = true; }
-      if (g.over_s > R.over_s - EPS) now.tg_overcurrent = true;
-      if (why && (g.closed || g.on)) { g.tripped = why; g.on = false; g.closed = false; }
-      if (g.tripped) now.tg_trip = true;
+      if (g.rev_s > R.reverse_s - EPS) { why = why || 'reverse power'; raise('tg_reverse'); }
+      signal(OTG[k], 'tg_overcurrent', g.over_s > R.over_s - EPS);
+      if (why && (g.closed || g.on)) { g.tripped = why; g.on = false; g.closed = false; g.rev_s = 0; raise('tg_trip'); }
       g.max_kW = Pg < G.tg.least_psig ? 0 : Math.min(G.tg.most, G.tg.overload * (Pg + C.atm_psi) / (G.tg.full_psig + C.atm_psi)) * G.tg.kW;
       g.speed = g.on && g.max_kW > 0 ? Math.min(1, g.speed + H / G.tg.runup_s) : g.closed ? g.speed : Math.max(0, g.speed - H / G.tg.coast_s);
     }
-    if (dr.scram) now.scram = true;
-    if (under) now.undervoltage = true;
-
-    /* signals act once, when they come in; undervoltage keeps asking. A diesel in manual does not hear them */
-    SIDS.forEach(function (s) {
-      if (now[s] && D.SIGNALS[s] && (!st.was[s] || s === 'undervoltage')) {
-        st.shed = true; st.dg.forEach(function (d) { if (d.mode === 'auto' && !d.tripped) d.call = true; });
-      }
-      st.was[s] = !!now[s];
-    });
+    signal('scram', 'scram', !!dr.scram);
+    /* a diesel in manual does not hear them */
+    if (act) { st.shed = true; st.dg.forEach(function (d) { if (d.mode === 'auto' && !d.tripped) d.call = true; }); }
 
     /* auxiliary diesels: start needs air and either control supply (FSR p 102) */
     var ctl = st.vital_live !== false || st.final_live !== false;
@@ -195,12 +225,12 @@
         g.why = st.faults[DGN[k]] ? 'fault' : dr.start_air === false ? 'no start air' : !ctl ? 'no control power' : '';
         if (!g.why) { g.on = true; g.run_s = 0; g.sync_s = 0; g.starts++; if (g.mode === 'auto') g.want = true; }
       }
-      if (!g.on) { g.run_s = g.since_s = 0; continue; }
+      if (!g.on) { g.run_s = g.since_s = 0; if (st.take_home === k + 1) st.take_home = 0; continue; }
       g.run_s += H; g.since_s = g.closed ? g.since_s + H : 0;
       if (g.call && g.mode === 'auto' && st.take_home !== k + 1) g.want = true;
       if (!g.want || g.closed || g.run_s < G.dg.dead_bus_s - EPS || faulted(st, k)) continue;
       var j = 1 - k, near = st.tie.closed && st.dg[j].closed;
-      if (st.V[k] < 1 && !near) g.closed = true;                       /* dead bus: nothing to match */
+      if (sense(st, DEADV[k], st.V[k]) < 1 && !near) g.closed = true;                       /* dead bus: nothing to match */
       else if (st.shore.closed && (k === 0 || st.tie.closed)) continue;
       else if (near ? st.dg[j].since_s > G.dg.second_s - EPS : g.run_s > G.dg.live_bus_s - EPS || (g.sync_s += H) > G.dg.live_bus_s - G.dg.dead_bus_s) g.closed = true;
       if (g.closed) g.since_s = 0;
@@ -220,10 +250,12 @@
     MOVE.forEach(function (b, n) {
       var s = st.boards[b], f = D.BOARDS[b].feed;
       if (!s.auto || st.faults[MOVEN[n]]) return;
-      function ok(x) { return x === 'E' ? ready[2] && st.V_em > R.under_V : ready[x - 1] && st.V[x - 1] > R.under_V; }
-      if (s.at === 0) { s.lost_s = ok(f[0]) ? 0 : s.lost_s + H; if (s.lost_s > R.transfer_s - EPS && ok(f[1])) { s.at = 1; s.lost_s = s.back_s = 0; } }
-      else { s.back_s = ok(f[0]) ? s.back_s + H : 0; s.lost_s = ok(f[1]) ? 0 : s.lost_s + H;
-        if (s.back_s > R.return_s - EPS || (ok(f[0]) && s.lost_s > R.transfer_s - EPS)) { s.at = 0; s.lost_s = s.back_s = 0; } }
+      function volts(x) { return x === 'E' ? (ready[2] ? st.V_em : 0) : ready[x - 1] ? st.V[x - 1] : 0; }
+      var v0 = sense(st, MOVES[n][0], volts(f[0])), v1 = sense(st, MOVES[n][1], volts(f[1])), ok0 = v0 > R.under_V, ok1 = v1 > R.under_V;
+      if (v0 === undefined || v1 === undefined) return;
+      if (s.at === 0) { s.lost_s = ok0 ? 0 : s.lost_s + H; if (s.lost_s > R.transfer_s - EPS && ok1) { s.at = 1; s.lost_s = s.back_s = 0; } }
+      else { s.back_s = ok0 ? s.back_s + H : 0; s.lost_s = ok1 ? 0 : s.lost_s + H;
+        if (s.back_s > R.return_s - EPS || (ok0 && s.lost_s > R.transfer_s - EPS)) { s.at = 0; s.lost_s = s.back_s = 0; } }
     });
 
     /* loads at 450 V, by the thing that feeds them in the end */
@@ -233,6 +265,7 @@
     function put(id, b, kW) { var r = rootOf(st, b); root[id] = r; if (can[r] && kW > 0) list.push([id, r, kW]); else P[id] = 0; }
     MIDS.forEach(function (id) {
       var pos = wanted(st, id, dr.calls), full = pos === 'full' && D.NO_RESTART[id];
+      st.pos[id] = pos;
       if (!pos) { st.in[id] = false; P[id] = 0; root[id] = -1; return; }
       var r = rootOf(st, boardOf(id, pos)), v = can[r] ? lastV[r] : 0;
       if (st.in[id] ? v < V.contactor_out : v < V.contactor_in) { if (full && (st.in[id] || v < V.contactor_out)) st.dropped[id] = true; st.in[id] = false; }
@@ -240,7 +273,10 @@
       put(id, boardOf(id, pos), st.in[id] ? SPEEDS[id][pos] * (load[id] === undefined ? 1 : load[id]) : 0);
     });
     HIDS.forEach(function (b, n) { put(HN[n], D.HEATERS[b].board, D.HEATERS[b].kW * st.heaters[b]); });
-    KIDS.forEach(function (b) { put(b, D.BLOCKS[b].board, D.BLOCKS[b].shed && st.shed ? 0 : D.BLOCKS[b].kW * (load[b] === undefined ? 1 : load[b])); });
+    KIDS.forEach(function (b) {
+      var B = D.BLOCKS[b], r = rootOf(st, B.board); if (B.restart === false && !(can[r] && lastV[r] >= V.contactor_out)) st.out[b] = true;
+      put(b, B.board, (B.shed && st.shed) || st.out[b] ? 0 : B.kW * (load[b] === undefined ? 1 : load[b]));
+    });
 
     /* instrument supply: two sets from the mains to direct current with the battery on it, two sets back to 120 V */
     var acOut = [st.dcac[0] && !st.faults.dcac_1, st.dcac[1] && !st.faults.dcac_2];
@@ -252,7 +288,7 @@
 
     /* final bus: emergency light and talk, alternating current from the switchboard or the ship's emergency battery */
     var er = emRoot(st), emV = (can[er] ? lastV[er] : 0) * V.final / V.bus;
-    if (emV < R.final_down_V) st.final_battery = true; else if (emV > R.final_up_V) st.final_battery = false;
+    x = sense(st, 'transfer_final', emV); if (x < R.final_down_V) st.final_battery = true; else if (x > R.final_up_V) st.final_battery = false;
     var fchg = st.final_battery ? 0 : Math.max(0, Math.min(FN.charge_kW, (FN.battery_kWh - st.final_kWh) / FN.charge_eff * 3600 / H));
     if (!st.final_battery) { put('final_bus', 'EM', FN.load_kW); put('final_charger', 'EM', fchg); }
 
@@ -291,10 +327,12 @@
     P.take_home = thk;
 
     /* overload and reverse power counters read what just flowed */
-    st.dg.forEach(function (x, n) { var s = amps(x.kW / G.dg.kW, st.take_home === n + 1 ? V.bus : st.V[n]); x.over = s < 1 ? 0 : Math.max(0, x.over + (s - R.trip_share) * H); });
-    g = st.edg; k = amps(g.kW / G.edg.kW, st.V_em); g.over = k < 1 ? 0 : Math.max(0, g.over + (k - R.trip_share) * H);
-    g = st.shore; k = amps(g.kW / G.shore.kW, st.V[0]); g.over = k < 1 ? 0 : g.over + Math.max(0, k - R.trip_share) * H; if (g.over > R.trip_sum) g.closed = false;
-    st.tg.forEach(function (x) { x.rev_s = x.closed && x.max_kW <= 0 ? x.rev_s + H : 0; });
+    st.dg.forEach(function (x, n) { var s = sense(st, ODG[n], amps(x.kW / G.dg.kW, st.take_home === n + 1 ? V.bus : st.V[n])) || 0; x.over = s < 1 ? 0 : Math.max(0, x.over + (s - R.trip_share) * H); });
+    g = st.edg; k = sense(st, 'over_edg', amps(g.kW / G.edg.kW, st.V_em)) || 0; g.over = k < 1 ? 0 : Math.max(0, g.over + (k - R.trip_share) * H);
+    g = st.shore; k = sense(st, 'over_shore', amps(g.kW / G.shore.kW, st.V[0])) || 0; g.over = k < 1 ? 0 : g.over + Math.max(0, k - R.trip_share) * H; if (g.over > R.trip_sum) g.closed = false;
+    st.tg.forEach(function (x, n) {                 /* a set without steam is driven by the bus, as a share of its rating */
+      x.rev_s = x.closed && sense(st, REV[n], (x.max_kW <= 0 ? -G.tg.motoring_kW : x.kW) / G.tg.kW) < 0 ? x.rev_s + H : 0;
+    });
 
     /* batteries: what the sets gave less what was taken */
     var toDC = setIn.reduce(function (a, n) { return a + (P[ACDC[n]] || 0); }, 0) * VT.eff, b0 = st.vital_kWh, f0 = st.final_kWh, net = toDC - dcLoad;
@@ -322,14 +360,15 @@
   /* Emergency switchboard: the chosen section, the other, then its own diesel, and back again as power returns (RST p 67). One
    * breaker of the three at a time. */
   function transferEmergency(st, live) {
-    var e = st.em, p = e.prefer, ok = [live[0] && st.V[0] > R.under_V, live[1] && st.V[1] > R.under_V, st.edg.on && st.edg.run_s > G.edg.ready_s - EPS];
+    var e = st.em, p = e.prefer, up = st.edg.on && st.edg.run_s > G.edg.ready_s - EPS;
+    var see = [live[0] ? st.V[0] : 0, live[1] ? st.V[1] : 0, up ? V.bus : 0].map(function (v, n) { return sense(st, EMS[n], v); }), ok = see.map(function (v) { return v > R.under_V; });
     if (!st.edg.on) st.edg.closed = false;
-    if (st.faults.board_EM) return;
+    if (st.faults.board_EM || see.indexOf(undefined) >= 0) return;
     var best = ok[p] ? p : ok[1 - p] ? 1 - p : ok[2] ? 2 : -1;
     e.lost_s = ok[e.at] ? 0 : e.lost_s + H;
     e.back_s = best >= 0 && best !== e.at && ok[e.at] ? e.back_s + H : 0;
     if (best >= 0 && best !== e.at && (e.lost_s > R.transfer_s - EPS || e.back_s > R.return_s - EPS)) { e.at = best; e.lost_s = e.back_s = 0; }
-    st.edg.closed = e.at === 2 && ok[2];
+    st.edg.closed = e.at === 2 && up;
   }
 
   /* step(state, dt, drivers): for use by itself. nss_services.js calls tick() on the same grid instead. */
@@ -342,8 +381,8 @@
   /* ---------------------------------------------------------------- answers */
   function motor(st, id) {
     var kW = st.kW[id] || 0, r = st.root[id], v = !(r >= 0) ? 0 : r === 2 ? (st.edg.closed ? st.V_em : 0) : st.V[r];
-    var run = st.in[id] && r >= 0 && v > 0, pos = st.sw[id] === 'auto' ? (kW > 0 && SPEEDS[id].on ? 'on' : kW > 0 ? 'half' : '') : st.sw[id];
-    return { sw: st.sw[id], powered: v >= V.contactor_out, volts: v, running: !!run, speed: !run ? 0 : pos === 'half' ? 0.5 : 1, kW: kW,
+    var run = st.in[id] && r >= 0 && v > 0;
+    return { sw: st.sw[id], powered: v >= V.contactor_out, volts: v, running: !!run, speed: !run ? 0 : st.pos[id] === 'half' ? 0.5 : 1, kW: kW,   /* pos: what ran in the last tick */
       amps: v > 0 ? kW * 1000 / (1.7320508 * v * V.power_factor) : 0, dropped: !!st.dropped[id] };
   }
   function has(st, b) { var r = rootOf(st, b); return (r === 2 ? (st.edg.closed ? st.V_em : 0) : st.V[r]) >= V.contactor_out; }
@@ -361,7 +400,7 @@
       dg: st.dg.map(function (g) { return { running: g.on && g.run_s >= G.dg.dead_bus_s - EPS, starting: g.on && g.run_s < G.dg.dead_bus_s - EPS, closed: g.closed, kW: g.kW, tripped: g.tripped, why: g.call && !g.on ? g.why : '', starts: g.starts }; }),
       edg: { running: st.edg.on && st.edg.run_s >= G.edg.ready_s - EPS, closed: st.edg.closed, kW: st.edg.kW, tripped: st.edg.tripped },
       shore: { closed: st.shore.closed, kW: st.shore.kW }, emergency_from: ['A', 'B', 'diesel'][st.em.at], boards: boards, motors: motors, heaters_kW: heat,
-      shed: st.shed, take_home_kW: st.kW.take_home || 0,
+      shed: st.shed, machinery_out: [!!st.out.machinery_1, !!st.out.machinery_2], take_home_kW: st.kW.take_home || 0, take_home: st.take_home, sensors: Object.keys(st.sensors),
       vital: { live: st.vital_live !== false, volts: st.vital_live === false ? 0 : V.vital, dc_volts: st.vital_dc_V, on_battery: !!st.vital_battery, battery_share: st.vital_kWh / vitalCap() },
       final: { live: st.final_live !== false, on_battery: st.final_battery, battery_share: st.final_kWh / FN.battery_kWh },
       /* what the reactor's protection needs to know */
@@ -372,5 +411,5 @@
     };
   }
 
-  RD.nss.electric = { create: create, order: order, tick: tick, step: step, read: read, motor: motor, SPEEDS: SPEEDS, vitalCap: vitalCap };
+  RD.nss.electric = { create: create, order: order, tick: tick, step: step, read: read, motor: motor, sense: sense, fail: fail, SPEEDS: SPEEDS, vitalCap: vitalCap };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

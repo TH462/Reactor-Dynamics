@@ -49,8 +49,14 @@
     final_down_V: 98, final_up_V: 114    /* [sourced] record 43.2 */
   };
   /* What starts both diesels and drops the loads that are not vital [sourced] SA4 pp 69, 70; press kit pp 24 to 26.
-   * Low oil pressure and overspeed trip the turbine, so they come in as a trip. */
+   * Low oil pressure and overspeed trip the turbine, so they come in as a trip. Each acts for either machine or section by itself. */
   var SIGNALS = { tg_trip: true, tg_overcurrent: true, tg_reverse: true, scram: true, undervoltage: true };
+
+  /* Sensors of the devices that belong to a machine or a board: relays, transfer switches, automatic start switches, CW-29V [ruled]
+   * 3.4 item 8, 2026-12-30. Each device sees its own sensor, never the truth. Sound sensors read true. fault(st, 'sense:<name>', how):
+   * 'stuck' holds what it read then, 'high' and 'low' are the ends of its scale, 'dead' gives nothing and the device does nothing, a
+   * number is read as it stands, false mends it. Scales [estimate]. Units: V; share of rated current; psig. */
+  var SENSORS = { volts: [0, 600], amps: [0, 3], power: [-1, 1], final: [0, 150], start_air: [0, 300], control_air: [0, 150], water: [0, 100] };
 
   /* Boards and their two feeds, first the normal one [sourced] FIG, traced on the picture. 1, 2: main sections (1 starboard, 2 port:
    * SA1 p 381). E: emergency switchboard. auto: transfer switch works by itself; false: by hand (record 27.3). */
@@ -82,7 +88,10 @@
     'COND-1': { board: 'C1', hp: 40 }, 'COND-2': { board: 'C2', hp: 40 }, 'PFP': { board: 'C2', hp: 100 },   /* condensate; port feed pump */
     'LO-1': { board: 'C1', hp: 40 }, 'LO-2': { board: 'C2', hp: 40 }, 'MCP': { board: 'C1', hp: 150 },       /* turbine oil; main circulating */
     'ACP-1': { board: 'C1', hp: 20 }, 'ACP-2': { board: 'C2', hp: 20 },          /* auxiliary circulating */
-    'SW-1': { board: 'S1', hp: 25 }, 'SW-2': { board: 'S2', hp: 25 },            /* salt water service: 950 gpm at 35 psi [sourced] SA1 p 426; hp [derived], boards [estimate] */
+    /* salt water service: 950 gpm at 35 psi, 25 hp [sourced] ST p 242. Boards [estimate]: they are not on FIG (all three sheets read as
+     * pictures) nor in the panel list of FSR p 105. One on each section, no transfer: a section lost takes its pump, and the ship's
+     * air compressors stay without water until the other is started (read().no_cooling) */
+    'SW-1': { board: 'S1', hp: 25 }, 'SW-2': { board: 'S2', hp: 25 },
     'RH-1': { board: 'RD', hp: 20 }, 'RH-2': { board: 'RD', hp: 20 }, 'RH-3': { board: 'RD', hp: 20 },       /* rod drive oil */
     'CC-P1': { board: 'D1', hp: 7.5 }, 'CC-P2': { board: 'D2', hp: 7.5 },        /* containment fans */
     'DK-P1': { board: 'D2', hp: 7.5 }, 'DK-P2': { board: 'D2', hp: 15 }, 'DK-P3': { board: 'D1', hp: 3 },    /* DK-P2 on D2: the 1965 page wins, record 27.3; FIG has D1 */
@@ -99,12 +108,17 @@
 
   /* Loads that are not motors above. The totals are the sea column of SA1 Table VII, p 382 [sourced]; how each line is cut up is
    * [estimate], to leave each line's total right. shed: not vital. 336 = 2,169 at sea less the 1,833 left after one generator is
-   * lost and the loads have dropped, SA4 p 70 [derived]. The spec's 500 is an [estimate]. */
+   * lost and the loads have dropped, SA4 p 70 [derived].
+   * restart: false: its starters drop out with the volts and wait for a hand (order machinery_1, _2: on | off). SA1 p 378: either diesel
+   * alone is enough for decay heat and essential services. p 384 lists what the diesels are for: primary pumps, containment fans, heaters,
+   * charge pumps, rod drive oil, both cooling loops. These auxiliaries are not on it, and most serve the engine, which is stopped. That
+   * they wait for a hand is [estimate]. General lighting is not on the list either, but its two centers move by themselves to the live
+   * section (FSR p 105), so it is taken to stay on. */
   var BLOCKS = {
     nonvital_1: { board: 'S1', kW: 168, shed: true }, nonvital_2: { board: 'S2', kW: 168, shed: true },
     light_fwd: { board: 'LF', kW: 69.5 }, light_aft: { board: 'LA', kW: 69.5 },
     hotel_1: { board: 'S1', kW: 7.9 }, hotel_2: { board: 'S2', kW: 7.9 },
-    machinery_1: { board: 'S1', kW: 119.2 }, machinery_2: { board: 'S2', kW: 119.2 },    /* drain, gland and other small propulsion auxiliaries */
+    machinery_1: { board: 'S1', kW: 119.2, restart: false }, machinery_2: { board: 'S2', kW: 119.2, restart: false },    /* drain, gland and other small propulsion auxiliaries */
     rod_cubicle: { board: 'V3', kW: 23 },                /* 120 V, not vital: "C" bus */
     emergency: { board: 'EM', kW: 7 }                    /* emergency power and light 67 kW; 60 of it is on the final bus, below */
   };
@@ -152,7 +166,7 @@
     sea_c: 15.6                  /* [estimate]: 60 F when no sea temperature is given */
   };
   /* Coolers on the header. gpm at the set pressure and kW at sea. inside: its return valve is one of the containment isolation
-   * valves, "air to open" [sourced] FSR p 63, so it shuts on isolation and without air. Flows are [estimate] unless marked; they
+   * valves, "air to open" [sourced] FSR p 63 (CW-209V: p 62), so it shuts on isolation and without air. Flows are [estimate] unless marked; they
    * add up to 675. Heats are defaults, used until the module that owns the cooler gives its own. */
   var COOLERS = {
     'PS-P1': { gpm: 30, kW: 30, inside: 'CW-207V' }, 'PS-P2': { gpm: 30, kW: 30, inside: 'CW-208V' },   /* needs 23, alarm 25 [sourced] record 18.3, 23.2 */
@@ -179,6 +193,7 @@
     unloaded_share: 0.30,                                /* [estimate]: motor power when running unloaded */
     tie_cfm: 80,                                         /* [estimate]: NI-8V, by hand */
     leak_ref_psig: 100,
+    ctl_relief_psig: 120, ship_relief_psig: 275,         /* [estimate]: relief valves, 10 to 20 % over the top of the working range; needed when a switch fails */
     /* ship's service air [sourced] SA1 p 425: 113 ft3 in three bottles at 250; one bottle serves the ship since 1962 (RST p 66) */
     start_ft3: 113 * 2 / 3, ship_cfm: 70,
     ship_ft3: 113 / 3 + 35 * 100 / 250,                  /* [derived]: that bottle, and the 35 ft3 service tank at 100 psi counted as bottle at 250 */
@@ -205,7 +220,7 @@
   root.RD.nss = root.RD.nss || {};
   root.RD.nss.data = root.RD.nss.data || {};
   root.RD.nss.data.services = {
-    CONV: CONV, TICK_S: TICK_S, VOLTS: VOLTS, GENERATORS: GENERATORS, RELAY: RELAY, SIGNALS: SIGNALS, BOARDS: BOARDS, EFF: EFF, MOTORS: MOTORS,
+    CONV: CONV, TICK_S: TICK_S, VOLTS: VOLTS, GENERATORS: GENERATORS, RELAY: RELAY, SIGNALS: SIGNALS, SENSORS: SENSORS, BOARDS: BOARDS, EFF: EFF, MOTORS: MOTORS,
     NO_RESTART: NO_RESTART, HEATERS: HEATERS, BLOCKS: BLOCKS, VITAL: VITAL, FINAL: FINAL, TAKE_HOME: TAKE_HOME, LEAST_KW: LEAST_KW,
     CW: CW, COOLERS: COOLERS, PUMP_CLOCK: PUMP_CLOCK, AIR: AIR, AIR_VALVES: AIR_VALVES, ALARMS: ALARMS, SEA: SEA,
     psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; },   /* psig -> MPa */

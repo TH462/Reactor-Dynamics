@@ -65,8 +65,7 @@
 
   /* ---------------------------------------------------------------- what is inside: mass kg, energy kJ */
   function books(st) {
-    var L = LP.read(st.loop), pz = st.pz, o = st.owed, B = BL.read(st.boiler), m = 0;
-    st.loop.sys.nodes.forEach(function (n) { m += n.V * RHO(n.h, L.P); });
+    var L = LP.read(st.loop), pz = st.pz, o = st.owed, B = BL.read(st.boiler), m = L.water_kg;
     var fuel = !st.reactor ? 0 : FUEL_C[0] * st.reactor.fuel_f[0] + FUEL_C[1] * st.reactor.fuel_f[1];
     var boil = sum(st.boiler.boilers.map(function (b, i) { return b.U_kJ + B.boilers[i].steel_kJ; }));
     return {
@@ -94,9 +93,9 @@
    * a pound of steam in it does, after a break. shown: the cell
    * temperatures the boiler was given. Returns the ones to give it instead, or null if all is well. */
   function tooMuch(st, L, B, dt, shown) {
-    var P = L.P, out = null;
+    var out = null;
     B.boilers.forEach(function (b, k) {
-      var Ts = b.T_sat_c, hs = Ts < W.T_sat(P) ? W.h_l(Ts, P) : W.h_v(Ts, P), w = Math.abs(L.loops[k].flow) * dt, hin = L.h[LOOPS[k] + '_hot_loop'];
+      var P = L.loops[k].P, Ts = b.T_sat_c, hs = Ts < W.T_sat(P) ? W.h_l(Ts, P) : W.h_v(Ts, P), w = Math.abs(L.loops[k].flow) * dt, hin = L.h[LOOPS[k] + '_hot_loop'];
       for (var i = 0; i < NT; i++) {
         var n = st.loop.sys.nodes[NODE[LOOPS[k] + '_tube_' + (i + 1)]], can = n.V * RHO(n.h, P) * Math.abs(n.h - hs) + w * Math.abs(hin - hs), q = Math.abs(b.Q_cells_kW[i]) * dt;
         if (q > can) { out = out || clone(shown); out[k][i] = Ts + (shown[k][i] - Ts) * 0.9 * can / q; }
@@ -168,7 +167,7 @@
       prim = [0, 1].map(function (i) { return { flow_kgs: L0.loops[i].flow, cells_c: cells[i] }; });
       return BL.step(st.boiler, dt, { primary: prim, feed_kgs: o.feed_kgs, feed_h: o.feed_h, steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open: o.stop_open, blowdown: o.blowdown });
     }
-    var kept = L0.vessel_flow > 0.2 * LP.RATED_KGS && !(W.quality(L0.h.port_tube_1, P0) > 0 || W.quality(L0.h.stbd_tube_1, P0) > 0) ? null : clone(st.boiler);
+    var kept = L0.vessel_flow > 0.2 * LP.RATED_KGS && !(W.quality(L0.h.port_tube_1, L0.loops[0].P) > 0 || W.quality(L0.h.stbd_tube_1, L0.loops[1].P) > 0) ? null : clone(st.boiler);
     var shown = [tubeCells(L0, 0), tubeCells(L0, 1)], B = boil(shown);
     for (k = 0; kept && k < 6; k++) {
       var eased = tooMuch(st, L0, B, dt, shown);
@@ -195,8 +194,7 @@
     var rest = st.loop.ledger.energy_kJ - e0 + R.surge_kJ - (sum(heat) * dt - sum(back) + R.pump_kJ - Qb - ow.spray_kJ + ow.surge_kJ - R.break_kJ + inKJ);
     var restM = st.loop.ledger.mass_kg - m0 + ow.spray_kg + ow.aux_kg - inKg;
     l.other_kJ += inKJ - R.break_kJ; l.seam_kJ += rest;
-    /* the loop does not tell the kg that left by a break, so while one stands the water nobody ordered cannot be told from it */
-    l.other_kg += inKg; if (o.breaks.length) l.other_kg += restM; else l.seam_kg += restM;
+    l.other_kg += inKg - R.break_kg; l.seam_kg += restM + R.break_kg;
     l.pump_kJ += R.pump_kJ; l.boiler_kJ += Qb; l.kept_kJ += sum(back);
 
     /* 4 */

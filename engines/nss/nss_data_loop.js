@@ -71,6 +71,10 @@
     k: 0.039, shut_below: 0.002
   };
 
+  /* 4.6. bypass: the stop-check valve round each COLD leg gate valve (PR-10V, PR-11V), one way, loop to reactor side
+   * [sourced] record 21.1, SA1 PDF pp 158 and 237; its size, 5 gpm at 25 psi, [estimate]. merge_psi: spec 4.6. */
+  var ZONE = { bypass_gpm: 5, bypass_psi: 25, merge_psi: 5 };
+
   /* 4.5, rewritten 2026-12-30. Two sets; the assembler picks one, 'counted' unless told otherwise.
    * counted: C in Btu/F, t_in the conducting thickness in inches (half of a wall wet on both sides), n layers,
    *   outermost adiabatic. 47,700 Btu/F here; boiler shells and drums (3,500 each) sit on the steam side, not here.
@@ -139,7 +143,7 @@
   root.RD.nss.data.loop = {
     CONV: CONV, RATED: RATED, VOL_FT3: VOL_FT3, CELLS: CELLS, DEAD_EXCHANGE_GPM: DEAD_EXCHANGE_GPM, Z_FT: Z_FT,
     SPLIT: SPLIT, VESSEL_LOSS_SHARE: VESSEL_LOSS_SHARE, PUMP: PUMP, LOOP: LOOP, VESSEL_INERTIA: VESSEL_INERTIA,
-    GATE: GATE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, FILM_AT: FILM_AT, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
+    GATE: GATE, ZONE: ZONE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, FILM_AT: FILM_AT, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
     F2C: F2C, C2F: C2F,
     psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; }      /* psig -> MPa */
   };

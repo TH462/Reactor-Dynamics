@@ -231,7 +231,7 @@ function groups(N) {
       was = r.P_mpa;
     });
     var c = P.closure(st); o.left = 100 * c.inside.primary_kg / m0; o.held = r.held ? o.left : 0; o.why = r.held_why; o.t = r.t; o.P = r.P_mpa / PSI;
-    o.energy = c.energy_kJ / c.inside.energy_kJ; o.mass = c.primary_kg / m0; o.misfit = st.ledger.surge_owed_kJ; o.kept = st.ledger.kept_kJ; o.fuel = Math.max(st.reactor.fuel_f[0], st.reactor.fuel_f[1]);
+    o.energy = c.energy_kJ / c.inside.energy_kJ; o.mass = c.primary_kg / m0; o.phantom = Math.abs(st.ledger.seam_kg); o.misfit = st.ledger.surge_owed_kJ; o.kept = st.ledger.kept_kJ; o.fuel = Math.max(st.reactor.fuel_f[0], st.reactor.fuel_f[1]);
     return o;
   }
   function breaks(sizes, dt, T) {
@@ -243,6 +243,7 @@ function groups(N) {
         ck('B ' + h + ' jump', h + ': largest upward jump once boiling, psi', b.sat === null ? NaN : b.up, 0, 50, '11.2 B1');
         ck('B ' + h + ' energy', h + ': energy closure, of what is inside', b.energy, -3e-4, 3e-4, '3.4: L2 budget');
         ck('B ' + h + ' mass', h + ': mass closure', b.mass, -3e-4, 3e-4, '3.4: L2 budget');
+        ck('B ' + h + ' phantom', h + ': water the loop booked and nobody sent, kg', b.phantom, 0, 1e-6, '[estimate], as without a break');
         note('  ' + h + ': boils at ' + (b.sat || 0).toFixed(2) + ' s; after ' + b.t.toFixed(0) + ' s ' + b.P.toFixed(0) + ' psia, ' + b.left.toFixed(1) + ' % of the water left, fuel ' + b.fuel.toFixed(0) + ' F; surge heat owed ' + b.misfit.toFixed(1) + ' kJ, heat kept by fuel ' + b.kept.toFixed(0) + ' kJ' + (b.why ? '; ' + b.why : ''));
       });
     };
@@ -529,7 +530,7 @@ var FAULTS = [
   ['the reactor feels steam flow at once', 'nss_plant', 'dr.external_cents = o.external_cents;', 'dr.external_cents = o.external_cents - 60 * (1 - sum(st.now.boilers.map(function (b) { return b.steam_kgs; })) / st.steady.steam_kgs);', ['couplings'], ['C1 order']],
   ['pump orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['couplings'], ['C6 gives less', 'C6 gives more', 'C6 mix']],
   ['the reactor inlet read from the port leg', 'nss_plant', 'T_in_c: L.T.shield_1,', 'T_in_c: L.T.port_cold_reactor,', ['couplings'], ['C6 mix']],
-  ['water lost through a break booked 1 % short', 'nss_plant', 'l.other_kg += restM;', 'l.other_kg += 0.99 * restM;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s mass', 'B 4 in port cold, 0.02 s mass', 'B 4 in stbd hot, 0.02 s mass', 'B 12.56 in port cold, 0.5 s mass', 'B 4 in port cold, 0.5 s mass']],
+  ['water lost through a break booked 1 % short', 'nss_plant', 'l.other_kg += inKg - R.break_kg;', 'l.other_kg += inKg - 0.99 * R.break_kg;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s mass', 'B 4 in port cold, 0.02 s mass', 'B 4 in stbd hot, 0.02 s mass', 'B 12.56 in port cold, 0.5 s mass', 'B 4 in port cold, 0.5 s mass']],
   ['heat lost through a break booked 1 % short', 'nss_plant', 'l.other_kJ += inKJ - R.break_kJ;', 'l.other_kJ += inKJ - 0.99 * R.break_kJ;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s energy', 'B 4 in port cold, 0.02 s energy', 'B 4 in stbd hot, 0.02 s energy', 'B 12.56 in port cold, 0.5 s energy', 'B 4 in port cold, 0.5 s energy']],
   ['pressure thrown 87 psi up once', 'nss_plant', 'st.loop.sys.extraMass = null;\n    if (R.held)', 'st.loop.sys.extraMass = null;\n    if (broken1(st)) { st.kick = 1; st.loop.sys.P += 0.6; }\n    function broken1(s) { return s.broken && !s.kick && s.t > 4; }\n    if (R.held)', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s jump', 'B 4 in port cold, 0.02 s jump', 'B 4 in stbd hot, 0.02 s jump', 'B 12.56 in port cold, 0.5 s jump', 'B 4 in port cold, 0.5 s jump']],
   ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s hold', 'B 12.56 in port cold, 0.5 s hold', 'B 4 in port cold, 0.5 s hold']],
@@ -541,6 +542,7 @@ var FAULTS = [
   ['the plant stops at 500 s', 'nss_plant', 'if (R.held) {', "if (R.held || st.t > 500) {", ['rides'], ['R rod stands', 'R feed stands', 'R gate stands', 'R pumps stands', 'R steam stands']],
   ['rods and scram not passed on', 'nss_plant', 'dr.rods = o.rods;', 'dr.rods = {};', ['rides'], ['R rod dips', 'R rod cooler', 'R pumps cooled']],
   ['feed keeps running when shut', 'nss_plant', 'feed_kgs: o.feed_kgs, feed_h', 'feed_kgs: st.steady ? [st.steady.steam_kgs / 2, st.steady.steam_kgs / 2] : o.feed_kgs, feed_h', ['rides'], ['R feed power', 'R feed hotter']],
+  ['the loop tells 1 % too little of what a break lets out', 'nss_loop', 'st.break_kg -= dt * z.mdot;', 'st.break_kg -= 0.99 * dt * z.mdot;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s phantom', 'B 4 in port cold, 0.02 s phantom', 'B 4 in stbd hot, 0.02 s phantom', 'B 12.56 in port cold, 0.5 s phantom', 'B 4 in port cold, 0.5 s phantom']],
   ['gate orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ pumps: o.pumps, gates: {}, Q_core', ['rides'], ['R gate flow', 'R gate heat']],
   ['pumps do not stop', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['rides'], ['R pumps flow']],
   ['steam flow stays as it was', 'nss_plant', 'steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open', 'steam_kgs: st.steady ? st.steady.steam_kgs : o.steam_kgs, steam_valve: o.steam_valve, stop_open', ['rides', 'T11b', 'T11bk'], ['R steam follows', 'R steam cooler']],

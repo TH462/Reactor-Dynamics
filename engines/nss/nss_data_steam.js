@@ -74,6 +74,7 @@
     separator_most: 0.9,                        /* [estimate], numerical: water the main's separator can take out, share of the flow */
     losses_lbhr: 1000,                          /* [sourced] TABLE; 770 in F7 */
     da_steam_lbhr: 20000,                       /* [estimate]: makeup steam valve to the deaerator, wide open at 455 psia */
+    dead_psia: 0.7,                             /* the boiler module's header with nothing in it (its back_psia): nobody draws from that */
     full_at_psia: 165                           /* 150 psig stations [sourced] ST 119; below it these users fall with pressure */
   };
 
@@ -90,7 +91,10 @@
     ejector_lbhr: 33.8, ejector_full_inHg: 0.05, hog: 10,   /* [sourced] K the flow; the air pressure for it, and ten times it at most, [estimate] */
     /* [derived] TABLE: the turbine casing reads 28.6 in Hg while the condenser reads 29.0 at 29.0: 0.37 in Hg lost in the exhaust hood on
      * the normal run, taken as going with flow squared over density */
-    hood_inHg: 0.37, hood_lbhr: 146000, hood_at_inHg: 0.92
+    hood_inHg: 0.37, hood_lbhr: 146000, hood_at_inHg: 0.92,
+    /* A vent on each condenser, so that lost cooling ends in steam to the sky and not in a burst casing. No page shows one: [estimate],
+     * set above the 5 psig at which the dump shuts [sourced] 5.7; wide open 5 psi higher, able to pass all the steam there is */
+    vent_psig: 10, vent_full_psi: 5, vent_lbhr: 320000
   };
   var CPUMP = { normal_gpm: 285, rated_gpm: 400, aux_gpm: 28, aux_rated_gpm: 60 };   /* [sourced] K. Flow follows hotwell level [estimate] */
   var MAKEUP = { tank_gal: 7200, gpm: 30, tank_c: 25 };           /* [sourced] ST 118; most by vacuum drag, and temperature, [estimate] */
@@ -103,6 +107,7 @@
     top_in: 120,                                /* [sourced] record 45: end of the gauge. Above it: overflow [estimate] */
     bleed_lbhr_psia: 230,                       /* [derived]: high pressure bleed valve wide open: 40 % open (ST 149) it held 270 F on the maximum run */
     bleed_normal: 0.8,                          /* [estimate]: what the normal run then needs */
+    dump_lbhr_psia: 500,                        /* [estimate]: valve that lets excess deaerator steam go to the condensers [sourced] ST 120 */
     relief_psig: 40                             /* [estimate]; a relief is there [sourced] ST 120 */
   };
   var H3 = {
@@ -110,6 +115,7 @@
     metal_kJK: 1870,                            /* [derived] ST 224: 8,200 lb */
     dump_lbhr: 12600, dump_psia: 139,           /* [derived] ST 149, TABLE: half open it takes what the heater does not, maximum run */
     dump_normal: 0.5,                           /* [sourced] ST 149, maximum run */
+    surplus_lbhr: 35000, surplus_psig: 125,     /* exhaust held at 125 psi, the surplus dumped to the condensers [sourced] ST 120; size: both pumps' [estimate] */
     relief_psig: 140                            /* [sourced] ST 224: shell design pressure; a relief there [estimate] */
   };
   var FEED = {
@@ -138,12 +144,14 @@
     carried: 0.08,                              /* [estimate] 5.8 */
     D_ft: 22,                                   /* [sourced] record 24.1 */
     /* Propeller, all four quarters by one form: a n|n| - b |n|V, and a stopped propeller's drag c V|V|. Torque a and b by least squares on
-     * the table above [derived]. Thrust at standstill and at no thrust: usual for five blades at pitch 0.97 [estimate]. c, astern
-     * and inertia: set on the ahead to astern run ONLY (V2, a fit) */
+     * the table above [derived]. Thrust at standstill and at no thrust: usual for five blades at pitch 0.97 [estimate]. None of it
+     * is fitted to the reversals any more */
     KT0: 0.42, J_zero: 1.10, wake: 0.24, deduct: 0.18,
-    lock_drag: 0.95, lock_torque: 0.04, lock_fade: 0.7,   /* [estimate]; the drag fitted to V2. It is high: a flat disk would be near 0.6.
-                                                 * The track shows the ship also swung 40 degrees, and that drag has no term of its own */
-    astern_thrust: 1.10,                        /* [estimate], fitted to V2: against ahead thrust at standstill */
+    /* Stopped propeller's drag: 0.46 is a solid disk of her diameter, drag coefficient 1.17 [standard] x area pi/4 x 1/2. No propeller can
+     * hold back more, so it is a ceiling and not a fit [estimate]. V2 would like twice that: declared a miss instead. The track (ST 168) shows
+     * her losing speed faster than this from the first minute, and swinging 40 degrees; drag from the swing has no term here */
+    lock_drag: 0.46, lock_torque: 0.04, lock_fade: 0.7,   /* torque and fade [estimate] */
+    astern_thrust: 1.00,                        /* [estimate]: against ahead thrust at standstill. 1 is its ceiling: blades cambered for ahead push no harder backwards */
     /* Steady astern: 5,423.5 shp at 74.6 rpm [sourced] ST 170; 11 knots [derived], read off the track in ST 168, 276 ft in 15 s, good to
      * 10 %. The propeller's torque and the hull's resistance going astern are set to meet it */
     astern_shp: 5423.5, astern_rpm: 74.6, astern_kn: 11,

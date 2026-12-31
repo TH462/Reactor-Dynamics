@@ -62,7 +62,7 @@ function groups(N) {
     /* what crossed the outside of both, counted here and not by the loop's ledger, which would hide a heat it dropped */
     j.outside = (j.outside || 0) + r.pump_kJ - r.break_kJ - r.pass2.kept_kJ - r.pass3.kept_kJ +
       dt * (drv.Q_core_pass2_kW + drv.Q_core_pass3_kW - drv.Q_boiler_kW[0] - drv.Q_boiler_kW[1] + j.x.heater_kW - j.x.loss_kW - j.x.relief_kgs * j.x.relief_h);
-    j.owed = j.x.surge_misfit_kJ !== undefined ? j.x.surge_misfit_kJ : j.x.surge_misfit_kW * dt;
+    j.owed = j.x.surge_misfit_kJ;
     j.most = Math.max(j.most || 0, Math.abs(j.owed));
     return r;
   }
@@ -372,13 +372,16 @@ function groups(N) {
     natural: function (ck, note) { still(ck, note, 80000); },
     natural_low: function (ck, note) { still(ck, note, 0); },
     valves: function (ck) {
-      var s = L.create({}), r, tHot = null, tCold = null, shut = { gates: { port: { hot: 'shut', cold: 'shut' } } };
+      var s = L.create({}), r, one = null, tHot = null, tCold = null, shut = { gates: { port: { hot: 'shut', cold: 'shut' } } };
       for (var i = 1; i <= 2500; i++) {
         r = L.step(s, 0.1, shut);
         if (tHot === null && r.loops[0].gate_hot === 0) tHot = i * 0.1;
+        if (i === 1000) one = r;                                       /* 100 s: hot valve shut, cold one still on its way */
         if (tCold === null && r.loops[0].gate_cold === 0) tCold = i * 0.1;
       }
       ck('hot gate travel, s', tHot, 59, 61, '4.4'); ck('cold gate travel, s', tCold, 236, 244, '4.4');
+      ck('one valve shut: loop flow, % of full', 100 * Math.abs(one.loops[0].flow) / L.RATED_KGS, 0, 0.1, '4.6 item 5 [estimate]');
+      ck('one valve shut: the loop keeps the reactor side\'s pressure (1 = yes)', one.loops[0].split ? 0 : 1, 1, 1, '4.6 item 5');
       ck('shut loop flow, % of full', 100 * Math.abs(r.loops[0].flow) / L.RATED_KGS, 0, 0.1, '4.6 [estimate]');
     },
     b1: function (ck, note) {
@@ -445,7 +448,9 @@ var FAULTS = [
   ['stopped pumps still turn at a tenth', 'nss_data_loop', 'speed: { off: 0,', 'speed: { off: 0.1,', ['natural', 'natural_low'], ['N1 from 80 MW, most', 'N1 from its own power, most']],
   ['buoyancy flips every 5 min', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = buoy[c] * (st.simTime % 600 < 300 ? 1 : 0.5);', ['natural_low'], ['natural circulation, swing']],
   ['gate travel times swapped', 'nss_data_loop', 'hot_travel_s: 60, cold_travel_s: 240', 'hot_travel_s: 240, cold_travel_s: 60', ['valves'], ['hot gate', 'cold gate']],
-  ['a shut gate still leaks', 'nss_loop', 'if (cold0 || hot0) {', 'if (false) {', ['valves'], ['shut loop']],
+  ['one shut gate still leaks', 'nss_loop', 'if (cold0 || hot0) {', 'if (false) {', ['valves'], ['one valve shut: loop flow']],
+  ['a loop is split with one valve shut', 'nss_loop', 'st.gates[k].hot < D.GATE.shut_below && st.gates[k].cold < D.GATE.shut_below; }', 'st.gates[k].hot < D.GATE.shut_below; }', ['valves'], ['one valve shut: the loop']],
+  ['gate valves stop 3 % open', 'nss_loop', "order === 'shut' ? 0 :", "order === 'shut' ? 0.03 :", ['valves'], ['shut loop']],
   ['break a hundred times too small', 'nss_loop', 'addSrc(b.node, -g * b.area_m2,', 'addSrc(b.node, -g * b.area_m2 / 100,', ['b1', 'refill'], ['12.56 in hot leg break refilled at', '12.56 in hot leg break refilled: lowest', 'B1 cold leg: time', 'B1 hot leg: time', 'B1 cold leg, 188 psia: time']],
   ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['b1'], ['B1 cold leg: ran', 'B1 hot leg: ran', 'B1 cold leg, 188 psia: ran']],
   ['3 MW into each kilogram of water for 0.1 s', 'nss_loop', 'heat[NI.pass2] = drv.Q_core_pass2_kW || 0;', 'if (st.simTime >= 10 && st.simTime < 10.1) for (i = 0; i < NN; i++) heat[i] = 3000 * m[i];', ['b1', 'breaks', 'breaks_long', 'breaks_pz', 'breaks_pz_long'], ['3 and 4 in breaks, 0.02 s: largest', '3 and 4 in breaks, 0.1 s: largest', '3 and 4 in breaks, 0.5 s: largest', 'B1 cold leg: largest', 'B1 hot leg: largest', 'B1 cold leg, 188 psia: largest']],

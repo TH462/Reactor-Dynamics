@@ -109,6 +109,7 @@
     throttle_trip: false,                                          /* true: ahead shuts in 3 s and stays shut */
     astern_guard: 0, nozzles: A.nozzles_normal,                    /* 0..1; nozzles open at the turbine, by hand there */
     dump: 0, bleed: D.DA.bleed_normal, da_steam: 0, exhaust_dump: D.H3.dump_normal,     /* 0..1 valve openings */
+    exhaust_surplus: 0, da_dump: 0,                                /* 0..1: feed pump exhaust, and deaerator steam, to the main condenser */
     tg_kw: [0, 0],                                                 /* electric load on each generator; 0 with run false = off */
     tg_run: [false, false], main_feed: [false, false], feed_over_psi: F.over_psi, port_feed: false, port_suction: 'da',
     feed_valve: [0, 0], feed_local: [false, false],                /* local: a man at the valve, air not needed */
@@ -171,15 +172,16 @@
     return { m: m, h: m > 0 ? (h - m * hf(P)) / (1 - m) : h };
   }
   function flows(st, Ph, h, w, blow) {
-    var o = st.orders, q = {}, i, full = clip(Ph / (U.full_at_psia * PSI), 0, 1), Pc = condP(st.cond, X.V_m3), Pd = psatT(daT(st));
+    var o = st.orders, q = {}, i, live = clip(2 * (Ph / (U.dead_psia * PSI) - 1.02), 0, 1), full = live * clip(Ph / (U.full_at_psia * PSI), 0, 1), Pc = condP(st.cond, X.V_m3), Pd = psatT(daT(st));
     var from = o.aux_boiler ? 1 : 0;                 /* the auxiliary boiler takes the 150 psig users: ejectors, glands, hotel */
     q.ejector = o.ejector ? U.ejector_lbhr * LBH * (from ? 1 : full) : 0;
     q.hotel = Math.min(o.hotel_kgs, 7500 * LBH) * (from ? 1 : full);
     q.auxb = from ? Math.min(D.AUXB.lbhr * LBH, q.ejector + q.hotel) : 0;
-    q.losses = U.losses_lbhr * LBH * clip(Ph / (455 * PSI), 0, 1);
+    q.losses = live * U.losses_lbhr * LBH * clip(Ph / (455 * PSI), 0, 1);
     q.blowheat = U.blow_heat_lb_lb * (blow || 0) * full;
     q.da_steam = o.da_steam * U.da_steam_lbhr * LBH / (455 * PSI) * Ph * psi(Pd / Ph);
-    q.dump = st.pos.dump * D.DUMP.lbhr * LBH / (D.DUMP.at_psia * PSI) * Ph * psi(Pc / Ph);
+    q.da_steam *= live;
+    q.dump = live * st.pos.dump * D.DUMP.lbhr * LBH / (D.DUMP.at_psia * PSI) * Ph * psi(Pc / Ph);
 
     q.tg = [0, 1].map(function (k) {
       var pa = condP(st.aux[k], G.V_m3), dr = Math.max(1, h - expand(Ph, h, pa)), r = tgRef() / dr, most, kw, s;
@@ -187,19 +189,26 @@
       most = (G.idle_lbhr + G.lbhr_kW * G.rated_kW * G.overload) * Math.min(1.1, Ph / (445 * PSI));       /* lb/hr, valves wide open */
       var can = clip((most / r - G.idle_lbhr) / G.lbhr_kW, 0, G.rated_kW * G.overload);
       kw = Math.min(Math.max(0, o.tg_kw[k]), can); s = (G.idle_lbhr * Math.min(1, Ph / (100 * PSI)) + G.lbhr_kW * kw) * r * LBH;
+      s = Math.min(s, live * most * LBH * Math.sqrt(1 - Math.pow(pa / Ph, 2))); if (!(s > 1e-6)) return { w: 0, kW: 0, can_kW: 0, h: h }; kw = Math.min(kw, s * dr * G.gen_eff);
       return { w: s, kW: kw, can_kW: can, h: h - kw / G.gen_eff / s };
     });
 
-    q.feed = feedPumps(st, Ph, h, Pd);
+    q.live = live; q.feed = feedPumps(st, Ph, h, Pd, live);
     var other = q.ejector + q.hotel - q.auxb + q.losses + q.blowheat + q.da_steam + q.dump + q.tg[0].w + q.tg[1].w + q.feed.steam;
 
     /* main turbines: flow is a fixed share of throttle pressure, and that falls with all the steam in the line */
-    var ya = st.pos.astern > 0 ? 0 : swallow(st.pos.ahead, o.nozzles);
-    var yb = st.pos.ahead > 0 ? 0 : through(B.valve_lbhr_psia * per * Math.pow(st.pos.astern, A.valve_power) * st.pos.guard, 1 / (B.flow_lbhr_psia * per));
+    var ya = st.pos.astern > 0 ? 0 : live * swallow(st.pos.ahead, o.nozzles);
+    var yb = st.pos.ahead > 0 ? 0 : live * through(B.valve_lbhr_psia * per * Math.pow(st.pos.astern, A.valve_power) * st.pos.guard, 1 / (B.flow_lbhr_psia * per));
     var kl = D.MAIN.loss_psi * PSI / Math.pow(D.MAIN.loss_at_lbhr * LBH, 2) * (D.MAIN.loss_psia * PSI) / Ph, y = ya + yb, a = kl * y;
     /* Pt = Ph - kl (other + y Pt)^2 */
-    var bb = 2 * kl * other * y + 1, cc = kl * other * other - Ph, Pt = a * y > 0 ? 2 * -cc / (bb + Math.sqrt(bb * bb - 4 * a * y * cc)) : -cc / bb;
-    Pt = Math.max(1e-3, Pt); q.Pt = Pt;
+    var bb = 2 * kl * other * y + 1, cc = kl * other * other - Ph, cone, Pt = a * y > 0 ? 2 * -cc / (bb + Math.sqrt(bb * bb - 4 * a * y * cc)) : -cc / bb;
+    /* Back pressure: a row of stages passes sqrt(1 - (outlet/inlet)^2) of what it passes into a vacuum (Stodola) [standard] */
+    for (i = 0; i < 6 && y > 0 && Pc > 0.02 * Ph; i++) {
+      var cone = Math.sqrt(Math.max(0, 1 - Math.pow(Pc / Math.max(Pt, 1e-3), 2))), y1 = y * cone;
+      a = kl * y1; bb = 2 * kl * other * y1 + 1; var P1 = a * y1 > 0 ? 2 * -cc / (bb + Math.sqrt(bb * bb - 4 * a * y1 * cc)) : -cc / bb;
+      if (Math.abs(P1 - Pt) < 1e-9) break; Pt = P1;
+    }
+    Pt = Math.max(1e-3, Pt); q.Pt = Pt; cone = Math.sqrt(Math.max(0, 1 - Math.pow(Pc / Pt, 2))); ya *= cone; yb *= cone;
     ahead(q, st, ya * Pt, Pt, h, w, Pc, Pd); astern(q, yb * Pt, h, w, Pc);
     q.total = other + (q.ahead.w + q.astern.w) + q.ahead.evap_main;
     q.Pc = Pc; q.Pd = Pd;
@@ -215,8 +224,9 @@
     var o = st.orders, r = { w: w, T0: 0, sl: 0, bleed: 0, sep: 0, lpb: 0, evap: 0, evap_main: 0, exhaust: 0, Pch: Pc, Pfirst: Pc, Px: Pc, Pb: Pc, work: 0 };
     var ev = o.evaporator * U.evaporator_lbhr * LBH;
     q.ahead = r; r.lph = heater1(st, 0, 0, 0, 0, 0);
-    if (!(w > 1e-6)) { r.evap_main = ev * clip(Pt / (U.full_at_psia * PSI), 0, 1); r.h_x = r.h_b = r.h_e = h; return; }
-    Pc += HOOD * Math.pow(0.74 * w, 2) / Pc;                 /* hood: exhaust is 0.74 of throttle flow, near enough for a small loss */
+    if (!(w > 1e-6)) { r.evap_main = q.live * ev * clip(Pt / (U.full_at_psia * PSI), 0, 1); r.h_x = r.h_b = r.h_e = h; return; }
+    /* hood: exhaust is 0.74 of throttle flow, near enough for a small loss. */
+    Pc += HOOD * Math.pow(0.74 * w, 2) / Pc;
     r.Pch = Math.max(Pc, chestK(o.nozzles) * w); r.Pfirst = Math.max(Pc, KFIRST * w);
     /* crossover pressure: what is left after bleed and separator has to pass the low pressure blades */
     var lo = Pc, hi = Math.max(Pc * 1.0001, KX * w), P, dr, hx, bl, sp, Wa, hs, m, kb = o.bleed * D.DA.bleed_lbhr_psia * per;
@@ -237,7 +247,7 @@
     per1 = (lines.T0 - lines.sl * om) * om / 1000 / Wa;                        /* kJ/kg if all went through */
     r.h_b = hs - per1 * share;
     var evs = clip((r.Pb - 0.055) / 0.02, 0, 1);
-    r.evap = Math.min(0.2 * Wa, ev * evs); r.evap_main = (ev - r.evap) * clip(Pt / (U.full_at_psia * PSI), 0, 1);
+    r.evap = Math.min(0.2 * Wa, ev * evs); r.evap_main = q.live * (ev - r.evap) * clip(Pt / (U.full_at_psia * PSI), 0, 1);
     r.lph = heater1(st, r.Pb, r.h_b, r.sep, r.h_s, 0.3 * Wa); r.lpb = r.lph.steam;
     var gone = (r.lpb + r.evap) / Wa, eff = 1 - gone * (1 - share);
     r.T0 += lines.T0 * eff; r.sl += lines.sl * eff; r.wlp = per1 * Wa * eff;
@@ -272,11 +282,11 @@
   }
 
   /* ---------------------------------------------------------------- feed pumps, third heater, feed valves */
-  function feedPumps(st, Ph, h, Pd) {
+  function feedPumps(st, Ph, h, Pd, live) {
     var o = st.orders, dr = st.drum || [Ph, Ph], T = daT(st), rho = W.rho_l_sat(T), dry = daLevel(st) <= 0, i, r = { main: 0, port: 0, steam: 0, tank: 0, w: [0, 0] };
     var held = Math.min(F.shutoff_psig * PSI + Pd, Math.max(dr[0], dr[1]) + (st.supply.air ? o.feed_over_psi : F.shutoff_psig) * PSI);
     var top = [0, 1].map(function (k) { return Pd + Math.pow(st.pump[k], 2) * (held - Pd); });
-    var strength = Ph / (F.rated_psia * PSI), pq = F.rated_gpm * F.rated_psi;                       /* gpm x psi the turbine can lift */
+    var strength = live * Ph / (F.rated_psia * PSI), pq = F.rated_gpm * F.rated_psi;                       /* gpm x psi the turbine can lift */
     function main1(k, P) {
       if (!(st.pump[k] > 0.05) || dry) return 0;
       var most = Math.min(F.main_gpm * st.pump[k], pq * strength / Math.max(50, (P - Pd) / PSI) - F.recirc_gpm);
@@ -306,13 +316,14 @@
   }
   /* Exhaust of the feed pumps: a hand valve lets part go to the deaerator, the heater condenses the rest at the pressure that takes */
   function heater3(st, w, hx, Pd, sat3) {
-    var kd = st.orders.exhaust_dump * D.H3.dump_lbhr * LBH / (D.H3.dump_psia * PSI), g = 2 * UA3, lo = Pd, hi = (D.H3.relief_psig + C.atm_psi) * PSI, P, d, c, i;
-    if (!(w > 0)) return { P: Pd, dump: 0, cond: 0, relief: 0, Q: 0, h_d: hf(Pd) };
+    var kd = st.orders.exhaust_dump * D.H3.dump_lbhr * LBH / (D.H3.dump_psia * PSI), g = 2 * UA3, lo = Pd, hi = (D.H3.relief_psig + C.atm_psi) * PSI, P, d, c, e;
+    var ks = st.orders.exhaust_surplus * D.H3.surplus_lbhr * LBH / ((D.H3.surplus_psig + C.atm_psi) * PSI), Pk = condP(st.cond, X.V_m3);
+    if (!(w > 0)) return { P: Pd, dump: 0, cond: 0, relief: 0, surplus: 0, Q: 0, h_d: hf(Pd) };
     function gives(P) { return Math.max(LEAST, hx - hf(P)); }
-    function takes(P) { d = kd * P * psi(Pd / P); c = Math.max(0, g * (sat(P, 0) - st.h3_c)) / gives(P); return d + c; }
-    if (takes(hi) < w) { P = hi; return { P: P, dump: d, cond: c, relief: w - d - c, Q: c * gives(P), h_d: hx - gives(P) }; }
-    if (takes(lo) >= w) { P = lo; c = w; return { P: P, dump: 0, cond: w, relief: 0, Q: w * gives(P), h_d: hx - gives(P) }; }
-    P = cross(function (p) { return takes(p) - w; }, lo, hi); takes(P); c = w - d; return { P: P, dump: d, cond: c, relief: 0, Q: c * gives(P), h_d: hx - gives(P) };
+    function takes(P) { d = kd * P * psi(Pd / P); c = Math.max(0, g * (sat(P, 0) - st.h3_c)) / gives(P); e = ks * P * psi(Pk / P); return d + c + e; }
+    if (takes(hi) < w) { P = hi; return { P: P, dump: d, cond: c, surplus: e, relief: w - d - c - e, Q: c * gives(P), h_d: hx - gives(P) }; }
+    if (takes(lo) >= w) { P = lo; c = w; return { P: P, dump: 0, cond: w, surplus: 0, relief: 0, Q: w * gives(P), h_d: hx - gives(P) }; }
+    P = cross(function (p) { return takes(p) - w; }, lo, hi); takes(P); c = w - d - e; return { P: P, dump: d, cond: c, surplus: e, relief: 0, Q: c * gives(P), h_d: hx - gives(P) };
   }
 
   /* ---------------------------------------------------------------- one condenser over one sub-step, implicit in its temperature */
@@ -365,6 +376,9 @@
 
     /* main condenser */
     var ownKg = h * (a.exhaust + b.w + q.dump), ownKJ = h * (a.exhaust * a.h_e + b.w * b.h_e + q.dump * hs + wind / 1000);
+    /* surplus exhaust, and steam let out of the deaerator */
+    var off = Math.min(st.orders.da_dump * D.DA.dump_lbhr_psia * per * q.Pd * psi(q.Pc / q.Pd), 0.02 * st.da.kg / h), offH = hg(q.Pd);
+    ownKg += h * (x3.surplus + off); ownKJ += h * (x3.surplus * f.h_ex + off * offH);
     var mk = o.makeup > 0 ? Math.min(st.tank.kg, h * o.makeup * D.MAKEUP.gpm * C.gpm * 997 * Math.sqrt(clip(1 - q.Pc / PATM, 0, 1))) : 0;
     ownKg += mk; ownKJ += mk * st.tank.h;
     /* the ship's own account of the shaft work it took last step (it books at its mean speed): the difference is heat here */
@@ -382,7 +396,7 @@
     var kg = c.kg + cx[0].kg + cx[1].kg, kJ = c.kJ + cx[0].kJ + cx[1].kJ;
     function add(m, e) { kg += h * m; kJ += h * m * e; }
     add(moist, hf(Ph)); add(q.ejector, hs); add(a.lpb, a.h_b); add(a.sep, a.h_s || 0); add(a.bleed, a.h_x); add(q.da_steam, hs); add(q.blowheat, hs); add(blow, hb);
-    add(x3.dump, f.h_ex); add(x3.cond, x3.h_d);
+    add(-off, offH); add(x3.dump, f.h_ex); add(x3.cond, x3.h_d);
     var evIn = a.evap * a.h_b + a.evap_main * hs, evKg = a.evap + a.evap_main; add(evKg, U.evaporator_drain_btulb * C.btulb); add(q.hotel, U.hotel_drain_btulb * C.btulb);
     var hotel = h * (evIn - evKg * U.evaporator_drain_btulb * C.btulb + q.hotel * (hs - U.hotel_drain_btulb * C.btulb));
     /* feed out; the pumps' work goes into the water, and what recirculates brings its share back */
@@ -397,10 +411,19 @@
     var wf = f.w[0] + f.w[1], Cw = wf * 4.4, Tin = tl(hp, 3), e3 = Cw > 0 ? Cw * (1 - Math.exp(-2 * UA3 / Cw)) : 0;
     var Tm = (st.h3_c * D.H3.metal_kJK + h * (x3.Q + e3 * Tin)) / (D.H3.metal_kJK + h * e3), Qf = e3 * (Tm - Tin), hfeed = wf > 0 ? hp + Qf / wf : hp;
     st.h3_c = Tm;
-    /* reliefs and overflow */
-    var lost = h * (q.losses + x3.relief), lostE = h * (q.losses * hs + x3.relief * f.h_ex), Pr = (D.DA.relief_psig + C.atm_psi) * PSI, Pd = psatT(daT(st)), v;
-    if (Pd > Pr) { v = Math.min(0.02 * st.da.kg, st.da.kg * (st.da.h - hf(Pr)) / hg(Pr) * Math.min(1, h)); st.da.h = (st.da.kg * st.da.h - v * hg(Pr)) / (st.da.kg - v); st.da.kg -= v; lost += v; lostE += v * hg(Pr); }
-    v = (daLevel(st) - D.DA.top_in) * D.DA.gal_in * GAL * 930; if (v > 0) { v *= Math.min(1, h / 5); st.da.kg -= v; lost += v; lostE += v * st.da.h; }
+    /* vents, reliefs and overflow */
+    var lost = h * (q.losses + x3.relief), lostE = h * (q.losses * hs + x3.relief * f.h_ex), vents = 0;
+    [st.cond].concat(st.aux).forEach(function (y, k) {
+      var V = k ? G.V_m3 : X.V_m3, Po = (X.vent_psig + C.atm_psi) * PSI, over = (condP(y, V) - Po) / (X.vent_full_psi * PSI); if (!(over > 0)) return;
+      /* what boils off cools the rest; never more than brings it back to the vent's pressure. A dry condenser passes steam on as it came */
+      var g = Math.max(hg(Po), k ? q.tg[k - 1].h : ownKg > 0 ? Math.min(ownKJ / ownKg, hs) : 0), T1 = sat(Po, 0), can = y.T > T1 ? (condE(y) - y.kg * hfT(T1) - y.tube * T1) / (g - hfT(T1)) : 0, m = Math.min(can, 0.95 * y.kg, h * X.vent_lbhr * LBH * Math.min(1, over)), E = condE(y) - m * g, T = y.T, n;
+      y.kg -= m; for (n = 0; n < 12; n++) { var dT = (y.kg * hfT(T) + y.tube * T - E) / (y.kg * 4.2 + y.tube); T -= dT; if (Math.abs(dT) < 1e-10) break; }
+      y.T = T; y.air_kg *= Math.exp(-h * Math.min(1, over) / 5); vents += m; lost += m; lostE += E - condE(y) + m * g;
+    });
+    var Pr = (D.DA.relief_psig + C.atm_psi) * PSI, Pd = psatT(daT(st)), v;
+    var daRel = 0, spill = 0;
+    if (Pd > Pr) { v = Math.min(0.02 * st.da.kg, st.da.kg * (st.da.h - hf(Pr)) / hg(Pr) * Math.min(1, h)); st.da.h = (st.da.kg * st.da.h - v * hg(Pr)) / (st.da.kg - v); st.da.kg -= v; lost += v; lostE += v * hg(Pr); daRel = v; }
+    v = (daLevel(st) - D.DA.top_in) * D.DA.gal_in * GAL * 930; if (v > 0) { v *= Math.min(1, h / 5); st.da.kg -= v; lost += v; lostE += v * st.da.h; spill = v; }
     if (o.tank_refill_kgs > 0) { var rf = h * o.tank_refill_kgs, hr = hfT(D.MAKEUP.tank_c); st.tank.h = (st.tank.kg * st.tank.h + rf * hr) / (st.tank.kg + rf); st.tank.kg += rf; L.refill_kg += rf; L.refill_kJ += rf * hr; }
 
     /* the steam main: given against drawn, the separator's water included. The auxiliary boiler's share comes in at the same price as the header's */
@@ -417,7 +440,7 @@
       hp_bleed_kgs: a.bleed, separator_kgs: a.sep, lp_bleed_kgs: a.lpb, evaporator_bleed_kgs: a.evap, exhaust_kgs: a.exhaust, moisture_kgs: moist,
       feed_port_kgs: f.w[0], feed_stbd_kgs: f.w[1], feed_kJs: wf * hfeed, tap_kgs: f.tap, condensate_kgs: (c.kg + cx[0].kg + cx[1].kg) / h,
       T0: T0, sl: sl, sea_kW: c.sea_kJ / h, tg1_kW: q.tg[0].kW, tg2_kW: q.tg[1].kW, tg1_can_kW: q.tg[0].can_kW, tg2_can_kW: q.tg[1].can_kW,
-      makeup_kgs: mk / h, port_feed_kW: f.port_kW, relief_kgs: x3.relief };
+      makeup_kgs: mk / h, port_feed_kW: f.port_kW, relief_kgs: x3.relief, da_relief_kgs: daRel / h, da_overflow_kgs: spill / h, vent_kgs: vents / h, exhaust_surplus_kgs: x3.surplus, da_dump_kgs: off };
     for (var k in u) acc[k] = (acc[k] || 0) + u[k] * h;
     st.work = { Pt: q.Pt, chest: a.Pch, first: a.Pfirst, Px: a.Px, Pb: a.Pb, astern_chest: b.Pch, sea_out_c: c.sea_out_c, sea_gpm: gpm, heater1_out_c: a.lph.out_c, h3_mpa: x3.P,
       pump_mpa: f.P, feed_c: wf > 0 ? tl(hfeed, 3) : Tin, feed_h: hfeed, shaft_kW: a.work + b.work, feed_pump_gpm: f.each.map(function (z) { return z / C.gpm / 930; }) };

@@ -35,11 +35,11 @@
   }
 
   /* create(options): sources 'tg' | 'dg' | 'shore' | 'none', switches (the sea lineup when left out), heaters, sea_c,
-   * control_air_psig (95), ship_air_psig (240), heat_kW {cooler: kW}. Water starts at its steady temperatures. */
+   * control_air_psig (95), ship_air_psig (240), heat_kW {cooler: kW}, scram: true if one stands already. Water starts at its steady temperatures. */
   function create(o) {
     o = o || {};
-    var st = { t: 0, due: 0, el: E.create({ sources: o.sources, switches: o.switches || D.SEA, heaters: o.heaters }),
-      cw: { hot_c: 0, cold_c: 0, tank_in: W.normal_in, starved: false, valve: 'auto', makeup: 'auto', shut: {}, gpm: {}, heat: {}, header_psig: W.suction_psig, flow: 0, sea: 0, sea_kW: 0 },
+    var st = { t: 0, due: 0, el: E.create({ sources: o.sources, switches: o.switches || D.SEA, heaters: o.heaters, scram: o.scram }),
+      cw: { hot_c: 0, cold_c: 0, tank_in: W.normal_in, starved: false, valve: 'auto', kv: W.valve_open_psi / (W.fresh_gpm * W.fresh_gpm), makeup: 'auto', shut: {}, gpm: {}, heat: {}, header_psig: W.suction_psig, flow: 0, sea: 0, sea_kW: 0 },
       air: { ctl: o.control_air_psig === undefined ? 95 : o.control_air_psig, ship: o.ship_air_psig === undefined ? 240 : o.ship_air_psig, start: o.ship_air_psig === undefined ? 240 : o.ship_air_psig,
         ni8: false, ni9: true, header: 0, loaded: {}, uncooled: {}, starts: [0, 0] },
       pump_clock: {}, books: { heat_kJ: 0, sea_kJ: 0, worst_kW: 0, air_in: 0, air_out: 0, water_in: 0, water_out: 0, tie: 0 } };
@@ -55,14 +55,15 @@
   /* orders for water and air; anything else goes to the electric plant. '' or why it was refused */
   function order(st, id, pos) {
     if (id === 'CW-29V') { if (pos !== 'auto' && !(+pos >= 0 && +pos <= 1)) return 'position'; st.cw.valve = pos === 'auto' ? pos : +pos; return ''; }
-    if (id === 'cw_makeup') { st.cw.makeup = pos; return ''; }                   /* auto | open (every source) | shut */
+    if (id === 'cw_makeup') { if (['auto', 'open', 'shut'].indexOf(pos) < 0) return 'position'; st.cw.makeup = pos; return ''; }                   /* auto | open (every source) | shut */
     if (id === 'NI-8V') { st.air.ni8 = pos === 'open'; return ''; }
     if (id === 'NI-9V') { st.air.ni9 = pos === 'open'; return ''; }
-    if (/^CW-(20[1-9]|210)V$/.test(id)) { st.cw.shut[id] = pos === 'close'; return ''; }
+    if (/^CW-(20[1-35-9]|210)V$/.test(id)) { st.cw.shut[id] = pos === 'close'; return ''; }   /* open | close. 202V: the standby letdown coolers, no flow here */
     return E.order(st.el, id, pos);
   }
-  /* fault(st, id, on): the electric plant's faults by name; compressors and pumps by tag. Mending one also cools it down. */
-  function fault(st, id, on) { if (on) st.el.faults[id] = true; else { delete st.el.faults[id]; delete st.air.uncooled[id]; } }
+  /* fault(st, id, on): the electric plant's faults by name; compressors and pumps by tag. Mending one also cools it down.
+   * fault(st, 'sense:<sensor>', 'stuck' | 'high' | 'low' | 'dead' | number | false): the sensor of a relay or switch (nss_electric.js: sense) */
+  function fault(st, id, on) { if (/^sense:/.test(id)) return E.fail(st.el, id.slice(6), on); if (on) st.el.faults[id] = true; else { delete st.el.faults[id]; delete st.air.uncooled[id]; } return ''; }
 
   /* ---------------------------------------------------------------- air */
   /* how far air valves answer, and how much of a true reading a pneumatic gauge gives */
@@ -75,6 +76,7 @@
   }
   /* A pressure switch each. On hand the motor runs on and the machine loads and unloads; on auto the motor starts and stops. */
   function ask(st, id, p, hand, auto) {
+    p = E.sense(st.el, 'switch_' + id, p);                 /* a dead switch leaves things as they are */
     var on = !!st.air.loaded[id], s = st.el.sw[id] === 'auto' ? auto : hand;
     st.air.loaded[id] = p < s[0] ? true : p >= s[1] ? false : on;
   }
@@ -88,18 +90,20 @@
     });
     return n;
   }
+  function saltWater(st) { return E.motor(st.el, 'SW-1').running || E.motor(st.el, 'SW-2').running; }
   function airTick(st, dr, h) {
     var a = st.air, m = h / 60, B = st.books, rec = (dr.air_leak_receiver_kgs || 0) / SCF, hdr = (dr.air_leak_header_kgs || 0) / SCF, k, p0;
     /* leaks are given at 100 psig and go with the pressure */
     var made = A.ctl_cfm * compressors(st, ['NI-P1', 'NI-P2'], cooled(st, 'air'), h);
     var sup = Math.min(A.ship_reg_psig, a.ship), tie = 0, low, use, ref = A.leak_ref_psig;
-    var shipMade = A.ship_cfm * compressors(st, ['SA-P1', 'SA-P2'], E.motor(st.el, 'SW-1').running || E.motor(st.el, 'SW-2').running, h);
+    var shipMade = A.ship_cfm * compressors(st, ['SA-P1', 'SA-P2'], saltWater(st), h);
     if (a.ni8 && a.ni9) tie = A.tie_cfm * clip((sup - a.ctl) / 10, 0, 1);
     low = a.ctl < A.use_falls_psig; k = m * ATM / A.ctl_ft3; p0 = a.ctl;
     var open = a.ni9 ? 1 : 0, prop = rec / ref + open * (hdr / ref + (low ? A.ctl_use_cfm / A.use_falls_psig : 0));
     a.ctl = Math.max(0, (p0 + k * (made + tie - (low ? 0 : open * A.ctl_use_cfm))) / (1 + k * prop));
     /* booked from the flows, not from the change in pressure: the two must agree */
     B.air_in += made * m; B.air_out += (prop * a.ctl + (low ? 0 : open * A.ctl_use_cfm)) * m; B.tie += tie * m;
+    if (a.ctl > A.ctl_relief_psig) { B.air_out += (a.ctl - A.ctl_relief_psig) * A.ctl_ft3 / ATM; a.ctl = A.ctl_relief_psig; }
     a.header = a.ctl;
     if (!a.ni9) {                                       /* receiver cut off: the header lives on ship's air, if at all */
       use = sup > 0 ? A.ctl_use_cfm * Math.min(1, sup / A.use_falls_psig) + hdr * sup / ref : 0;
@@ -113,6 +117,8 @@
     use = A.ship_use_cfm * Math.min(1, a.ship / A.use_falls_psig);
     a.ship -= (use + tie) * m * ATM / A.ship_ft3;       /* both fade out with its pressure */
     B.air_out += use * m; B.tie -= tie * m;
+    if (a.ship > A.ship_relief_psig) { B.air_out += (a.ship - A.ship_relief_psig) * A.ship_ft3 / ATM; a.ship = A.ship_relief_psig; }
+    if (a.start > A.ship_relief_psig) { B.air_out += (a.start - A.ship_relief_psig) * A.start_ft3 / ATM; a.start = A.ship_relief_psig; }
   }
 
   /* ---------------------------------------------------------------- cooling water */
@@ -145,9 +151,15 @@
     var ref = W.fresh_gpm * W.fresh_gpm, a = (W.shutoff_psi - W.fresh_psi) / ref, all = ct + leak;
     if (n && !w.starved && all > 0) {
       var kc = HEAD / (all * all), fixed = a / (n * n) + W.fixed_psi / ref, least = W.valve_open_psi / ref, kv = least;
-      if (w.valve === 'auto') kv = Math.max(least, (W.shutoff_psi - HEAD) / (HEAD / kc) - fixed);
+      if (w.valve === 'auto') {
+        /* the controller moves the valve until its sensor shows the set pressure. A failed sensor does not follow, so the valve runs to
+         * one end, or stays put when it shows the set pressure or nothing */
+        var see = E.sense(el, 'CW-29V', w.header_psig), off = see - W.set_psig;
+        kv = !el.sensors['CW-29V'] ? Math.max(least, (W.shutoff_psi - HEAD) / (HEAD / kc) - fixed) : off > 0.5 ? 1e9 : off < -0.5 ? least : w.kv;
+      }
       else if (w.valve > 0) kv = least / (w.valve * w.valve);
       else kv = 1e9;
+      w.kv = kv;
       kv = 1 / Math.pow(air / Math.sqrt(kv) + (1 - air) / Math.sqrt(least), 2);  /* CW-29V opens without air */
       q2 = W.shutoff_psi / (fixed + kv + kc); dp = q2 * kc; w.header_psig = W.suction_psig + dp;
     } else { dp = 0; w.header_psig = w.starved ? 0 : n && !(all > 0) ? W.suction_psig + W.shutoff_psi : W.suction_psig; }
@@ -210,8 +222,11 @@
       var g = w.gpm[id] === undefined ? 0 : w.gpm[id], q = w.heat[id] || 0;
       coolers[id] = { cooled: cooled(st, id) && g > 0, flow_kgs: g * KGS, in_c: w.cold_c, out_c: g > 0 ? w.cold_c + q / (g * KGS * W.cp) : w.cold_c, heat_kW: q };
     });
+    /* true: this machine has no cooling water now, running or not. The time it has left is in air.uncooled_s and pump_clock */
+    var dry = { 'NI-P1': !cooled(st, 'air'), 'NI-P2': !cooled(st, 'air'), 'SA-P1': !saltWater(st), 'SA-P2': !saltWater(st) };
+    ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'].forEach(function (id) { dry[id] = !cooled(st, id); });
     return {
-      t: st.t, electric: el, coolers: coolers,
+      t: st.t, electric: el, coolers: coolers, no_cooling: dry,
       cooling: { supply_c: w.cold_c, return_c: w.hot_c, header_mpa: mp(w.header_psig), flow_kgs: w.flow * KGS, sea_flow_kgs: w.sea * C.gpm * W.rho_sea, sea_kW: w.sea_kW,
         tank_level_m: w.tank_in * C.inch, suction_lost: w.starved },
       air: { control_mpa: mp(a.ctl), header_mpa: mp(a.header), ship_mpa: mp(a.ship), start_mpa: mp(a.start), valves: valveAir(st), gauges: gaugeAir(st), lost: gaugeAir(st) < 1,
