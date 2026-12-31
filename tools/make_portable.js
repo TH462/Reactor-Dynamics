@@ -109,6 +109,10 @@ function build() {
   // --- the home-screen icon and manifest belong to the site; one offline file has no use for them ---
   html = html.replace(/[ \t]*<link\s+rel="(?:manifest|apple-touch-icon)"[^>]*>[ \t]*\r?\n?/g, '');
 
+  // --- so do the canonical url and the link-preview card ---
+  html = html.replace(/[ \t]*<link\s+rel="canonical"[^>]*>[ \t]*\r?\n?/g, '')
+    .replace(/[ \t]*<meta\s+(?:property="og:|name="twitter:)[^>]*>[ \t]*\r?\n?/g, '');
+
   // --- this copy says so itself: site/news.js then leaves out the links that need the site ---
   html = html.replace('</head>', '<script>window.RD_OFFLINE = true;</script>\n</head>');
 

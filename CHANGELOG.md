@@ -32,6 +32,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.5-rc1] — 2026-12-31
 
+### Website: search engines and shared links (2026-12-31)
+
+- **The released site no longer carries the "TEST BUILD" text in its html.** It was hidden by the stylesheet only, so search engines still read it. `site/build_site.js` deletes it from the public build; the test site keeps the banner.
+- **The simulator page has a description, a canonical address and a link preview.** The offline copy leaves the address and the preview out.
+
 ### Days and minutes played (2026-12-31)
 
 - **The browser counts the days and active minutes it has used the simulator, and `session_start` / `session_end` send the totals** (owner, 2026-12-31). No player code and no pop-up. New properties: `days_played`, `minutes_played`, `walkthroughs_done`, `first_kind`, `passed`, and `active_minutes` at the end. A minute counts while the tab is in view and was used within 5 minutes; two tabs count once; a clock set back does not break it. Kept in `localStorage` as `rd_play`. Global Privacy Control and a button on `privacy.html` stop it and delete it.

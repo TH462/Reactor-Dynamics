@@ -241,6 +241,21 @@ MANUAL_PAGES.forEach(function (rel) {
       ? 'real content, licence line, link into the simulator' : null);
 });
 
+// ---------------------------------------------------------------- the control room's own card
+(function () {
+  var html = fs.readFileSync(shellOut, 'utf8'), want = 'https://reactordynamics.com/ui/shell';
+  var canon = meta(html, /<link rel="canonical" href="([^"]+)"/), url = meta(html, /property="og:url" content="([^"]+)"/);
+  check('SHELL', 'ui/shell.html', 'canonical = ' + canon + ', og:url = ' + url, canon === want && url === want
+    ? 'absolute and extensionless, as served' : null);
+  var desc = meta(html, /<meta name="description" content="([^"]*)"/);
+  check('SHELL', 'ui/shell.html', 'description, title, image and twitter card',
+    desc && desc.length > 20 && desc.length <= 161 && /property="og:title" content="[^"]+"/.test(html) &&
+    /property="og:description" content="[^"]+"/.test(html) && /name="twitter:card" content="summary_large_image"/.test(html) &&
+    ['property="og:image"', 'name="twitter:image"'].every(function (k) {
+      return html.indexOf(k + ' content="https://reactordynamics.com/site/hero.png"') !== -1;
+    }) ? 'a shared simulator link gets a picture and a description of ' + desc.length + ' chars' : null);
+})();
+
 // ---------------------------------------------------------------- sitemap.xml and robots.txt
 var sitemap = fs.existsSync(path.join(OUT, 'sitemap.xml'))
   ? fs.readFileSync(path.join(OUT, 'sitemap.xml'), 'utf8') : '';
@@ -375,6 +390,16 @@ check('RETIRED', 'public: site pages', 'the simulator links carry ?engine=pwr2',
 
 check('RETIRED', 'preview: engines/pwr/', 'ships ' + JSON.stringify(prev.files.slice().sort()),
   prev.retired.length === 0 ? 'the preview site carries the same two' : null);
+// ---- the test-build banner: a crawler reads hidden html, so the public build must not carry the text; the test site must keep it
+var MARK = /class="(?:dev-bar|brand-test|logo-test)"|TEST BUILD\.|unfinished test version|unstable test build/;
+[['public', pub], ['preview', prev]].forEach(function (p) {
+  var html = PAGES.concat(MANUAL_PAGES).map(function (f) { return fs.readFileSync(path.join(p[1].dir, f), 'utf8'); });
+  var marked = html.filter(function (h) { return MARK.test(h); }).length;
+  var whole = html.every(function (h) { return /<header class="site-header">/.test(h) && /class="brand-ver"/.test(h) && /<main/.test(h); });
+  check('BANNER', p[0] + ' build', marked + ' of ' + html.length + ' pages carry the test-build text',
+    whole && marked === (p[0] === 'public' ? 0 : html.length) && MARK.test(p[1].html) === (p[0] !== 'public') && /class="logo"/.test(p[1].html)
+      ? (p[0] === 'public' ? 'nothing for a search engine to quote' : 'the test site still says what it is') : null);
+});
 /* ------------------------------------------------ STRIP: comments are removed from the DEPLOYED
  * copy only (tools/strip_comments.js, perf plan item 2 and gate G2). Proved on the OUTPUT of both
  * channels against the repo source: same line count, a banner, still compiles, and every removed
@@ -552,7 +577,7 @@ function report() {
   try { fs.rmSync(OUT, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }
   var byRule = {};
   findings.forEach(function (f) { (byRule[f.rule] = byRule[f.rule] || []).push(f); });
-  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'RETIRED', 'STRIP', 'BUST', 'NOCACHE'].forEach(function (r) {
+  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'SHELL', 'BANNER', 'RETIRED', 'STRIP', 'BUST', 'NOCACHE'].forEach(function (r) {
     var all = byRule[r] || [], bad = all.filter(function (f) { return !f.why; });
     if (!all.length) return;
     console.log('\n' + B + (bad.length ? R + 'FAIL' : G + 'PASS') + X + '  ' + B + r + X +

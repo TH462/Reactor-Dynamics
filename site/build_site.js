@@ -202,6 +202,25 @@ PAGES.forEach((rel) => {
 });
 if (devOnlyStripped) console.log(`stripped DEV-ONLY block(s) from ${devOnlyStripped} page(s)`);
 
+/* THE TEST-BUILD BANNER AND PILLS ARE DELETED FROM THE PUBLIC BUILD, not only CSS-hidden (2026-12-31). A crawler reads the html, not the
+ * stylesheet: a search summary of the live site called it "a test build that is unstable" from this hidden text. Every other channel
+ * keeps them (site.css shows them there). The channel is the one stamp_version.js wrote; RD_SITE_CHANNEL is for test/run_site_build.js. */
+const CHANNEL = process.env.RD_SITE_CHANNEL ||
+  (/RD_CHANNEL\s*=\s*"([a-z]+)"/.exec(fs.readFileSync(path.join(__dirname, 'channel.js'), 'utf8')) || [])[1];
+if (!CHANNEL) throw new Error('site/channel.js names no channel — run stamp_version.js first');
+if (CHANNEL === 'public') {
+  const marked = ALL_PAGES.concat('ui/shell.html');
+  marked.forEach((rel) => {
+    const abs = path.join(OUT, rel);
+    const next = fs.readFileSync(abs, 'utf8')
+      .replace(/[ \t]*<div class="dev-bar"[\s\S]*?<\/div>\r?\n?/g, '')
+      .replace(/[ \t]*<span class="(?:brand|logo)-test"[\s\S]*?<\/span>\r?\n?/g, '');
+    if (/class="(?:dev-bar|brand-test|logo-test)"|unfinished test version|unstable test build/.test(next)) throw new Error(rel + ': test-build text is left in the public build');
+    fs.writeFileSync(abs, next);
+  });
+  console.log('removed the test-build banner from ' + marked.length + ' public pages');
+}
+
 const problems = [];
 function checkHtml(rel) {
   const abs = path.join(OUT, rel);
