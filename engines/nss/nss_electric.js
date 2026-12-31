@@ -20,13 +20,13 @@
   var TGN = ['tg_1', 'tg_2'], DGN = ['dg_1', 'dg_2'], BUSN = ['bus_1', 'bus_2'], ACDC = ['acdc_1', 'acdc_2'], HN = HIDS.map(function (b) { return 'heater_' + b; });
   var MOVE = BIDS.filter(function (b) { return D.BOARDS[b].feed.length > 1; }), MOVEN = MOVE.map(function (b) { return 'board_' + b; });
   /* the sensors, spec 3.4 item 8: under_ diesel start and load shedding; edg_ start of the emergency diesel; dead_bus_ a diesel's closing
-   * relay; over_, reverse_ of each machine; transfer_<board>_1, _2 its normal and other feed (EM: port A, starboard B, diesel) */
+   * relay; over_, reverse_ of each machine; starter_<pump>, starter_machinery_1, _2 the undervoltage release of the starters that wait for a hand; transfer_<board>_1, _2 its normal and other feed (EM: port A, starboard B, diesel) */
   function pair(n) { return [n + '_1', n + '_2']; }
   var UNDER = pair('under'), EDGV = pair('edg'), DEADV = pair('dead_bus'), OTG = pair('over_tg'), ODG = pair('over_dg'), REV = pair('reverse');
   var MOVES = MOVE.map(function (b) { return pair('transfer_' + b); }), EMS = pair('transfer_EM').concat('transfer_EM_3'), SCALE = {};
   function scale(kind, list) { list.forEach(function (n) { SCALE[n] = D.SENSORS[kind]; }); }
   scale('volts', UNDER.concat(EDGV, DEADV, EMS)); MOVES.forEach(function (m) { scale('volts', m); }); scale('amps', OTG.concat(ODG, 'over_edg', 'over_shore'));
-  scale('power', REV); scale('final', ['transfer_final']);
+  scale('volts', Object.keys(D.NO_RESTART).concat(KIDS.filter(function (b) { return D.BLOCKS[b].restart === false; })).map(function (m) { return 'starter_' + m; })); scale('power', REV); scale('final', ['transfer_final']);
   scale('control_air', ['switch_NI-P1', 'switch_NI-P2']); scale('start_air', ['switch_SA-P1', 'switch_SA-P2']); scale('water', ['CW-29V']);
 
   /* what a device sees. undefined: a dead sensor, and the device does nothing */
@@ -57,7 +57,7 @@
       t: 0, ticks: 0, V: [0, 0], V_em: 0, tie: { closed: true }, tg: [machine(), machine()], dg: [diesel(), diesel()],
       edg: { mode: 'auto', on: false, run_s: 0, closed: false, tripped: '', over: 0, kW: 0 }, shore: { closed: false, over: 0, kW: 0 },
       em: { prefer: 0, at: 0, lost_s: 0, back_s: 0 },         /* at: 0, 1 main sections (breakers 52-A, 52-B), 2 its diesel (52-C) */
-      boards: {}, sw: {}, pos: {}, dropped: {}, in: {}, heaters: {}, shed: false, was: { scram: !!o.scram }, out: {}, sensors: {}, under_s: [0, 0], both_s: 0,
+      boards: {}, sw: {}, pos: {}, dropped: {}, in: {}, heaters: {}, shed: false, was: { scram: !!o.scram }, out: {}, sensors: {}, under_s: [0, 0], sag_s: {}, both_s: 0,
       vital_live: true, final_live: true, dcac: [true, true], acdc: [true, true], vital_kWh: 0, final_kWh: FN.battery_kWh, final_battery: false,
       take_home: 0, faults: {}, kW: {}, root: {}, ledger: { made_kWh: 0, used_kWh: 0 }, books: { worst_kW: 0, now_kW: 0 }
     };
@@ -263,18 +263,23 @@
     P.acdc_1 = P.acdc_2 = P.final_bus = P.final_charger = 0;
     var lastV = [st.V[0], st.V[1], st.edg.closed ? st.V_em : 0], can = [live[0], live[1], st.edg.closed];
     function put(id, b, kW) { var r = rootOf(st, b); root[id] = r; if (can[r] && kW > 0) list.push([id, r, kW]); else P[id] = 0; }
+    function sagged(id, on, v) {                                       /* undervoltage release: low for starter_s, it lets go */
+      st.sag_s[id] = on && sense(st, 'starter_' + id, v) < R.starter_V ? (st.sag_s[id] || 0) + H : 0;
+      return st.sag_s[id] > R.starter_s - EPS;
+    }
     MIDS.forEach(function (id) {
       var pos = wanted(st, id, dr.calls), full = pos === 'full' && D.NO_RESTART[id];
       st.pos[id] = pos;
       if (!pos) { st.in[id] = false; P[id] = 0; root[id] = -1; return; }
       var r = rootOf(st, boardOf(id, pos)), v = can[r] ? lastV[r] : 0;
+      if (D.NO_RESTART[id] && sagged(id, full && st.in[id], v)) { st.dropped[id] = true; st.in[id] = false; }
       if (st.in[id] ? v < V.contactor_out : v < V.contactor_in) { if (full && (st.in[id] || v < V.contactor_out)) st.dropped[id] = true; st.in[id] = false; }
       else if (!(full && st.dropped[id])) st.in[id] = true;
       put(id, boardOf(id, pos), st.in[id] ? SPEEDS[id][pos] * (load[id] === undefined ? 1 : load[id]) : 0);
     });
     HIDS.forEach(function (b, n) { put(HN[n], D.HEATERS[b].board, D.HEATERS[b].kW * st.heaters[b]); });
     KIDS.forEach(function (b) {
-      var B = D.BLOCKS[b], r = rootOf(st, B.board); if (B.restart === false && !(can[r] && lastV[r] >= V.contactor_out)) st.out[b] = true;
+      var B = D.BLOCKS[b], r = rootOf(st, B.board); if (B.restart === false && (sagged(b, !st.out[b], can[r] ? lastV[r] : 0) || !(can[r] && lastV[r] >= V.contactor_out))) st.out[b] = true;
       put(b, B.board, (B.shed && st.shed) || st.out[b] ? 0 : B.kW * (load[b] === undefined ? 1 : load[b]));
     });
 

@@ -45,6 +45,9 @@
     over_share: 1.25, over_s: 2,         /* turbine generator overcurrent signal: starts diesels, sheds. Set at the overload rating [estimate] */
     trip_share: 1.25, trip_sum: 2.5,     /* [estimate]: breaker opens when the excess over 125 %, summed over time, passes 2.5: 150 % for 10 s */
     reverse_s: 2,                        /* [estimate] */
+    starter_V: 380, starter_s: 1,        /* [estimate]: undervoltage release of the starters that wait for a hand: primary pumps at full speed
+                                          * (NO_RESTART) and small propulsion auxiliaries (BLOCKS, restart: false). Slower than the relays that call
+                                          * the diesels, faster than a diesel's overload trip, so a stalling diesel loses these, not the ship */
     transfer_s: 0.3, return_s: 5,        /* [estimate]: transfer switches; no times in hand */
     final_down_V: 98, final_up_V: 114    /* [sourced] record 43.2 */
   };
@@ -98,7 +101,8 @@
     'RS-P1': { board: 'D2', hp: 5 }, 'A-105-1': { board: 'F2', hp: 5 }           /* boards [sourced] record 27.3; hp [estimate] */
   };
   /* The full speed primary pump breakers stay open after a loss of power until the operator works the switch again [estimate]:
-   * otherwise 800 kW falls on the first diesel, and a pump would start past its interlocks. All other switches hold their place
+   * otherwise 800 kW falls on the first diesel, and a pump would start past its interlocks. They also let go when the volts sag
+   * (RELAY.starter_V, starter_s). The half speed windings, 25 kW each, do not. All other switches hold their place
    * (EOP 2 C1 has the operator turn the seal pumps off so that they do not start again). */
   var NO_RESTART = { 'PS-P1': true, 'PS-P2': true, 'PS-P3': true, 'PS-P4': true };
 

@@ -302,6 +302,19 @@ function suite(N, say, part) {
   q = r.electric.machinery_out.join() === 'true,true'; low = dg(go(s, 0.1))[0].kW; why = S.order(s, 'machinery_1', 'on'); r = go(s, 0.1);
   all('Y4', 'small auxiliaries waited for a hand; ordered on they come; off they go', [['waited', q], ['order', why === ''], ['119 kW', Math.abs(dg(r)[0].kW - low - 119.2) < 0.5], ['off', S.order(s, 'machinery_1', 'off') === '' && go(s, 0.1).electric.machinery_out[0]]]);
 
+  /* a diesel already on the bus when both sets go: the bus never dies, so nothing drops out by itself */
+  function late(full, heat, before) {
+    var s = sea({ heaters: heat }), t = NaN, r; PUMPS.forEach(function (p, i) { S.order(s, p, i < full ? 'full' : 'half'); }); kill(s, ['dg_2']); orders(s, [['dg_1', 'start'], ['dg_1', 'close']]);
+    var on = dg(go(s, 90))[0].closed; if (before) before(s); kill(s, ['tg_1', 'tg_2']);
+    var let_go = NaN; r = go(s, 60, { scram: true }, function (x, y) { if (!(let_go > 0) && y.electric.motors['PS-P1'].dropped) let_go = x; if (!(t > 0) && dg(y)[0].tripped) t = x; });
+    r = go(s, 540, { scram: true }); if (!(t > 0) && dg(r)[0].tripped) t = 600;     /* watched for a minute, then one long step */
+    return { on: on, let_go: let_go, trip: t, r: r, s: s };
+  }
+  q = late(4, ALLHEAT); r = q.r;
+  all('Y5', 'on the bus as both sets go, four pumps at full speed, every heater on: pumps and small auxiliaries let go in 1 s [est] and it holds 10 min', [['was on', q.on], ['let go at ' + f(q.let_go), q.let_go > 0.9 && q.let_go < 1.35], ['no trip', !(q.trip > 0)], ['450 V', r.electric.volts[0] > 449], ['pumps stopped', PUMPS.every(function (p) { return !run(r, p) && r.electric.motors[p].dropped; })], ['auxiliaries out', r.electric.machinery_out.join() === 'true,true'], ['heaters stay', Math.abs(r.electric.heaters_kW[3] - 33.4) < 0.1], ['cooling runs', run(r, 'CW-P1') && run(r, 'CW-P3')]]);
+  orders(q.s, [['PS-P1', 'half']]); r = go(q.s, 1, { scram: true }); t = run(r, 'PS-P1') && !run(r, 'PS-P2'); ck('Y6', '...a pump comes back only by its switch', t, t);
+  q = late(1, ALLHEAT); t = late(2, {}); ck('Y7', '...with one pump and the heaters, or two without, the volts stay over 380: nothing lets go, and the crew has this long to cut load', !(q.let_go < q.trip) && !(t.let_go < t.trip) && q.trip > 8 && q.trip < 60 && t.trip > 8 && t.trip < 60, f(q.trip) + ' and ' + f(t.trip) + ' s to its trip');
+
   head('compressors and pumps without cooling water');
   s = sea(); kill(s, ['bus_1']); r = go(s, 5); q = r.no_cooling; t = [['SW-1 stopped', !run(r, 'SW-1')], ['SW-2 has power', r.electric.boards.S2.live], ['SA flagged', q['SA-P1'] && q['SA-P2']], ['NI not', !q['NI-P1'] && !q['NI-P2']], ['pumps not', PUMPS.every(function (p) { return !q[p]; })]];
   var clone = JSON.stringify(s); s.air.uncooled['SA-P1'] = 540; s.air.uncooled['SA-P2'] = 540; r = go(s, 420);     /* 9 of their 10 min taken as past */
@@ -347,6 +360,9 @@ function suite(N, say, part) {
   all('N4', 'transfer switches: high, dead or stuck, the board stays on a dead feed; low, it leaves a live one. D has nowhere better to go. Other feed high: it moves onto a dead one', [['high', q[0]], ['dead', q[1]], ['stuck', q[2]], ['onto a dead feed', r.electric.boards.A1.from === 2 && !run(r, 'CW-P3')]].concat(t.map(function (x) { return x[0][0] === 'D' ? [x[0], true] : x; })));
   s = sea(); sense(s, [['transfer_EM_1', 'low']]); r = go(s, 1); q = r.electric.emergency_from; s = sea(); sense(s, [['transfer_EM_1', 'dead']]); kill(s, ['bus_1']); r = go(s, 5); ck('N5', 'emergency board: low, it moves to B; dead, it stays on a dead section', q === 'B' && r.electric.emergency_from === 'A' && r.electric.volts_emergency === 0, q + ', ' + r.electric.emergency_from);
   s = sea(); sense(s, [['edg_1', 'low']]); q = go(s, 6).electric.edg.running; sense(s, [['edg_2', 'low']]); r = go(s, 6); all('N6', 'emergency diesel starts when both its sensors read low, whatever the bus does', [['one', !q], ['both', r.electric.edg.running], ['not on', !r.electric.edg.closed]]);
+  s = sea(); sense(s, PUMPS.map(function (p, i) { return ['starter_' + p, i % 2 ? 'dead' : 'low']; }).concat([['starter_machinery_1', 'low'], ['starter_machinery_2', 'dead']])); r = go(s, 0.8); q = PUMPS.every(function (p) { return run(r, p); }); r = go(s, 0.5);
+  all('N12', 'starter releases: low for 1 s, a sound bus loses that pump or those auxiliaries and no other; dead, nothing', [['not before', q], ['pumps', PUMPS.map(function (p) { return run(r, p); }).join() === 'false,true,false,true'], ['auxiliaries', r.electric.machinery_out.join() === 'true,false'], ['450 V', r.electric.volts[0] > 449]]);
+  s = sea(); orders(s, [['PS-P1', 'half']]); go(s, 1); sense(s, [['starter_PS-P1', 'low']]); r = go(s, 3); q = run(r, 'PS-P1') && !r.electric.motors['PS-P1'].dropped; ck('N13', 'the half speed winding has no such release', q, q);
   s = sea(); sense(s, [['dead_bus_1', 'low']]); orders(s, [['dg_1', 'start']]); within('N7', 'closing relay reads a dead bus on a live one: the diesel closes at once, unmatched', when(s, 70, {}, function (x) { return x.electric.dg[0].closed; }), 9.5, 10.5, 's');
   function hold(name, how, secs, o) { s = sea(o); sense(s, [[name, how]]); return go(s, secs); }
   q = [PSIG(hold('switch_NI-P1', 'low', 120).air.control_mpa), PSIG(hold('switch_SA-P1', 'low', 200, { ship_air_psig: 262 }).air.start_mpa), hold('switch_NI-P1', 'high', 60)]; t = PSIG(q[2].air.control_mpa);
@@ -396,6 +412,15 @@ function suite(N, say, part) {
 
 /* what goes wrong, which file, the text, what it becomes */
 var FAULTS = [
+  ['starters never let go in a sag', 'data', 'starter_V: 380,', 'starter_V: 0,', 2],
+  ['starters let go under 400 V', 'data', 'starter_V: 380,', 'starter_V: 400,', 2],
+  ['starters let go after 5 s', 'data', 'starter_s: 1, ', 'starter_s: 5, ', 2],
+  ['starters let go after 0.3 s', 'data', 'starter_s: 1, ', 'starter_s: 0.3, ', 2],
+  ['a pump that let go comes back with the volts', 'el', 'v)) { st.dropped[id] = true; st.in[id] = false; }', 'v)) { st.in[id] = false; }', 2],
+  ['small auxiliaries hold on in a sag', 'el', '(sagged(b, !st.out[b], can[r] ? lastV[r] : 0) || ', '(', 2],
+  ['half speed starters let go too', 'el', 'sagged(id, full && st.in[id], v)', 'sagged(id, st.in[id], v)', 2],
+  ['starter release reads the bus, not its sensor', 'el', "sense(st, 'starter_' + id, v) < R.starter_V", 'v < R.starter_V', 2],
+  ['one release for all pumps', 'el', "sense(st, 'starter_' + id, v)", "sense(st, 'starter_PS-P1', v)", 2],
   ['fourth pump draws 100 kW more', 'data', "'PS-P4': { full: 'S2', half: 'D2', kW: 200", "'PS-P4': { full: 'S2', half: 'D2', kW: 300", 'a'],
   ['pump current without power factor', 'data', 'power_factor: 0.80', 'power_factor: 1.00', 'a'],
   ['half speed pump draws 50 kW', 'data', "'PS-P1': { full: 'S1', half: 'D1', kW: 200, kW_half: 25", "'PS-P1': { full: 'S1', half: 'D1', kW: 200, kW_half: 50", 'a'],
@@ -412,7 +437,7 @@ var FAULTS = [
   ['breaker trips at the rating', 'data', 'trip_share: 1.25', 'trip_share: 1.0', 'a'],
   ['capacity counts the diesels at rest', 'el', "(g.closed ? G.dg.kW : 0)", "G.dg.kW", 'a'],
   ['a dead bus still runs pumps', 'el', "var run = st.in[id] && r >= 0 && v > 0;", "var run = r >= 0;", 'a'],
-  ['losing power turns the switch off', 'el', 'st.dropped[id] = true; st.in[id] = false; }', "st.dropped[id] = true; st.in[id] = false; st.sw[id] = 'off'; }", 'a'],
+  ['losing power turns the switch off', 'el', 'v < V.contactor_out)) st.dropped[id] = true; st.in[id] = false; }', "v < V.contactor_out)) st.dropped[id] = true; st.in[id] = false; st.sw[id] = 'off'; }", 'a'],
   ['full speed pumps start again by themselves', 'data', "var NO_RESTART = { 'PS-P1': true, 'PS-P2': true, 'PS-P3': true, 'PS-P4': true }", 'var NO_RESTART = {}', 'a'],
   ['nothing starts again', 'el', "full = pos === 'full' && D.NO_RESTART[id];", 'full = true;', 'a'],
   ['emergency board stays on its diesel', 'el', 'e.back_s = best >= 0 && best !== e.at && ok[e.at] ? e.back_s + H : 0;', 'e.back_s = 0;', 'a'],
