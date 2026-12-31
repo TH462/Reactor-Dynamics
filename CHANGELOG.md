@@ -30,6 +30,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.5-rc1] — 2026-12-31
+
+### Days and minutes played (2026-12-31)
+
+- **The browser counts the days and active minutes it has used the simulator, and `session_start` / `session_end` send the totals** (owner, 2026-12-31). No player code and no pop-up. New properties: `days_played`, `minutes_played`, `walkthroughs_done`, `first_kind`, `passed`, and `active_minutes` at the end. A minute counts while the tab is in view and was used within 5 minutes; two tabs count once; a clock set back does not break it. Kept in `localStorage` as `rd_play`. Global Privacy Control and a button on `privacy.html` stop it and delete it.
+- **Marks.** A browser says once that it passed a mark (`d5`, `t60`), so adding the reports up counts players without linking visits.
+- **Worker:** doubles 18 and 19, blobs 16 to 18 (one double and two blobs are left of Analytics Engine's 20 each), the D1 table `players_daily` (daily totals only, two years), and the section "Players who come back" on the Visitors page. **Deploy the Worker before the site**: `worker/README.md`.
+- **Privacy page:** "two visits cannot be linked together" is gone. It now says no code follows you, and that a very regular player's numbers could still be recognised.
+- **Tests:** `run_players.js`, new, 68 checks, 58 injections, all red. Five runners load the Worker's modules through `test/esm_dir.js`: the nested `data:` addresses no longer fitted in a string.
+
 ## [1.12.4] — 2026-12-30
 
 ### The clock on a slow machine (2026-12-30)

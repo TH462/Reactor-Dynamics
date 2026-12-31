@@ -48,6 +48,7 @@
   "run_dashboard_auth.js": 34.4,
   "run_dashboard_home.js": 33.2,
   "run_dashboard_odds.js": 16,
+  "run_players.js": 8,
   "run_dashboard_players.js": 3.8,
   "run_dashboard_stats.js": 0.1,
   "run_dashboard_time.js": 0.4,

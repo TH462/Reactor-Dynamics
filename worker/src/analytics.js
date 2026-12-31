@@ -13,6 +13,7 @@
 import { html, PAGE_HEAD, nav, table, etDay, etDayStartMs, esc } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
 import { returningSection, windowClause } from './returning.js';
+import { playersSection, PLAYERS_CSS } from './players_view.js';
 import { botFilter, botNote } from './filters.js';
 import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer, deepLinkLandings,
@@ -168,7 +169,7 @@ function ranked(rows, m, label, unit) {
       [{ key: 'name', label, raw: true }, ...RUM_COLS, { key: 'note', label: 'Rounded' }])) : '');
 }
 
-const TOP = (w) => '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
+const TOP = (w) => '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS + PLAYERS_CSS
     + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>';
 
 // ---------------------------------------------------------------- the page
@@ -205,7 +206,8 @@ export async function analyticsPage(env, url) {
   const botsP = ask(() => botFilter(t, windowClause(prior.from, to)));
   /* The part of the window without today, against the same number of days before it: a part-day is never compared. */
   const cmp = from <= closedTo ? priorRange(from, closedTo) : null;
-  const [sr, bots, totals, before, deepDays, hours, marks, ret, retText, path, country, device, browser, os, reach, botRows, deep, refs, cross] = await Promise.all([
+  const [people, sr, bots, totals, before, deepDays, hours, marks, ret, retText, path, country, device, browser, os, reach, botRows, deep, refs, cross] = await Promise.all([
+    ask(() => playersSection((q) => sql(t, q), db, from, to, today)),
     srP, botsP, closed(() => dailyTotals(db, from, closedTo), []), cmp ? store(() => dailyTotals(db, cmp.from, cmp.to)) : { v: [] },
     closed(() => deepLinkLandingsByDay(db, from, closedTo), []),
     /* THE LIMIT IS SIZED OFF THE GROUPING: rumGroup adds `bot`, so this groups hour by bot. An Eastern day has at most
@@ -328,6 +330,7 @@ export async function analyticsPage(env, url) {
       + '<p class="sub">Simulator visits. A returning visitor on another browser counts as new, so Returning is a low count.</p>'
       + fold('How long they were away', retText.err ? failed('Returning visits', retText) : retText.v)
       + botNote(bots.v || { err: bots.err }, esc))
+    + box('Players who come back', people.err ? failed('Players who come back', people) : people.v)
     + '<div class="vg">' + simple('Countries', country, 'visits', 'Country', 'countries', countryName) + refBox
     + simple('Pages', path, 'pageloads', 'Page', 'pages', pageName) + simple('Devices', device, 'visits', 'Device', 'devices')
     + simple('Browsers', browser, 'visits', 'Browser', 'browsers') + simple('Operating systems', os, 'visits', 'System', 'systems') + deepBox

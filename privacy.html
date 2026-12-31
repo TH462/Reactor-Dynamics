@@ -65,6 +65,7 @@
         <a href="#what-stays-on-your-machine">What stays on your machine</a>
         <a href="#page-views">Page views</a>
         <a href="#usage-data">Usage data</a>
+        <a href="#days-and-minutes">Your days and minutes</a>
         <a href="#feedback-you-send">Feedback you send</a>
         <a href="#the-offline-download">The offline download</a>
         <a href="#contact">Contact</a>
@@ -84,6 +85,7 @@
 
   <ul>
     <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago. The dates behind that stay in your browser</li>
+    <li data-collects="session_start.days_played session_start.minutes_played session_start.walkthroughs_done session_start.first_kind session_start.passed session_end.active_minutes session_end.passed">how many days and minutes this browser has used the simulator, and what it began with. <a href="#days-and-minutes">More on that below</a></li>
     <li data-collects="command.action command.blocked command.count">the <em>names</em> of the controls you use, how many presses a run of repeats took, and whether the plant refused. The values you set are not sent</li>
     <li data-collects="panel_open.panel session_end.last_panel">the panels you open, and the last one you were on</li>
     <li data-collects="plant_mode.mode plant_mode.sim_seconds milestone.name milestone.sim_seconds">the plant modes you reach, and whether the plant went on the grid, tripped or was damaged</li>
@@ -98,8 +100,17 @@
   </ul>
 
   <p>Each item carries the time since you opened the page and since your visit began. I also store the site that linked you here, your country, and your device type, browser and operating system, as short labels. Your IP address is used to limit floods of requests and is not stored.</p>
-  <p>A random code groups what happens in one visit. It is dropped when you close the tab, so <strong>two visits cannot be linked together</strong>. This detail is kept for three months, and daily totals for two years.</p>
+  <p>A random code groups what happens in one visit. It is dropped when you close the tab, and the next visit gets a new one, so <strong>no code follows you from one visit to the next</strong>. The numbers in the next section can still give a very regular player away. This detail is kept for three months, and daily totals for two years.</p>
   <p>The full list is in <code>site/telemetry.js</code> in the <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>.</p>
+
+  <h2 id="days-and-minutes">Your days and minutes</h2>
+  <p>I want to know what kind of people come back, so I can make the simulator better for them. I do not want to know who they are.</p>
+  <p>So your browser keeps a small count for itself: on how many days you used the simulator, how many minutes you were active in it, whether you began with a walkthrough, a scenario or free play, and how many walkthroughs you finished. A minute counts only while the simulator is in view and you have used the mouse, keyboard or screen in the last five minutes.</p>
+  <p>When you open the simulator it sends those numbers, and when you leave it sends the minutes of that visit. It also says once when you pass a mark, such as your fifth day or your first hour. The dates stay in your browser.</p>
+  <p>There is no name and no code in this. But if you play a lot, your numbers are unusual. Together with your country and browser, I <strong>could tell that some visits belong to the same player</strong>. I would still not know who that is.</p>
+  <p>Clearing this site&rsquo;s data in your browser deletes the count. If your browser sends the Global Privacy Control signal, nothing is counted or sent here. You can also stop the count in this browser with this button:</p>
+  <p><button type="button" class="btn" id="playCountBtn" hidden></button> <span id="playCountState" role="status"></span></p>
+  <noscript><p>The button needs JavaScript. So does the simulator, so nothing is counted without it.</p></noscript>
 
   <h2 id="feedback-you-send">Feedback you send</h2>
   <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step or a scenario row, it adds which one, unless you untick that line.</p>
@@ -137,6 +148,22 @@
      nothing. See privacy.html and the header of site/telemetry.js. -->
 <script src="site/telemetry_endpoint.js"></script>
 <script src="site/telemetry.js"></script>
+<!-- The switch for the days and minutes. It answers only when pressed; nothing here opens by itself. -->
+<script>(function () {
+  var b = document.getElementById('playCountBtn'), t = document.getElementById('playCountState');
+  var p = window.RD && RD.Telemetry && RD.Telemetry.play;
+  if (!p || !b) return;
+  function show() {
+    var s = p.state();
+    b.hidden = s !== 'on' && s !== 'off';
+    b.textContent = s === 'off' ? 'Count my days and minutes again' : 'Stop counting my days and minutes';
+    t.textContent = s === 'off' ? 'Stopped in this browser. The count is deleted.'
+      : s === 'browser' ? 'Your browser sends Global Privacy Control, so nothing is counted.'
+        : s === 'none' ? 'Your browser does not allow storage, so nothing is counted.' : '';
+  }
+  b.addEventListener('click', function () { p.setOff(p.state() !== 'off'); show(); });
+  show();
+}());</script>
 <script src="site/nav.js"></script>
 </body>
 </html>

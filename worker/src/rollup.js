@@ -44,6 +44,7 @@
 
 import { etDay, etDayStartMs } from './render.js';
 import { sql, gql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
+import { readVisits, tally } from './players.js';
 
 /* Two years, in days, as the prune horizon. Expressed here rather than inline in the SQL
  * so the ruling has one home and the number cannot drift between the two tables. */
@@ -113,6 +114,10 @@ const USAGE_KEY = ['day', 'channel', 'release', 'event', 'key_str', 'plant'];
 const OWN_KEY = ['day', 'channel', 'country', 'referrer_host', 'referrer_kind', 'page',
                  'bot', 'bot_kind', 'device', 'browser', 'os'];
 
+/* Players who come back (1.12.5): daily counts of the marks passed and of the visits by kind. `who` is 'new',
+ * 'back' or ''. TOTALS ONLY, never a row per player: privacy.html says so. */
+const PLAYERS_KEY = ['day', 'what', 'key_str', 'who'];
+
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS traffic_daily (
      day TEXT NOT NULL, country TEXT NOT NULL, referrer_host TEXT NOT NULL,
@@ -163,6 +168,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS rollup_runs (
      day TEXT PRIMARY KEY, ran_at TEXT NOT NULL, traffic_rows INTEGER NOT NULL,
      usage_rows INTEGER NOT NULL, coarse INTEGER NOT NULL, note TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS players_daily (
+     day TEXT NOT NULL, what TEXT NOT NULL, key_str TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL,
+     PRIMARY KEY (${PLAYERS_KEY.join(', ')}))`,
   `CREATE INDEX IF NOT EXISTS traffic_day ON traffic_daily (day)`,
   `CREATE INDEX IF NOT EXISTS usage_day ON usage_daily (day)`,
   `CREATE INDEX IF NOT EXISTS own_traffic_day ON own_traffic_daily (day)`,
@@ -414,6 +422,13 @@ export async function fetchOwnTraffic(token, win, sqlFn) {
   return { rows, note: predating ? 'own-predating:' + predating : '' };
 }
 
+/* One Eastern day of players_daily (players.js). A visit is filed under the day it began. */
+export async function fetchPlayers(token, win, sqlFn) {
+  const at = (ms) => `toDateTime('${iso(ms).replace('T', ' ').replace('Z', '')}')`;
+  const read = await readVisits((q) => (sqlFn || sql)(token, q), `timestamp >= ${at(win.fromMs)} AND timestamp < ${at(win.toMs)}`);
+  return { rows: tally(read), note: read.capped ? 'players-capped' : '' };
+}
+
 function upsert(db, table, key, rows) {
   if (!rows.length) return [];
   const cols = Object.keys(rows[0]);
@@ -487,6 +502,12 @@ export async function runRollup(env, nowMs, deps) {
       batch.push(...upsert(db, 'own_traffic_daily', OWN_KEY, o.rows));
     } catch (e) { out.notes.push('own traffic failed: ' + String(e.message || e).slice(0, 120)); }
     out.notes.push('own:' + out.own_rows);
+
+    try {
+      const pl = await fetchPlayers(token, win, deps.sql);
+      if (pl.note) out.notes.push(pl.note);
+      batch.push(...upsert(db, 'players_daily', PLAYERS_KEY, pl.rows));
+    } catch (e) { out.notes.push('players failed: ' + String(e.message || e).slice(0, 120)); }
   }
 
   batch.push(db.prepare(
@@ -501,6 +522,7 @@ export async function runRollup(env, nowMs, deps) {
   batch.push(db.prepare('DELETE FROM traffic_daily WHERE day < ?').bind(horizon));
   batch.push(db.prepare('DELETE FROM usage_daily WHERE day < ?').bind(horizon));
   batch.push(db.prepare('DELETE FROM own_traffic_daily WHERE day < ?').bind(horizon));
+  batch.push(db.prepare('DELETE FROM players_daily WHERE day < ?').bind(horizon));
   batch.push(db.prepare('DELETE FROM rollup_runs WHERE day < ?').bind(horizon));
   out.pruned_before = horizon;
 

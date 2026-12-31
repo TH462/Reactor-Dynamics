@@ -31,6 +31,11 @@ export const RETIRED = {
   pwr_tmi: 'Three Mile Island, 1979 lesson',
   pwr_turbine_trip: 'Turbine trip',
 };
+// The guided scenarios; usage.js GUIDED_STARTS has their rows (test/run_players.js keeps the names the same).
+export const SCENARIOS = {
+  davis_besse: 'Davis-Besse, 1977', small_break_loca: 'Small-break LOCA', steam_break_inside: 'Steam break inside containment',
+  steam_break_outside: 'Steam break outside containment', three_mile_island: 'Three Mile Island',
+};
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export function walkthroughName(id) {
   const k = String(id == null ? '' : id);

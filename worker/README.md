@@ -368,7 +368,7 @@ WHERE blob1 LIKE 'mission_%' GROUP BY mission ORDER BY started DESC
 
 ## What it stores, and what throttles it
 
-**Four D1 tables**, all created by `src/rollup.js`'s `ensureSchema` on first run — there is
+**Five D1 tables**, all created by `src/rollup.js`'s `ensureSchema` on first run — there is
 no migration step, so `CREATE TABLE IF NOT EXISTS` CANNOT add a column to a table that
 already exists. Adding one to a primary key means a rebuild; `migrateOwnTraffic` is the
 worked example (it probes for the new columns and drops only when they are absent, so it is
@@ -379,6 +379,7 @@ a no-op once migrated).
 | `traffic_daily` | The **Cloudflare-derived** series: one row per Eastern day × dimension tuple, mirrored nightly from RUM while it is still inside Cloudflare's 7-day exact window. Two years' retention, pruned by the job. |
 | `own_traffic_daily` | **Our own** beacon's equivalent (2026-09-20). A SEPARATE table on purpose: `traffic_daily` has to stay comparable with itself. **Authority has not moved** — the dashboard still reports the Cloudflare numbers, and the two run side by side until a comparison decides. Expect ours to read HIGHER once the site ships the client half, because content blockers block Cloudflare's injected beacon and not a request to our own domain. That rise is the block rate becoming visible, not new traffic. |
 | `usage_daily` | In-sim usage, rolled from Analytics Engine. |
+| `players_daily` | Daily counts of marks passed, and of first and returning visits by country, device, browser and so on (1.12.5). Two years. See *Players who come back*. |
 | `rollup_runs` | One row per nightly run, with a `note` on failure. **Read by the analytics page's pipeline-health line**, which warns on a stale tail, a bad note or a gap — and renders nothing when healthy. An unrecognised note warns by default. |
 
 **`traffic_daily`'s key omits `requestHost`.** Two Cloudflare groups differing only by host
@@ -405,6 +406,37 @@ address burning the day.
 reads the response — so a 429 discards those events permanently and silently. The Worker
 writes a `rate_limited` row (never the IP) and the analytics page says the telemetry was
 dropped, not delayed.
+
+## Players who come back (1.12.5, 2026-12-31)
+
+**Order of going live. The Worker first, then the site.**
+
+1. Deploy the Worker (command at the top of this file), then `node tools/verify_worker_deploy.js`.
+2. Release 1.12.5 (site and simulator, `privacy.html` with it).
+
+The new Worker takes an old simulator: its rows say "not reported" (-1, or an empty text). The old Worker takes the
+new simulator too but throws the counters away, and **a browser says `new` and each mark only once**, so every player
+who came between a site release and a late Worker deployment would be missing for good. The nightly job makes
+`players_daily` on its first run; nothing has to be created by hand.
+
+**What the browser sends** (`site/telemetry.js`, THE PLAY COUNTERS; columns in `src/index.js`):
+
+| property | on | column | what |
+|---|---|---|---|
+| `days_played` | start | `double18` | days this browser used the simulator, today included, at most 365 |
+| `minutes_played` / `active_minutes` | start / end | `double19` | start: active minutes before this visit, at most 60,000. End: of this visit |
+| `first_kind` | start | `blob16` | `none`, `walkthrough`, `scenario`, `free_play`, or `earlier`: here before the count began |
+| `walkthroughs_done` | start | `blob17` | walkthroughs finished so far |
+| `passed` | both | `blob18` | marks passed since the last report: `new`, `d2 d3 d5 d10 d20 d30`, `t10 t30 t60 t180 t600`, joined with `.` |
+
+**Count players by adding up marks, never by linking visits.** A mark whose report was lost is missing, so the counts
+are a little low. The marks are written in the client and in `src/players.js`; `test/run_players.js` keeps them equal.
+
+`players_daily` (D1) holds one row per day, kind and value, never one per player. The page reads it only for days
+older than the 90 the rows are kept. The table of the most time played needs the rows, so it covers 90 days, and
+putting visits together there is a guess: the page says so. Public site only; the test site's visits are left out.
+
+Two blobs and one double are left in Analytics Engine's 20 and 20.
 
 ## Two things that will bite
 
