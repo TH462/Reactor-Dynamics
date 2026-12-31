@@ -134,7 +134,7 @@ var SWING = async function () { var s = T.s, o = {}, k = s.instructor.checklist;
   await open(-6, null, null, 1); r = await p.evaluate(HELD, 'slow'); ck('NEW: HELD on the card board', hd(r), r); await shut();
   await open(3, null, null, 1); r = await p.evaluate(MINE); ck('NEW: MINE on the card board', mi(r), r); await shut();
   await open(3); r = await p.evaluate(RULE); ck('RULE: 60x pressed, 10x while the rods are asked for, 60x again when ΔREF is back', r.a === 60 && r.low === 10 && r.back === 60, r); await shut();
-  await open(3, ['cklAuto.look = cklAuto.was || 0;', 'cklAuto.look = 0;']); r = await p.evaluate(RULE); ck('INJECTED it is not put back -> RULE goes red', p.hit === 1 && r.back !== 60, r); await shut();
+  await open(3, ['cklAuto.look = s.metadata.speed_snap.from || cklAuto.was || 0;', 'cklAuto.look = 0;']); r = await p.evaluate(RULE); ck('INJECTED it is not put back -> RULE goes red', p.hit === 1 && r.back !== 60, r); await shut();
   var lt = function (r) { return r.run === 60 && r.rods === 10 && r.let === 10 && r.later === 10 && /letdown reads isolated/i.test(r.line) && r.mine === 60; };
   await open(3); r = await p.evaluate(LET); ck('LET: letdown ISOLATED comes before the rods, and the clock stays at 10x with it; the player\'s own 60x is theirs', lt(r) && !p.errs.length, [r, p.errs]); await shut();
   await open(3); await p.evaluate(function () { RD.CklShort.owed = function () {}; }); r = await p.evaluate(LET); ck('INJECTED only the rods hold the clock -> LET goes red', !lt(r) && r.let === 60, r); await shut();
