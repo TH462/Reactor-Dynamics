@@ -115,6 +115,9 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 - **One rod** changes the six keys to the 21, for START only. In RUN the desk refuses it, with the reason, and offers the Outside Man: he moves it from the rod control panel (E 6).
 - **Letters tell groups apart, not colors.** Color here means temperature or state.
 - **Normal at power: A does the work** (§14.1, "Group S1"), about 25.5 in at base load and further out at sea. With a clean core E stands at 50 in, D at 58, C about 12; B and X are in. Xenon pulls C, then B, X last. (Fuel use does too, on the real ship; version 1 has none.) The hover text of each key gives its place in the pull order and, in Learning, its job.
+- **A mark is a shape, not only a color:** a rod off its group has a bar across its coupling and its map square; the picked group's letters are underlined in the close-up.
+- **The light of the core is the SLS-100's blue glow, on the fuel and under the rods,** so it hides none. **Reversed flow turns the arrows; no flow, no arrows.** Below the water level nothing changes; above it nozzles are empty, flow marks end and bare fuel has its own color.
+- **In the whole-plant drawing the reactor needs a small form** [to do, stage A]: five solid drives, no letters, pins or coils; at 140 to 220 px high the full one is a smear.
 - **The core glows evenly within each pass.** The engine has one power for the whole core and no flux shape (E 13), so the drawing must not suggest one: no bright spot under a half-pulled rod.
 - **Scram:** all rods drop at once in the drawing. The carriages then run in for about 4 min, drawn apart from the couplings under them: that is why nothing can be pulled yet (E 5.3).
 - **Phone:** the picked group stands in the fixed strip; a tap on it opens the whole fixed block: Start-Run, trip state, the six keys in two rows of three, One rod, Speed, and the two bridge and throttle lamps. The map is in the Reactor tab.
