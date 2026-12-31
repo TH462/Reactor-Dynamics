@@ -9,8 +9,8 @@
  *      note they typed, so it is the one path that may contain their words.
  *
  * They are separate because they answer to different rules. Path 1 is passive, so it
- * must be boring: a visitor who never notices it must not be able to be identified by
- * it, which is what invariants c/d/e are for. Path 2 is an act — the user is
+ * must be boring: it never says WHO a visitor is and carries no code of theirs, which is
+ * what invariants c/d/e are for. Path 2 is an act — the user is
  * deliberately sending a bug report — so it may carry much more. Merging them would
  * drag path 2's richness into path 1's silence, which is how analytics turns into
  * surveillance.
@@ -33,8 +33,9 @@
  * So path 1 is now on by default and DISCLOSED on privacy.html, which is the posture
  * every cookieless analytics product takes. What makes that defensible is not the
  * disclosure but invariants c/d/e below: no persistent id, no free text, no cookies,
- * and an IP used only as a rate-limit key and never stored. The Settings toggle is
- * the opt-out. This file writes two things to localStorage: that choice, and since 1.12.5 the
+ * and an IP used only as a rate-limit key and never stored. There is no switch for it in
+ * the interface since 2026-08-11 (owner); setConsent stays and is honoured. The play counters
+ * have theirs on privacy.html. This file writes two things to localStorage: that choice, and since 1.12.5 the
  * play counters (`rd_play`, see THE PLAY COUNTERS below). The
  * simulator's other localStorage keys are UI state, not telemetry, and none is ever sent:
  * panel layout, progress, autosave, coach marks, the feedback nudge's once-per-browser flag
@@ -43,8 +44,12 @@
  *
  * NOTE the limit honestly: EU/UK ePrivacy asks for consent before ANY non-essential
  * storage on the device, sessionStorage included. The consent-free reading rests on
- * the data being anonymous and session-scoped. It is the mainstream position, not a
- * settled one — if that call is ever revisited, restore a prompt that a filter list
+ * the data being anonymous and session-scoped, AND SINCE 1.12.5 IT IS NOT QUITE EITHER: the play
+ * counters stay in the browser between visits, and from the second visit on they often show
+ * which visits are one player's. So the argument is weaker than it was. No pop-up is the owner's
+ * ruling (2026-12-31: "I don't want any type of consent pop-up"); what is owed for it is that
+ * privacy.html says all this plainly and the counters have a button to stop them. It was never a
+ * settled position — if that call is ever revisited, restore a prompt that a filter list
  * cannot delete (inline in the page body, neutrally named), not the overlay.
  *
  * -------------------------------------------------------------------- invariants
@@ -64,8 +69,8 @@
  *      text on path 1 — enforced here, not by convention.
  *   e. The session id lives in sessionStorage and is regenerated per session, so
  *      there is no identifier that follows anyone between visits. The play counters are
- *      numbers about use, never a code; privacy.html says plainly that a very regular
- *      player's visits could still be recognised by them.
+ *      numbers about use, never a code. They can still show which visits belong together,
+ *      from the second visit on, and privacy.html says so.
  *
  * ------------------------------------------------------------------- the endpoint
  * `window.RD_TELEMETRY_ENDPOINT` is GENERATED at deploy, exactly like RD_CHANNEL —
@@ -105,8 +110,8 @@
     session_start: { props: { plant: ['pwr', 'rbmk', 'bwr'], initial_state: 'enum', channel: ['public', 'preview', 'dev'],
                              /* #816 — had this DEVICE been here before, and how many whole days
                               * since (capped at 365). Computed in ui/app.js from two device-local
-                              * timestamps that are never sent; a first visit is false / 0. No
-                              * identifier: two visits still cannot be linked to each other. */
+                              * timestamps that are never sent; a first visit is false / 0. Not
+                              * an identifier. The play counters below are what can link two visits. */
                              returning: 'bool', days_since_last: 'num',
                              /* 1.12.5 (owner, 2026-12-31): the play counters, see `play` below. `passed` is the
                               * list of marks passed since the last report ('new.d2.t10'), or 'none'. */
@@ -395,6 +400,12 @@
    * `rm` remember what was reported and stay in the browser. */
   var PLAY_KEY = 'rd_play', PLAY_VISIT = 'rd_play_visit';
   var DAY_MARKS = [2, 3, 5, 10, 20, 30], MINUTE_MARKS = [10, 30, 60, 180, 600];
+  /* PRESSES THAT ARE NOT PLAYING THE PLANT, so they are not "began with free play". The Worker has the same list
+   * for old rows (worker/src/players.js, NOT_PLAY); test/run_players.js keeps the two equal. */
+  var NOT_PLAY = ['play', 'pause', 'reset', 'set_speed', 'set_attention_stops', 'set_instructor_rules', 'set_windows', 'set_register',
+    'save_state', 'load_state', 'set_retry_mark', 'try_again', 'rewind', 'rewind_to_step', 'begin_start_script', 'remove_start_tag',
+    'start_scenario', 'stop_scenario', 'start_follow', 'stop_follow', 'start_checklist', 'stop_checklist', 'checklist_check',
+    'instructor_continue', 'instructor_interact', 'acknowledge_alarm', 'acknowledge_all_alarms', 'plot_1m_point', 'plot_1m_clear', 'rod_stop'];
   var DAYS_CAP = 365, MINUTES_CAP = 60000, IDLE_MS = 300000, TICK_MS = 15000, GAP_MS = 30000;
   var play = (function () {
     var visit = null, prev = 0, input = -Infinity, seen = true, wired = false;
@@ -446,6 +457,7 @@
       return out.join('.') || 'none';
     }
     function change(fn) { if (!visit || !allowed()) return; var r = read(); if (r) { fn(r); write(r); } }
+    function begun(kind) { change(function (r) { if (r.first === 'none') r.first = kind; }); }
     function forget() {
       visit = null;
       try { if (raw() !== 'off') store('localStorage').removeItem(PLAY_KEY); } catch (e) { /* nothing kept */ }
@@ -502,7 +514,9 @@
       },
       // The event was accepted: its marks are not said again.
       reported: function () { change(function (r) { r.rep = true; r.rd = r.days; r.rm = minutes(r); }); },
-      first: function (kind) { change(function (r) { if (r.first === 'none') r.first = kind; }); },
+      first: begun,
+      // A control was pressed outside any walkthrough or scenario.
+      pressed: function (action) { if (NOT_PLAY.indexOf(action) === -1) begun('free_play'); },
       finished: function () { change(function (r) { r.done = Math.min(999, r.done + 1); }); },
       forget: forget,
       // The switch on privacy.html. Off deletes the counters and keeps the one word.
@@ -513,7 +527,7 @@
         } catch (e) { /* storage refused: nothing is counted anyway */ }
       },
       state: function () { return gpc() ? 'browser' : raw() === 'off' ? 'off' : store('localStorage') ? 'on' : 'none'; },
-      DAY_MARKS: DAY_MARKS, MINUTE_MARKS: MINUTE_MARKS,
+      DAY_MARKS: DAY_MARKS, MINUTE_MARKS: MINUTE_MARKS, NOT_PLAY: NOT_PLAY,
       _settle: function () { settle(seen); },
     };
   }());

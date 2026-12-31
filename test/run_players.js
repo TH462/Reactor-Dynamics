@@ -13,7 +13,7 @@ var ROOT = path.join(__dirname, '..'), ARG = process.argv.slice(2).join(' ');
 var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null, nPass = 0, nFail = 0;
 function ck(name, ok, note) { ok ? nPass++ : nFail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note != null && !ok ? '  -- ' + note : '')); }
 function head(s) { console.log('\n' + s); }
-var T = 'site/telemetry.js', A = 'ui/app.js', W = 'worker/src/index.js', P = 'worker/src/players.js', V = 'worker/src/players_view.js', H = 'privacy.html';
+var T = 'site/telemetry.js', A = 'ui/app.js', W = 'worker/src/index.js', P = 'worker/src/players.js', V = 'worker/src/players_view.js', H = 'privacy.html', RO = 'worker/src/rollup.js';
 var INJECTIONS = {
   'day-every-visit': [T, 'if (!r.last || t > r.last)', 'if (true)'],
   'day-never': [T, 'r.days = Math.min(DAYS_CAP, r.days + 1); r.last = t;', 'r.days = 1; r.last = t;'],
@@ -38,12 +38,19 @@ var INJECTIONS = {
   'refused-counts-anyway': [T, 'if (!r) return {};\n        for (k', 'r = r || { ms: 0, days: 1 };\n        for (k'],
   'end-no-minutes': [A, "}, play('endProps')))) play('reported');", '}, {}))) {}'],
   'app-no-finish': [A, "if (reason === 'complete') play('finished');", ''],
-  'app-free-before-scenario': [A, 'if (!(m && m.start_script) && ', 'if ('],
+  'app-free-before-scenario': [A, "if (!(m && m.start_script)) play('pressed'", "play('pressed'"],
+  'app-settings-are-play': [T, 'if (NOT_PLAY.indexOf(action) === -1) begun', 'begun'],
+  'lists-differ': [P, "'checklist_check',\n", "\n"],
+  'list-forgets-service': [T, "'set_windows', ", ''],
+  'mark-waits': [A, "try { api().flush(); } catch (e) {}", ''],
+  'every-start-flushes': [A, "if (pendingStart.passed && pendingStart.passed !== 'none')", 'if (true)'],
   'app-no-scenario': [A, "steps: total });\n          play('first', 'scenario');", 'steps: total });'],
   'worker-days-dropped': [W, 'capped(p.days_played, 365),', '-1,'],
   'worker-zero-not-reported': [W, 'num(v) < 0 ? -1 :', 'num(v) < 0 ? 0 :'],
-  'worker-any-text': [W, "/^(none|new|[dt]\\d{1,3})(\\.[dt]\\d{1,3}){0,11}$/.test(p.passed) ? p.passed : ''", "String(p.passed || '')"],
-  'worker-any-kind': [W, "/^(none|walkthrough|scenario|free_play|earlier)$/.test(p.first_kind) ? p.first_kind : ''", "String(p.first_kind || '')"],
+  'worker-list-as-text': [W, "/.test(text(p.passed)) ?", '/.test(p.passed) ?'],
+  'worker-list-as-kind': [W, "/.test(text(p.first_kind)) ?", '/.test(p.first_kind) ?'],
+  'worker-any-text': [W, "/^(none|new|[dt]\\d{1,3})(\\.[dt]\\d{1,3}){0,11}$/.test(text(p.passed)) ? p.passed : ''", "String(p.passed || '')"],
+  'worker-any-kind': [W, "/^(none|walkthrough|scenario|free_play|earlier)$/.test(text(p.first_kind)) ? p.first_kind : ''", "String(p.first_kind || '')"],
   'worker-no-cap': [W, 'Math.min(cap, Math.floor(v))', 'Math.floor(v)'],
   'worker-end-as-total': [W, "name === 'session_end' ? p.active_minutes : p.minutes_played", 'p.minutes_played'],
   'page-test-site': [P, "AND blob2 = 'public' AND", 'AND'],
@@ -51,6 +58,24 @@ var INJECTIONS = {
   'page-mark-per-row': [P, "marks.set(r.s + ' ' + m,", "marks.set(r.s + ' ' + m + marks.size,"],
   'page-any-error-is-empty': [P, 'if (absent(e)) return []; throw e;', 'return [];'],
   'page-absent-is-error': [P, 'if (absent(e)) return []; throw e;', 'throw e;'],
+  'page-settings-are-play': [P, "blob5 NOT IN (", "blob5 NOT IN ('x') OR blob5 IN ("],
+  'sampled-visit-is-one': [P, 't: r.t, w: weight(r),', 't: r.t, w: 1,'],
+  'sampled-mark-is-one': [P, 'mark: m, w: weight(r) }', 'mark: m, w: 1 }'],
+  'sampled-heaviest': [P, 'Math.min(seen.w, weight(r))', 'Math.max(seen.w, weight(r))'],
+  'sampled-not-read': [P, 'double13 AS back, _sample_interval AS si', 'double13 AS back'],
+  'sampled-mark-not-read': [P, 'blob18 AS passed, _sample_interval AS si', 'blob18 AS passed'],
+  'sampled-not-said': [V, "(sampled(rows) ? ' (estimated)' : '')", "''"],
+  'sampled-kinds-not-said': [V, "(sampled(inRange) ? ' (estimated)' : '')", "''"],
+  'sampled-always-said': [P, 'if (weight(r) > 1) sampled.set', 'sampled.set'],
+  'exactly-again': [V, 'counts players without having', 'counts players exactly, without having'],
+  'rollup-sampled-silent': [RO, "if (si > 1) notes.push('players-sampled:' + si);", ''],
+  'health-alarms-on-refill': ['worker/src/health.js', '|players-sampled:\\d+|players-refilled:\\d+', ''],
+  'refill-never': [RO, 'if (first < 0) return', 'if (true) return'],
+  'refill-stored-again': [RO, '.filter((r) => own.includes(r.day))', ''],
+  'refill-no-end': [RO, 'days.slice(first, first + REFILL_DAYS)', 'days.slice(first)'],
+  'refill-newest-first': [RO, '  days.reverse();\n', ''],
+  'refill-cut-off-stored': [RO, "if (r.capped) return { rows: [], notes: ['players-refill-capped'] };", ''],
+  'refill-empty-day-again': [RO, ".concat(own.map((day) => ({ day, what: 'read', key_str: '', who: '', n: 1 })))", ''],
   'page-internal-origin': [P, "blob10 <> 'internal' AND ", ''],
   'guess-ignores-country': [P, 'p.country === v.country && ', ''],
   'guess-days-fall': [P, 'c.days >= p.days && ', ''],
@@ -59,7 +84,7 @@ var INJECTIONS = {
   'guess-one-each': [P, 'if (p) Object.assign(p, next); else players.push(next);', 'players.push(next);'],
   'guess-this-visit-lost': [P, 'minutes: c.minutes + v.active', 'minutes: c.minutes'],
   'bands-not-between': [V, 'edge[i] - edge[i + 1]', 'edge[i]'],
-  'funnel-of-visits': [V, "mark.get('d' + n) || 0 }", 'nNew }'],
+  'funnel-of-visits': [V, "mark.get('d' + n) || 0 }", '2 * (mark.get("d" + n) || 0) }'],
   'old-days-lost': [V, 'old.concat(tally(read))', 'tally(read)'],
   'old-days-twice': [V, 'WHERE day < ?', 'WHERE day <> ?'],
   'range-ignored': [V, 'r.day >= fromDay && r.day <= toDay', 'true'],
@@ -67,11 +92,19 @@ var INJECTIONS = {
   'small-not-said': [V, 'n < SMALL ?', 'false ?'],
   'empty-silent': [V, 'if (!since) {', 'if (false) {'],
   'rollup-not-stored': ['worker/src/rollup.js', "batch.push(...upsert(db, 'players_daily', PLAYERS_KEY, pl.rows));", ''],
-  'rollup-per-visit': [P, "add(v.day, 'visit', '', who);", "add(v.day, 'visit', v.s, who);"],
+  'rollup-per-visit': [P, "add(v.day, 'visit', '', who, v.w);", "add(v.day, 'visit', v.s, who, v.w);"],
   'rollup-kept-forever': ['worker/src/rollup.js', "batch.push(db.prepare('DELETE FROM players_daily WHERE day < ?').bind(horizon));", ''],
   'scenario-renamed': ['worker/src/names.js', "three_mile_island: 'Three Mile Island'", "three_mile_island: 'TMI'"],
   'switch-dead': [H, "p.setOff(p.state() !== 'off'); show();", 'show();'],
   'privacy-old-claim': [H, 'no code follows you from one visit to the next', 'two visits cannot be linked together'],
+  'privacy-only-heavy-players': [H, 'But from your second visit on, these numbers', 'But if you play a lot, your numbers are unusual. These numbers'],
+  'privacy-very-regular': [H, 'can still show which visits belong together', 'can still give a very regular player away'],
+  'privacy-anonymous': [H, 'send usage data, so', 'send anonymous usage data, so'],
+  'privacy-no-guess': [H, 'makes that guess', 'adds them up'],
+  'privacy-never-know-who': [H, 'I do not know who you are unless you tell me, for example in a feedback message.', 'I do not know who you are.'],
+  'privacy-no-report-match': [H, 'so I could match it to your visit', 'so it is quick'],
+  'privacy-sent-stays-unsaid': [H, "is deleted. Numbers already sent stay for up to three months.'", "is deleted.'"],
+  'site-anonymous-again': [T, 'numbers about use, never a code. They', 'anonymous. They'],
   'privacy-minutes-undisclosed': [H, ' session_start.minutes_played', ''],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -92,7 +125,7 @@ function Browser(opts) {
   opts = opts || {};
   var B = { now: new Date(2027, 0, 4, 10, 0, 0).getTime(), mono: 0, local: opts.local || store(), tabs: [], opts: opts };
   B.tab = function (session) {
-    var L = {}, timers = [], RealDate = Date, t0 = B.mono;
+    var L = {}, timers = [], posted = [], RealDate = Date, t0 = B.mono;
     function D(a) { return arguments.length ? new RealDate(a) : new RealDate(B.now); }
     D.now = function () { return B.now; }; D.parse = RealDate.parse;
     var doc = { visibilityState: 'visible', addEventListener: function (n, f) { (L['d:' + n] = L['d:' + n] || []).push(f); } };
@@ -100,12 +133,13 @@ function Browser(opts) {
       performance: { now: function () { return B.mono - t0; } }, navigator: { globalPrivacyControl: !!opts.gpc, sendBeacon: function () { return true; } },
       RD_TELEMETRY_ENDPOINT: 'endpoint' in opts ? opts.endpoint : 'https://x.invalid/', RD_CHANNEL: 'public',
       addEventListener: function (n, f) { (L[n] = L[n] || []).push(f); }, setInterval: function (f, ms) { timers.push({ f: f, ms: ms, at: B.mono + ms }); },
-      setTimeout: function () { return 1; }, clearTimeout: function () {} };
+      setTimeout: function () { return 1; }, clearTimeout: function () {},
+      fetch: function (u, o) { posted.push(JSON.parse(o.body).events.map(function (e) { return e.e; }).join()); return Promise.resolve({}); } };
     Object.defineProperty(g, 'localStorage', { get: function () { if (opts.blocked) throw new Error('blocked'); return B.local; } });
     g.window = g; g.globalThis = g; vm.createContext(g);
     vm.runInContext(telJs, g);
     vm.runInContext('var ui = { plant: "pwr" }, latest = null;\n' + telSrc, g);
-    var tab = { g: g, timers: timers, play: g.RD.Telemetry.play, TEL: g.TEL, session: g.sessionStorage, sent: [],
+    var tab = { g: g, timers: timers, play: g.RD.Telemetry.play, TEL: g.TEL, session: g.sessionStorage, sent: [], posted: posted,
       touch: function (n) { (L[n || 'pointermove'] || []).forEach(function (f) { f({}); }); },
       show: function (v) { doc.visibilityState = v ? 'visible' : 'hidden'; (L['d:visibilitychange'] || []).forEach(function (f) { f(); }); },
       open: function (ic) { g.TEL.sessionStart('load', { initial_state: ic || 'hot_full_power' }); return tab.last('session_start'); },
@@ -147,6 +181,11 @@ function browserPart() {
   ck('the next day: day 2, mark d2, once', p.days_played === 2 && p.passed === 'd2' && t.open('cold_shutdown').passed === 'none', JSON.stringify(p));
   t.gone = true; b.now += 30 * DAY; t = b.tab(); p = t.open();
   ck('a month later is day 3, not day 33', p.days_played === 3 && p.passed === 'd3', JSON.stringify(p));
+
+  b = Browser(); t = b.tab(); t.open();
+  ck('a start that says a mark is sent at once, not after the minute the queue waits', t.posted.join('|') === 'session_start', JSON.stringify(t.posted));
+  t.gone = true; b.now += HOUR; t = b.tab(); t.open();
+  ck('... and one that says none waits as before', t.posted.length === 0, JSON.stringify(t.posted));
 
   b = Browser(); b.now = new Date(2027, 0, 4, 22, 0, 0).getTime(); t = b.tab(); t.open(); t.gone = true;
   b.now = new Date(2027, 0, 5, 7, 0, 0).getTime(); var a1 = b.tab(), d1 = a1.open().days_played; a1.gone = true;
@@ -198,6 +237,8 @@ function browserPart() {
   function wt(q, i, done) { q.TEL.walkthrough({ procedure_id: 'pwr_heatup', step_total: 3, step_index: i, complete: !!done, done_by: [] }); }
   p = did(function (q) { q.TEL.command({ action: 'start_checklist' }); wt(q, 0); q.TEL.command({ action: 'set_rods' }); wt(q, 3, true); });
   ck('a walkthrough first: walkthrough, 1 finished; its controls are not free play', p.first_kind === 'walkthrough' && p.walkthroughs_done === 1, JSON.stringify(p));
+  p = did(function (q) { ['set_attention_stops', 'acknowledge_alarm', 'acknowledge_all_alarms', 'rewind', 'stop_scenario', 'stop_checklist', 'set_speed'].forEach(function (a) { q.TEL.command({ action: a }); }); wt(q, 0); });
+  ck('a setting, an alarm button, rewind and stop are not free play', p.first_kind === 'walkthrough', JSON.stringify(p));
   p = did(function (q) { wt(q, 0); wt(q, 1); q.TEL.walkthrough(null); });
   ck('a walkthrough left half way is not a finished one', p.first_kind === 'walkthrough' && p.walkthroughs_done === 0, JSON.stringify(p));
   p = did(function (q) { vm.runInContext('latest = { metadata: { start_script: { id: "s1", armed_at: null } } }', q.g); q.TEL.command({ action: 'set_rods' }); });
@@ -237,14 +278,15 @@ function d(r, n) { return n - 1 < r.doubles.length ? r.doubles[n - 1] : 0; }
 function run(q) {                     // the four reads, honouring the filters each carries
   var win = /timestamp >= toDateTime\('([^']+)'\) AND timestamp < toDateTime\('([^']+)'\)/.exec(q), names = /blob1 IN \(([^)]*)\)/.exec(q)[1];
   if (/double18/.test(q)) { if (NOCOL) return Promise.reject(new Error('unable to find type of column: double18')); if (BREAK) return Promise.reject(new Error('HTTP 500')); }
+  var not = /blob5 NOT IN \(([^)]*)\)( OR)?/.exec(q), left = not && !not[2] && new RegExp('^(' + not[1].replace(/[' ]/g, '').split(',').join('|') + ')$'), si = / _sample_interval AS si/.test(q);
   var rows = ROWS.filter(function (r) {
     return names.indexOf("'" + b(r, 1) + "'") >= 0 && r.t >= win[1] && r.t < win[2] && (q.indexOf("blob2 = 'public'") < 0 || b(r, 2) === 'public')
       && (q.indexOf('double11 < 1') < 0 || d(r, 11) < 1) && (q.indexOf("blob18 <> ''") < 0 || b(r, 18)) && (q.indexOf("blob10 <> 'internal'") < 0 || b(r, 10) !== 'internal')
-      && (q.indexOf('double13 >= 0') < 0 || d(r, 13) >= 0);
+      && (q.indexOf('double13 >= 0') < 0 || d(r, 13) >= 0) && (b(r, 1) !== 'command' || !left || left.test(b(r, 5)) === false);
   }).sort(function (x, y) { return x.t < y.t ? -1 : 1; });
   return Promise.resolve(rows.map(function (r) {
-    return /double18/.test(q) ? { s: b(r, 4), t: r.t, e: b(r, 1), days: d(r, 18), minutes: d(r, 19), kind: b(r, 16), done: b(r, 17), passed: b(r, 18) }
-      : /double13/.test(q) ? { s: b(r, 4), t: r.t, country: b(r, 11), device: b(r, 13), browser: b(r, 14), back: d(r, 13) }
+    return /double18/.test(q) ? { s: b(r, 4), t: r.t, e: b(r, 1), days: d(r, 18), minutes: d(r, 19), kind: b(r, 16), done: b(r, 17), passed: b(r, 18), si: si ? r.si : undefined }
+      : /double13/.test(q) ? { s: b(r, 4), t: r.t, country: b(r, 11), device: b(r, 13), browser: b(r, 14), back: d(r, 13), si: si ? r.si : undefined }
         : /blob8/.test(q) ? { s: b(r, 4), e: b(r, 1), id: b(r, 8), t: r.t } : { s: b(r, 4), host: b(r, 9), kind: b(r, 10) };
   }));
 }
@@ -252,7 +294,7 @@ var CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 var PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 async function post(mod, t, s, events, o) {
   o = o || {};
-  var env = { EVENTS: { writeDataPoint: function (r) { r.t = t; ROWS.push(r); } } };
+  var env = { EVENTS: { writeDataPoint: function (r) { r.t = t; r.si = o.si || 1; ROWS.push(r); } } };
   var res = await mod.default.fetch(new Request('https://t.example/', { method: 'POST', headers: { Origin: 'https://reactordynamics.com', 'User-Agent': o.ua || CHROME, 'CF-IPCountry': o.c || 'US' },
     body: JSON.stringify({ channel: o.ch || 'public', release: '1.12.5', session: s, ref: o.ref == null ? 'reactordynamics.com' : o.ref, events: events }) }), env);
   return res.status;
@@ -263,7 +305,7 @@ async function visit(mod, t, o) {
   var s = 'v' + (++n), start = { plant: 'pwr', initial_state: 'hot_full_power', returning: !!o.back, days_since_last: 0 };
   if (o.days) Object.assign(start, { days_played: o.days, minutes_played: o.min || 0, walkthroughs_done: o.done || 0, first_kind: o.kind || 'none', passed: o.passed || 'none' });
   if (o.ref != null) await post(mod, t, s, [{ e: 'page_view', p: { page: 'home' } }], o);
-  await post(mod, t, s, [{ e: 'session_start', p: start }].concat(o.use || []), { c: o.c, ua: o.ua, ch: o.ch });
+  await post(mod, t, s, [{ e: 'session_start', p: start }].concat(o.use || []), { c: o.c, ua: o.ua, ch: o.ch, si: o.si });
   if (o.end != null) await post(mod, t, s, [{ e: 'session_end', p: { seconds: 60, sim_seconds: 1, last_panel: 'none', active_minutes: o.end, passed: o.endPassed || 'none' } }], { c: o.c, ua: o.ua, ch: o.ch });
   return s;
 }
@@ -277,18 +319,25 @@ async function workerPart() {
     { e: 'session_end', p: { seconds: 900, minutes_played: 3, active_minutes: 14, passed: 'none' } },
     { e: 'session_start', p: { plant: 'pwr' } },
     { e: 'session_start', p: { days_played: 9999, minutes_played: 1e9, walkthroughs_done: 1e9, first_kind: 'Tim', passed: 'my name is Tim' } },
-    { e: 'panel_open', p: { panel: 'x' } }]);
+    { e: 'panel_open', p: { panel: 'x' } },
+    { e: 'session_start', p: { first_kind: ['walkthrough'], passed: ['new'] } }]);
   var R = ROWS;
   ck('session_start: 7 days, 95 minutes, walkthrough, 2 finished, d5.t60, in new columns', d(R[0], 18) === 7 && d(R[0], 19) === 95 && b(R[0], 16) === 'walkthrough' && b(R[0], 17) === '2' && b(R[0], 18) === 'd5.t60', JSON.stringify(R[0]));
   ck('session_end: the visit\'s own 14 minutes', d(R[1], 19) === 14 && d(R[1], 18) === -1, JSON.stringify(R[1].doubles));
   ck('an older simulator that sends none of them is accepted and reads "not reported" (-1, empty)', d(R[2], 18) === -1 && d(R[2], 19) === -1 && b(R[2], 16) + b(R[2], 17) + b(R[2], 18) === '', JSON.stringify(R[2]));
   ck('the open address cannot store free text or a wild number', d(R[3], 18) === 365 && d(R[3], 19) === 60000 && b(R[3], 17) === '999' && b(R[3], 16) === '' && b(R[3], 18) === '', JSON.stringify(R[3]));
+  ck('a list instead of a text is not stored', b(R[5], 16) === '' && b(R[5], 18) === '', JSON.stringify(R[5].blobs));
   ck('every row has the same shape, 19 numbers and 18 texts, within the store\'s 20', R.every(function (r) { return r.doubles.length === 19 && r.blobs.length === 18; }), R.map(function (r) { return r.doubles.length + '/' + r.blobs.length; }).join());
   ck('the older columns did not move', d(R[0], 17) === -1 && b(R[0], 15) === 'windows' && b(R[0], 13) === 'desktop');
 
   head('7. the marks are the same list on both sides');
   var PM = await esm('players.js'), VM = await esm('players_view.js'), play = Browser().tab().play;
   ck('days 2, 3, 5, 10, 20, 30 and minutes 10, 30, 60, 180, 600', play.DAY_MARKS.join() === PM.DAY_MARKS.join() && play.MINUTE_MARKS.join() === PM.MINUTE_MARKS.join() && PM.DAY_MARKS.join() === '2,3,5,10,20,30' && PM.MINUTE_MARKS.join() === '10,30,60,180,600');
+
+  var svc = fs.readFileSync(path.join(ROOT, 'layers/simulation_service.js'), 'utf8'), h0 = svc.indexOf('prototype.handleCommand = function'), own = [];
+  svc.slice(h0, svc.indexOf('      default:', h0)).replace(/^      case '(\w+)':/gm, function (_, k) { own.push(k); });
+  ck('the presses that are not free play are one list on both sides', play.NOT_PLAY.length >= 25 && play.NOT_PLAY.join() === PM.NOT_PLAY.join(), play.NOT_PLAY.join() + ' / ' + PM.NOT_PLAY.join());
+  ck('... with every command the simulator answers itself, without the plant', own.length >= 20 && own.every(function (k) { return play.NOT_PLAY.indexOf(k) >= 0; }), own.filter(function (k) { return play.NOT_PLAY.indexOf(k) < 0; }).join());
 
   var NM = await esm('names.js'), us = src('worker/src/usage.js'), gs = {};
   us.slice(us.indexOf('GUIDED_STARTS = {'), us.indexOf('FAILURE_NAMES = {')).replace(/^  (\w+): \{ title: "([^"]+)"/gm, function (_, k, v) { gs[k] = v; });
@@ -353,14 +402,57 @@ async function workerPart() {
   var h2 = await VM.playersSection(run, db, '2027-01-20', '2027-01-20', '2027-01-30');
   ck('the kinds follow the picked dates, the players do not', /1 returning visit against 1 first visit,/.test(h2) && /<b>20 players<\/b>/.test(h2), (h2.match(/\d+ returning visits against \d+/) || [])[0]);
 
+  head('8a. a store that keeps only some of the rows');
+  ck('every row kept: nothing is called estimated or exact', !/stimated/.test(h.replace(/<details[\s\S]*$/, '')) && !/exact/i.test(h));
+  var keep = ROWS; ROWS = [];
+  await visit(mod, '2027-01-10 15:00:00', { c: 'CA', days: 1, passed: 'new', use: [{ e: 'command', p: { action: 'acknowledge_alarm' } }] });
+  var two = await visit(mod, '2027-01-11 15:00:00', { c: 'DE', days: 1, passed: 'new', si: 2 });
+  await post(mod, '2027-01-11 15:05:00', two, [{ e: 'session_start', p: { plant: 'pwr', days_played: 1, minutes_played: 0, first_kind: 'none', passed: 'none', returning: false, days_since_last: 0 } }], { c: 'DE', si: 5 });
+  var hs = await VM.playersSection(run, null, '2027-01-01', '2027-01-30', '2027-01-30'), hc = await VM.playersSection(run, null, '2027-01-10', '2027-01-10', '2027-01-30');
+  ck('a kept report that stands for 2 counts as 2 players', /<b>3 players<\/b> \(estimated\) counted/.test(hs), hs.slice(0, 200));
+  ck('... and as 2 visits, by its lightest row', /0 returning visits against 3 first visits \(estimated\)/.test(hs) && /<td>Germany<\/td><td class="num">0 \([^)]*\)<\/td><td class="num">2 /.test(hs), (hs.match(/\d+ returning visits against [^,]+/) || [])[0]);
+  ck('dates without such a day are not called estimated', /against 1 first visit,/.test(hc), (hc.match(/\d+ returning visits against [^,]+/) || [])[0]);
+  ck('a first visit that only answered an alarm began nothing', /<td>Nothing yet<\/td><td class="num">0 \([^)]*\)<\/td><td class="num">3 /.test(hs), hs.slice(hs.indexOf('Began with'), hs.indexOf('Began with') + 400));
+  var sampledRows = ROWS; ROWS = keep;
+
   head('8b. the nightly totals');
-  var RU = await esm('rollup.js'), puts = [], prep = function (q) { var o = { q: q, a: [], bind: function () { return { q: q, a: [].slice.call(arguments) }; }, run: function () { return Promise.resolve({}); } }; return o; };
-  var done = await RU.runRollup({ CF_ANALYTICS_TOKEN: 't', STATS: { prepare: prep, batch: function (l) { puts = l; return Promise.resolve(); } } }, Date.parse('2027-01-22T06:00:00Z'),
-    { gql: function () { return Promise.resolve({}); }, sql: function (t, q) { return /double18|double13|blob8|blob10 <> 'internal'/.test(q) && !/_sample_interval/.test(q) ? run(q) : Promise.resolve([]); } });
+  var RU = await esm('rollup.js'), puts = [], READ = null, prep = function (q) { var o = { q: q, a: [], all: function () { return Promise.resolve({ results: READ || EVERY }); }, bind: function () { return { q: q, a: [].slice.call(arguments) }; }, run: function () { return Promise.resolve({}); } }; return o; };
+  var EVERY = [], asked = 0, cut = false;
+  for (var dd = Date.parse('2026-09-01T12:00:00Z'); dd < Date.parse('2027-03-01T12:00:00Z'); dd += DAY) EVERY.push({ day: new Date(dd).toISOString().slice(0, 10) });
+  function night(at) {
+    asked = 0;
+    return RU.runRollup({ CF_ANALYTICS_TOKEN: 't', STATS: { prepare: prep, batch: function (l) { puts = l; return Promise.resolve(); } } }, Date.parse(at),
+      { gql: function () { return Promise.resolve({}); }, sql: function (t, q) {
+        if (!/double18|double13|blob8|blob10 <> 'internal'/.test(q) || /sum\(_sample_interval\)/.test(q)) return Promise.resolve([]);
+        asked++; return run(q).then(function (r) { if (cut && asked > 4) while (r.length <= PM.CAP) r.push(r[0] || { s: 'x', t: '2027-01-05 15:00:00' }); return r; }); } });
+  }
+  function stored() { return puts.filter(function (x) { return /INTO players_daily/.test(x.q); }).map(function (x) { return x.a.join('|'); }); }
+  var done = await night('2027-01-22T06:00:00Z');
   var pl = puts.filter(function (x) { return /INTO players_daily/.test(x.q); }).map(function (x) { return x.a.join('|'); });
   ck('the night after Jan 21: that day\'s marks and kinds are stored', done.day === '2027-01-21' && pl.indexOf('2027-01-21|mark|d2||1') >= 0 && pl.indexOf('2027-01-21|mark|new||2') >= 0 && pl.indexOf('2027-01-21|country|CA|back|2') >= 0 && pl.indexOf('2027-01-21|country|US|new|1') >= 0, JSON.stringify([done, pl]));
   ck('... as counts only: day, what, value, new or returning, number', puts.filter(function (x) { return /INTO players_daily/.test(x.q); }).every(function (x) { return /\(day, what, key_str, who, n\)/.test(x.q); }) && !/v\d+/.test(pl.join()), pl.join(' '));
   ck('... and what is older than two years is deleted', puts.some(function (x) { return /DELETE FROM players_daily WHERE day < \?/.test(x.q) && x.a[0] === '2025-01-21'; }));
+
+  ck('... and that the day was read, with nothing to make up for', pl.indexOf('2027-01-21|read|||1') >= 0 && asked === 4 && done.notes.join() === 'own:0', JSON.stringify([asked, done.notes]));
+
+  READ = EVERY.filter(function (r) { return r.day !== '2027-01-05' && r.day !== '2027-01-09'; });
+  done = await night('2027-01-22T06:00:00Z'); pl = stored();
+  ck('a night that failed is made up for later: Jan 5 and Jan 9, and no other day again', pl.indexOf('2027-01-05|mark|new||1') >= 0 && pl.indexOf('2027-01-05|read|||1') >= 0 && !/2027-01-0[678]/.test(pl.join()) && /players-refilled:2/.test(done.notes.join()), JSON.stringify([done.notes, pl]));
+  ck('... a day when nobody came is marked as read, so it is not asked for every night', pl.filter(function (x) { return /^2027-01-09/.test(x); }).join() === '2027-01-09|read|||1', pl.join(' '));
+  READ = [{ day: '2020-01-01' }];
+  done = await night('2027-01-22T06:00:00Z'); pl = stored().filter(function (x) { return /\|read\|/.test(x); }).map(function (x) { return x.slice(0, 10); }).sort();
+  ck('nothing stored yet: the 7 oldest days the page still reads as rows, in one read', pl.length === 8 && pl[0] === '2026-10-25' && pl[6] === '2026-10-31' && pl[7] === '2027-01-21' && asked === 8, JSON.stringify([asked, pl]));
+  READ = EVERY.filter(function (r) { return r.day !== '2027-01-05'; }); cut = true;
+  done = await night('2027-01-22T06:00:00Z'); cut = false;
+  ck('a read that was cut off stores nothing and says so', !/2027-01-05/.test(stored().join()) && /players-refill-capped/.test(done.notes.join()), JSON.stringify(done.notes));
+  READ = null; ROWS = sampledRows;
+  done = await night('2027-01-12T06:00:00Z'); pl = stored();
+  ck('a day the store thinned out: weighed counts, a flag for the page and a note', pl.indexOf('2027-01-11|mark|new||2') >= 0 && pl.indexOf('2027-01-11|sampled|||5') >= 0 && /players-sampled:5/.test(done.notes.join()), JSON.stringify([done.notes, pl]));
+  var old = { prepare: function () { return { bind: function () { return { all: function () { return Promise.resolve({ results: [{ day: '2026-10-01', what: 'mark', key_str: 'new', who: '', n: 4 }, { day: '2026-10-01', what: 'sampled', key_str: '', who: '', n: 2 }, { day: '2026-10-01', what: 'read', key_str: '', who: '', n: 1 }] }); } }; } }; } };
+  ROWS = [];
+  ck('... and the page still says so when it has only the stored day', /<b>4 players<\/b> \(estimated\)/.test(await VM.playersSection(run, old, '2027-01-01', '2027-01-30', '2027-01-30')));
+  var quiet = /const QUIET_NOTE = (\/.*\/);/.exec(src('worker/src/health.js')), q = quiet ? vm.runInNewContext(quiet[1]) : /x/;
+  ck('the health page stays quiet for both notes and warns for the others', q.test('players-sampled:5') && q.test('players-refilled:2') && !q.test('players-refill-capped') && !q.test('players-capped') && !q.test('players refill failed: x'));
 
   var out = /--html=(\S+)/.exec(ARG);
   if (out) await picture(mod, out[1]);
@@ -393,14 +485,19 @@ async function picture(mod, file) {
 function privacyPart() {
   head('9. privacy.html');
   var html = src(H), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  ck('no promise that two visits cannot be linked; it says a regular player could be recognised', !/cannot be linked/.test(text) && /could tell that some visits belong to the same player/.test(text));
+  ck('no old claim: visits that cannot be linked, only for those who play a lot, anonymous', !/cannot be linked|if you play a lot|very regular|anonym/i.test(text), (text.match(/.{40}(cannot be linked|if you play a lot|very regular|anonym).{20}/i) || [])[0]);
+  ck('it says that from the second visit on the numbers often show which visits are one player\'s, and that my page makes that guess', /from your second visit on, these numbers, together with your country, device and browser, often show which visits belong to the same player/.test(text) && /The page I use to read them makes that guess/.test(text));
+  ck('... that I do not know who it is unless told, and that a message can be matched to a visit', /I do not know who you are unless you tell me, for example in a feedback message/.test(text) && /I could match it to your visit/.test(text));
+  var said = ['index.html', 'about.html', 'download.html', 'legal.html', 'known-issues.html', 'roadmap.html', 'physics.html', 'changelog.html', 'README.md', 'worker/README.md', 'ui/shell.html', 'ui/app.js'].filter(function (f) { return /anonymous|cannot be linked|very regular/i.test(src(f)); });
+  var tl = src(T).split('\n').filter(function (l) { return /anonymous|cannot be linked|very regular/i.test(l) && !/the data being anonymous and session-scoped, AND SINCE 1\.12\.5 IT IS NOT/.test(l); });
+  ck('nor anywhere else on the site, in the simulator, or in the comments of telemetry.js', !said.length && !tl.length, said.concat(tl).join());
   var play = ['days_played', 'minutes_played', 'walkthroughs_done', 'first_kind', 'passed'];
   ck('every counter is on the page', play.every(function (k) { return html.indexOf('session_start.' + k) >= 0; }) && /session_end\.active_minutes/.test(html));
   var js = /<script>(\(function \(\) \{\s*var b = document\.getElementById\('playCountBtn'\)[\s\S]*?)<\/script>/.exec(html), st = 'on', el = { hidden: true, addEventListener: function (n, f) { el.press = f; } }, note = {};
   var g = { document: { getElementById: function (i) { return i === 'playCountBtn' ? el : note; } }, RD: { Telemetry: { play: { state: function () { return st; }, setOff: function (o) { st = o ? 'off' : 'on'; } } } } }; g.window = g;
   vm.runInNewContext(js ? js[1] : '', g);
   var a = el.textContent; if (el.press) el.press();
-  ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /Stopped in this browser/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
+  ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /^Stopped\. The count in this browser is deleted\. Numbers already sent stay for up to three months\.$/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
   ck('nothing opens by itself: no dialog, banner or alert for it', !/<dialog|role="(alert)?dialog"|alert\(|confirm\(/.test(html));
 }
 

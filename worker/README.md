@@ -430,9 +430,11 @@ who came between a site release and a late Worker deployment would be missing fo
 | `passed` | both | `blob18` | marks passed since the last report: `new`, `d2 d3 d5 d10 d20 d30`, `t10 t30 t60 t180 t600`, joined with `.` |
 
 **Count players by adding up marks, never by linking visits.** A mark whose report was lost is missing, so the counts
-are a little low. The marks are written in the client and in `src/players.js`; `test/run_players.js` keeps them equal.
+are a little low. The store samples, so marks and visits are sums of `_sample_interval`; with any above 1 the page says
+"estimated" and the nightly run notes `players-sampled:N`. The marks are written in the client and in `src/players.js`; `test/run_players.js` keeps them equal.
 
-`players_daily` (D1) holds one row per day, kind and value, never one per player. The page reads it only for days
+`players_daily` (D1) holds one row per day, kind and value, never one per player. A row `read` marks a day as done;
+the nightly job makes up for days without one, oldest first, 7 a night, while the rows are kept (`players-refilled:N`). The page reads it only for days
 older than the 90 the rows are kept. The table of the most time played needs the rows, so it covers 90 days, and
 putting visits together there is a guess: the page says so. Public site only; the test site's visits are left out.
 

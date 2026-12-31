@@ -120,6 +120,8 @@ function makeDb() {
       var lim = sel[3] ? Number(sel[3]) : Infinity;
       return (tables[st2] || []).slice(0, lim);
     }
+    // The days of players_daily already read (rollup.js refillPlayers).
+    if (/^SELECT day FROM players_daily WHERE what = 'read'$/.test(sql)) return (tables.players_daily || []).filter(function (r) { return r.what === 'read'; });
     var drop = /^\s*DROP TABLE IF EXISTS (\w+)\s*$/i.exec(sql);
     if (drop) {
       delete tables[drop[1]]; delete keys[drop[1]]; delete schemaCols[drop[1]];
@@ -140,6 +142,7 @@ function makeDb() {
           sql: sql, args: args,
           bind: function () { return mk(Array.prototype.slice.call(arguments)); },
           run: function () { return Promise.resolve(exec({ sql: sql, args: args }) || {}); },
+          all: function () { return Promise.resolve({ results: exec({ sql: sql, args: args }) || [] }); },
         };
       }
       return mk([]);

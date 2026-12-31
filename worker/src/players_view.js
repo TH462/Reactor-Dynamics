@@ -56,13 +56,15 @@ export async function playersSection(run, db, fromDay, toDay, today) {
   const all = mark.get('new') || 0, warn = read.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '';
   const small = (n, what) => (n < SMALL ? '<p class="sub">Only ' + count(n) + ' ' + what + ' so far: too few to read much into the shares.</p>' : '');
 
+  const EST = '<p class="sub">Estimated: at busy moments the store keeps only some of the reports, and each one kept stands for several.</p>';
+  const sampled = (list) => list.some((r) => r.what === 'sampled');
   let players;
   if (!since) {
     players = '<p>Nobody has been counted yet. The simulator counts days and minutes from version 1.12.5 on; a player shows up here with the first visit after that version is public.</p>';
   } else {
     const days = DAY_MARKS.map((n) => ({ what: 'Day ' + n, n: mark.get('d' + n) || 0 })), b = bands(mark);
     const top = guessPlayers(read.visits.values()).slice(0, LARGEST);
-    players = '<p><b>' + count(all) + ' players</b> counted since ' + esc(shortDate(since, today)) + ', whatever dates are picked above. A player is one browser.</p>' + small(all, 'players')
+    players = '<p><b>' + count(all) + ' players</b>' + (sampled(rows) ? ' (estimated)' : '') + ' counted since ' + esc(shortDate(since, today)) + ', whatever dates are picked above. A player is one browser.</p>' + (sampled(rows) ? EST : '') + small(all, 'players')
       + '<div class="pl"><div><h3>How many came on another day</h3>' + table(days.map((d) => ({ what: d.what, n: count(d.n), bar: bar(d.n, all) })),
         [{ key: 'what', label: 'Reached' }, { key: 'n', label: 'Players', num: true }, { key: 'bar', label: 'Of all counted', raw: true }]) + '</div>'
       + '<div><h3>How long they have played in all</h3>' + table(b.map((d) => ({ what: d.name, n: count(d.n), bar: bar(d.n, all) })),
@@ -96,14 +98,15 @@ export async function playersSection(run, db, fromDay, toDay, today) {
       + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>';
   };
   const visits = (n, w) => count(n) + ' ' + w + (n === 1 ? ' visit' : ' visits');
-  const people = '<h3>What kind of people come back</h3>' + (!(nBack + nNew) ? '<p>No visits in these dates.</p>' : '<p>' + visits(nBack, 'returning') + ' against ' + visits(nNew, 'first') + ', ' + esc(shortDate(fromDay, today)) + ' to ' + esc(shortDate(toDay, today))
-    + '. These are visits, so a regular player counts each time. A share larger under Returning than under First visits means those people come back more, or that one of them comes very often.</p>' + small(nBack, 'returning visits')
+  const people = '<h3>What kind of people come back</h3>' + (!(nBack + nNew) ? '<p>No visits in these dates.</p>' : '<p>' + visits(nBack, 'returning') + ' against ' + visits(nNew, 'first') + (sampled(inRange) ? ' (estimated)' : '') + ', ' + esc(shortDate(fromDay, today)) + ' to ' + esc(shortDate(toDay, today))
+    + '. These are visits, so a regular player counts each time. A share larger under Returning than under First visits means those people come back more, or that one of them comes very often.</p>' + (sampled(inRange) ? EST : '') + small(nBack, 'returning visits')
     + '<div class="pl">' + kind('Country', 'country', countryName) + kind('Began with', 'first', began, since ? 'For a returning visit: the first thing that browser ever did, counted since ' + esc(shortDate(since, today)) + '.' : 'For a returning visit this is counted from version 1.12.5 on.')
     + kind('Device', 'device', device) + kind('Browser', 'browser', browser) + kind('Where from', 'from', from)
     + kind('Used on the visit', 'used', used, 'A visit can use more than one, so these do not add up to 100%.', 8) + '</div>');
 
   return '<div class="ppl">' + warn + players + people + '</div>' + fold('How players are counted without a name',
-    '<p class="sub">There is no player code. A browser counts its own days and minutes and says once when it passes a mark: its 2nd day, its 10th, an hour in all. Adding up those reports counts players exactly, without knowing which visits belong together. '
+    '<p class="sub">There is no player code. A browser counts its own days and minutes and says once when it passes a mark: its 2nd day, its 10th, an hour in all. Adding up those reports counts players without having to know which visits belong together. '
+    + 'At busy moments the store keeps only some of the reports and says how many each one stands for; the counts are then marked “estimated”. '
     + 'A report that never arrived is missing, so the real numbers are a little higher. A visit whose end was not reported adds its minutes at the next visit, so someone who came once and closed the browser suddenly can stand under 10 minutes. '
     + 'The same person on a phone and a computer is two players, and clearing the browser starts again at day 1. Someone who was here before the count began also starts at day 1, marked “here before the count”. '
     + 'A minute counts while the simulator is in view and was used in the last five minutes. Only the public site; test copies and bots are left out.</p>');

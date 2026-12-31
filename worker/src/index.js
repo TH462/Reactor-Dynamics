@@ -402,6 +402,8 @@ async function readCapped(request, max) {
 function num(v) { return typeof v === 'number' && isFinite(v) ? v : -1; }
 // A counted number: whole, 0 to `cap`; anything else is not reported.
 function capped(v, cap) { return num(v) < 0 ? -1 : Math.min(cap, Math.floor(v)); }
+// Text or nothing: a pattern alone also accepts the array ['new'].
+function text(v) { return typeof v === 'string' ? v : ''; }
 function bool(v) { return v === true ? 1 : v === false ? 0 : -1; }
 
 /* HOST ONLY, ENFORCED HERE (2026-09-20). site/telemetry.js already cuts
@@ -728,9 +730,9 @@ async function handleEvents(request, env, origin) {
         browserKind,
         osKind,
         /* THE PLAY COUNTERS (1.12.5), from a closed list or a fixed shape: this endpoint is open. */
-        /^(none|walkthrough|scenario|free_play|earlier)$/.test(p.first_kind) ? p.first_kind : '',
+        /^(none|walkthrough|scenario|free_play|earlier)$/.test(text(p.first_kind)) ? p.first_kind : '',
         num(p.walkthroughs_done) < 0 ? '' : String(capped(p.walkthroughs_done, 999)),
-        /^(none|new|[dt]\d{1,3})(\.[dt]\d{1,3}){0,11}$/.test(p.passed) ? p.passed : '',
+        /^(none|new|[dt]\d{1,3})(\.[dt]\d{1,3}){0,11}$/.test(text(p.passed)) ? p.passed : '',
       ],
       doubles: [
         Number(p.seconds || 0),

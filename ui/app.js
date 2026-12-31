@@ -11839,6 +11839,8 @@
         if (seen[k]) { pendingStart = null; return; }
         if (ev('session_start', withPlay(pendingStart, play('startProps')))) {
           play('reported');
+          // A mark is said once, so it does not wait up to a minute in the queue: a phone may close the page before that.
+          if (pendingStart.passed && pendingStart.passed !== 'none') { try { api().flush(); } catch (e) {} }
           seen[k] = true;
           ssSet(SEEN_KEY, JSON.stringify(seen));
           pendingStart = null;
@@ -11850,9 +11852,9 @@
       command: function (c, blocked) {
         if (!c || !c.action) return;
         ev('command', { action: String(c.action), blocked: !!blocked });
-        // What a browser began with: a control moved before any walkthrough, scenario or lesson is free play. The first one stands.
+        // What a browser began with: a control of the plant moved before any walkthrough, scenario or lesson is free play (telemetry.js NOT_PLAY). The first one stands.
         var m = latest && latest.metadata;
-        if (!(m && m.start_script) && !/^(start_checklist|start_follow|start_scenario|begin_start_script|set_speed)$/.test(c.action)) play('first', 'free_play');
+        if (!(m && m.start_script)) play('pressed', String(c.action));
       },
 
       panel: function (id) {
