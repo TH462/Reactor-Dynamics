@@ -206,11 +206,11 @@ function suite(B, say) {
   note('its lowest: ' + f(low[1]) + ' in at ' + f(low[0]) + ' s');
   var warm = trace({ feed_kgs: thr.feed_kgs.map(function (x) { return x * 1.3; }) }), warmLow = Math.min.apply(null, warm.map(function (x) { return x[1]; }));
   note('30 % more feed at its normal temperature: lowest ' + f(warmLow) + ' in, no shrink to see');
-  (function () {     /* 63 % of a step in steam made, at a fixed pressure: 5.6's 12 s, read off a figure (3 % of scale, 5 s) */
+  (function () {     /* 63 % of a step in steam made, at a fixed pressure: 5.6's 10 s, fitted to a figure with its 10 s ramp taken out. The drum adds about 3 s; band 4 s */
     var st = copy(base.st), v0 = base.out.boilers[0].void_m3, end = trace({ steam_valve: thr.steam_valve * 1.2 }), t63 = 0, s2 = copy(base.st), fin;
     fin = ride(s2, Object.assign({}, thr, { steam_valve: thr.steam_valve * 1.2 }), 300, 0.5).boilers[0].void_m3;
     ride(st, Object.assign({}, thr, { steam_valve: thr.steam_valve * 1.2 }), 100, 0.1, function (t, o) { t63 = t; return (o.boilers[0].void_m3 - v0) / (fin - v0) < 0.632; });
-    within('W5', 'swell 63 % done after a load step', t63, 7, 17, 's');
+    within('W5', 'swell 63 % done after a load step', t63, 6, 14, 's');
   })();
 
   /* ------------------------------------------------------------ header, stops, throttle, blowdown */
@@ -380,8 +380,8 @@ var FAULTS = [
   ['gauge without ends', 'data', 'tap_span_in: 30.6', 'tap_span_in: 90'],
   ['void at 80 % is 70', 'data', 'psia: 526, ft3: 83', 'psia: 526, ft3: 70'],
   ['void at 20 % is 10', 'data', 'psia: 646, ft3: 25', 'psia: 646, ft3: 10'],
-  ['swell in 2 s', 'data', 'tau_s: 12', 'tau_s: 2'],
-  ['swell in 40 s', 'data', 'tau_s: 12', 'tau_s: 40'],
+  ['swell in 2 s', 'data', 'tau_s: 10', 'tau_s: 2'],
+  ['swell in 40 s', 'data', 'tau_s: 10', 'tau_s: 40'],
   ['swell backward', 'engine', 'b.void_kg = to + (b.void_kg - to)', 'b.void_kg = 2 * b.void_kg - to - (b.void_kg - to)'],
   ['cold feed does not cool the risers', 'engine', '- r.feed * (q.hf - r.h_feed)) / hfg', ') / hfg'],
   ['swell adds water', 'engine', 'b.void_kg = voidVolume(b, q) * q.rg;', 'b.void_kg = voidVolume(b, q) * q.rg; b.M_kg += (st.swell === "held" ? 0 : 0.01 * h);'],

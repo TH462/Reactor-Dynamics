@@ -30,7 +30,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library | catalog record only |
 | 8 | Alarm windows | - | - | **done, section 23.2** |
 | 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | drum size and likely taps found (section 22.3); controller settings still missing |
-| 10 | Lawson and Turso 2012, full text | working level control model with swell | ResearchGate, author copy or a library (Tim) | abstract and figure pages only |
+| 10 | Lawson and Turso 2012, full text | working level control model with swell | from Tim, 2026-12-31 | **read, section 31, end.** Controller gains and swell gains are not in it |
 | 11 | Control band curve for group A | where the rods should sit at each power | ship's library | not on the site; the rest of RC-04 is |
 | 12 | Maneuvering procedure, SOP 4101; boilers, SOP 5100 | leaving port and stopping, step by step | procedures site (Tim) | titles only |
 | 13 | EOP 5, 7, 9, 10 | other casualties to simulate | - | **read, section 37** |
@@ -123,6 +123,13 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 |---|---|---|
 | [BAW-1260](https://www.osti.gov/servlets/purl/4741092) | analog computer study, 1962. **Best single source for the model** | used |
 | [BAW-1264](https://www.osti.gov/servlets/purl/4096526) | 80 MW safeguards report, 1963 | used |
+| [BAW-1277](https://www.osti.gov/servlets/purl/4700634) | core cooling during refueling, 1963 | used, section 50 |
+| [BAW-1269](https://www.osti.gov/servlets/purl/4693774) | ultrasonic inspection of primary piping, 1963 | used, section 50 |
+| [ORNL-3336](https://www.osti.gov/servlets/purl/4777778) | shield survey at 69 MW, May 1962: measured dose rates outside the containment, grid by grid | in the archive; skimmed 2026-12-31 |
+| [ORNL-3361](https://www.osti.gov/servlets/purl/4623051) | maximum credible accident, 1963: time to fuel failure for five power histories, release against time; harbor power patterns | in the archive; first part read. **Read before the casualty and radiation work** |
+| [NSEC-72](https://www.osti.gov/servlets/purl/4059925) | radiochemistry in start-up and early operation, 1962: activity in the primary water | in the archive, not read |
+| [ORNL-TM-1845](https://www.osti.gov/servlets/purl/4359329) | fuel temperature after loss of water from the transfer cask, 1967 | in the archive, not read |
+| [ORNL-TM-569](https://www.osti.gov/servlets/purl/4727489) | port evaluation surveys, 1963 | in the archive, not read |
 | [BAW-1249 Vol I](https://www.osti.gov/servlets/purl/4524567) | replacement rod drives, 1962 | used |
 | [BAW-1124](https://www.osti.gov/servlets/purl/4212571) | quarterly, 1958, design stage | used |
 | [BAW-1203 Vol I](https://www.osti.gov/servlets/purl/4063851) | zero power tests | part |
@@ -561,7 +568,7 @@ Calculated, not tests:
 - Turbine trip 69 to 10 MW in 1 s: no rods, steam relief lifts at 65 s, power levels at 20 MW (p88).
 - Capsize, no scram: 12 MW at 60 s, 3 MW at 2 min, 508 to 544 F (pp 83-84).
 - Design manoeuvres: 20 to 85 % in 10 s; 100 to 20 % in 3 s (BMI p28).
-- Decay heat, all power lost, emergency cooler at 40 gpm from 80 MW: safety valve lifts at ~30 min (1264 p14).
+- Decay heat, all power lost, emergency cooler at 40 gpm from 80 MW: safety valve lifts at ~30 min (1264 p14). Its Figures 1 and 2 (PDF pp 16, 17) start with the boilers already at 508 F and endless running at 80 MW: pressure peaks at 2,040 psia at 45 min, boilers at 519 F at 48 min. At 80 gpm the system cools at most about 40 F per hour.
 - Natural circulation carries 94,000 Btu/hr-ft2 without burnout (1264 pp 26-27).
 
 Milestones (3416 p15): first critical 21 Dec 1961; first full power 3-6 Apr 1962.
@@ -3244,7 +3251,7 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 |---|---|
 | Level set point in their controller | 0.3333 x steam flow (lb/s, both boilers) - 19.5 in. **Steeper than the ship's own program (15.1); do not use** |
 | Controller | level error plus steam flow gives the feed flow wanted; a second controller moves the feed valve to get it. Gains not shown |
-| Power 46 to 108 % | swell +15 in, 63 % done in about 12 s; shrink from feed **settles** at about -7.3 in once feed has risen with steam (first dip -4.3 in at 15 s, lowest -9 at 100 s). Not a dip from feed above steam flow *(corrected 2026-12-30)* |
+| Power 46 to 108 % | swell +15 in, 63 % done 15 s after the ramp starts *(corrected 2026-12-31)*; shrink from feed **settles** at about -7.3 in once feed has risen with steam (first dip -4.3 in at 15 s, lowest -9 at 100 s). Not a dip from feed above steam flow *(corrected 2026-12-30)* |
 | Level in that run, **controller working** (it returns to 0 after both steps) | peaks about +11 in at 35 s; -13.5 in on the way down |
 | Feed valve | flow goes as valve curve times root of pressure drop |
 | Steam pressure at rated load | 472 psia |
@@ -3262,6 +3269,15 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 - Reactor power reaches the new load in about 30 s going down and 25 s going up, and passes it by 1 to 2 MW.
 - **Use it as a check on the shape of our automatic level control (engine step 3), not as ship data:** level moves the right way without a visible reverse swing, and feed overshoots hard. Their level program differs from the ship's, so the inches will not match.
 - Files: `lawson_turso_2012/` in the archive.
+
+**Full text, 17 pages (from Tim, 2026-12-31).** What it adds:
+
+- **The level program in the text is the ship's own:** -9.5 in at 20 % power and below, +2.0 in at 80 % and above, a straight line between (p 5). Source given: George Manz, a former reactor operator of the ship. A second source for 15.1. Their simulation's steeper line still differs from it.
+- **The load in Figures 5 and 6 is a ramp,** 30 to 70 MW at about 4 MW per second, back the same way (p 12). Swell curve traced again: with the ramp taken out it is a lag of 9.9 s, 14.7 in high.
+- Level and flow controllers are both proportional and integral, no derivative (p 7). Gains not given; nor are the swell gains and delays of its equations 8 to 10.
+- Limits: both loops made into one, constant primary flow, coefficients right for full power only (pp 10, 12).
+- It says the original ship had constant average temperature control (p 17).
+- One slip: p 14 lays shrink to falling drum pressure. Closing the throttle raises it, as its own p 2 says.
 
 ## 32. Console drawing and electrical one-line diagram, read at full size (added 2026-12-30)
 
@@ -3989,3 +4005,28 @@ A modern museum print, not a B&W sheet; its scale is not stated. It shows, top t
 
 Samples depend on the light and the camera. **Whether the purple and the red are 1960s paint is not known:** the cut edges are painted too, so at least some of it is newer than the cutting.
 
+## 50. Core cooling in refueling, and the main pipe (added 2026-12-31)
+
+**BAW-1277, May 1963** (Hicks and Bader, 22 PDF pages, OSTI 4700634). A calculation, not a test.
+
+| Item | Value | PDF page |
+|---|---|---|
+| Decay heat 6 days after a scram from 68 MW, end of core life | 850,000 Btu/hr (249 kW). Printed as "approximately 0.35 %"; the two numbers give 0.37 % | 8 |
+| Decay heat curve, share of power before the scram (read off Figure 1) | 0.0101 at 10,000 s; 0.0055 at 1 day; 0.0035 at 6 days | 12 |
+| Shutdown circulating system | portable pump, 53 gpm through both sets of letdown coolers (all four); 150 F in, 110 F out | 8, 17, 21 |
+| Portable pump | 100 gpm at 160 ft, 10 hp | 18 |
+| Primary pumps | not normally run below 50 psig; 125 psig or more is held in a normal cooldown | 6, 7 |
+| Vessel open, one pump at half speed | allowed only if throttled to about 2,000 gpm by the reactor inlet gate valve | 19 |
+| What moves the water in the core | its own density difference, not the pump: natural circulation. Down pass 2, up pass 3, with local reversals in pass 2 | 8, 9 |
+| Hottest water and rod surface | 160 F and 163 F, no boiling | 21 |
+| Loss coefficients of the core paths | Figures 2 to 5; units not given | 13 to 16 |
+
+**Against the engine:** its decay heat is 0.0118, 0.0066 and 0.0029 at those three times, so 17 to 20 % above the curve in the first day and 18 % below at 6 days. Two calculations, neither one a measurement; the engine's cited set stays.
+
+**BAW-1269, October 1963** (Johnson, OSTI 4693774). No damage found in pipe PS-12B or valve PS-6V.
+
+- **Main pipe:** seamless Type 304 stainless. The table (p 11) says 16 in outside, 1.687 in wall; the sketch (p 19) 16 1/4 in outside, 12 5/8 in inside, so 1.81 in wall. Bore agrees with 12.56 in (section 14.5).
+- **Wall:** thicker than the 1 3/8 in of UFSAR PDF p 87. The engine keeps 1 3/8 in: the difference is about 500 Btu/F a loop [estimate], inside that row's 40 %.
+- Makeup water enters through a nozzle in PS-6V, reactor side: 1.5 in Schedule 160 pipe with a thermal sleeve, 115 F, 0 to 15 ft/s. Primary water in the pipe: 30 ft/s, 494 to 521 F (p 11).
+
+**Listed at OSTI without a file (2026-12-31):** BAW-1225, zero power tests on Core II (record 4519656); TID-3582, a literature search on the ship (4591681).

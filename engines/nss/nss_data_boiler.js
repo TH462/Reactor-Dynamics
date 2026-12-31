@@ -54,7 +54,7 @@
     /* [estimate]: steam never takes more than this share of the space below the drum, nor of the steam and water under
      * the surface. The power rule was read off 20 to 80 % load and runs away far above it. */
     max_share: 0.8,
-    tau_s: 12,                   /* [estimate] 5.6 */
+    tau_s: 10,                   /* [estimate] 5.6: fitted to a 2012 model's curve, not the ship's */
     /* [estimate]: share of the steam flashed by falling pressure that forms in the exchanger and risers and so lifts the
      * level; the rest forms in the drum and leaves at once. 0.6 is the share of the water below the drum at mid-range. */
     flash_share: 0.6
