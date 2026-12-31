@@ -359,9 +359,9 @@ Decay heat: standard fission product groups, about 6 % at shutdown. Generic phys
 | **Total** temperature coefficient, at 508 °F, A banked | **-3.4 cents/°F**, fuel (Doppler) included | [sourced] measured |
 | Moderator alone, for the engine | total less Doppler: **-3.2 cents/°F** at 508 °F | [derived] |
 | Moderator split between passes 2 / 3 | 44 / 56 % | [sourced] 1260 ratio |
-| Fuel (Doppler), pass 2 / pass 3 | **-0.48e-5 / -1.18e-5 dk per °F:** the report's nominal -0.33 / -0.81, times 1.46 | nominal [sourced] 1260; the factor [derived], next row |
+| Fuel (Doppler), pass 2 / pass 3 | **-0.47e-5 / -1.14e-5 dk per °F:** the report's nominal -0.33 / -0.81, times 1.41 | nominal [sourced] 1260; the factor [derived], next row |
 | Power split, pass 2 / pass 3 | 43.6 / 56.4 % | [sourced] 1260 |
-| Fuel average rise over coolant | **5.0 °F per MW**, core average; time constant **5.7 s** | [derived] by hand from 1260's pin data (4.2 to 5.0). With nominal Doppler that gives a power coefficient of only -0.85. The report's own model reached -1.2 when fitted to the ship, and of that model it says Doppler "is more powerful" (printed p 82), so the factor goes on Doppler. **That supports this way; it does not prove it:** section 13 |
+| Fuel average rise over coolant | **5.0 °F per MW**, core average; time constant **5.7 s** | [derived] by hand from 1260's pin data (4.2 to 5.0). With nominal Doppler that gives a power coefficient of only -0.87. The report's own model reached -1.2 when fitted to the ship, and of that model it says Doppler "is more powerful" (printed p 82), so the factor goes on Doppler. **That supports this way; it does not prove it:** section 13 |
 | Void | -1.7e-4 dk per % void | [sourced] §12.3 |
 | Pressure | +0.03 cents/psi at 508 °F | [sourced] §12.4 |
 
@@ -801,7 +801,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | S6b | Report only | Same, 178 to 423 °F | none: worth depends on rod pattern, and version 1 does not model that | 10, 66, 42 |
 | S7 | Test | Total temperature defect, 96 to 506 °F, **all feedback on** | 563 ±25 cents: the table is printed to 0.05 to 0.1 cents/°F, over 410 °F | 541 |
 | S8 | Test | All rods in, 85 °F | at least 2 % dk below critical | 2.7 |
-| S9 | Fit | Power coefficient | -1.2 ±0.1 cents per MW: the report's fitted model, and the ship's own -1.3 at the edge | -1.21, by the choice of Doppler factor in 5.2 |
+| S9 | Fit | Power coefficient | -1.2 ±0.1 cents per MW: the report's fitted model, and the ship's own -1.3 at the edge | -1.20, by the choice of Doppler factor in 5.2 |
 
 ### 11.2 Reactor and loops
 
@@ -809,7 +809,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 |---|---|---|---|---|
 | R1 | Test | 8, 16, 24 cents | 0.21, 0.55, 1.05 decades per minute, ±6 % | 0.22, 0.55, 1.05 |
 | R2 | Fit | Xenon after shutdown from full | peak 4 to 9 % over equilibrium, 3 to 5 h | 6.5 % at 3.5 h |
-| R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | not run |
+| R3 | Study | Loss of all pumps, scram | power 18 % at 2 s, 9 at 5, 5 at 10, ±3 points | the module alone, coolant imposed: 8.5, 4.6, 2.9. **Outside at 2 and 5 s.** Only a scram worth of about half ours (near 600 cents, not 1,240) meets all three; the study does not print its worth |
 | R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2 | not run: the check model has one flow direction |
 | R4 | Fit | Coastdown, true flow | design curve in 4.4, ±3 points (curve reading) | 3.4 with inertia and flow loss alone: **needs pump friction too** |
 | R4b | **Test** | Coastdown **on the flow gauge**, against the ship's recorder, 0 to 5 s | ±4 points: 3 % of scale, plus 1 for time | 2.5 with the design curve and a 1.65 s lag. The lag was fitted, the shape was not |
@@ -837,7 +837,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | Minutes | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Limit |
 |---|---|---|---|---|---|---|---|---|
 | **Power, ship, MW** | 45 | 29.7 | 18.5 | 13.5 | 11.7 | 11.1 | 11.4 | 2, then 1 from 3 min |
-| CHECK | 45 | 31.3 | 19.7 | 14.4 | 12.2 | 11.5 | 11.5 | **all meet** |
+| CHECK | 45 | 31.3 | 19.6 | 14.4 | 12.2 | 11.5 | 11.5 | **all meet** |
 | **True average, rise, ship, °F** | 0 | 6.6 | 11.6 | 13.0 | 13.0 | 11.9 | 10.4 | 1 |
 | CHECK | 0 | 6.9 | 10.8 | **11.8** | **11.7** | 11.3 | 10.9 | misses at 3 and 4 min, by 0.2 and 0.3 |
 | **Steam, ship, psig** | 540 | 660 | 700 | 718 | 724 | 726 | 725 | 10 |
@@ -856,9 +856,9 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | # | Kind | Test | Limit | CHECK |
 |---|---|---|---|---|
 | T2 | Report only | Run 4D, base load to 45 MW (Figures 84, 85) | the report says rods were moved "at the very beginning" to hold temperature, not how far. Runnable by moving rods to hold 508 °F, then T1 limits | not run |
-| T3 | Study | Dump valve fails open at 69 MW, no scram, moderator -3.2e-4. **Imposed constant flow, 173 %** | lowest average 496, steam 413 °F, peak 168 % | 494.3, 427, 174. With the study's own boiler and fuel: 495.5, 408, 174 |
+| T3 | Study | Dump valve fails open at 69 MW, no scram, moderator -3.2e-4. **Imposed constant flow, 173 %** | lowest average 496, steam 413 °F, peak 168 % | 494.3, 427, 174. With the study's own boiler and fuel: 495.2, 408, 174 |
 | T3b | Behavior | Same with a real valve | peak clearly lower, since flow falls with pressure | 139 % |
-| T4 | Report only, **source suspect** | Same as T3 at -1.6e-4 | study prints lowest 472, steam 398 °F | with the study's own inputs: **485**, 398 |
+| T4 | Report only, **source suspect** | Same as T3 at -1.6e-4 | study prints lowest 472, steam 398 °F | with the study's own inputs: **484**, 397 |
 | T5 | Test | Pumps 4 to 2 at 40 % of 69 MW (27.6) | dip no more than 6 % of full, +1 for reading; lowest point 20 to 40 s after the switch [estimate] (§12.6) | 5.8 % at 13 s: size meets, **too early** |
 | T5b | Test | Pumps 2 to 4 at 40 % | rise no more than 7 %, +1 for reading; peak within 24 s | not run |
 | T6 | Study | 100 to 20 % steam in 3 s from 80 MW. In step 1 **with the relief blocked**, or it would clip the peak and hide a wrong condensation model; in step 2 with it. Step 1 has no spray either, so its peak is report only | no safety valve lifts; pressurizer as in 5.5 | average peaks 531 °F, drum 809 psig: **over the boiler safeties, 795 to 805. Likely miss**; steam pressure runs high in T1 too |
@@ -941,7 +941,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Coefficient above 506 °F | +0.013 cents/°F per °F | same |
 | Flush into a shut loop | 0.5 to 2 gpm a pump, from §19.1 | SL-37 |
 | Turbine efficiency at part load | full power value | turbine drawings; a steam rate curve |
-| Fuel rise, or Doppler | 5.0 °F per MW with Doppler times 1.46, to reach -1.2 cents per MW. **The other way:** 7.3 °F per MW with nominal Doppler. T1 comes out nearly the same (within 0.7 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | a model of the fuel gap. Run R3, T10 and T13 both ways |
+| Fuel rise, or Doppler | 5.0 °F per MW, the same in both passes, with Doppler times 1.41, to reach -1.2 cents per MW (1.46 until 2026-12-30: the check model had an unsupported 0.87 on the pass 2 rise). **The other way:** 7.3 °F per MW with nominal Doppler. T1 comes out nearly the same (within 0.7 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | a model of the fuel gap. Run R3, T10 and T13 both ways |
 | Feed enthalpy in T1 | 326 Btu/lb, a balancing number | the ship's feed temperature during run 3D |
 | Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
 | Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
@@ -967,6 +967,11 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Boiler running dry; loads dropped when a generator is lost; mending times | UA in proportion to water left; 500 kW; 30 min to 4 h | an accident trace; the load list; - |
 | Rod tests, 0.48 to 0.52 s | read as time to two-thirds of the stroke | the test procedure |
 | Pump current | 200 kW a pump at power factor 0.80, 321 A; low alarm at 250 A | pump nameplate |
+| Neutron source | 3e-11 of full power with all rods in, from 30 counts/s in record §26.8 | the startup channel's calibration |
+| Rod drop details | licence curve all in at 4.0 s; a rod dropped from part height takes the full stroke times | a drop trace |
+| Void and pressure terms | void shared between the passes like the moderator; pressure 0.009 cents/psi at 250 °F and 0.03 at 508 °F (§12.4), flat outside | BAW-1187 |
+| Coefficient below 96 °F | first slope carried on to zero | same |
+| Worth with many rods out | group worths are simply added. All rods out, clean, 508 °F: 9.4 % dk above critical, against 7.2 in the design curve (§14.2); at 85 °F, 13.7 against 9.9. **Spoils:** pulling far past the normal pattern, and several stuck rods in a cold core (four A, B or C rods out is critical at 85 °F; the ship stayed subcritical, §12.4). Normal startup, power, scram and one stuck rod are fine | the core map, below |
 | Heatup pressure limits | **in hand:** PS-09 Figure II (record §37.1). Not a plant effect: draw it as a limit band on a trend, for the heatup scenario | Figure III, for fewer pumps |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
 
