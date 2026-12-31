@@ -145,6 +145,11 @@ function suite(N, say, groups) {
     /* boric acid in the primary holds the reactor down: 6 % from 1.8 g per kg */
     st = fresh('in_port'); r = ride(st, 5, 0.1); y = r.core.now.fission_mw; st.aux.primary_acid = 1.8e-3 * r.core.loop.water_kg; r = ride(st, 60, 0.1);
     ck('N15', 'boric acid in the primary shuts the reactor down with no rod moved [record: 0.3 g/kg holds 1 %]', Math.abs(r.aux.poison.holddown_pct - 6) < 0.3 && r.core.now.fission_mw < 0.02 * y && r.core.now.rho_cents.external < -700, f(r.aux.poison.holddown_pct) + ' %, ' + f(y) + ' to ' + f(r.core.now.fission_mw) + ' MW, ' + f(r.core.now.rho_cents.external) + ' cents');
+    st = fresh('in_port'); x = H.save(st); y = [{ in2: 60 }, { in2: -1 }, { in2: NaN }, { in2: null }, { in2: true }, { in2: '5' }, { in2: 5, inside: true, metered: true }, null].map(function (v) { return H.fault(st, 'steam_line', 'port', v); }).concat(H.fault(st, 'steam_line', 'header', { in2: 79 }), H.fault(st, 'steam_line', 'toString', { in2: 1 }), ['line_break', 'line_back_mpa', 'line_after', 'header_break'].map(function (k) { return H.order(st, 'core', k, 1); }));
+    ck('N18', 'steam line: no break wider than its pipe (50.3 in2, header 78.5), of no size, or in no place; none by an order', y.every(function (w) { return w !== ''; }) && H.save(st) === x && H.fault(st, 'steam_line', 'header', { in2: 78.5 }) === '', y.filter(function (w) { return !w; }).length + ' let through');
+    st = fresh('in_port'); H.fault(st, 'steam_line', 'port', { in2: 10, inside: true }); H.fault(st, 'steam_line', 'header', { in2: 5 }); ride(st, 5, 0.1); y = H.restore(H.save(st)); ride(st, 10, 0.1); r = ride(y, 10, 0.1); x = H.save(st) === H.save(y);
+    H.fault(st, 'steam_line', 'port', { in2: 0 }); H.fault(st, 'steam_line', 'header', { in2: 0 }); z = ride(st, 1, 0.1); ck('N19', 'saved with two breaks standing: the same ride, to the last digit; mended, nothing more is lost', x && r.core.now.boilers[0].torn_kgs > 5 && r.core.now.header_torn_kgs > 5 && z.core.now.boilers[0].torn_kgs === 0 && z.core.now.header_torn_kgs === 0, f(r.core.now.boilers[0].torn_kgs) + ' and ' + f(r.core.now.header_torn_kgs) + ' kg/s');
+    x = JSON.parse(H.save(fresh('in_port'))); delete x.torn; delete x.torn_kg; try { y = H.restore(JSON.stringify(x)); r = ride(y, 1, 0.1); y = H.fault(y, 'steam_line', 'port', { in2: 1 }) === '' && !r.held && isFinite(H.closure(y).steam_given_kg); } catch (e) { y = false; } ck('N20', 'a save from before steam lines could break runs on, and hers can break', y, String(y));
     /* a save from before these books and the seizing pumps */
     st = fresh('in_port'); x = JSON.parse(H.save(st)); delete x.services.seized; ['bus_kJ', 'quench_sent_kg', 'main_kJ', 'main_out_kJ'].forEach(function (k) { delete x[k]; }); delete x.way.quench_kg; delete x.way.quench_h; delete x.core.ledger.quench_in_kg; ['tg_given_kJ', 'quench_given_kg', 'steam_given_kJ'].forEach(function (k) { delete x.base[k]; });
     st = H.restore(JSON.stringify(x)); try { y = sv(st, 'CW-P3', 'on'); } catch (e) { y = e.message; } r = ride(st, 30, 0.1); z = H.closure(st);
@@ -200,7 +205,10 @@ var FAULTS = [
   ['auxiliary water lost on the way', 'whole', 'mdot: f.kg / dt, h: f.h }; })', 'mdot: 0.9 * f.kg / dt, h: f.h }; })', ['A', 'E']],
   ['emergency spray lost', 'whole', 'way.spray_kg = a.spray_aux.kgs * dt', 'way.spray_kg = 0', ['S']],
   ['price of leaving water not followed', 'whole', '/ 2 - f.paid)', '/ 2 - f.paid + 5)', ['S']],
-  ['steam booked 1 % short', 'whole', 'steam_kgs: kg / dt, boiler_mpa: R', 'steam_kgs: 0.99 * kg / dt, boiler_mpa: R', ['A', 'E', 'S', 'G']],
+  ['any size of break taken', 'whole', '!(v.in2 >= 0 && v.in2 <= D.LINE_IN2[id])', 'false', ['N']],
+  ['a mended line still blows', 'whole', "st.torn[id] = { in2: v.in2,", "st.torn[id] = { in2: v.in2 || st.torn[id].in2,", ['N']],
+  ['old saves have no lines', 'whole', 'if (!st.torn) { st.torn = mended(); st.torn_kg = 0; }', '', ['N']],
+  ['steam booked 1 % short', 'whole', 'steam_kgs: (kg - gone) / dt, boiler_mpa: R', 'steam_kgs: 0.99 * (kg - gone) / dt, boiler_mpa: R', ['A', 'E', 'S', 'G']],
   ['blowdown booked twice', 'whole', 'blowdown_kgs: bk, blowdown_h: bh', 'blowdown_kgs: 2 * bk, blowdown_h: bh', ['S']],
   ['torque does not reach the shaft', 'whole', 'T0_Nm: w.torque.T0_Nm', 'T0_Nm: 0', ['S']],
   ['shaft work not told back', 'whole', 'st.shaft_kJ = y.turbine_kJ', 'st.shaft_kJ = 0.9 * y.turbine_kJ', ['S', 'G']],

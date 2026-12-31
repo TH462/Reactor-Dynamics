@@ -81,6 +81,7 @@
     stop_open_s: 0.5,            /* [estimate]: no opening time in hand, taken the same */
     /* [estimate]: drum to header at rated flow. 8 in pipe (record 21.8), 35 m/s, loss factor about 10. */
     line_loss_psi: 15,
+    break_flow: 0.667,           /* [derived]: choked saturated steam, root(gamma) x (2 / (gamma + 1)) ^ ((gamma + 1) / (2 (gamma - 1))), gamma 1.3 */
     choke_share: 0.45,           /* [estimate]: the line passes no more than this share of drum pressure can drive */
     /* Stand-in throttle, 5.7: opening 1 passes the pair's rated flow at this header pressure [estimate]:
      * the drums at 80 MW less the line loss. Flow then goes as root(pressure x density). */

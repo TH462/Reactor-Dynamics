@@ -343,6 +343,22 @@ function suite(B, say) {
     ck('K5', 'steel started at 200 C takes heat from a 250 C drum, at 260 C gives it', t2.join() === '200,260' && o2[0].steel_kW < 0 && o2[1].steel_kW > 0 && o2[0].pressure_mpa < 4 && o2[1].pressure_mpa > 4, t2.join(' / ') + ' C: ' + f(o2[0].steel_kW) + ' / ' + f(o2[1].steel_kW) + ' kW after 60 s');
   })();
 
+  /* ------------------------------------------------------------ a broken steam line; the formula retyped, Napier's rule as the outside witness */
+  (function () {
+    var A = 0.0254 * 0.0254, P0 = MPA(500), pa = P0 / PSI, G = 0.667 * A * Math.sqrt(P0 * 1e6 * W.rho_v_sat(P0));
+    function one(d, stop, s) { s = s || B.create({ pressure_mpa: P0, level_in: -3, stop_open: stop === undefined ? 1 : stop }); return B.step(s, 1e-3, d).boilers[0]; }
+    var t = one({ line_break: [A, 0] }).torn_kgs, nap = 51.45 * pa * LB / 3600;
+    ck('X1', 'broken line, 1 in2 at 500 psig: choked steam, within 6 % of Napier\'s rule', Math.abs(t / G - 1) < 0.005 && Math.abs(t / nap - 1) < 0.06, f(t) + ' kg/s, Napier ' + f(nap));
+    var u = [0.5, 0.8, 1].map(function (b) { return one({ line_break: [A, 0], line_back_mpa: [b * P0, 0] }).torn_kgs / G; });
+    ck('X2', '...pressure outside at 0.5 of the line\'s changes nothing, at 0.8 leaves 83 %, level with it none', Math.abs(u[0] - 1) < 0.005 && Math.abs(u[1] - 0.831) < 0.01 && u[2] < 1e-3, u.map(f).join(', '));
+    var v = [one({ line_break: [A, 0], stop_open: [0, 0] }, 0).torn_kgs, one({ line_break: [A, 0], line_after: [true, false], stop_open: [0, 0] }, 0).torn_kgs, one({ line_break: [A, 0], line_after: [true, false] }).torn_kgs];
+    ck('X3', '...the shut stop ends a break behind it and not one before it', Math.abs(v[0] / G - 1) < 0.005 && v[1] === 0 && Math.abs(v[2] / G - 1) < 0.02, v.map(f).join(', ') + ' kg/s');
+    var s = B.create({ pressure_mpa: P0, level_in: -8, steam_kgs: 0 }), l0 = B.read(s).boilers[0].level_in, l1; for (var i = 0; i < 20; i++) l1 = B.step(s, 0.1, { line_break: [20 * A, 0] }).boilers[0].level_in;
+    ck('X4', '...20 in2: the level swells though water is lost', l1 - l0 > 2, f(l0) + ' to ' + f(l1) + ' in in 2 s');
+    s = B.create({ pressure_mpa: P0, level_in: -3, stop_open: 0 }); var o = B.step(s, 1, { header_break: 26 * A, stop_open: [0, 0], steam_valve: 1 });
+    ck('X5', 'shared line open to the room, both stops shut: it stands at the pressure of the room', Math.abs(s.header_mpa - 0.101325) < 1e-6 && o.header_torn_kgs === 0, f(PSIG(s.header_mpa)) + ' psig');
+  })();
+
   /* ------------------------------------------------------------ step size, stiff cases */
   (function () {
     function end(dt, ch) { var st = copy(base.st), p = []; ride(st, Object.assign({}, thr, ch), 60, dt, function (t, o) { if (Math.abs(t / 5 - Math.round(t / 5)) < 1e-6) p.push([PSIG(o.boilers[0].pressure_mpa), o.boilers[0].level_in, PSIG(o.boilers[1].pressure_mpa)]); }); return p; }
@@ -364,6 +380,11 @@ function suite(B, say) {
 
 /* [what, file, text, put instead]. The text must occur exactly once. */
 var FAULTS = [
+  ['broken line always choked', 'engine', '(back / P - 0.55) / 0.45', '0'],
+  ['swell does not see the break', 'engine', 'r.out.dry * (w + r.safe + r.torn)', 'r.out.dry * (w + r.safe)'],
+  ['every line break before the stop', 'engine', 'after = !!pick(dr.line_after, i, false)', 'after = false'],
+  ['broken line passes half', 'data', 'break_flow: 0.667', 'break_flow: 0.333'],
+  ['broken shared line falls to a vacuum', 'engine', 'dr.header_break > 0 ? dr.header_back_mpa || P_ATM : 0', '0'],
   ['heat transfer 10 % better', 'data', 'base: 0.198', 'base: 0.167'],
   ['no load term', 'data', 'load: 0.096', 'load: 0.0'],
   ['load exponent 0.3', 'data', 'load_exp: -0.7', 'load_exp: -0.3'],
@@ -390,7 +411,7 @@ var FAULTS = [
   ['stop does not shut', 'engine', 'Math.max(want, b.stop - h', 'Math.max(0.3, b.stop - h'],
   ['steam flows back into a boiler', 'engine', "|| L.P0 <= Ph) return 0;", ") return 0;\n    if (L.P0 <= Ph) return -Math.sqrt(L.c2 * (Ph - L.P0));"],
   ['line loss ten times', 'data', 'line_loss_psi: 15', 'line_loss_psi: 150'],
-  ['one boiler gives all', 'engine', 'w: [lineFlow(L[0], P), lineFlow(L[1], P)]', 'w: [lineFlow(L[0], P) + lineFlow(L[1], P), 0]'],
+  ['one boiler gives all', 'engine', 'var w = [lineFlow(L[0], P), lineFlow(L[1], P)];', 'var w = [lineFlow(L[0], P) + lineFlow(L[1], P), 0];'],
   ['throttle passes a fixed flow', 'engine', 'opening * KVALVE * Math.sqrt(Ph * W.rho_v_sat(Ph) *', 'opening * KVALVE * Math.sqrt(49 *'],
   ['blowdown 2 %', 'data', 'share_of_steam: 0.01', 'share_of_steam: 0.02'],
   ['safeties set at 830', 'data', 'open_psig: [795, 805]', 'open_psig: [830, 840]'],
@@ -432,7 +453,7 @@ var FAULTS = [
   ['steam flow reported 5 % low', 'engine', 'A.steam / dt', '0.95 * A.steam / dt'],
   ['line flow not solved with the pressure', 'engine', '(L.a + Math.sqrt(L.a * L.a + 4', '(0 + Math.sqrt(0 + 4'],
   ['level does not follow the water', 'engine', 'levelOf(p.Vl + vv)', 'levelOf(5 + vv)'],
-  ['no water carried over', 'engine', 'var y = Math.max(0,', 'var y = 1 || Math.max(0,']
+  ['no water carried over', 'engine', 'var y = Math.max(0, Math.min(', 'var y = 1 || Math.max(0, Math.min(']
 ];
 
 console.log('\nNS Savannah boilers, spec 5.6, 11.1 S2 S3 S3b S5, 11.3 T12 (boiler part)\n');

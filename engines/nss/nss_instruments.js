@@ -19,12 +19,12 @@
     LEG.forEach(function (n, i) {
       var h = f(L[i].T_hot), l = f(L[i].T_cold), b = c.boilers[i];
       t['outlet_' + n + '_f'] = h; t['cold_' + n + '_f'] = l; t['tavg_' + n + '_f'] = (h + l) / 2; t['dt_' + n + '_f'] = h - l; t['flow_' + n + '_pct'] = c.flow_pct[i];
-      t['drum_level_' + n + '_in'] = b.gauge_in; t['drum_' + n + '_psig'] = psig(b.pressure_mpa); t['steam_' + n + '_klb'] = u[i].steam_kgs * KLB; t['feed_' + n + '_klb'] = u[i].feed_kgs * KLB;
+      t['drum_level_' + n + '_in'] = b.gauge_in; t['drum_' + n + '_psig'] = psig(b.pressure_mpa); t['steam_' + n + '_klb'] = (u[i].steam_kgs + (r.torn && r.torn[n].metered ? u[i].torn_kgs : 0)) * KLB; t['feed_' + n + '_klb'] = u[i].feed_kgs * KLB;
     });
     t.tavg_plant_f = (t.tavg_port_f + t.tavg_stbd_f) / 2;
     t.pzr_psig = psig(c.P_mpa); t.pzr_level_in = c.now.level_gauge_in; t.pzr_f = f(W.T_sat(c.P_mpa)); t.surge_f = f(x.surge_c);
     [1, 2, 3, 4].forEach(function (i) { t['amps_p' + i] = e.motors['PS-P' + i].amps; t['cw_p' + i + '_gpm'] = gpm(s.coolers['PS-P' + i].flow_kgs); });
-    t.steam_total_klb = c.steam_kgs * KLB; t.main_steam_psig = psig(c.header_mpa); t.da_level_in = w.deaerator.level_in; t.da_psig = psig(w.deaerator.pressure_mpa); t.da_out_f = f(w.deaerator.temp_c); t.feed_f = f(w.feed.temp_c); t.feed_psig = psig(w.feed.discharge_mpa);
+    t.steam_total_klb = t.steam_port_klb + t.steam_stbd_klb;      /* the sum of the two nozzles */ t.main_steam_psig = psig(c.header_mpa); t.da_level_in = w.deaerator.level_in; t.da_psig = psig(w.deaerator.pressure_mpa); t.da_out_f = f(w.deaerator.temp_c); t.feed_f = f(w.feed.temp_c); t.feed_psig = psig(w.feed.discharge_mpa);
     t.vacuum_inhg = w.condenser.vacuum_inHg; t.turbine_exhaust_psig = psig(w.condenser.pressure_mpa);
     w.aux_condensers.forEach(function (y, i) { t['tg' + (i + 1) + '_vacuum_inhg'] = y.vacuum_inHg; t['tg' + (i + 1) + '_exhaust_psig'] = psig(y.pressure_mpa); });
     t.shaft_rpm = r.ship.rpm; t.ship_knots = r.ship.knots; t.throttle_ahead_pct = 100 * w.valves.ahead; t.throttle_astern_pct = 100 * w.valves.astern; t.dump_pct = 100 * w.valves.dump;

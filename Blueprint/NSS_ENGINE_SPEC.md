@@ -821,7 +821,7 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | R6 | Study | All pumps lost at 80 MW, scram over 4 s | flow in the **hottest channel** of the outer (second) pass turns upward at 5 ±2 s [estimate on the width]; step 2. Worked out from the pass 2 pressure drop and a channel at its peak power, not from the pass's mean flow | by hand: turns at about 5 s with a radial peak of 2.0. **Corrected 2026-12-30:** 1260's curves say "Flow Reversal (Hot Channel)" (PDF pp 153, 158, 160). The mean flow cannot turn that early: buoyancy is some 80 times too small |
 | R4 | Fit | Coastdown, true flow | design curve in 4.4, ±3 points (curve reading) | 3.4 with inertia and flow loss alone: **needs pump friction too** |
 | R4b | **Test** | Coastdown **on the flow gauge**, against the ship's recorder, 0 to 5 s | ±4 points: 3 % of scale, plus 1 for time | 2.5 with the design curve and a 1.65 s lag. The lag was fitted, the shape was not |
-| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). EOP 3: the colder water "arrives at the core inlet some 7.5 second after the rupture". In step 1: the water's travel time from the boiler tube outlet, steel left out | 7.5 ±0.5 s | 6.5: **misses**, 0.5 s below the limit. The ship counts from the rupture, so the boiler's own cooling is inside its number: run it with a real steam break in step 2 |
+| R5 | **Test** | Cold water from the boiler reaches the core (§17.7). EOP 3: the colder water "arrives at the core inlet some 7.5 second after the rupture". In step 1: the water's travel time from the boiler tube outlet, steel left out | 7.5 ±0.5 s | 6.5: **misses**, 0.5 s below the limit. The ship counts from the rupture, so the boiler's own cooling is inside its number: run it with a real steam break in step 2. **Done 2026-12-31: 7.4 s for 26 in² of the main, 6.1 s for the full port line, see 11.3** |
 | Z1 | Test | Shut a loop, then open it with nothing changed | mass and energy return to start within the L2 budget; no pressure step over 5 psi | not run |
 | Z2 | Test | Shut loop, warming | loop never more than 25 psi over the reactor side; pressurizer level rises | a sealed loop gains 107 psi per °F |
 | Z3 | Test | Shut loop, cooling, flush off | loop pressure falls away from the reactor side, which does not move; never below saturation | falls 107 psi per °F at first |
@@ -892,7 +892,23 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 - **T13: 18.2 °F against 15 ±3.** The record gives no times for the pumps and the generator; ours are estimates.
 - **T14: pressure peaks at 1,750 psig and no valve lifts, against 2,025 at 45 min.** Hottest average 515 °F, study 519. The study squeezes the pressurizer's steam without loss; here it condenses over the half hour.
 
-Not run: V5, and R5, which needs a steam line break.
+**Steam line break** (built 2026-12-31; `fault(ship, 'steam_line', 'port' | 'stbd' | 'header', { in2, inside, metered })`). The opening passes choked saturated steam: 0.667 x area x root(pressure x density) [derived], less when the pressure outside is over 0.55 of that in the line. An 8 in line (50.3 in²) runs from each boiler: quick closing stop, flow nozzle, stop-check, then the 10 in main (78.5 in²) (SA5 Part 1 p 115). So a break before the stop, inside containment or not, cannot be shut off and does not show on the meter; one past the meter shows, and the stop ends it; the shared main breaks behind both. Water in the steam goes out too fast: up to 1.2 times at a quality of 0.2, 2 to 4 times as water alone, against the pressure-drop model of `pwr2_break.js`. No ride so far got wet.
+
+BAW-1260 6.3 (PDF pp 72-74) breaks the 10 in main, "completely severed", at 69 MW, no scram, rods still:
+
+| Break, % of 78.5 in² | Highest power, MW: ours / study | Lowest average, °F: ours / study | Steam through it at first, MW |
+|---|---|---|---|
+| 33 | 123 / 119 | 486 / 495, **miss** | 153 / 127, **miss** |
+| 50 | 134 / 135 | 482 / 491 | 204 / 190 |
+| 100 | 145 / 165, **miss** | 476 / 480 | 290 / 380, **miss** |
+
+At a third, against time: 72, 96, 104, 110, 118 MW at 8, 20, 30, 40, 64 s; study 69, 90, 104, 112, 119. All steam at 64 s 135 MW, study 119, **miss**; steam 434 and 426 °F at 20 and 64 s, study 421 and 408, **miss**: hers starts 11 °F colder. **The error in the flow changes sign with size.** The study's flow goes as the area alone; ours is held back by the lines from the boilers (15 psi at rated flow, [estimate]), which explains the full break and not the third.
+
+On the whole ship from 69 MW, hands off. The full port line inside containment gives EOP 3's tell-tale, shaft 109.5 to 105.5 rpm and power 69 to 75 MW at 8 s, then scram at 120 % (96 MW) at 11.9 s; containment reaches 83 psig in 60 s. The full break of the main scrams at 3.8 s on the pump monitor: the generators lose their steam, and the pumps their current. **R5:** 2 °F colder at the core inlet 7.4 s after a 26 in² break of the main; EOP 3 "some 7.5 second". 6.1 s after the full port break, **miss**. EOP 3 also says the water leaving the boiler "could drop as much as 15F in fifteen seconds if the rupture were very large": 18 °F after the 26 in² break, 52 °F after the full port break, **miss**.
+
+**Open:** the generators book too much of their load when the stops shut, break or no break, and the slip grows with the step: at sea 56 kJ at 0.02 s steps, 182 at 0.1, 912 at 0.5 (145 in port at 0.1). **Open:** the primary's energy book drifts with the step on a break, 105 kJ in 30 s at 0.1 s steps and about 800 at 0.5 (26 in² of the main), of some 2 million; not traced.
+
+Not run: V5.
 
 ### 11.4 Ship
 
