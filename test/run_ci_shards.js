@@ -348,6 +348,8 @@ check('DOCS', 'scope()', 'no base, an all-zero base and an unknown one are full'
 
 check('DOCS', 'CHECKS', dox.CHECKS.join(', '), dox.CHECKS.join() === 'run_doc_budget,run_hardrules,run_session_labels' ? 'all three' : null);
 // A real repository: renames, a marked record, a rewritten history, and the exit code of --check.
+// Git's own variables out first: a rebase --exec or a hook sets GIT_DIR, and these commits then landed in the REAL repository (critic, 2026-12-30).
+Object.keys(process.env).forEach(function (k) { if (/^GIT_/.test(k)) delete process.env[k]; });
 var REPO = path.join(TMP, 'repo'); fs.mkdirSync(REPO);
 function g() { var r = cp.spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'].concat([].slice.call(arguments)), { cwd: REPO, encoding: 'utf8' }); return r.stdout.trim(); }
 function put(f, t) { fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.writeFileSync(path.join(REPO, f), t); }
