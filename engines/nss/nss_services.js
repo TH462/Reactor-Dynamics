@@ -42,7 +42,7 @@
       cw: { hot_c: 0, cold_c: 0, tank_in: W.normal_in, starved: false, valve: 'auto', kv: W.valve_open_psi / (W.fresh_gpm * W.fresh_gpm), makeup: 'auto', shut: {}, gpm: {}, heat: {}, header_psig: W.suction_psig, flow: 0, sea: 0, sea_kW: 0 },
       air: { ctl: o.control_air_psig === undefined ? 95 : o.control_air_psig, ship: o.ship_air_psig === undefined ? 240 : o.ship_air_psig, start: o.ship_air_psig === undefined ? 240 : o.ship_air_psig,
         ni8: false, ni9: true, header: 0, loaded: {}, uncooled: {}, starts: [0, 0] },
-      pump_clock: {}, books: { heat_kJ: 0, sea_kJ: 0, worst_kW: 0, air_in: 0, air_out: 0, water_in: 0, water_out: 0, tie: 0 } };
+      pump_clock: {}, seized: {}, books: { heat_kJ: 0, sea_kJ: 0, worst_kW: 0, air_in: 0, air_out: 0, water_in: 0, water_out: 0, tie: 0 } };
     st.air.header = st.air.ctl; st.air.starts = st.el.dg.map(function (g) { return g.starts; });
     var sea = o.sea_c === undefined ? W.sea_c : o.sea_c, q = 0, on = st.el.V[0] > 0 && (o.switches || D.SEA)['CW-P3'] !== 'off';
     IDS.forEach(function (id) { q += on ? heatOf(id, o.heat_kW, st) : 0; });
@@ -56,6 +56,7 @@
   function order(st, id, pos) {
     if (id === 'CW-29V') { if (pos !== 'auto' && !(+pos >= 0 && +pos <= 1)) return 'position'; st.cw.valve = pos === 'auto' ? pos : +pos; return ''; }
     if (id === 'cw_makeup') { if (['auto', 'open', 'shut'].indexOf(pos) < 0) return 'position'; st.cw.makeup = pos; return ''; }                   /* auto | open (every source) | shut */
+    if (st.seized[id] && pos !== 'off') return 'seized';
     if (id === 'NI-8V') { st.air.ni8 = pos === 'open'; return ''; }
     if (id === 'NI-9V') { st.air.ni9 = pos === 'open'; return ''; }
     if (/^CW-(20[1-35-9]|210)V$/.test(id)) { st.cw.shut[id] = pos === 'close'; return ''; }   /* open | close. 202V: the standby letdown coolers, no flow here */
@@ -63,7 +64,7 @@
   }
   /* fault(st, id, on): the electric plant's faults by name; compressors and pumps by tag. Mending one also cools it down.
    * fault(st, 'sense:<sensor>', 'stuck' | 'high' | 'low' | 'dead' | number | false): the sensor of a relay or switch (nss_electric.js: sense) */
-  function fault(st, id, on) { if (/^sense:/.test(id)) return E.fail(st.el, id.slice(6), on); if (on) st.el.faults[id] = true; else { delete st.el.faults[id]; delete st.air.uncooled[id]; } return ''; }
+  function fault(st, id, on) { if (/^sense:/.test(id)) return E.fail(st.el, id.slice(6), on); if (!E.known(id)) return 'no such fault'; if (on) st.el.faults[id] = true; else { delete st.seized[id]; delete st.el.faults[id]; delete st.air.uncooled[id]; } return ''; }
 
   /* ---------------------------------------------------------------- air */
   /* how far air valves answer, and how much of a true reading a pneumatic gauge gives */
@@ -189,6 +190,7 @@
     ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'].forEach(function (id) {
       var m = E.motor(el, id), c = st.pump_clock[id] || 0, P = D.PUMP_CLOCK;
       st.pump_clock[id] = m.running && !cooled(st, id) ? c + h / (m.speed > 0.75 ? P.full_s : P.half_s) : Math.max(0, c - h / P.full_s);
+      if (st.pump_clock[id] > 1 - 1e-9 && m.running) { st.seized[id] = true; st.el.faults[id] = true; }      /* it stops, and will not turn again */
     });
   }
 
@@ -231,7 +233,7 @@
         tank_level_m: w.tank_in * C.inch, suction_lost: w.starved },
       air: { control_mpa: mp(a.ctl), header_mpa: mp(a.header), ship_mpa: mp(a.ship), start_mpa: mp(a.start), valves: valveAir(st), gauges: gaugeAir(st), lost: gaugeAir(st) < 1,
         compressors: { 'NI-P1': !!a.loaded['NI-P1'], 'NI-P2': !!a.loaded['NI-P2'] }, uncooled_s: Object.assign({}, a.uncooled) },
-      pump_clock: Object.assign({}, st.pump_clock),
+      pump_clock: Object.assign({}, st.pump_clock), seized: Object.assign({}, st.seized),
       books: { electric_kW: el.books.worst_kW, water_kW: b.worst_kW,
         heat_kJ: now.kJ - st.start.kJ - b.heat_kJ + b.sea_kJ, air_scf: now.scf - st.start.scf - b.air_in + b.air_out, tank_gal: now.gal - st.start.gal - b.water_in + b.water_out }
     };

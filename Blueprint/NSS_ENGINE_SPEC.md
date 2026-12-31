@@ -1033,3 +1033,25 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 **First to add later: a coarse core map**, a few rings and layers instead of one point *(recommended to Tim 2026-12-30; version 1 stays simple)*. It would let rod worth follow the rod pattern (S6c misses by 32 cents, S6b by up to 66) and let the cutaway show a true power shape.
 
 **After this:** the cutaway spec, `NSS_CUTAWAY_SPEC.md` (approved 2026-12-30), and the panel spec, `NSS_PANEL_SPEC.md` (approved 2026-12-30). Its section 9 is carried into 5.9, 5.10, 8, 9 and 12 here.
+
+## Review of the joined plant, 2026-12-31: what was wrong and what stands now
+
+Twelve findings of an independent reader who drove her as one plant. Each has a check in `run_nss_whole.js` (group N) or `run_nss_desk.js`.
+
+| What | Now | Tag |
+|---|---|---|
+| The bus took more from a generator than its steam made | a set's limit is what the nozzles pass against its back pressure; the books compare bus and steam | [derived] |
+| No back pressure trip | trips each set at -5 psig behind it; its sensor can fail (`exhaust_tg_1`, `_2`) | trip [sourced] SA1 p 378, SA5 Part 1 p 124; set point [estimate] |
+| Letdown's relief and the seal line breaks vanished | relief into the quench tank; `drive_break` into containment; `header_break` and `tank_break` into the machinery space (`aux.spill`) | [derived]; the header's place [estimate] |
+| A rod oil trip was for good | job `oil_reset`, 5 min: tops the tank up; refused while the motors are over half their hour hot | [estimate] |
+| Relief, spray, blowdown worked without air | shut | [sourced] EOP 4; the relief's stop PR-2V keeps its place [estimate] |
+| Backflush from nothing | out of the condensate, needs a condensate pump | [sourced] EOP 1 |
+| Auxiliary boiler steamed in a blackout | needs a main bus | [estimate] |
+| Primary pumps never seized | at the time limits; the pump stays out until mended | limits [sourced], seizing [estimate] |
+| Flow dial lagged twice | once | [derived] |
+| Purge ran on through isolation | shut by its attendant at the signal | manned valves [sourced] CC-CI-49; at once [estimate] |
+| A feed valve taken by hand needed no air ever after | the console is refused until he hands it back (`release`) | [estimate] |
+| Unknown faults accepted | refused | |
+| Boric acid could not be pumped in | job `emergency_makeup` runs DK-P3 | |
+
+`standby_reset` needs no command: a spare pump's call ends when its switch leaves AUTO.

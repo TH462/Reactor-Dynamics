@@ -45,6 +45,7 @@
     over_share: 1.25, over_s: 2,         /* turbine generator overcurrent signal: starts diesels, sheds. Set at the overload rating [estimate] */
     trip_share: 1.25, trip_sum: 2.5,     /* [estimate]: breaker opens when the excess over 125 %, summed over time, passes 2.5: 150 % for 10 s */
     reverse_s: 2,                        /* [estimate] */
+    exhaust_trip_psig: -5,               /* the back pressure trip is [sourced] SA1 p 378, its set point is not: about 20 in Hg of vacuum gone [estimate] */
     starter_V: 380, starter_s: 1,        /* [estimate]: undervoltage release of the starters that wait for a hand: primary pumps at full speed
                                           * (NO_RESTART) and small propulsion auxiliaries (BLOCKS, restart: false). Slower than the relays that call
                                           * the diesels, faster than a diesel's overload trip, so a stalling diesel loses these, not the ship */
@@ -59,7 +60,7 @@
    * 3.4 item 8, 2026-12-30. Each device sees its own sensor, never the truth. Sound sensors read true. fault(st, 'sense:<name>', how):
    * 'stuck' holds what it read then, 'high' and 'low' are the ends of its scale, 'dead' gives nothing and the device does nothing, a
    * number is read as it stands, false mends it. Scales [estimate]. Units: V; share of rated current; psig. */
-  var SENSORS = { volts: [0, 600], amps: [0, 3], power: [-1, 1], final: [0, 150], start_air: [0, 300], control_air: [0, 150], water: [0, 100] };
+  var SENSORS = { volts: [0, 600], amps: [0, 3], power: [-1, 1], final: [0, 150], start_air: [0, 300], control_air: [0, 150], water: [0, 100], exhaust: [-14.7, 30] };
 
   /* Boards and their two feeds, first the normal one [sourced] FIG, traced on the picture. 1, 2: main sections (1 starboard, 2 port:
    * SA1 p 381). E: emergency switchboard. auto: transfer switch works by itself; false: by hand (record 27.3). */
@@ -181,7 +182,7 @@
     seal: { gpm: 100, kW: 150 }, air: { gpm: 20, kW: 17 }, rod_oil: { gpm: 30, kW: 17 }, small: { gpm: 131, kW: 26 }
   };
   /* Pumps without cooling water, s [sourced] record 28.2: Allis-Chalmers. half: at half speed */
-  var PUMP_CLOCK = { least_gpm: 23, full_s: 900, half_s: 1800 };
+  var PUMP_CLOCK = { least_gpm: 23, full_s: 900, half_s: 1800 };      /* at the end the pump seizes: spec 4.4, the limits [sourced], seizing [estimate] */
 
   /* ---------------------------------------------------------------- air */
   var AIR = {

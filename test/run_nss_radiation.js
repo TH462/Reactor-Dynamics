@@ -86,7 +86,7 @@ var FAULTS = [
   ['started clean', 'whole', 'power_mw: on ? kW / 1000 : 0, history: on ? null', 'power_mw: 0, history: on ? null', ['J']],
   ['history not handed over', 'whole', 'history: on ? null : L.history, primary_kg', 'primary_kg', ['J']],
   ['leak not told to radiation', 'whole', 'to_air_kg: (out ? 0 : l.break_kg - ln.break_kg)', 'to_air_kg: 0', ['J']],
-  ['quench tank vent not told', 'whole', ' + l.vent_kg - ln.vent_kg, out_kg', ', out_kg', ['J']],
+  ['quench tank vent not told', 'whole', ' + l.vent_kg - ln.vent_kg + sp.primary', ' + sp.primary', ['J']],
   ['a leak outside counted inside', 'whole', 'to_air_kg: (out ? 0 : l.break_kg', 'to_air_kg: (false ? 0 : l.break_kg', ['J']],
   ['a leak outside takes nothing along', 'whole', 'out_kg: out ? l.break_kg - ln.break_kg : 0', 'out_kg: 0', ['J']],
   ['purge not told to radiation', 'whole', "purge_cfm: c.purge === 'off' ? 0 :", 'purge_cfm: true ? 0 :', ['J']],

@@ -58,6 +58,7 @@
     st.t += dt;
     var see = st.stuck['see:pressure'] === undefined ? psig(st.P) : st.stuck['see:pressure'];
     st.signal = see > (st.signal ? D.clear_psig : D.isolate_psig);
+    if (st.signal) st.purge = 'off';                               /* its valves are manned to be shut at once [sourced] CC-CI-49; that he does it by himself [estimate] */
     return read(st);
   }
   function piece(st, h, d, part) {

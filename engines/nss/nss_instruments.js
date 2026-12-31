@@ -18,7 +18,7 @@
     var c = r.core, L = c.loop.loops, s = r.services, e = s.electric, w = r.steam, a = r.aux, cw = s.cooling, k = r.containment, t = {}, q = x.quench, u = c.now.boilers;
     LEG.forEach(function (n, i) {
       var h = f(L[i].T_hot), l = f(L[i].T_cold), b = c.boilers[i];
-      t['outlet_' + n + '_f'] = h; t['cold_' + n + '_f'] = l; t['tavg_' + n + '_f'] = (h + l) / 2; t['dt_' + n + '_f'] = h - l; t['flow_' + n + '_pct'] = c.gauges.flow_pct[i];
+      t['outlet_' + n + '_f'] = h; t['cold_' + n + '_f'] = l; t['tavg_' + n + '_f'] = (h + l) / 2; t['dt_' + n + '_f'] = h - l; t['flow_' + n + '_pct'] = c.flow_pct[i];
       t['drum_level_' + n + '_in'] = b.gauge_in; t['drum_' + n + '_psig'] = psig(b.pressure_mpa); t['steam_' + n + '_klb'] = u[i].steam_kgs * KLB; t['feed_' + n + '_klb'] = u[i].feed_kgs * KLB;
     });
     t.tavg_plant_f = (t.tavg_port_f + t.tavg_stbd_f) / 2;

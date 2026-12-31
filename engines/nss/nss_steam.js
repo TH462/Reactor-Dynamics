@@ -116,10 +116,10 @@
     /* evaporator: 1 is 9,760 gallons a day */
     circ_pump: false, condensate: [false, false], ejector: true, gland: true, evaporator: 1, hotel_kgs: U.hotel_lbhr * LBH,
     makeup: 0, tank_refill_kgs: 0, tap_kgs: 0,                     /* tap: primary makeup taken after the feed pumps */
-    aux_boiler: false
+    aux_boiler: false, condensate_out_kgs: 0                       /* condensate_out: to the filter backflush, before the deaerator */
   };
   /* What other systems give. All true unless told: power to each motor, control air */
-  var SUPPLY = { throttle: true, guard: true, circ: true, condensate: [true, true], port_feed: true, aux_circ: true, aux_condensate: true, dump: true, air: true };
+  var SUPPLY = { throttle: true, guard: true, circ: true, condensate: [true, true], port_feed: true, aux_circ: true, aux_condensate: true, dump: true, air: true, aux_boiler: true };
 
   /* ---------------------------------------------------------------- state */
   function condenser(T, kg, tube, air) { return { T: T, kg: kg, tube: tube, air_kg: air }; }
@@ -173,7 +173,7 @@
   }
   function flows(st, Ph, h, w, blow) {
     var o = st.orders, q = {}, i, live = clip(2 * (Ph / (U.dead_psia * PSI) - 1.02), 0, 1), full = live * clip(Ph / (U.full_at_psia * PSI), 0, 1), Pc = condP(st.cond, X.V_m3), Pd = psatT(daT(st));
-    var from = o.aux_boiler ? 1 : 0;                 /* the auxiliary boiler takes the 150 psig users: ejectors, glands, hotel */
+    var from = o.aux_boiler && st.supply.aux_boiler ? 1 : 0;                 /* the auxiliary boiler takes the 150 psig users: ejectors, glands, hotel */
     q.ejector = o.ejector ? U.ejector_lbhr * LBH * (from ? 1 : full) : 0;
     q.hotel = Math.min(o.hotel_kgs, 7500 * LBH) * (from ? 1 : full);
     q.auxb = from ? Math.min(D.AUXB.lbhr * LBH, q.ejector + q.hotel) : 0;
@@ -185,11 +185,15 @@
 
     q.tg = [0, 1].map(function (k) {
       var pa = condP(st.aux[k], G.V_m3), dr = Math.max(1, h - expand(Ph, h, pa)), r = tgRef() / dr, most, kw, s;
-      if (!o.tg_run[k] || Ph <= pa) return { w: 0, kW: 0, can_kW: 0, h: h };
+      if (Ph <= pa) return { w: 0, kW: 0, can_kW: 0, h: h };
       most = (G.idle_lbhr + G.lbhr_kW * G.rated_kW * G.overload) * Math.min(1.1, Ph / (445 * PSI));       /* lb/hr, valves wide open */
       var can = clip((most / r - G.idle_lbhr) / G.lbhr_kW, 0, G.rated_kW * G.overload);
-      kw = Math.min(Math.max(0, o.tg_kw[k]), can); s = (G.idle_lbhr * Math.min(1, Ph / (100 * PSI)) + G.lbhr_kW * kw) * r * LBH;
-      s = Math.min(s, live * most * LBH * Math.sqrt(1 - Math.pow(pa / Ph, 2))); if (!(s > 1e-6)) return { w: 0, kW: 0, can_kW: 0, h: h }; kw = Math.min(kw, s * dr * G.gen_eff);
+      /* no more than what the nozzles pass against this back pressure makes, nor than the heat in it: the bus is told, so it cannot take more */
+      var idle = G.idle_lbhr * Math.min(1, Ph / (100 * PSI)), pass = live * most * LBH * Math.sqrt(1 - Math.pow(pa / Ph, 2)), per = r * LBH * dr * G.gen_eff;
+      can = clip(Math.min(can, (pass / (r * LBH) - idle) / G.lbhr_kW, G.lbhr_kW * per < 1 ? idle * per / (1 - G.lbhr_kW * per) : can), 0, can);
+      if (!o.tg_run[k]) return { w: 0, kW: 0, can_kW: can, h: h };
+      kw = Math.min(Math.max(0, o.tg_kw[k]), can); s = (idle + G.lbhr_kW * kw) * r * LBH;
+      s = Math.min(s, pass); if (!(s > 1e-6)) return { w: 0, kW: 0, can_kW: 0, h: h }; kw = Math.min(kw, s * dr * G.gen_eff);
       return { w: s, kW: kw, can_kW: can, h: h - kw / G.gen_eff / s };
     });
 
@@ -388,7 +392,7 @@
     var drawn = q.total / (1 - main.m), moist = drawn - q.total;
     var c = stepCond(st.cond, h, ownKg, ownKJ, a.lph.pumps.main, kgs, sea, X.UA_kW_K * Math.sqrt(gpm / X.UA_gpm)), cx = [], kaux = s.aux_circ ? G.sea_gpm * C.gpm * 1025 : 0;
     for (i = 0; i < 2; i++) cx.push(stepCond(st.aux[i], h, h * q.tg[i].w, h * q.tg[i].w * q.tg[i].h, a.lph.pumps.aux[i], kaux, sea, G.UA_btuhrF * C.btuhrF));
-    var steam150 = o.ejector && (o.aux_boiler || Ph > 100 * PSI), seal = o.gland && (o.aux_boiler || Ph > 100 * PSI);
+    var ab = o.aux_boiler && s.aux_boiler, steam150 = o.ejector && (ab || Ph > 100 * PSI), seal = o.gland && (ab || Ph > 100 * PSI);
     stepAir(st.cond, X.V_m3, h, X.leak_lbhr * (seal ? 1 : X.gland_lost), steam150);
     st.aux.forEach(function (y) { stepAir(y, G.V_m3, h, X.leak_lbhr / 5 * (seal ? 1 : X.gland_lost), steam150); });
     st.sealed = !!seal;
@@ -397,6 +401,7 @@
     var kg = c.kg + cx[0].kg + cx[1].kg, kJ = c.kJ + cx[0].kJ + cx[1].kJ;
     function add(m, e) { kg += h * m; kJ += h * m * e; }
     add(moist, hf(Ph)); add(q.ejector, hs); add(a.lpb, a.h_b); add(a.sep, a.h_s || 0); add(a.bleed, a.h_x); add(q.da_steam, hs); add(q.blowheat, hs); add(blow, hb);
+    var cOut = Math.max(0, o.condensate_out_kgs), hOut = hfT(D.MAKEUP.flush_c); add(-cOut, hOut); L.tap_kg += h * cOut; L.tap_kJ += h * cOut * hOut;
     add(-off, offH); add(x3.dump, f.h_ex); add(x3.cond, x3.h_d);
     var evIn = a.evap * a.h_b + a.evap_main * hs, evKg = a.evap + a.evap_main; add(evKg, U.evaporator_drain_btulb * C.btulb); add(q.hotel, U.hotel_drain_btulb * C.btulb);
     var hotel = h * (evIn - evKg * U.evaporator_drain_btulb * C.btulb + q.hotel * (hs - U.hotel_drain_btulb * C.btulb));

@@ -24,7 +24,7 @@
     t5_level: NM, t6_level: NM, lo_1: NM, lo_2: NM, lo_3: NM, water_press: NM, aux_steam: NM, sw_press: NM, sw_temp: NM, g5_8a: 'not read on the ship', g5_8b: 'not read on the ship', g5_8c: 'not read on the ship', reduc_150: NM, start_red: 'not read on the ship', start_green: 'not read on the ship', vent_flow: NM,
     cavity_1: NM, cavity_2: NM, cavity_3: NM, cavity_4: NM };
   /* minutes [estimate], spec 4.5: 1 to 5 */
-  var JOBS = { start_main_feed: 4, stop_main_feed: 2, take_home: 5, fan: 2, fan_board: 3, service_air: 3, third_oil_unit: 3, emergency_board: 2, sample_point: 2, emergency_cooling_stop: 2, emergency_cooling_valve: 2, hand_valve: 3, feed_by_hand: 3, backflush: 3, aux_boiler: 5, generator: 5, single_rod: 3, turning_gear: 3, boric_acid: 5, purge: 3 };
+  var JOBS = { start_main_feed: 4, stop_main_feed: 2, take_home: 5, fan: 2, fan_board: 3, service_air: 3, third_oil_unit: 3, emergency_board: 2, sample_point: 2, emergency_cooling_stop: 2, emergency_cooling_valve: 2, hand_valve: 3, feed_by_hand: 3, backflush: 3, aux_boiler: 5, generator: 5, single_rod: 3, turning_gear: 3, boric_acid: 5, purge: 3, oil_reset: 5, emergency_makeup: 2 };
   root.RD.nss.data.desk = { GAUGES: G, NO_GAUGE: NO, GATES: GATES, JOBS: JOBS, ROD_SPEED: [5, 15],
     RADIATION: 13, NUCLEAR: { cnt_12: ['CH1', 'CH2'], cnt_34: ['CH3', 'CH4'], cnt_567: ['CH5', 'CH6', 'CH7'], pwr_ch8: ['CH8'], pwr_ch9: ['CH9'], pwr_ch10: ['CH10'] }, RATE: { sur_12: ['CH1', 'CH2'], sur_34: ['CH3', 'CH4'], sur_567: ['CH5', 'CH6', 'CH7'] }, AMPS_FULL_POWER: 1e-4 /* full scale of the console's dial at 100 % [estimate] */ };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

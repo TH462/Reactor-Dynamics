@@ -125,7 +125,7 @@ var FAULTS = [
   ['break against the open air', 'whole', 'b.outside ? b.P_mpa || 0.101325 : st.contain.P', '0.101325', ['J']],
   ['isolation not passed on', 'whole', 'sg.isolate = c.isolate;', '', ['J']],
   ['isolation forgets the relief block', 'whole', "SHUT = ['relief', 'relief_block',", "SHUT = ['relief',", ['J']],
-  ['isolation shuts them for good', 'whole', 'o[k] = a0.isolate ? 0 : st.valves[k];', 'if (a0.isolate) st.valves[k] = 0; o[k] = st.valves[k];', ['J']],
+  ['isolation shuts them for good', 'whole', 'o[k] = a0.isolate || (', 'if (a0.isolate) st.valves[k] = 0; o[k] = (', ['J']],
   ['isolation shuts the boiler stops', 'whole', "    o.breaks = st.breaks.map(", "    if (a0.isolate) o.stop_open = [0, 0];\n    o.breaks = st.breaks.map(", ['J']],
   ['coil heat not told to the cooling water', 'whole', 'contain_1: st.contain.coils_kW[0]', 'contain_1: 0', ['J']],
   ['coils run without water', 'containment', 'return !!c.cooled;', 'return true;', ['U']],
