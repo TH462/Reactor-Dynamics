@@ -363,6 +363,9 @@ function suite(N, say, part) {
   s = sea(); sense(s, PUMPS.map(function (p, i) { return ['starter_' + p, i % 2 ? 'dead' : 'low']; }).concat([['starter_machinery_1', 'low'], ['starter_machinery_2', 'dead']])); r = go(s, 0.8); q = PUMPS.every(function (p) { return run(r, p); }); r = go(s, 0.5);
   all('N12', 'starter releases: low for 1 s, a sound bus loses that pump or those auxiliaries and no other; dead, nothing', [['not before', q], ['pumps', PUMPS.map(function (p) { return run(r, p); }).join() === 'false,true,false,true'], ['auxiliaries', r.electric.machinery_out.join() === 'true,false'], ['450 V', r.electric.volts[0] > 449]]);
   s = sea(); orders(s, [['PS-P1', 'half']]); go(s, 1); sense(s, [['starter_PS-P1', 'low']]); r = go(s, 3); q = run(r, 'PS-P1') && !r.electric.motors['PS-P1'].dropped; ck('N13', 'the half speed winding has no such release', q, q);
+  q = ['stuck', 'dead'].map(function (how) { s = sea(); sense(s, [['dead_bus_1', how], ['dead_bus_2', how]]); go(s, 1); kill(s, ['tg_1', 'tg_2']); return when(s, 90, { scram: true }, function (x) { return dg(x)[0].closed || dg(x)[1].closed; }); });
+  ck('N14', 'closing relay stuck on a live bus: the diesels wait out their 60 s on a dead one; dead: they never close', q[0] > 55 && q[0] < 65 && !(q[1] > 0), q.map(f).join(', ') + ' s');
+  s = sea(); sense(s, [['transfer_EM_3', 'dead']]); kill(s, ['bus_1']); r = go(s, 5); ck('N15', 'emergency board: a dead sensor on its diesel\'s feed does not keep it from section 2', r.electric.emergency_from === 'B' && r.electric.volts_emergency > 449, r.electric.emergency_from + ', ' + f(r.electric.volts_emergency) + ' V');
   s = sea(); sense(s, [['dead_bus_1', 'low']]); orders(s, [['dg_1', 'start']]); within('N7', 'closing relay reads a dead bus on a live one: the diesel closes at once, unmatched', when(s, 70, {}, function (x) { return x.electric.dg[0].closed; }), 9.5, 10.5, 's');
   function hold(name, how, secs, o) { s = sea(o); sense(s, [[name, how]]); return go(s, secs); }
   q = [PSIG(hold('switch_NI-P1', 'low', 120).air.control_mpa), PSIG(hold('switch_SA-P1', 'low', 200, { ship_air_psig: 262 }).air.start_mpa), hold('switch_NI-P1', 'high', 60)]; t = PSIG(q[2].air.control_mpa);
@@ -572,7 +575,10 @@ var FAULTS = [
   ['emergency board sees the truth', 'el', 'return sense(st, EMS[n], v); })', 'return v; })', 2],
   ['emergency diesel start sees the truth', 'el', "sense(st, EDGV[0], st.V[0]) < R.under_V && sense(st, EDGV[1], st.V[1]) < R.under_V", 'st.V[0] < R.under_V && st.V[1] < R.under_V', 2],
   ['one low sensor starts the emergency diesel', 'el', "sense(st, EDGV[0], st.V[0]) < R.under_V && sense", 'sense(st, EDGV[0], st.V[0]) < R.under_V || sense', 2],
-  ['closing relay sees the truth', 'el', 'sense(st, DEADV[k], st.V[k]) < 1', 'st.V[k] < 1', 2],
+  ['a stuck closing relay is first read when wanted', 'el', 'var dead = sense(st, DEADV[k], st.V[k]);', 'var dead = g.want && g.run_s > G.dg.dead_bus_s - 0.2 ? sense(st, DEADV[k], st.V[k]) : 450;', 2],
+  ['a dead closing relay closes', 'el', "if (dead === undefined) continue; ", '', 2],
+  ['any dead sensor blinds the emergency board', 'el', 'see[e.at] === undefined) return;', 'see.indexOf(undefined) >= 0) return;', 2],
+  ['closing relay sees the truth', 'el', 'var dead = sense(st, DEADV[k], st.V[k]);', 'var dead = st.V[k];', 2],
   ['air switches see the truth', 'sv', "p = E.sense(st.el, 'switch_' + id, p);", '', 2],
   ['no relief on control air', 'data', 'ctl_relief_psig: 120', 'ctl_relief_psig: 1200', 2],
   ["no relief on ship's air", 'data', 'ship_relief_psig: 275', 'ship_relief_psig: 1200', 2],

@@ -243,6 +243,9 @@ function suite(N, say) {
   ck('C9', 'ahead steam against back pressure of 0, 0.9 and 1.05 of the header: 1, 0.44 +-0.03, 0 (Stodola)', Math.abs(v[1] / v[0] - Math.sqrt(1 - 0.81)) < 0.03 && v[2] === 0, f(v[1] / v[0]) + ' and ' + f(v[2]));
   v = [0, 1].map(function (k) { return still({ orders: { main_feed: [true, true], exhaust_dump: 0, exhaust_surplus: k, da_dump: k, feed_valve: [0.2, 0.2], circ_pump: true, condensate: [true, true] } }, { drive: { boiler_mpa: [G(480), G(480)] } }, 300, 0.5).r; });
   ck('C10', 'surplus exhaust and deaerator steam can go to the condenser: heater relief shut again, deaerator cooler', v[0].flows.relief_kgs > 0.05 && v[1].flows.relief_kgs === 0 && v[1].flows.exhaust_surplus_kgs > 0.5 && v[1].deaerator.temp_c < v[0].deaerator.temp_c - 1, f(v[0].flows.relief_kgs / LB) + ' to ' + f(v[1].flows.relief_kgs / LB) + ' lb/hr relieved, ' + f(v[0].deaerator.temp_c) + ' to ' + f(v[1].deaerator.temp_c) + ' C');
+  /* deaerator at 30 psig (137 C), one pump, little feed: the open valve could pass all the exhaust at the deaerator's own pressure */
+  r = still({ da_c: 137, orders: { main_feed: [true, false], exhaust_dump: 0, exhaust_surplus: 1, feed_valve: [0.03, 0.03], circ_pump: true, condensate: [true, true] } }, {}, 600, 0.5).r;
+  ck('C11', 'surplus valve wide open with little feed: the exhaust goes to the condenser, and feed leaves within 10 F of the heater\'s own steam (its metal lags; est)', r.flows.exhaust_surplus_kgs > 0.5 && F(r.feed.temp_c) < F(W.T_sat(r.heater3_mpa)) + 10, f(r.flows.exhaust_surplus_kgs / LB) + ' lb/hr, feed ' + f(F(r.feed.temp_c)) + ' F, steam ' + f(F(W.T_sat(r.heater3_mpa))) + ' F');
   function cold(o, T) { return still({ orders: Object.assign({ circ_pump: true }, o) }, { drive: { header_mpa: 0.2, header_h: W.h_g(0.2) } }, T, 0.5).r; }
   v = [cold({ aux_boiler: true }, 1200), cold({ aux_boiler: false }, 1200)]; ck('C4', 'no main steam: the auxiliary boiler holds vacuum, without it air comes in', v[0].condenser.vacuum_inHg > 29 && v[1].condenser.vacuum_inHg < 26, v.map(function (q) { return f(q.condenser.vacuum_inHg); }).join(' and ') + ' in after 20 min');
   e = S.create({ cond_air_kg: 100, cond_c: 25, orders: { circ_pump: true } }); r = still({ st: e }, {}, 1200, 0.5).r; ck('C5', 'raising vacuum: the ejectors pull air out', r.condenser.air_kg < 60 && r.condenser.air_kg > 10, f(r.condenser.air_kg) + ' kg of 100 left after 20 min');
@@ -354,6 +357,7 @@ var FAULTS = [
   ['condenser nine tenths fouled', 'data', 'UA_kW_K: 4900', 'UA_kW_K: 490'],
   ['condenser vents shut', 'data', 'vent_lbhr: 320000', 'vent_lbhr: 0'],
   ['steam flows against any back pressure', 'steam', 'cone = Math.sqrt(Math.max(0, 1 - Math.pow(Pc / Pt, 2))); ya', 'cone = 1; ya'],
+  ['heater 3 never under the deaerator', 'steam', 'lo = ks > 0 ? Math.min(Pd, Pk) : Pd;', 'lo = Pd;'],
   ['no way for surplus exhaust', 'data', 'surplus_lbhr: 35000', 'surplus_lbhr: 0'],
   ['no way for deaerator steam', 'data', 'dump_lbhr_psia: 500', 'dump_lbhr_psia: 0'],
   ['deaerator relief at 20 psig', 'data', 'relief_psig: 40', 'relief_psig: 20'],

@@ -618,6 +618,9 @@
    *   pumps [P1, P2 (port), P3, P4 (stbd)]: 'off' | 'half' | 'full'
    *   gates { port: { hot, cold }, stbd: {..} }: 'open' | 'shut' | 'stop' | 0..1
    *   Q_core_pass2_kW, Q_core_pass3_kW; Q_boiler_kW [port, stbd]: TAKEN from the water, each a number or 8 cell values
+   *   T_fuel_c [pass2, pass3]: the fuel's own temperatures, the limit for steam in the passes; what is kept: pass2.kept_kJ, pass3
+   *   T_boiler_c [port, stbd]: the boilers' own temperatures. With them no tube cell is carried past its boiler, and what the
+   *     cells could not take or give comes back as tube_kept_kJ, per cell, + for the boiler to keep
    *   flows [{ node, mdot, h }]: extra water, + in; without h it leaves at the node's own
    *   breaks [{ node, area_m2, P_mpa }]: openings to a fixed pressure, choked flow by pwr2's chokedFlux (3.4 item 2)
    *   surge_h: enthalpy of water coming out of the pressurizer
@@ -631,7 +634,7 @@
    *   vessel_gap_kg (what the pressurizer says it holds less what the loop's books leave for it: near 0, or vessel_kg is wrong). */
   function step(st, dt, drv) {
     drv = drv || {};
-    var sys = st.sys, spent = 0, n = 0, i, up = 0, dn = 0, forced = 0, gap = 0, iters = 0, jumpP = sys.P, worst = 0, keptBy = [0, 0], solves = 0, bound = 0, brk = 0, pumpE = 0;
+    var sys = st.sys, spent = 0, n = 0, i, up = 0, dn = 0, forced = 0, gap = 0, iters = 0, jumpP = sys.P, worst = 0, keptBy = [0, 0], tubeKept = [new Array(D.CELLS.tubes).fill(0), new Array(D.CELLS.tubes).fill(0)], solves = 0, bound = 0, brk = 0, pumpE = 0;
     if (drv.pumps) st.pumps = drv.pumps.slice();
     var target = st.pumps.map(speedOf), Pstart = sys.P;
     st.surge_h = drv.surge_h; st.surge_kg = 0; st.surge_kJ = 0; st.break_kJ = 0; st.break_kg = 0;
@@ -676,13 +679,26 @@
         var give = st.owed_kJ / (dt - spent);
         if (give > 0 && st.surge_h !== undefined) give = Math.min(give, Math.max(0, st.surge_h - sys.nodes[st.surge].h) * m[st.surge] / h + st.owed_kJ / NUM.OWED_S);
         heat[st.surge] += give;
-        var kept = HEATED.map(function (a) {         /* a dry pass takes no more heat than brings its steam to DRY_F; the fuel keeps the rest */
-          var nd = sys.nodes[a], full = heat[a];
-          if (full > 0 && nd.h > W.h_g(sys.P)) heat[a] = Math.min(full, Math.max(0, W.h_v(D.F2C(D.DRY_F), sys.P) - nd.h) * m[a] / h);
+        /* Steam in a pass is carried no further than its fuel's own temperature, nor over DRY_F, and the fuel no further than the
+         * steam's; the fuel keeps the rest. With grams left the fuel's heat of one step took steam 4,000 F past it */
+        var kept = HEATED.map(function (a, x) {
+          var nd = sys.nodes[a], full = heat[a], Tf = Math.min(D.F2C(D.DRY_F), drv.T_fuel_c ? drv.T_fuel_c[x] : Infinity), Tsat = W.T_sat(sys.P);
+          if (full > 0 && (drv.T_fuel_c || nd.h > W.h_g(sys.P))) heat[a] = Math.min(full, Math.max(0, W.h_v(Math.max(Tf, Tsat), sys.P) - nd.h) * m[a] / h);
+          else if (full < 0 && drv.T_fuel_c && W.quality(nd.h, sys.P) > 0) heat[a] = Math.max(full, Math.min(0, (Tf < Tsat ? W.h_l(Tf, sys.P) : W.h_v(Tf, sys.P)) - nd.h) * m[a] / h);
           return (full - heat[a]) * h;
         });
+        /* A tube cell with grams of water left: its heat may not carry it past its boiler's own temperature within the sub-step.
+         * The boiler keeps the rest (tube_kept_kJ). The caller cannot do this: it does not know what the cell holds by then */
+        var keptT = [new Array(nt).fill(0), new Array(nt).fill(0)];
         for (i = 0; i < 2; i++) {
-          for (var k = 1; k <= nt; k++) heat[NI[LOOPS[i] + '_tube_' + k]] = -(typeof QB[i] === 'object' ? orZero(QB[i][k - 1]) : orZero(QB[i]) / nt);
+          for (var k = 1; k <= nt; k++) {
+            var tn = NI[LOOPS[i] + '_tube_' + k], ask = -(typeof QB[i] === 'object' ? orZero(QB[i][k - 1]) : orZero(QB[i]) / nt), can = ask;
+            if (drv.T_boiler_c) {
+              var tP = nodeP(st, tn), Ts = drv.T_boiler_c[i], room = ((Ts < W.T_sat(tP) ? W.h_l(Ts, tP) : W.h_v(Ts, tP)) - sys.nodes[tn].h) * m[tn] / h;
+              can = ask > 0 ? Math.min(ask, Math.max(0, room)) : Math.max(ask, Math.min(0, room));
+            }
+            heat[tn] = can; keptT[i][k - 1] = (ask - can) * h;
+          }
           heat[NI[LOOPS[i] + '_pump_leg']] = D.PUMP.heat_kW_each * (Math.pow(st.speed[2 * i], 3) + Math.pow(st.speed[2 * i + 1], 3));
         }
         var stir = D.DEAD_EXCHANGE_GPM * C.gpm * RHO(sys.nodes[NI.upper_plenum].h, sys.P) * Math.min(1, st.flowFrac);
@@ -697,6 +713,7 @@
       zones(st, true);
       st.owed_kJ -= give * h; st.ledger.energy_kJ -= give * h;           /* booked when it was handed over */
       pumpE += (heat[NI.port_pump_leg] + heat[NI.stbd_pump_leg]) * h;
+      keptT.forEach(function (a, x) { a.forEach(function (y, z) { tubeKept[x][z] += y; }); });
       keptBy[0] += kept[0]; keptBy[1] += kept[1];
       n++; iters = Math.max(iters, r.iters); solves += r.iters; bound += r.limiterBound; spent += h; worst = Math.max(worst, r.worst);
       st.hTry = Math.min(NUM.H_MAX, 1.6 * h);
@@ -706,7 +723,7 @@
     var out = read(st);
     out.surge_kg = st.surge_kg; out.surge_kJ = st.surge_kJ; out.surge_kgs = st.surge_kg / dt; out.vessel_gap_kg = gap;
     out.dP = sys.P - Pstart; out.up_max_mpa = up; out.down_max_mpa = dn; out.subSteps = n; out.iterMax = iters; out.coreSteps = solves;
-    out.shortest = forced; out.miss_max = worst; out.pass2.kept_kJ = keptBy[0]; out.pass3.kept_kJ = keptBy[1]; out.limiterBound = bound; out.held = st.beyond_model; out.held_why = st.held_why || null; out.break_kgs = brk; out.break_kJ = st.break_kJ; out.break_kg = st.break_kg; out.pump_kJ = pumpE;
+    out.tube_kept_kJ = tubeKept; out.shortest = forced; out.miss_max = worst; out.pass2.kept_kJ = keptBy[0]; out.pass3.kept_kJ = keptBy[1]; out.limiterBound = bound; out.held = st.beyond_model; out.held_why = st.held_why || null; out.break_kgs = brk; out.break_kJ = st.break_kJ; out.break_kg = st.break_kg; out.pump_kJ = pumpE;
     return out;
 
     function addSrc(id, mdot, hh, brk1) {

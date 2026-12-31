@@ -224,22 +224,28 @@ function groups(N) {
     return t < 1 ? x : merge(x, { rods: { drop: true }, pumps: ['off', 'off', 'off', 'off'], steam_kgs: 0, stop_open: [0, 0], feed_kgs: [0, 0] });
   }
   function blow(node, inches, T, dt) {
-    var st = P.create({ power_mw: 80 }), m0 = P.books(st).primary_kg, sat = false, was = 99, o = { up: 0, held: 0, left: 0, sat: null };
+    var st = P.create({ power_mw: 80 }), m0 = P.books(st).primary_kg, sat = false, was = 99, o = { up: 0, held: 0, left: 0, sat: null, low: 1e9, over: 0 };
     var r = ride(st, T, dt, function (t) { return breakOrders(node, inches, t); }, function (r, t) {
       if (sat) o.up = Math.max(o.up, r.now.up_max_mpa / PSI, (r.P_mpa - was) / PSI);
       else if (Object.keys(r.loop.h).some(function (k) { return W.quality(r.loop.h[k], r.P_mpa) > 0; })) { sat = true; o.sat = t; }
-      was = r.P_mpa;
+      was = r.P_mpa; o.low = Math.min(o.low, r.P_mpa / PSI);
+      /* steam past what heats it, F. Fuel and boilers are read at the end of the step, so a little is due */
+      function past(id, T) { if (W.quality(r.loop.h[id], r.P_mpa) >= 1) o.over = Math.max(o.over, 1.8 * (r.loop.T[id] - Math.max(T, W.T_sat(r.P_mpa)))); }
+      past('pass2', (st.reactor.fuel_f[0] - 32) / 1.8); past('pass3', (st.reactor.fuel_f[1] - 32) / 1.8);
+      ['port', 'stbd'].forEach(function (L, k) { for (var i = 1; i <= 8; i++) past(L + '_tube_' + i, r.boilers[k].T_sat_c); });
     });
     var c = P.closure(st); o.left = 100 * c.inside.primary_kg / m0; o.held = r.held ? o.left : 0; o.why = r.held_why; o.t = r.t; o.P = r.P_mpa / PSI;
     o.energy = c.energy_kJ / c.inside.energy_kJ; o.mass = c.primary_kg / m0; o.phantom = Math.abs(st.ledger.seam_kg); o.misfit = st.ledger.surge_owed_kJ; o.kept = st.ledger.kept_kJ; o.fuel = Math.max(st.reactor.fuel_f[0], st.reactor.fuel_f[1]);
     return o;
   }
-  function breaks(sizes, dt, T) {
+  function breaks(sizes, dt, T, dry) {
     return function (ck, note) {
       sizes.forEach(function (x) {
         var b = blow(x[0], x[1], T, dt), h = x[1] + ' in ' + x[0].replace('_reactor', '').replace('_', ' ') + ', ' + dt + ' s';
         ck('B ' + h + ' hold', h + ': water left when the plant stops, % (0: it never does)', b.held, 0, 1, '3.4 item 2; the 1 % is [estimate]');
         if (b.held) note('  OPEN for B1, step 2: ' + h + ' freezes with ' + b.held.toFixed(2) + ' % of the water left. Emergency water would have to go on from there');
+        if (dry) ck('B ' + h + ' floor', h + ': lowest pressure, psia; the air outside is at 14.7', b.low, 14.6, 1e4, 'physics; 0.1 is [estimate]');
+        if (dry) ck('B ' + h + ' past', h + ': steam hotter than the fuel or boiler that heats it, F', b.over, 0, 60, 'second law; the 60 is [estimate], for steam that flows on from a hotter cell');
         ck('B ' + h + ' jump', h + ': largest upward jump once boiling, psi', b.sat === null ? NaN : b.up, 0, 50, '11.2 B1');
         ck('B ' + h + ' energy', h + ': energy closure, of what is inside', b.energy, -3e-4, 3e-4, '3.4: L2 budget');
         ck('B ' + h + ' mass', h + ': mass closure', b.mass, -3e-4, 3e-4, '3.4: L2 budget');
@@ -505,11 +511,13 @@ function groups(N) {
     },
 
     breaks: breaks([['port_cold_reactor', 12.56], ['port_cold_reactor', 4], ['stbd_hot_reactor', 4]], 0.02, 300),
-    breaks_long: breaks([['port_cold_reactor', 12.56], ['port_cold_reactor', 4]], 0.5, 300)
+    breaks_long: breaks([['port_cold_reactor', 12.56], ['port_cold_reactor', 4]], 0.5, 300),
+    breaks_dry: breaks([['port_cold_reactor', 8], ['stbd_cold_reactor', 10], ['stbd_hot_reactor', 12.56]], 0.1, 300, true)      /* these stopped the plant until 2026-12-30 */
   };
 }
 
 /* ---------------------------------------------------------------- faults: name, file, text, new text, groups, checks that must go red */
+function DRY(what) { return ['8 in port cold', '10 in stbd cold', '12.56 in stbd hot'].map(function (b) { return 'B ' + b + ', 0.1 s ' + what; }); }
 var FAULTS = [
   /* the seams, nss_plant.js */
   ['pass 2 gets 5 % less heat than the reactor gave', 'nss_plant', 'Q_core_pass2_kW: heat[0]', 'Q_core_pass2_kW: 0.95 * heat[0]', ['seams', 'still'], ['seams 0.02 energy', 'seams 0.1 energy', 'seams 0.5 energy', 'seams 0.02 loop', 'seams 0.1 loop', 'seams 0.5 loop', 'still 80 average', 'still 45 average', 'still 12.5 average']],
@@ -530,19 +538,22 @@ var FAULTS = [
   ['the reactor feels steam flow at once', 'nss_plant', 'dr.external_cents = o.external_cents;', 'dr.external_cents = o.external_cents - 60 * (1 - sum(st.now.boilers.map(function (b) { return b.steam_kgs; })) / st.steady.steam_kgs);', ['couplings'], ['C1 order']],
   ['pump orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['couplings'], ['C6 gives less', 'C6 gives more', 'C6 mix']],
   ['the reactor inlet read from the port leg', 'nss_plant', 'T_in_c: L.T.shield_1,', 'T_in_c: L.T.port_cold_reactor,', ['couplings'], ['C6 mix']],
-  ['water lost through a break booked 1 % short', 'nss_plant', 'l.other_kg += inKg - R.break_kg;', 'l.other_kg += inKg - 0.99 * R.break_kg;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s mass', 'B 4 in port cold, 0.02 s mass', 'B 4 in stbd hot, 0.02 s mass', 'B 12.56 in port cold, 0.5 s mass', 'B 4 in port cold, 0.5 s mass']],
-  ['heat lost through a break booked 1 % short', 'nss_plant', 'l.other_kJ += inKJ - R.break_kJ;', 'l.other_kJ += inKJ - 0.99 * R.break_kJ;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s energy', 'B 4 in port cold, 0.02 s energy', 'B 4 in stbd hot, 0.02 s energy', 'B 12.56 in port cold, 0.5 s energy', 'B 4 in port cold, 0.5 s energy']],
-  ['pressure thrown 87 psi up once', 'nss_plant', 'st.loop.sys.extraMass = null;\n    if (R.held)', 'st.loop.sys.extraMass = null;\n    if (broken1(st)) { st.kick = 1; st.loop.sys.P += 0.6; }\n    function broken1(s) { return s.broken && !s.kick && s.t > 4; }\n    if (R.held)', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s jump', 'B 4 in port cold, 0.02 s jump', 'B 4 in stbd hot, 0.02 s jump', 'B 12.56 in port cold, 0.5 s jump', 'B 4 in port cold, 0.5 s jump']],
-  ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s hold', 'B 12.56 in port cold, 0.5 s hold', 'B 4 in port cold, 0.5 s hold']],
-  ['a node of the loop runs out of table at 300 psia', 'nss_loop', 'if (r.envelopeExceeded || r.enthalpyClamped)', 'if (sys.P < 2 || r.envelopeExceeded || r.enthalpyClamped)', ['breaks'], ['B 4 in port cold, 0.02 s hold', 'B 4 in stbd hot, 0.02 s hold']],
-  ['long pieces in a break', 'nss_plant', 'broken_s: 0.05', 'broken_s: 0.5', ['breaks_long'], ['B 12.56 in port cold, 0.5 s hold']],
+  ['water lost through a break booked 1 % short', 'nss_plant', 'l.other_kg += inKg - R.break_kg;', 'l.other_kg += inKg - 0.99 * R.break_kg;', ['breaks', 'breaks_long', 'breaks_dry'], ['B 12.56 in port cold, 0.02 s mass', 'B 4 in port cold, 0.02 s mass', 'B 4 in stbd hot, 0.02 s mass', 'B 12.56 in port cold, 0.5 s mass', 'B 4 in port cold, 0.5 s mass'].concat(DRY('mass'))],
+  ['heat lost through a break booked 1 % short', 'nss_plant', 'l.other_kJ += inKJ - R.break_kJ;', 'l.other_kJ += inKJ - 0.99 * R.break_kJ;', ['breaks', 'breaks_long', 'breaks_dry'], ['B 12.56 in port cold, 0.02 s energy', 'B 4 in port cold, 0.02 s energy', 'B 4 in stbd hot, 0.02 s energy', 'B 12.56 in port cold, 0.5 s energy', 'B 4 in port cold, 0.5 s energy'].concat(DRY('energy'))],
+  ['pressure thrown 87 psi up once', 'nss_plant', 'st.loop.sys.extraMass = null;\n    if (R.held)', 'st.loop.sys.extraMass = null;\n    if (broken1(st)) { st.kick = 1; st.loop.sys.P += 0.6; }\n    function broken1(s) { return s.broken && !s.kick && s.t > 4; }\n    if (R.held)', ['breaks', 'breaks_long', 'breaks_dry'], ['B 12.56 in port cold, 0.02 s jump', 'B 4 in port cold, 0.02 s jump', 'B 4 in stbd hot, 0.02 s jump', 'B 12.56 in port cold, 0.5 s jump', 'B 4 in port cold, 0.5 s jump'].concat(DRY('jump'))],
+  ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s hold', 'B 12.56 in port cold, 0.5 s hold']],
+  ['a node of the loop runs out of table at 300 psia', 'nss_loop', 'if (r.envelopeExceeded || r.enthalpyClamped)', 'if (sys.P < 2 || r.envelopeExceeded || r.enthalpyClamped)', ['breaks', 'breaks_dry'], ['B 4 in port cold, 0.02 s hold', 'B 4 in stbd hot, 0.02 s hold'].concat(DRY('hold'))],
+  /* 'long pieces in a break' (broken_s 0.5) stopped the plant until 2026-12-30. Since the loop limits steam by what heats it, it does no harm */
+  ['the loop is not told how hot the boilers are', 'nss_plant', 'T_boiler_c: B.boilers.map(function (b) { return b.T_sat_c; }),', '', ['breaks_dry'], ['B 8 in port cold, 0.1 s past']],
+  ['the loop is not told how hot the fuel is', 'nss_plant', 'T_fuel_c: imposed === undefined ? st.reactor.fuel_f.map(DL.F2C) : undefined,', '', ['breaks_dry'], ['B 8 in port cold, 0.1 s past']],
+  ['heat the tubes could not take is lost', 'nss_plant', 'BL.giveBack(st.boiler, stay);', '', ['breaks_dry'], ['B 8 in port cold, 0.1 s energy']],
   ['a tube cell may be carried past the boiler', 'nss_plant', 'if (q > can)', 'if (false)', ['cells'], ['cells']],
   ['pass 2 short of 5 % while a flow order stands', 'nss_plant', 'Q_core_pass2_kW: heat[0]', 'Q_core_pass2_kW: 0.95 * heat[0]', ['flows', 'rides'], ['flows 1 mg/s heat', 'flows 2 kg/s in and out heat', 'R rod energy', 'R feed energy', 'R gate energy', 'R pumps energy', 'R steam energy']],
   ['0.1 kg/s of water nobody ordered', 'nss_plant', 'flows = (o.flows || []).slice();', "flows = (o.flows || []).slice(); flows.push({ node: 'lower_plenum', mdot: 0.1 });", ['flows', 'seams', 'rides'], ['flows 1 mg/s water', 'flows 2 kg/s in and out water', 'flows 1 mg/s closure', 'flows 2 kg/s in and out closure', 'seams 0.02 phantom', 'seams 0.1 phantom', 'seams 0.5 phantom', 'R rod water', 'R feed water', 'R gate water', 'R pumps water', 'R steam water']],
   ['the plant stops at 500 s', 'nss_plant', 'if (R.held) {', "if (R.held || st.t > 500) {", ['rides'], ['R rod stands', 'R feed stands', 'R gate stands', 'R pumps stands', 'R steam stands']],
   ['rods and scram not passed on', 'nss_plant', 'dr.rods = o.rods;', 'dr.rods = {};', ['rides'], ['R rod dips', 'R rod cooler', 'R pumps cooled']],
   ['feed keeps running when shut', 'nss_plant', 'feed_kgs: o.feed_kgs, feed_h', 'feed_kgs: st.steady ? [st.steady.steam_kgs / 2, st.steady.steam_kgs / 2] : o.feed_kgs, feed_h', ['rides'], ['R feed power', 'R feed hotter']],
-  ['the loop tells 1 % too little of what a break lets out', 'nss_loop', 'st.break_kg -= dt * z.mdot;', 'st.break_kg -= 0.99 * dt * z.mdot;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s phantom', 'B 4 in port cold, 0.02 s phantom', 'B 4 in stbd hot, 0.02 s phantom', 'B 12.56 in port cold, 0.5 s phantom', 'B 4 in port cold, 0.5 s phantom']],
+  ['the loop tells 1 % too little of what a break lets out', 'nss_loop', 'st.break_kg -= dt * z.mdot;', 'st.break_kg -= 0.99 * dt * z.mdot;', ['breaks', 'breaks_long', 'breaks_dry'], ['B 12.56 in port cold, 0.02 s phantom', 'B 4 in port cold, 0.02 s phantom', 'B 4 in stbd hot, 0.02 s phantom', 'B 12.56 in port cold, 0.5 s phantom', 'B 4 in port cold, 0.5 s phantom'].concat(DRY('phantom'))],
   ['gate orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ pumps: o.pumps, gates: {}, Q_core', ['rides'], ['R gate flow', 'R gate heat']],
   ['pumps do not stop', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['rides'], ['R pumps flow']],
   ['steam flow stays as it was', 'nss_plant', 'steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open', 'steam_kgs: st.steady ? st.steady.steam_kgs : o.steam_kgs, steam_valve: o.steam_valve, stop_open', ['rides', 'T11b', 'T11bk'], ['R steam follows', 'R steam cooler']],

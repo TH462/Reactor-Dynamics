@@ -219,6 +219,7 @@
     var ctl = st.vital_live !== false || st.final_live !== false;
     for (k = 0; k < 2; k++) {
       g = st.dg[k];
+      var dead = sense(st, DEADV[k], st.V[k]);                       /* looked at every tick, or 'stuck' would hold what it read much later */
       if (g.over > R.trip_sum) { g.tripped = 'overload'; g.over = 0; }
       if (g.tripped || (g.on && st.faults[DGN[k]])) { g.on = g.closed = g.call = g.want = false; if (st.take_home === k + 1) st.take_home = 0; }
       if (g.call && !g.on) {
@@ -230,7 +231,8 @@
       if (g.call && g.mode === 'auto' && st.take_home !== k + 1) g.want = true;
       if (!g.want || g.closed || g.run_s < G.dg.dead_bus_s - EPS || faulted(st, k)) continue;
       var j = 1 - k, near = st.tie.closed && st.dg[j].closed;
-      if (sense(st, DEADV[k], st.V[k]) < 1 && !near) g.closed = true;                       /* dead bus: nothing to match */
+      if (dead === undefined) continue;                               /* a relay that sees nothing closes nothing */
+      if (dead < 1 && !near) g.closed = true;                       /* dead bus: nothing to match */
       else if (st.shore.closed && (k === 0 || st.tie.closed)) continue;
       else if (near ? st.dg[j].since_s > G.dg.second_s - EPS : g.run_s > G.dg.live_bus_s - EPS || (g.sync_s += H) > G.dg.live_bus_s - G.dg.dead_bus_s) g.closed = true;
       if (g.closed) g.since_s = 0;
@@ -368,7 +370,7 @@
     var e = st.em, p = e.prefer, up = st.edg.on && st.edg.run_s > G.edg.ready_s - EPS;
     var see = [live[0] ? st.V[0] : 0, live[1] ? st.V[1] : 0, up ? V.bus : 0].map(function (v, n) { return sense(st, EMS[n], v); }), ok = see.map(function (v) { return v > R.under_V; });
     if (!st.edg.on) st.edg.closed = false;
-    if (st.faults.board_EM || see.indexOf(undefined) >= 0) return;
+    if (st.faults.board_EM || see[e.at] === undefined) return;       /* blind on its own feed it stays; a blind sensor on another only rules that one out */
     var best = ok[p] ? p : ok[1 - p] ? 1 - p : ok[2] ? 2 : -1;
     e.lost_s = ok[e.at] ? 0 : e.lost_s + H;
     e.back_s = best >= 0 && best !== e.at && ok[e.at] ? e.back_s + H : 0;

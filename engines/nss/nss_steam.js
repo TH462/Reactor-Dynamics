@@ -316,8 +316,9 @@
   }
   /* Exhaust of the feed pumps: a hand valve lets part go to the deaerator, the heater condenses the rest at the pressure that takes */
   function heater3(st, w, hx, Pd, sat3) {
-    var kd = st.orders.exhaust_dump * D.H3.dump_lbhr * LBH / (D.H3.dump_psia * PSI), g = 2 * UA3, lo = Pd, hi = (D.H3.relief_psig + C.atm_psi) * PSI, P, d, c, e;
+    var kd = st.orders.exhaust_dump * D.H3.dump_lbhr * LBH / (D.H3.dump_psia * PSI), g = 2 * UA3, lo, hi = (D.H3.relief_psig + C.atm_psi) * PSI, P, d, c, e;
     var ks = st.orders.exhaust_surplus * D.H3.surplus_lbhr * LBH / ((D.H3.surplus_psig + C.atm_psi) * PSI), Pk = condP(st.cond, X.V_m3);
+    lo = ks > 0 ? Math.min(Pd, Pk) : Pd;                             /* with its valve to the condenser open the heater can sit below the deaerator */
     if (!(w > 0)) return { P: Pd, dump: 0, cond: 0, relief: 0, surplus: 0, Q: 0, h_d: hf(Pd) };
     function gives(P) { return Math.max(LEAST, hx - hf(P)); }
     function takes(P) { d = kd * P * psi(Pd / P); c = Math.max(0, g * (sat(P, 0) - st.h3_c)) / gives(P); e = ks * P * psi(Pk / P); return d + c + e; }

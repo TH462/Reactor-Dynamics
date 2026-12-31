@@ -323,6 +323,11 @@
     return out;
   }
 
+  /* heat [port, stbd], kJ, that the tubes were booked to give and the water in them could not take: it stays in the boiler */
+  function giveBack(st, kJ) {
+    st.boilers.forEach(function (b, i) { if (kJ[i]) { b.U_kJ += kJ[i]; b.P = solveP(b.M_kg, b.U_kJ, b.P); } });
+  }
+
   function read(st) {
     return {
       header_mpa: st.header_mpa,
@@ -340,7 +345,7 @@
   }
 
   RD.nss.boiler = {
-    create: create, step: step, read: read, conductance: conductance, heatFromPrimary: heatFromPrimary, pressureForHeat: pressureForHeat,
+    create: create, step: step, giveBack: giveBack, read: read, conductance: conductance, heatFromPrimary: heatFromPrimary, pressureForHeat: pressureForHeat,
     levelOf: levelOf, volumeAt: volumeAt, steadyVoid: steadyVoid, stepSteel: stepSteel,
     SI: { V: V, V_drum: V_DRUM, W_rated: W_RATED, primary_rated: PRIM_RATED }
   };
