@@ -292,6 +292,8 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   change, `run_all.js --only <the runners it touches>`. Run the aggregate once, immediately before
   a push he has called for, tree settled, nothing else live in it (a commit mid-run voids it). No
   push means no `run_all`; say when cross-effects are overdue, never run it on your own.
+  **Documents only** (owner, 2026-12-30): if `node tools/docs_only.js origin/develop HEAD --check` says `docs`,
+  that is the whole gate, here and on GitHub. `full` means the aggregate.
 - **Agent cost is tool calls, not prompt length** (owner, 2026-09-12). Every subagent gets a
   ~150-call ceiling: past it, stop and report. A subagent never runs the aggregate (the Bash
   ceiling is 600 s; the coordinator owns it). No polling: put "wait for the notification; do not

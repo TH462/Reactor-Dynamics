@@ -77,6 +77,9 @@ and a quote.
 - **Push develop without asking.** *(OWNER DIRECTIVE, 2026-12-12: "You can push develop whenever you
   want you don't have to wait for my permission any more."; re-issued 2026-12-18: "From now on, you may push to develop as needed")* — supersedes 2026-09-14's never-push for
   `develop`; `main` remains a release (skill `release-to-main`). One aggregate per push still binds.
+- **A push of documents only skips the full suite**, here and on GitHub. `tools/docs_only.js` decides: files of `Blueprint/` that no simulator
+  check reads, plus the ruling count. The document checks still run. Everything else, and `main`, gets the full suite. *(OWNER DIRECTIVE,
+  2026-12-30: "Change as recommended", to that recommendation.)*
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
@@ -131,6 +134,8 @@ and a quote.
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
+- **NS Savannah: code that has to change is copied, not shared.** No file of the PWR engine is edited for her (`NSS_ENGINE_SPEC.md`
+  3.4). *(OWNER RULING, 2026-12-30: "If we need to change code Savannah should probably have its own version.")*
 - **NS Savannah: the cutaway spec is approved**, C1 to C6, the layout and the rod groups (`NSS_CUTAWAY_SPEC.md`). Playable,
   like the SLS-100. No 3D core in version 1; a coarse core map may follow. *(OWNER RULING, 2026-12-30: "I approve the cutaway spec with the changes from your message.")*
 - **NS Savannah: the engine spec and the panel spec are approved** (`NSS_ENGINE_SPEC.md`, `NSS_PANEL_SPEC.md`, draft 4).

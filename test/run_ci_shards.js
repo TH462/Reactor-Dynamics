@@ -290,6 +290,45 @@ check('FANIN', RESERVED, 'names what it saw with ::error::',
 check('FANIN', RESERVED, 'exits non-zero on that path',
   /exit\s+1/.test(fanRun) ? 'a red job, not a red log line' : null);
 
+// ---------------------------------------------------------------- the documents-only path (2026-12-30)
+var scopeJob = jobs.scope || {}, scopeRun = ((scopeJob.steps || []).map(function (s) { return s.run || ''; }).join('\n'));
+var scopeEnv = {}; (scopeJob.steps || []).forEach(function (s) { if (s.id === 'scope') scopeEnv = s.env || {}; });
+check('DOCS', 'scope', 'may skip only on: ' + scopeEnv.MAY_SKIP,
+  scopeEnv.MAY_SKIP === "${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}"
+    ? 'a pull request and main always run the full suite' : null);
+check('DOCS', 'scope', 'starts from mode=full and runs docs_only.js with --check, failing when it fails',
+  /^mode=full$/m.test(scopeRun) && /docs_only\.js "\$BASE" "\$HEAD" --check/.test(scopeRun) && /PIPESTATUS\[0\]\}" = "0" \|\| exit 1/.test(scopeRun)
+    ? 'a red document check is a red run' : null);
+check('DOCS', shardId, 'needs scope, and runs if: ' + shardJob['if'],
+  [].concat(shardJob.needs || []).indexOf('scope') >= 0 && shardJob['if'] === "needs.scope.outputs.mode != 'docs'" ? 'only the word docs skips it' : null);
+// RUN the fan-in script on every pair of results, not only read it: exactly one skip is a pass.
+var passes = [];
+['success', 'failure', 'cancelled', 'skipped'].forEach(function (sr) { ['docs', 'full', ''].forEach(function (md) { ['success', 'failure', 'cancelled', 'skipped'].forEach(function (gr) {
+  var sh = fanRun.split('${{ needs.' + shardId + '.result }}').join(gr).split('${{ needs.scope.result }}').join(sr).split('${{ needs.scope.outputs.mode }}').join(md);
+  if (gr !== 'success' && cp.spawnSync('bash', ['-e', '-c', sh]).status === 0) passes.push(sr + '/' + (md || '-') + '/' + gr);
+}); }); });
+check('DOCS', RESERVED, 'without green shards it passes on: ' + (passes.join(', ') || '<nothing>'),
+  passes.join() === 'success/docs/skipped' ? 'scope green, mode docs, shards skipped, and nothing else' : null);
+var dox = require('../tools/docs_only.js'), row = function (n, x) { return "  'run_hardrules.js':      { code: 0, score: '" + n + "checks 0failed' }   /* why */," + (x || ''); };
+var dcase = function (files, diff) { return dox.classify(files, diff).mode; }, D1 = 'Blueprint/NSS_ENGINE_SPEC.md', RA = 'test/run_all.js';
+var two = function (a, b) { return '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-' + a + '\n+' + b + '\n'; };
+[['a spec and a picture', 'docs', [D1, 'Blueprint/a.png']], ['a spec and the ruling count', 'docs', [D1, RA], two(row(1), row(2))],
+ ['nothing', 'full', []], ['a spec and an engine file', 'full', [D1, 'engines/pwr2/pwr2_core.js']], ['a tool', 'full', ['tools/nss_db.py']],
+ ['CLAUDE.md', 'full', ['CLAUDE.md']], ['the manual', 'full', ['Manuals/ch5_running.md']], ['the workflow', 'full', [D1, WF_REL]],
+ ['CONTEXT.md', 'full', ['Blueprint/CONTEXT.md']], ['PLANT_DATA.md', 'full', ['Blueprint/PLANT_DATA.md']], ['the manual record', 'full', ['Blueprint/manual_record/01.md']],
+ ['manual_new_board.txt', 'full', ['Blueprint/manual_new_board.txt']],
+ ['another baseline', 'full', [RA], two(row(1).replace('hardrules', 'm4'), row(2).replace('hardrules', 'm4'))],
+ ['the ruling count with code after it', 'full', [RA], two(row(1), row(2, " 'run_m4.js': {},"))],
+ ['a second changed line', 'full', [RA], two(row(1), row(2)) + '+x\n']].forEach(function (c) {
+  check('DOCS', 'classify', c[0] + ' is ' + c[1], dcase(c[2], c[3]) === c[1] ? 'as ruled' : null);
+});
+var marked = fs.readdirSync(path.join(ROOT, 'Blueprint')).filter(function (f) {
+  return /\.md$/.test(f) && fs.readFileSync(path.join(ROOT, 'Blueprint', f), 'utf8').split('\n').slice(0, 12).some(function (l) { return l.trim() === '<!-- manual-record -->'; }); });
+check('DOCS', 'READ', 'every document the manual checks read is on the full list: ' + marked.join(', '),
+  marked.length && marked.every(function (f) { return dox.READ.indexOf('Blueprint/' + f) >= 0; }) ? 'tools/manual_tables.js reads these' : null);
+check('DOCS', 'scope()', 'no base, an all-zero base and an unknown one are full',
+  ['', '0000000000000000000000000000000000000000', 'nosuchcommit'].every(function (b) { return dox.scope(b, 'HEAD').mode === 'full'; }) ? 'doubt means full' : null);
+
 // ---------------------------------------------------------------- artifact names
 var uploads = steps.filter(function (s) { return /upload-artifact/.test(s.uses || ''); });
 check('ARTIFACT', shardId, 'the shard job uploads ' + uploads.length + ' artifact(s)',
@@ -519,7 +558,7 @@ check('SHARDS', 'injection', 'the probe file is gone again',
 // ---------------------------------------------------------------- report
 var byRule = {};
 findings.forEach(function (f) { (byRule[f.rule] = byRule[f.rule] || []).push(f); });
-['MATRIX', 'FANIN', 'ARTIFACT', 'SHARDS'].forEach(function (r) {
+['MATRIX', 'FANIN', 'DOCS', 'ARTIFACT', 'SHARDS'].forEach(function (r) {
   var all = byRule[r] || [], bad = all.filter(function (f) { return !f.why; });
   if (!all.length) return;
   console.log('\n' + B + (bad.length ? R + 'FAIL' : G + 'PASS') + X + '  ' + B + r + X +
