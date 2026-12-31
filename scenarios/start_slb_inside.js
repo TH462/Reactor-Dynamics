@@ -72,7 +72,7 @@
           // vessel's heat loss (#855); 13:52 at 1,369 psia on rc30. Earlier: MEASURED 2026-12-21 after #860 (pump heat follows density): LTOP arms and the PORV opens at 13:55-13:56, 1365-1371 psia, Tavg 321.2 degF; 502 psia at 30 min. Earlier: MEASURED 14:28 both seeds (15:18 before the #799 walls): Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
           // (OWNER RULING 2026-12-11 "854 = A.", BUILD_DECISIONS develop-h; 410 psig lift, Ginna FTI ML17264B045) and the PORV
           // opens at 1,376 psia and stays open: 542 psia at 20 min, 520 at 30, 486 at 1 h; pressurizer 100 % from 17:48.
-          ['12½ min', 'The relief valve (PORV) opens, as designed, and stays open.', 'Cold steel can crack under high pressure.',
+          ['12½ min', 'The relief valve (PORV) opens, as designed, and stays open.', 'It lowers the pressure, because cold steel can crack under high pressure.',
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
           // MEASURED 18:39-18:45, seeds 42 / 7 / 1 / 3 (2026-12-23). Earlier: 20:03 at 35 psig (0.343 MPa absolute); 23.4 at 30 min, 19.6 at 35 min. (#799, 0 psig start; was 27:27)
           // The break's steam, 2026-12-27, seeds 42 / 7: 27 % of full steam flow at 1 min, 1.6 % at the tick.

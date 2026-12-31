@@ -187,7 +187,7 @@
            * to 6.5 kg, and hydrogen in the containment goes from 1.2 to 4.1 % by 10 h 17 to 11 h 12. With the STOP at 9 min the margin passes 50 degF first and no gas leaves: the side step below. run_start_tmi2 holds the row to it.
            * Seeds 1 / 2 / 3 / 5 / 13 too (writing review 2026-12-29): 1,337-1,372 psi and 6-18 gpm at the press, so "1,400 psi" was a reading most rides never show; the row asks for over 1,300, true on all eight. 26-28 gpm later on. The gas leaves
            * from 105-165 min; on seed 1 the side step comes instead. */
-          ['~7 h 30 min', 'Emergency tab: press OPEN beside Block valve at 7 h 30 min, or earlier if Primary pressure is over 2,000 psi.', 'This lowers the pressure, so the pumps can add water. Hydrogen takes 1 to 3 hours to leave.',
+          ['~7 h 30 min', 'Emergency tab: press OPEN beside Block valve at 7 h 30 min, or earlier if Primary pressure is over 2,000 psi.', 'This lowers pressure, so the pumps can add water. The hydrogen alarm comes 2 to 4 hours later.',
             { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }, { p: 'pump_running', v: true }] }],
               done: { id: 'vent', p: 'block_valve_open', v: true, live: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure', 'Relief Valve (PORV)', 'HPI', 'Containment Pressure'], due: false }],
           /* WATER OVER THE GAS (not in 1979's order). MEASURED with the ECCS STOP at 9 min (seeds 42, 7) or everything 20 min late: the open valve lets
