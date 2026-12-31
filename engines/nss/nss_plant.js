@@ -18,8 +18,8 @@
  *   spray     owed in kg, taken from the cold leg next step at the enthalpy the pressurizer was given (state.owed)
  *   dry core  heat a dry pass refuses goes back into that pass's fuel
  *   owed heat heat of a surge that empties the surge line: handed to the loop next step (surge_owed_kJ), and only that way
- * state.ledger books what crosses the plant's edge; books(state) is what is inside. seam_kJ is what the loop booked and
- * nobody sent: it has to stay near 0, and it is NOT forgiven in the closure.
+ * state.ledger books what crosses the plant's edge; books(state) is what is inside. seam_kJ and seam_kg are what the loop
+ * booked and nobody sent: they have to stay near 0, and are NOT forgiven in the closure.
  *
  * The state is one plain data object (typed arrays inside): no functions between steps. An order stands until changed. */
 (function (root) {
@@ -76,7 +76,7 @@
     };
   }
   var LEDGER = ['core_kJ', 'pump_kJ', 'feed_kJ', 'steam_kJ', 'drain_kJ', 'heater_kJ', 'loss_kJ', 'relief_kJ', 'other_kJ', 'seam_kJ',
-    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'surge_owed_kJ', 'kept_kJ'];
+    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ'];
   function newLedger(st) { var l = {}; LEDGER.forEach(function (k) { l[k] = 0; }); l.start = books(st); return l; }
   /* what the books miss: inside now, less inside at the start, less all that crossed the edge. Both should be 0 */
   function closure(st) {
@@ -189,10 +189,15 @@
     if (imposed === undefined) for (k = 0; k < 2; k++) st.reactor.fuel_f[k] += back[k] / FUEL_C[k];
 
     var Qb = sum(B.boilers.map(function (b) { return b.Q_kW; })) * dt;
-    var rest = st.loop.ledger.energy_kJ - e0 + R.surge_kJ - (sum(heat) * dt - sum(back) + R.pump_kJ - Qb - ow.spray_kJ + ow.surge_kJ - R.break_kJ);
-    var restM = st.loop.ledger.mass_kg - m0 + ow.spray_kg + ow.aux_kg, open = o.flows.length > 0;
-    l.other_kJ -= R.break_kJ; if (open) l.other_kJ += rest; else l.seam_kJ += rest;
-    l.other_kg += restM; l.pump_kJ += R.pump_kJ; l.boiler_kJ += Qb; l.kept_kJ += sum(back);
+    /* ordered flows, each at its own kg and price; what leaves is priced at its node's enthalpy, mean of the step's two ends */
+    var inKg = 0, inKJ = 0;
+    o.flows.forEach(function (x) { var kg = x.mdot * dt; inKg += kg; inKJ += kg * (x.h === undefined || kg < 0 ? (L0.h[x.node] + R.h[x.node]) / 2 : x.h); });
+    var rest = st.loop.ledger.energy_kJ - e0 + R.surge_kJ - (sum(heat) * dt - sum(back) + R.pump_kJ - Qb - ow.spray_kJ + ow.surge_kJ - R.break_kJ + inKJ);
+    var restM = st.loop.ledger.mass_kg - m0 + ow.spray_kg + ow.aux_kg - inKg;
+    l.other_kJ += inKJ - R.break_kJ; l.seam_kJ += rest;
+    /* the loop does not tell the kg that left by a break, so while one stands the water nobody ordered cannot be told from it */
+    l.other_kg += inKg; if (o.breaks.length) l.other_kg += restM; else l.seam_kg += restM;
+    l.pump_kJ += R.pump_kJ; l.boiler_kJ += Qb; l.kept_kJ += sum(back);
 
     /* 4 */
     var hc = R.h[PZ.SPRAY_NODE], Z = PZ.step(st.pz, dt, { P: R.P, h_hot: R.h[PZ.SURGE_NODE], h_cold: hc, surge_kJ: R.surge_kJ, flow_frac: R.flow_frac,

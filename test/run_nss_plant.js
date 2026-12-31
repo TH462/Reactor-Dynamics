@@ -5,8 +5,9 @@
  * "seen" means written after a trial run had been seen, so it guards against change and proves nothing about the ship.
  * A DECLARED MISS is a spec limit the plant does not meet, kept with its measured value and cause (11.0 item 5): red if the
  * value moves either way, or if it starts to pass. A Study that misses is handled the same way, but is no fault of the plant.
- * PINS ARE PROVISIONAL until the loop module's last review round is in: it moves T1.
- * T1 is not fitted. Points at 0 minutes that are inputs (power, rise) are printed, not counted.
+ * ON THE LIMIT is a value so near a spec limit that rounding decides: held at its measured value like a miss, and not
+ * counted as met.
+ * T1 and T11b are not fitted: T11b's table was read off the figure before the ride was first run. Points at 0 minutes that are inputs (power, rise) are printed, not counted.
  * EVERY CHECK MUST BE SEEN RED: the second half injects one fault at a time and names checks it has to turn.
  *
  * Groups and faults run as separate processes, two at a time (NSS_JOBS to change).
@@ -39,28 +40,46 @@ var SHIP = {
   dT: { ship: [0, 6.6, 11.6, 13.0, 13.0, 11.9, 10.4], lim: [1, 1, 1, 1, 1, 1, 1], text: 'true average, rise, F', d: 1 },
   ps: { ship: [540, 660, 700, 718, 724, 726, 725], lim: [10, 10, 10, 10, 10, 10, 10], text: 'steam, psig', d: 0 }
 };
+/* Figure 82, MW by minutes, finer than the table: what the ship made in all. 1 MW of reading error is worth 180 MJ at 3 min */
+var FIG82 = [[0, 45], [0.2, 44.6], [0.4, 42.4], [0.6, 37.6], [0.8, 33.3], [1, 29.7], [1.2, 26.6], [1.4, 24.1], [1.6, 22], [2, 18.5], [2.5, 15.6], [3, 13.5], [3.5, 12.5], [4, 11.7], [5, 11.1], [6, 11.4]];
+/* T11b: Figure V-C1, Reactor Systems Tests PDF p 165, read against the grid lines beside each point, since the page is tilted.
+ * Power is % of 50.1 MW (3e-5 A at 1.67 MW per microamp): 86.2, 61.5, 45.5, 36.7, 32.4, 30.7, 28.0. */
+var VC1 = {
+  MW: { ship: [43.2, 30.8, 22.8, 18.4, 16.2, 15.4, 14.0], lim: [3, 3, 3, 2, 2, 2, 2], text: 'power, MW', d: 1 },
+  ps: { ship: [558, 655, 688, 704.5, 707, 706, 704], lim: [10, 10, 10, 10, 10, 10, 10], text: 'steam, psig', d: 0 },
+  lv: { ship: [0, 7.6, 10.0, 11.3, 10.5, 8.5, 6.9], lim: [2, 2, 2, 2, 2, 2, 2], text: 'pressurizer level, rise, in', d: 1 },
+  thermo: [508.1, 510.7, 515.8, 518.5, 519.3, 519.3, 518.7], P: [1732, 1755, 1767, 1756, 1737, 1725, 1712], level0: 29.6,
+  /* steam, 1,000 lb/hr by minutes; the first point is the plant's own steady flow (the figure: about 155) */
+  flow: [[0.04, 149], [0.05, 109], [0.08, 96], [0.13, 81], [0.18, 72], [0.27, 65], [0.38, 60.5], [0.5, 59.7], [1.1, 59], [1.25, 45], [1.75, 44], [2, 41], [2.5, 39.5], [3, 40], [5, 41], [5.2, 43.5], [5.7, 40]]
+};
+function along(p, x) { for (var i = 1; i < p.length; i++) if (x <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * Math.max(0, x - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return p[p.length - 1][1]; }
 var THERMO = [508, 510, 514.6, 516.7, 517.6, 517.6, 516.7];
 /* Declared misses: check -> { at, band, why }. band: about a tenth of the limit, so a real change shows. */
 var WHY = {
-  counted: 'T1, counted steel. The plant gives back too little heat after the cut: by 3 min about 350 MJ (330,000 Btu) less than the ship made. Power is then low and the late rise short. Each of these alone brings all power points inside, and none is in the record for this run: 10,000 Btu/F more metal on the loops, 7,000 on the boilers, hand feed cut a minute late, 5,000 lb/hr more steam at the end, feed at 270 to 300 F, letdown (1.2 MW, built in step 2). None closes the temperature; dead water mixed in at once nearly does. With the dead water left out of the mean, the rise misses at 1 and 2 min instead. Not chosen',
-  k_total: 'T1, 105,000 Btu/F. Too much heat comes back too soon: power high and the rise 2 F short from 1 to 3 min. It met on paper with one lag a lump and no steel on the boilers',
-  steam: 'T1 starts at 552 where the ship had 540: the boiler law of 5.6 was fitted without run 3D (declared good to 15 psi). With UA 20 % lower the start is 518. The early peak rides on that start',
+  edge: 'T1 power at 1 min sits on the lower limit, 27.7: a hundredth of a MW decides. Not a clear pass',
+  counted: 'T1, counted steel. OPEN. Power is low and the late rise short. By fission the plant makes 310 MJ less than the ship in 3 min and 400 in 4 (Figure 82 added up: 4,696 at 3 min; 1 MW of reading error is worth 180). Part of that is a result: a cooler plant has stored less. Candidates, and what the record says: steam falling as on the ship\'s meter (shape supported, size not); letdown of 1.2 MW (suggested, not stated); feed at 285 Btu/lb (run 4D; 3 min still misses); 10,000 Btu/F more loop steel (beyond its 40 % band); boiler steel twice as heavy (against the sourced weight). The others each bring every power point inside. Feed cut late is excluded: feed was held to a constant boiler mass. None closes the rise; dead water mixed in at once does from 2 min on, but is no candidate for power',
+  k_total: 'T1, 105,000 Btu/F. Too much heat comes back too soon: power high and the rise 2 F short from 1 to 3 min. No candidate that helps the counted steel helps this one; most make it worse. It met on paper with one lag a lump and no steel on the boilers',
+  steam: 'T1 starts at 552 where the ship had 540: the boiler law of 5.6 was fitted without run 3D (declared good to 15 psi). About half of the early excess is that start carried along, 12 of 23 psi at 1 min; the rest is the plant\'s own. The ship\'s points disagree among themselves: 558 psig at 42.5 MW in run 4D and at the start of V-C1, 540 at 45',
+  T11b: 'T11b, both steels. OPEN, and not steel. From 3 to 6 min the ship makes 2,870 MJ while its own steam meter carries off 2,000 and the pumps add 110: near 970 MJ, 5.4 MW, leave unseen while its thermometers stand still. The plant is given the metered flow and so falls to about 9 MW. 20,000 lb/hr more steam after the cut brings the 105,000 Btu/F plant inside at all power points and the counted one at all but 3 min. More metal, feed, letdown of 1.2 MW or a late feed cut do not. So a steam meter that reads low at base load, or a load it does not see. Drum pressure rides high on the same shortage. Level: hers falls 4.4 in after 3 min with the thermometers level, so water was let down; 0.7 kg/s net out gives that fall. Step 1 has no letdown',
+  T5: 'T5: size meets; the way back is slow. 40 s after the switch to two pumps power is 0.8 MW from where it settles, 24 s after the switch to four 1.1 MW, against 0.7. It is the vessel steel giving back heat: with none it is back in 24 and 34 s, with 105,000 Btu/F in 100. Steam flow held instead of the throttle, Doppler, boiler law and boiler water do not bring it inside',
   T3: 'T3: the study used a boiler of 4.83 million Btu/hr-F and nominal Doppler; hers is 6.4 by the ship\'s own tests. With both of the study\'s numbers the plant gives 496.4 F and 410 F. The peak: 173 % of the steam at one feed enthalpy needs 173 % of the heat, so 168 would need feed some 25 F hotter',
-  T5: 'T5: her pumps stop in half a second and the core feels it in seconds. The lowest point is near 10 s whatever steel, fuel, feed or boiler law (9 to 12 s); only a rotor that runs on for 15 s brings it to 19 s. The 20 to 40 s is itself an [estimate] in 11.3',
-  T6: 'T6: steam pressure runs high after a cut, as in T1. 74 kg pass at 795 psig. With 105,000 Btu/F, twice the boiler steel, or UA 20 % lower, none passes',
-  T11: 'T11: as T1, too little heat taken up, and drum pressure 12 psi high to begin with in this range. 714 with 105,000 Btu/F, 712 if the base load is 20 % and not 18',
+  T6: 'T6: steam pressure runs high after a cut, as in T1. 74 kg (164 lb) pass at 795 psig. With 105,000 Btu/F, twice the boiler steel, or UA 20 % lower, none passes',
+  T11: 'T11: as T1 and T11b, drum pressure rides high after a cut. 714 with 105,000 Btu/F, 712 if the base load is 20 % and not 18',
   T12: 'T12: the boiler law of 5.6 gives too little at 38 MW a boiler (the boiler runner pins the same miss). UA 20 % higher gives 517'
 };
 var MISS = {
-  'T1 counted MW 3': { at: 12.09, band: 0.1, why: 'counted' },
-  'T1 counted MW 4': { at: 10.52, band: 0.1, why: 'counted' },
-  'T1 counted dT 3': { at: 11.8, band: 0.1, why: 'counted' },
-  'T1 counted dT 4': { at: 11.18, band: 0.1, why: 'counted' },
-  'T1 counted dT 5': { at: 10.44, band: 0.1, why: 'counted' },
+  'T1 counted MW 1': { at: 27.7, band: 0.1, why: 'edge', edge: true },
+  'T1 counted MW 2': { at: 16.34, band: 0.1, why: 'counted' },
+  'T1 counted MW 3': { at: 11.9, band: 0.1, why: 'counted' },
+  'T1 counted MW 4': { at: 10.42, band: 0.1, why: 'counted' },
+  'T1 counted dT 1': { at: 7.726, band: 0.1, why: 'counted' },
+  'T1 counted dT 3': { at: 11.83, band: 0.1, why: 'counted' },
+  'T1 counted dT 4': { at: 11.16, band: 0.1, why: 'counted' },
+  'T1 counted dT 5': { at: 10.42, band: 0.1, why: 'counted' },
   'T1 counted ps 0': { at: 552.4, band: 1, why: 'steam' },
-  'T1 counted ps 1': { at: 682.0, band: 1, why: 'steam' },
-  'T1 counted ps 2': { at: 721.8, band: 1, why: 'steam' },
-  'T1 counted ps 3': { at: 729.2, band: 1, why: 'steam' },
+  'T1 counted ps 1': { at: 682.7, band: 1, why: 'steam' },
+  'T1 counted ps 2': { at: 722.7, band: 1, why: 'steam' },
+  'T1 counted ps 3': { at: 729.4, band: 1, why: 'steam' },
   'T1 k_total MW 1': { at: 32.13, band: 0.1, why: 'k_total' },
   'T1 k_total MW 2': { at: 20.74, band: 0.1, why: 'k_total' },
   'T1 k_total MW 3': { at: 15.18, band: 0.1, why: 'k_total' },
@@ -70,12 +89,43 @@ var MISS = {
   'T1 k_total dT 5': { at: 10.55, band: 0.1, why: 'k_total' },
   'T1 k_total ps 0': { at: 552.4, band: 1, why: 'steam' },
   'T1 k_total ps 1': { at: 674.3, band: 1, why: 'steam' },
+  'T11b counted MW 1': { at: 27.03, band: 0.1, why: 'T11b' },
+  'T11b counted MW 2': { at: 16.52, band: 0.1, why: 'T11b' },
+  'T11b counted MW 3': { at: 11.22, band: 0.1, why: 'T11b' },
+  'T11b counted MW 4': { at: 9.007, band: 0.1, why: 'T11b' },
+  'T11b counted MW 5': { at: 8.458, band: 0.1, why: 'T11b' },
+  'T11b counted MW 6': { at: 8.867, band: 0.1, why: 'T11b' },
+  'T11b counted ps 1': { at: 671.3, band: 1, why: 'T11b' },
+  'T11b counted ps 2': { at: 719.9, band: 1, why: 'T11b' },
+  'T11b counted ps 3': { at: 735.5, band: 1, why: 'T11b' },
+  'T11b counted ps 4': { at: 734.5, band: 1, why: 'T11b' },
+  'T11b counted ps 5': { at: 728.4, band: 1, why: 'T11b' },
+  'T11b counted ps 6': { at: 722.9, band: 1, why: 'T11b' },
+  'T11b counted lv 2': { at: 13.48, band: 0.1, why: 'T11b' },
+  'T11b counted lv 3': { at: 15.46, band: 0.1, why: 'T11b' },
+  'T11b counted lv 4': { at: 15.5, band: 0.1, why: 'T11b' },
+  'T11b counted lv 5': { at: 14.83, band: 0.1, why: 'T11b' },
+  'T11b counted lv 6': { at: 14.14, band: 0.1, why: 'T11b' },
+  'T11b k_total MW 3': { at: 14.48, band: 0.1, why: 'T11b' },
+  'T11b k_total MW 4': { at: 11.26, band: 0.1, why: 'T11b' },
+  'T11b k_total MW 5': { at: 9.699, band: 0.1, why: 'T11b' },
+  'T11b k_total MW 6': { at: 9.129, band: 0.1, why: 'T11b' },
+  'T11b k_total ps 2': { at: 705.9, band: 1, why: 'T11b' },
+  'T11b k_total ps 3': { at: 723.5, band: 1, why: 'T11b' },
+  'T11b k_total ps 4': { at: 727.6, band: 1, why: 'T11b' },
+  'T11b k_total ps 5': { at: 726.9, band: 1, why: 'T11b' },
+  'T11b k_total ps 6': { at: 725.3, band: 1, why: 'T11b' },
+  'T11b k_total lv 3': { at: 13.48, band: 0.1, why: 'T11b' },
+  'T11b k_total lv 4': { at: 14.41, band: 0.1, why: 'T11b' },
+  'T11b k_total lv 5': { at: 14.6, band: 0.1, why: 'T11b' },
+  'T11b k_total lv 6': { at: 14.49, band: 0.1, why: 'T11b' },
   'T3 lowest': { at: 492.6, band: 0.2, why: 'T3' },
   'T3 steam': { at: 433.1, band: 1, why: 'T3' },
-  'T3 peak': { at: 174.9, band: 0.5, why: 'T3' },
-  'T5 time': { at: 9.5, band: 0.6, why: 'T5' },
-  'T6 boiler': { at: 73.89, band: 8, why: 'T6' },
-  'T11': { at: 721.9, band: 1, why: 'T11' },
+  'T3 peak': { at: 175, band: 0.5, why: 'T3' },
+  'T5 back': { at: 50.6, band: 2, why: 'T5' },
+  'T5b back': { at: 51.2, band: 2, why: 'T5' },
+  'T6 boiler': { at: 74.44, band: 8, why: 'T6' },
+  'T11': { at: 722.2, band: 1, why: 'T11' },
   'T12 drum': { at: 484.6, band: 1, why: 'T12' }
 };
 
@@ -97,29 +147,67 @@ function groups(N) {
   }
   function ramp(a, b, x) { return a + (b - a) * Math.max(0, Math.min(1, x)); }
 
-  function t1(o, dt) {
-    var st = P.create(merge({ power_mw: 45, feed_h: 326 * BTU }, o)), w0 = st.orders.steam_kgs, feed = holder(st), r0 = P.read(st), out = { MW: [], dT: [], dF: [], ps: [], tg: [], P: [], lv: [] };
+  /* the rise a man would work out from pressurizer level alone: the water that came up the line, at hot leg density, has left
+   * the loops, and what is left there has one temperature. How the ship did it is not in hand (11.3), so report only */
+  var ROOM = N.loop.NODES.reduce(function (v, n) { return v + n.V; }, 0), RHOT = globalThis.RD.pwr2.vtable;
+  function byLevel(r0, r) {
+    var T0 = r0.T_water_c, Pm = r0.P_mpa, kg = (N.pressurizer.volumeAtLevel(r.level_in) - N.pressurizer.volumeAtLevel(r0.level_in)) * RHOT.rho_from_h(r.loop.h[N.pressurizer.SURGE_NODE], Pm);
+    var want = RHOT.rho_from_h(W.h_l(T0, Pm), Pm) - kg / ROOM, a = T0 - 60, b = T0 + 60;
+    for (var i = 0; i < 50; i++) { var m = (a + b) / 2; if (RHOT.rho_from_h(W.h_l(m, Pm), Pm) > want) a = m; else b = m; }
+    return 1.8 * ((a + b) / 2 - T0);
+  }
+  /* a load cut ridden for six minutes, read at every full minute: T1, or T11b by `steam` */
+  function t1(o, dt, steam) {
+    var st = P.create(merge({ power_mw: 45, feed_h: 326 * BTU }, o)), w0 = st.orders.steam_kgs, feed = holder(st), r0 = P.read(st), out = { MW: [], dT: [], dF: [], ps: [], tg: [], P: [], lv: [], dL: [], MJ: [], w0: w0 }, made = 0, was = r0.fission_mw;
     function put(r) {
+      out.dL.push(byLevel(r0, r)); out.MJ.push(made);
       out.MW.push(r.fission_mw); out.dT.push(1.8 * (r.T_water_c - r0.T_water_c)); out.dF.push(1.8 * (r.T_flowing_c - r0.T_flowing_c)); out.ps.push(drum(r));
       out.tg.push(F((r.gauges.hot_c[0] + r.gauges.cold_c[0]) / 2)); out.P.push(psig(r.P_mpa)); out.lv.push(r.level_in);
     }
     put(r0);
-    out.end = ride(st, 360, dt, function (t, r) { return { steam_kgs: ramp(w0, 50000 / LBH, t / 23), feed_kgs: feed(r) }; },
-      function (r, t) { if (Math.abs(t / 60 - Math.round(t / 60)) < 1e-6) put(r); });
+    out.end = ride(st, 360, dt, function (t, r) { return { steam_kgs: steam ? steam(t, w0) : ramp(w0, 50000 / LBH, t / 23), feed_kgs: feed(r) }; },
+      function (r, t) { made += (was + r.fission_mw) / 2 * dt; was = r.fission_mw; if (Math.abs(t / 60 - Math.round(t / 60)) < 1e-6) put(r); });
     out.st = st; return out;
+  }
+
+  function rows(note, ck, id, src, ship, q, keys, steel) {      /* plant / ship, * outside; checks but for inputs */
+    keys.forEach(function (k) {
+      var s = ship[k];
+      note('  ' + s.text.padEnd(28) + q[k].map(function (v, i) { return pad(v.toFixed(s.d) + ' / ' + s.ship[i] + (Math.abs(v - s.ship[i]) > s.lim[i] ? '*' : ' '), 14); }).join(''));
+      if (ck) q[k].forEach(function (v, i) { if (i || k === 'ps') ck(id + ' ' + steel + ' ' + k + ' ' + i, id + ' ' + s.text + ' at ' + i + ' min, steel ' + steel, v, s.ship[i] - s.lim[i], s.ship[i] + s.lim[i], src); });
+    });
+  }
+  function T11b(steel) {
+    function rise(q) { var a = q.lv[0]; q.lv = q.lv.map(function (v) { return v - a; }); return q; }
+    var start = { power_mw: 43.2, level_in: VC1.level0, P_mpa: D.loop.psig(1732), steel: steel, feed_h: P.feedH(43.2) };
+    function flow(t, w0) { return along([[0, w0 * LBH / 1000]].concat(VC1.flow), t / 60) * 1000 / LBH; }
+    return function (ck, note) {
+      var q = rise(t1(start, 0.1, flow));
+      note('T11b, steel ' + steel + ': plant / ship at 0 to 6 minutes, * outside. Start ' + (q.w0 * LBH / 1000).toFixed(1) + ' thousand lb/hr (figure 155), feed ' + (start.feed_h / BTU).toFixed(0) + ' Btu/lb by the 5.7 line');
+      rows(note, ck, 'T11b', 'Test T11b', VC1, q, ['MW', 'ps', 'lv'], steel);
+      note('  ' + 'thermometers, F (report)'.padEnd(28) + q.tg.map(function (v, i) { return pad(v.toFixed(1) + ' / ' + VC1.thermo[i] + ' ', 14); }).join(''));
+      note('  ' + 'primary, psig (report)'.padEnd(28) + q.P.map(function (v, i) { return pad(v.toFixed(0) + ' / ' + VC1.P[i] + ' ', 14); }).join(''));
+      [['feed 326 Btu/lb', { feed_h: 326 * BTU }, flow], ['feed 239 Btu/lb (270 F, base load)', { feed_h: 239 * BTU }, flow],
+        ['steam 3,000 lb/hr higher (another reading)', {}, function (t, w0) { return flow(t, w0) + (t > 20 ? 3000 / LBH : 0); }]].forEach(function (x) {
+        var v = rise(t1(merge(start, x[1]), 0.1, x[2])); note('  report only, ' + x[0] + ':'); rows(function (s) { note('  ' + s); }, null, '', '', VC1, v, ['MW', 'ps', 'lv'], steel);
+      });
+    };
   }
 
   function T1(steel) {
     return function (ck, note) {
       var q = t1({ steel: steel }, 0.02);
       note('T1, steel ' + steel + ': plant / ship at 0 to 6 minutes, * outside the limit');
-      ['MW', 'dT', 'ps'].forEach(function (k) {
-        var s = SHIP[k];
-        note('  ' + s.text.padEnd(28) + q[k].map(function (v, i) { return pad(v.toFixed(s.d) + ' / ' + s.ship[i] + (Math.abs(v - s.ship[i]) > s.lim[i] ? '*' : ' '), 14); }).join(''));
-        q[k].forEach(function (v, i) { if (i || k === 'ps') ck('T1 ' + steel + ' ' + k + ' ' + i, s.text + ' at ' + i + ' min, steel ' + steel, v, s.ship[i] - s.lim[i], s.ship[i] + s.lim[i], 'Test T1'); });
-      });
+      rows(note, ck, 'T1', 'Test T1', SHIP, q, ['MW', 'dT', 'ps'], steel);
       note('  ' + 'thermometers, F (report)'.padEnd(28) + q.tg.map(function (v, i) { return pad(v.toFixed(1) + ' / ' + THERMO[i] + ' ', 14); }).join(''));
-      [['dF', 'rise without dead water, F', 1], ['P', 'primary, psig', 0], ['lv', 'pressurizer level, in', 1]].forEach(function (x) { note('  ' + x[1].padEnd(28) + q[x[0]].map(function (v) { return pad(v.toFixed(x[2]) + '        ', 14); }).join('')); });
+      var made = 0, was = 45, MJ = [0];
+      for (var i = 1; i <= 360; i++) { var x1 = along(FIG82, i / 60); made += (was + x1) / 2; was = x1; if (i % 60 === 0) MJ.push(made); }
+      note('  ' + 'fission since the cut, MJ'.padEnd(28) + q.MJ.map(function (v, i) { return pad(v.toFixed(0) + ' / ' + MJ[i].toFixed(0) + ' ', 14); }).join('') + '   (ship: Figure 82 added up)');
+      [['dL', 'rise read from its level, F', 1], ['dF', 'rise without dead water, F', 1], ['P', 'primary, psig', 0], ['lv', 'pressurizer level, in', 1]].forEach(function (x) { note('  ' + x[1].padEnd(28) + q[x[0]].map(function (v) { return pad(v.toFixed(x[2]) + '        ', 14); }).join('')); });
+      [314, 298, 285].forEach(function (h) {
+        note('  report only, feed ' + h + ' Btu/lb (section 13, open for Tim):');
+        rows(function (s) { note('  ' + s); }, null, '', '', SHIP, t1({ steel: steel, feed_h: h * BTU }, 0.1), ['MW', 'dT', 'ps'], steel);
+      });
       /* 11.3, what must hold for step 1 to close */
       ck('T1 ' + steel + ' follows', 'power falls by itself to the steam load, MW over it at 6 min', q.end.thermal_mw + 0.6 - (q.end.now.boilers[0].Q_kW + q.end.now.boilers[1].Q_kW) / 1000, -2, 2, '11.3 [estimate]');
       ck('T1 ' + steel + ' levels off', 'temperature levels off: change in the last minute, F', q.dT[6] - q.dT[5], -1, 1, '11.3 [estimate] seen');
@@ -160,7 +248,8 @@ function groups(N) {
     return function (ck, note) {
       sizes.forEach(function (x) {
         var b = blow(x[0], x[1], T, dt), h = x[1] + ' in ' + x[0].replace('_reactor', '').replace('_', ' ') + ', ' + dt + ' s';
-        ck('B ' + h + ' hold', h + ': water left when the plant stops, % (0: it never does)', b.held, 0, 1, '3.4 item 2');
+        ck('B ' + h + ' hold', h + ': water left when the plant stops, % (0: it never does)', b.held, 0, 1, '3.4 item 2; the 1 % is [estimate]');
+        if (b.held) note('  OPEN for B1, step 2: ' + h + ' freezes with ' + b.held.toFixed(2) + ' % of the water left. Emergency water would have to go on from there');
         ck('B ' + h + ' jump', h + ': largest upward jump once boiling, psi', b.sat === null ? NaN : b.up, 0, 50, '11.2 B1');
         ck('B ' + h + ' energy', h + ': energy closure, of what is inside', b.energy, -3e-4, 3e-4, '3.4: L2 budget');
         ck('B ' + h + ' mass', h + ': mass closure', b.mass, -3e-4, 3e-4, '3.4: L2 budget');
@@ -170,7 +259,48 @@ function groups(N) {
   }
 
   return {
-    T1: T1('counted'), T1k: T1('k_total'),
+    T1: T1('counted'), T1k: T1('k_total'), T11b: T11b('counted'), T11bk: T11b('k_total'),
+
+    flows: function (ck, note) {
+      /* the books must see a fault at the seams while a flow order stands */
+      [['1 mg/s', [{ node: 'port_hot_reactor', mdot: -1e-6 }], 0.1], ['2 kg/s in and out', [{ node: 'port_cold_reactor', mdot: 2, h: 200 }, { node: 'port_hot_reactor', mdot: -2 }], 6]].forEach(function (x) {
+        var st = P.create({ power_mw: 60 }), w = st.orders.steam_kgs, feed = holder(st), e = 0, kg = 0;
+        ride(st, 300, 0.1, function (t, r) { return { flows: x[1], steam_kgs: t < 20 ? w : 0.4 * w, feed_kgs: feed(r) }; }, function () { e = Math.max(e, Math.abs(st.ledger.seam_kJ)); kg = Math.max(kg, Math.abs(st.ledger.seam_kg)); });
+        var c = P.closure(st);
+        ck('flows ' + x[0] + ' heat', 'flow order ' + x[0] + ' standing: heat the loop booked and nobody sent, kJ', e, 0, x[2], '[estimate] seen');
+        ck('flows ' + x[0] + ' water', '  water nobody sent, kg', kg, 0, 1e-6, '[estimate]');
+        ck('flows ' + x[0] + ' closure', '  primary water closure, kg', c.primary_kg, -0.01, 0.01, '3.4 [estimate]');
+      });
+    },
+
+    rides: function (ck, note) {
+      /* five hard rides. Signs and books only: no ship number is in hand for them */
+      function go(id, text, mw, T, orders, valve) {
+        var st = P.create({ power_mw: mw, demand: valve ? 'valve' : 'flow' }), w = st.steady.steam_kgs, feed = holder(st), a = P.read(st), o = { top: 0, hi: 0, lo: 99, Pm: 0, seam: 0, lift: 0, safe: 0, cool: 999, a: a };
+        var r = ride(st, T, 0.1, function (t, r) { return merge({ feed_kgs: feed(r) }, orders(t, w)); }, function (r) {
+          o.top = Math.max(o.top, r.fission_mw); o.lo = Math.min(o.lo, r.fission_mw); o.hi = Math.max(o.hi, F(r.T_out_c)); o.Pm = Math.max(o.Pm, r.P_mpa / PSI); o.seam = Math.max(o.seam, Math.abs(st.ledger.seam_kJ));
+          o.cool = Math.min(o.cool, 1.8 * (W.T_sat(r.P_mpa) - r.T_out_c)); o.lift += r.now.relief_kgs * 0.1; o.safe += (r.now.boilers[0].safety_kgs + r.now.boilers[1].safety_kgs) * 0.1;
+        });
+        var c = P.closure(st); o.r = r;
+        ck('R ' + id + ' stands', text + ': seconds not ridden (0 = it never held)', T - r.t, -0.01, 0.01, 'Behavior [estimate]');
+        ck('R ' + id + ' energy', '  energy closure, of what is inside', c.energy_kJ / c.inside.energy_kJ, -1e-5, 1e-5, '3.4 [estimate]');
+        ck('R ' + id + ' water', '  primary water closure, kg', c.primary_kg, -0.1, 0.1, '3.4 [estimate]');
+        note('  ' + text + ', ' + (T / 60) + ' min: power ' + mw + ' to ' + r.fission_mw.toFixed(2) + ' MW (' + o.lo.toFixed(1) + ' to ' + o.top.toFixed(1) + '); average ' + F(r.T_avg_c).toFixed(1) + ' F, outlet at most ' + o.hi.toFixed(1) + '; primary ' + (r.P_mpa / PSI).toFixed(0) + ' psia, at most ' + o.Pm.toFixed(0)
+          + '; drums ' + r.boilers.map(function (b) { return psig(b.pressure_mpa).toFixed(0); }).join(' / ') + ' psig, water ' + r.boilers.map(function (b) { return (b.water_kg * 2.2046).toFixed(0); }).join(' / ') + ' lb; loops ' + r.loop.loops.map(function (l) { return (100 * l.flow / N.loop.RATED_KGS).toFixed(2); }).join(' / ') + ' % of vessel flow; through safeties ' + (o.lift * 2.2046).toFixed(0) + ' lb primary, ' + (o.safe * 2.2046).toFixed(0) + ' lb steam; seam ' + o.seam.toFixed(1) + ' kJ' + (r.held ? '; HELD ' + r.held_why : ''));
+        return o;
+      }
+      var x = go('rod', 'rod A1 dropped at 70 MW, steam held', 70, 600, function (t) { return t > 1 && t < 2 ? { rods: { rod: { A1: -1 } } } : {}; });
+      ck('R rod dips', '  power dips at once, MW', 70 - x.lo, 1, 70, 'Behavior'); ck('R rod back', '  and cooler water brings it back to the load, MW off', x.r.fission_mw - 70, -1.5, 1.5, 'Behavior [estimate]');
+      ck('R rod cooler', '  average, F down', 1.8 * (x.a.T_avg_c - x.r.T_avg_c), 0.5, 100, 'Behavior');
+      x = go('feed', 'both feeds lost at 80 MW, no trip, throttle fixed', 80, 600, function (t) { return t > 1 ? { feed_kgs: [0, 0] } : {}; }, true);
+      ck('R feed power', '  power falls by itself as the boilers dry, MW at the end', x.r.fission_mw, 0, 20, 'Behavior [estimate]'); ck('R feed hotter', '  primary heats, F', x.hi - F(x.a.T_out_c), 5, 200, 'Behavior [estimate]');
+      x = go('gate', 'port cold gate shut at 45 MW, steam held', 45, 600, function (t) { return t > 1 ? { gates: { port: { cold: 'shut' } } } : {}; });
+      ck('R gate flow', '  flow left in the port loop, % of vessel flow', 100 * x.r.loop.loops[0].flow / N.loop.RATED_KGS, -0.01, 0.01, 'Behavior'); ck('R gate heat', '  share of the heat the other boiler carries, %', 100 * x.r.now.boilers[1].Q_kW / (x.r.now.boilers[0].Q_kW + x.r.now.boilers[1].Q_kW), 97, 103, 'Behavior [estimate]');
+      x = go('pumps', 'all pumps off with a scram at 80 MW, steam cut to 5 %', 80, 900, function (t, w) { return t > 1 ? { pumps: ['off', 'off', 'off', 'off'], rods: { drop: true }, steam_kgs: 0.05 * w } : {}; });
+      ck('R pumps cooled', '  outlet stays below boiling, least F below', x.cool, 70, 200, 'Behavior [estimate] seen'); ck('R pumps flow', '  water still goes round: smaller loop, % of vessel flow', 100 * Math.min(x.r.loop.loops[0].flow, x.r.loop.loops[1].flow) / N.loop.RATED_KGS, 0.05, 5, 'Behavior [estimate]');
+      x = go('steam', 'steam from 2 MW to full in 10 s, rods still', 2, 600, function (t, w) { return { steam_kgs: ramp(w, N.boiler.SI.W_rated * 2, t / 10) }; });
+      ck('R steam follows', '  power goes up after it, MW at the end', x.r.fission_mw, 40, 100, 'Behavior [estimate]'); ck('R steam cooler', '  and the water is cooler, F down', 1.8 * (x.a.T_avg_c - x.r.T_avg_c), 5, 200, 'Behavior [estimate]');
+    },
 
     still: function (ck, note) {
       [80, 45, 12.5].forEach(function (mw) {
@@ -179,11 +309,11 @@ function groups(N) {
         function all(r) { see('MW', r.fission_mw - mw); see('F', F(r.T_avg_c) - 508); see('drum', drum(r) - drum(a)); see('psi', psig(r.P_mpa) - 1735); see('kg', 100 * (r.boilers[0].water_kg / a.boilers[0].water_kg - 1)); }
         all(a); ride(st, 600, 0.1, null, all);
         function worst(k) { return Math.abs(lo[k]) > hi[k] ? lo[k] : hi[k]; }
-        ck(h + 'power', 'standing still at ' + mw + ' MW, 10 min: power, MW off', worst('MW'), -0.2, 0.2, '[estimate] seen');
-        ck(h + 'average', '  vessel average, F off 508', worst('F'), -0.2, 0.2, '[estimate] seen');
-        ck(h + 'drum', '  drum, psi', worst('drum'), -2, 2, '[estimate] seen');
-        ck(h + 'primary', '  primary pressure, psi', worst('psi'), -10, 10, '[estimate] seen');
-        ck(h + 'water', '  boiler water, %', worst('kg'), -0.1, 0.1, '[estimate] seen');
+        ck(h + 'power', 'standing still at ' + mw + ' MW, 10 min: power, MW off', worst('MW'), -0.01, 0.01, '[estimate] seen');
+        ck(h + 'average', '  vessel average, F off 508', worst('F'), -0.05, 0.05, '[estimate] seen');
+        ck(h + 'drum', '  drum, psi', worst('drum'), -0.3, 0.3, '[estimate] seen');
+        ck(h + 'primary', '  primary pressure, psi', worst('psi'), -3, 3, '[estimate] seen');
+        ck(h + 'water', '  boiler water, %', worst('kg'), -0.002, 0.002, '[estimate] seen');
         note('  ' + mw + ' MW: drum ' + drum(a).toFixed(0) + ' psig, steam ' + lbh(a.steam_kgs).toFixed(0) + ' lb/hr, level ' + a.boilers[0].level_in.toFixed(1) + ' in; clean core excess moved ' + st.steady.off_fit_cents.toFixed(0) + ' cents from its 85 F fit, xenon and power defect included (rods A 25.5, C 12, D 58, E 50)');
       });
     },
@@ -203,7 +333,8 @@ function groups(N) {
         ck(h + 'energy', d + 'whole plant energy, kJ of ' + (l.core_kJ / 1e6).toFixed(0) + ' million made', c.energy_kJ, -200, 200, '3.4 [estimate]: 1e-5 of the heat made');
         ck(h + 'primary', d + 'primary water, kg', c.primary_kg, -0.1, 0.1, '3.4 [estimate]');
         ck(h + 'boilers', d + 'boiler water, kg', c.boiler_kg, -0.001, 0.001, '3.4 [estimate]');
-        ck(h + 'loop', d + 'heat the loop booked and nobody sent, kJ', seam, 0, 16, '[estimate]: 1e-6 of the heat made');
+        ck(h + 'loop', d + 'heat the loop booked and nobody sent, kJ', seam, 0, dt < 0.2 ? 2 : 16, dt < 0.2 ? '[estimate]: 1e-7 of the heat made' : '[estimate] seen at 0.5 s: 1e-6');
+        ck(h + 'phantom', d + 'water the loop booked and nobody sent, kg', st.ledger.seam_kg, -1e-6, 1e-6, '[estimate]');
         ck(h + 'core', d + 'heat booked for the core against its power over time, %', 100 * (l.core_kJ / made - 1), -0.1, 0.1, '[estimate]');
         note('  dt ' + dt + ': made ' + (l.core_kJ / 1e3).toFixed(0) + ' MJ, pumps ' + (l.pump_kJ / 1e3).toFixed(1) + ', steam less feed ' + ((l.steam_kJ - l.feed_kJ) / 1e3).toFixed(0) + ', blowdown ' + (l.drain_kJ / 1e3).toFixed(1) + ', heaters ' + (l.heater_kJ / 1e3).toFixed(1) + ', relief ' + (l.relief_kJ / 1e3).toFixed(1) + ', loss and cooler ' + (l.loss_kJ / 1e3).toFixed(1) + '; surge heat owed ' + l.surge_owed_kJ.toFixed(1) + ' kJ; misses ' + c.energy_kJ.toFixed(1) + ' kJ');
         end.push(r);
@@ -268,15 +399,18 @@ function groups(N) {
     },
 
     T5: function (ck, note) {
-      var one = ['full', 'off', 'full', 'off'];
-      var st = P.create({ power_mw: 27.6, demand: 'valve' }), feed = holder(st), lo = 99, at = 0;
-      ride(st, 180, 0.1, function (t, r) { return { pumps: one, feed_kgs: feed(r) }; }, function (r, t) { if (r.fission_mw < lo) { lo = r.fission_mw; at = t; } });
+      var one = ['full', 'off', 'full', 'off'], p;
+      function back() { var end = p[p.length - 1], last = 0; p.forEach(function (x, i) { if (Math.abs(x - end) > 0.69) last = (i + 1) / 10; }); return last; }
+      var st = P.create({ power_mw: 27.6, demand: 'valve' }), feed = holder(st), lo = 99, at = 0; p = [];
+      ride(st, 180, 0.1, function (t, r) { return { pumps: one, feed_kgs: feed(r) }; }, function (r, t) { p.push(r.fission_mw); if (r.fission_mw < lo) { lo = r.fission_mw; at = t; } });
       ck('T5 dip', 'pumps 4 to 2 at 27.6 MW: dip, % of 69 MW', 100 * (27.6 - lo) / 69, 0, 7, 'Test T5: 6, +1 for reading');
-      ck('T5 time', '  lowest at, s', at, 20, 40, 'Test T5 [estimate] 12.6');
-      st = P.create({ power_mw: 27.6, demand: 'valve', pumps: one }); feed = holder(st); var hi = 0; at = 0;
-      ride(st, 180, 0.1, function (t, r) { return { pumps: ['full', 'full', 'full', 'full'], feed_kgs: feed(r) }; }, function (r, t) { if (r.fission_mw > hi) { hi = r.fission_mw; at = t; } });
+      ck('T5 back', '  within 1 % of 69 MW of where it settles, for good after, s', back(), 0, 40, 'Test T5');
+      note('  T5: lowest ' + lo.toFixed(2) + ' MW at ' + at.toFixed(1) + ' s, settles at ' + p[p.length - 1].toFixed(2));
+      st = P.create({ power_mw: 27.6, demand: 'valve', pumps: one }); feed = holder(st); var hi = 0; at = 0; p = [];
+      ride(st, 180, 0.1, function (t, r) { return { pumps: ['full', 'full', 'full', 'full'], feed_kgs: feed(r) }; }, function (r, t) { p.push(r.fission_mw); if (r.fission_mw > hi) { hi = r.fission_mw; at = t; } });
       ck('T5b rise', 'pumps 2 to 4 at 27.6 MW: rise, % of 69 MW', 100 * (hi - 27.6) / 69, 0, 8, 'Test T5b: 7, +1 for reading');
-      ck('T5b time', '  highest at, s', at, 0, 24, 'Test T5b');
+      ck('T5b back', '  within 1 % of 69 MW of where it settles, for good after, s', back(), 0, 24, 'Test T5b');
+      note('  T5b: highest ' + hi.toFixed(2) + ' MW at ' + at.toFixed(1) + ' s, settles at ' + p[p.length - 1].toFixed(2));
     },
 
     T6: function (ck, note) {
@@ -403,21 +537,29 @@ var FAULTS = [
   ['average temperature rises with power', 'nss_plant', 'T = F2C(o.tavg_f === undefined ? DL.RATED.T_avg_F', 'T = F2C(o.tavg_f === undefined ? DL.RATED.T_avg_F + 0.6 * mw', ['couplings'], ['C3 falls']],
   ['rod orders not passed on', 'nss_plant', 'dr.rods = o.rods;', 'dr.rods = {};', ['couplings'], ['C2 hotter', 'C2 back']],
   ['the reactor feels steam flow at once', 'nss_plant', 'dr.external_cents = o.external_cents;', 'dr.external_cents = o.external_cents - 60 * (1 - sum(st.now.boilers.map(function (b) { return b.steam_kgs; })) / st.steady.steam_kgs);', ['couplings'], ['C1 order']],
-  ['pump orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['couplings', 'T5'], ['C6 gives less', 'C6 gives more', 'C6 mix', 'T5 time']],
+  ['pump orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['couplings', 'T5'], ['C6 gives less', 'C6 gives more', 'C6 mix', 'T5 back']],
   ['the reactor inlet read from the port leg', 'nss_plant', 'T_in_c: L.T.shield_1,', 'T_in_c: L.T.port_cold_reactor,', ['couplings'], ['C6 mix']],
   ['water lost through a break booked 1 % short', 'nss_plant', 'l.other_kg += restM;', 'l.other_kg += 0.99 * restM;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s mass', 'B 4 in port cold, 0.02 s mass', 'B 4 in stbd hot, 0.02 s mass', 'B 12.56 in port cold, 0.5 s mass', 'B 4 in port cold, 0.5 s mass']],
-  ['heat lost through a break booked 1 % short', 'nss_plant', 'l.other_kJ -= R.break_kJ;', 'l.other_kJ -= 0.99 * R.break_kJ;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s energy', 'B 4 in port cold, 0.02 s energy', 'B 4 in stbd hot, 0.02 s energy', 'B 12.56 in port cold, 0.5 s energy', 'B 4 in port cold, 0.5 s energy']],
+  ['heat lost through a break booked 1 % short', 'nss_plant', 'l.other_kJ += inKJ - R.break_kJ;', 'l.other_kJ += inKJ - 0.99 * R.break_kJ;', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s energy', 'B 4 in port cold, 0.02 s energy', 'B 4 in stbd hot, 0.02 s energy', 'B 12.56 in port cold, 0.5 s energy', 'B 4 in port cold, 0.5 s energy']],
   ['pressure thrown 87 psi up once', 'nss_plant', 'st.loop.sys.extraMass = null;\n    if (R.held)', 'st.loop.sys.extraMass = null;\n    if (broken1(st)) { st.kick = 1; st.loop.sys.P += 0.6; }\n    function broken1(s) { return s.broken && !s.kick && s.t > 4; }\n    if (R.held)', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s jump', 'B 4 in port cold, 0.02 s jump', 'B 4 in stbd hot, 0.02 s jump', 'B 12.56 in port cold, 0.5 s jump', 'B 4 in port cold, 0.5 s jump']],
   ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['breaks', 'breaks_long'], ['B 12.56 in port cold, 0.02 s hold', 'B 12.56 in port cold, 0.5 s hold', 'B 4 in port cold, 0.5 s hold']],
   ['a node of the loop runs out of table at 300 psia', 'nss_loop', 'if (r.envelopeExceeded || r.enthalpyClamped)', 'if (sys.P < 2 || r.envelopeExceeded || r.enthalpyClamped)', ['breaks'], ['B 4 in port cold, 0.02 s hold', 'B 4 in stbd hot, 0.02 s hold']],
-  ['long pieces in a break', 'nss_plant', 'broken_s: 0.05', 'broken_s: 0.5', ['breaks_long'], ['B 4 in port cold, 0.5 s hold']],
+  ['long pieces in a break', 'nss_plant', 'broken_s: 0.05', 'broken_s: 0.5', ['breaks_long'], ['B 12.56 in port cold, 0.5 s hold']],
   ['a tube cell may be carried past the boiler', 'nss_plant', 'if (q > can)', 'if (false)', ['cells'], ['cells']],
+  ['pass 2 short of 5 % while a flow order stands', 'nss_plant', 'Q_core_pass2_kW: heat[0]', 'Q_core_pass2_kW: 0.95 * heat[0]', ['flows', 'rides'], ['flows 1 mg/s heat', 'flows 2 kg/s in and out heat', 'R rod energy', 'R feed energy', 'R gate energy', 'R pumps energy', 'R steam energy']],
+  ['0.1 kg/s of water nobody ordered', 'nss_plant', 'flows = (o.flows || []).slice();', "flows = (o.flows || []).slice(); flows.push({ node: 'lower_plenum', mdot: 0.1 });", ['flows', 'seams', 'rides'], ['flows 1 mg/s water', 'flows 2 kg/s in and out water', 'flows 1 mg/s closure', 'flows 2 kg/s in and out closure', 'seams 0.02 phantom', 'seams 0.1 phantom', 'seams 0.5 phantom', 'R rod water', 'R feed water', 'R gate water', 'R pumps water', 'R steam water']],
+  ['the plant stops at 500 s', 'nss_plant', 'if (R.held) {', "if (R.held || st.t > 500) {", ['rides'], ['R rod stands', 'R feed stands', 'R gate stands', 'R pumps stands', 'R steam stands']],
+  ['rods and scram not passed on', 'nss_plant', 'dr.rods = o.rods;', 'dr.rods = {};', ['rides'], ['R rod dips', 'R rod cooler', 'R pumps cooled']],
+  ['feed keeps running when shut', 'nss_plant', 'feed_kgs: o.feed_kgs, feed_h', 'feed_kgs: st.steady ? [st.steady.steam_kgs / 2, st.steady.steam_kgs / 2] : o.feed_kgs, feed_h', ['rides'], ['R feed power', 'R feed hotter']],
+  ['gate orders not passed on', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ pumps: o.pumps, gates: {}, Q_core', ['rides'], ['R gate flow', 'R gate heat']],
+  ['pumps do not stop', 'nss_plant', '{ pumps: o.pumps, gates: o.gates, Q_core', '{ gates: o.gates, Q_core', ['rides'], ['R pumps flow']],
+  ['steam flow stays as it was', 'nss_plant', 'steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open', 'steam_kgs: st.steady ? st.steady.steam_kgs : o.steam_kgs, steam_valve: o.steam_valve, stop_open', ['rides', 'T11b', 'T11bk'], ['R steam follows', 'R steam cooler']],
   /* the modules, seen through the plant */
-  ['moderator does nothing', 'nss_data_reactor', 'moderator_split:  N([0.442, 0.558]', 'moderator_split:  N([0, 0]', ['T1', 'T1k', 'couplings', 'T15'], ['T1 k_total follows', 'C1 follows', 'T15']],
-  ['boiler UA 30 % low', 'nss_data_boiler', 'base: 0.198, flow: 0.013, flow_exp: -0.8, load: 0.096', 'base: 0.283, flow: 0.0186, flow_exp: -0.8, load: 0.137', ['T1', 'T1k', 'T11', 'T12', 'T6', 'T3'], ['T1 counted ps 0', 'T1 k_total ps 0', 'T11', 'T12 drum', 'T6 boiler', 'T3 steam']],
+  ['moderator does nothing', 'nss_data_reactor', 'moderator_split:  N([0.442, 0.558]', 'moderator_split:  N([0, 0]', ['T1', 'T1k', 'couplings', 'T15', 'rides'], ['T1 k_total follows', 'C1 follows', 'T15', 'R rod back']],
+  ['boiler UA 30 % low', 'nss_data_boiler', 'base: 0.198, flow: 0.013, flow_exp: -0.8, load: 0.096', 'base: 0.283, flow: 0.0186, flow_exp: -0.8, load: 0.137', ['T1', 'T1k', 'T11b', 'T11bk', 'T11', 'T12', 'T6', 'T3'], ['T11b counted ps 0', 'T11b k_total ps 0', 'T1 counted ps 0', 'T1 k_total ps 0', 'T11', 'T12 drum', 'T6 boiler', 'T3 steam']],
   ['a throttle passes the same flow at any pressure', 'nss_boiler', 'opening * KVALVE * Math.sqrt(Ph * W.rho_v_sat(Ph) *', 'opening * KVALVE * Math.sqrt(59.5 *', ['T3'], ['T3b lower']],
   ['feed 100 F hotter at sea', 'nss_plant', '[69.5, 325]', '[69.5, 425]', ['T12'], ['T12 steam']],
-  ['pumps take a minute to come up', 'nss_data_loop', 'tau_on_s: 0.05', 'tau_on_s: 60', ['T5'], ['T5b time']],
+  ['pumps take a minute to come up', 'nss_data_loop', 'tau_on_s: 0.05', 'tau_on_s: 60', ['T5'], ['T5b back']],
   ['almost no Doppler', 'nss_data_reactor', 'doppler_factor:   N(1.41,', 'doppler_factor:   N(0.1,', ['T5', 'T3', 'T1', 'T1k'], ['T5b rise', 'T3 peak', 'T3 lowest']],
   ['moderator twice as strong', 'nss_data_reactor', 'moderator_split:  N([0.442, 0.558]', 'moderator_split:  N([0.884, 1.116]', ['T5'], ['T5 dip']],
   ['steam does not condense on the water', 'nss_data_pressurizer', 'surface_s: N(20,', 'surface_s: N(1e9,', ['T6'], ['T6 primary safety']],
@@ -430,7 +572,7 @@ function runGroup(N, g) {
   var rec = [], notes = [], t = Date.now(), threw = null;
   function ck(id, name, val, lo, hi, src) {
     var ok = typeof val === 'number' && val >= lo && val <= hi, m = MISS[id];
-    if (m) ok = !ok && Math.abs(val - m.at) <= m.band;
+    if (m) ok = (m.edge || !ok) && Math.abs(val - m.at) <= m.band;
     rec.push({ id: id, name: name, val: val, lo: lo, hi: hi, src: src, miss: m, ok: ok });
   }
   try { groups(N)[g](ck, function (s) { notes.push(s); }); } catch (e) { threw = String(e.stack || e).split('\n').slice(0, 3).join(' '); }
@@ -467,8 +609,8 @@ function report() {
     rec = rec.concat(x.rec); notes = notes.concat(x.notes);
   });
   rec.forEach(function (r) {
-    console.log((r.miss && r.ok ? '  MISS* ' : r.ok ? '  ok    ' : '  RED   ') + r.name.padEnd(82) + num(r.val).padStart(9) + '   [' + num(r.lo) + ', ' + num(r.hi) + ']  ' + r.src);
-    if (r.miss) console.log('          declared miss at ' + r.miss.at + ' +-' + r.miss.band + ': ' + (WHY[r.miss.why] ? 'cause ' + r.miss.why : r.miss.why));
+    console.log((r.miss && r.miss.edge && r.ok ? '  LIMIT ' : r.miss && r.ok ? '  MISS* ' : r.ok ? '  ok    ' : '  RED   ') + r.name.padEnd(82) + num(r.val).padStart(9) + '   [' + num(r.lo) + ', ' + num(r.hi) + ']  ' + r.src);
+    if (r.miss) console.log('          ' + (r.miss.edge ? 'on the limit, not counted as met: ' : 'declared miss at ') + r.miss.at + ' +-' + r.miss.band + ': ' + (WHY[r.miss.why] ? 'cause ' + r.miss.why : r.miss.why));
   });
   Object.keys(WHY).forEach(function (k) { if (rec.some(function (r) { return r.miss && r.miss.why === k; })) console.log('  cause ' + k + ': ' + WHY[k]); });
   console.log('\nReport only'); notes.forEach(function (n) { console.log(n); });
@@ -482,7 +624,7 @@ function report() {
   });
   if (CHOSEN.length && CHOSEN.length === FAULTS.length) rec.forEach(function (r) { if (!seen[r.id]) { blind++; console.log('  BLIND   no fault turned this check red: ' + r.id); } });
   var fail = rec.filter(function (r) { return !r.ok; }).length + broken;
-  console.log('\nrun_nss_plant: ' + CHOSEN.length + ' faults, ' + blind + ' blind spots, ' + rec.filter(function (r) { return r.miss; }).length + ' declared misses  (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
+  console.log('\nrun_nss_plant: ' + CHOSEN.length + ' faults, ' + blind + ' blind spots, ' + rec.filter(function (r) { return r.miss && !r.miss.edge; }).length + ' declared misses, ' + rec.filter(function (r) { return r.miss && r.miss.edge; }).length + ' on the limit  (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
   console.log(rec.length + ' checks, ' + fail + ' failed');
   process.exit(fail || blind ? 1 : 0);
 }
