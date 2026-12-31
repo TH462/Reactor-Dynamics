@@ -24,6 +24,20 @@ The control room console: what is on it, what each part shows or does, and which
 | P8 | The two wells on the desk of panel 3 *(OWNER RULING, 2026-12-30: "Add the display")* | **A working data display in both wells** (3.3b). Replaces the empty wells ruled earlier the same day | Record §48: photos in service show it fitted. What it read is our inference |
 | P9 | The 1966 main feed pumps (same ruling) | **A setup option.** At start: the original pumps, started by phone. With the option: the start buttons work, and the two status windows and LIGHT TEST are drawn | §46. Capacity of the new pumps is not known: keep 650 gpm [estimate] |
 
+### 1.1 Three boards, one plant
+
+*(OWNER RULING, 2026-12-30: "I was thinking the first version is as realistic as we can make it.")* The player picks one and may switch at any time; nothing resets.
+
+| Order | Board | What it is |
+|---|---|---|
+| 1 | **Original** | this spec: as real as the sources allow. Built first |
+| 2 | **Condensed** | same style, simpler and smaller. Designed after the original has been played, from what players really use |
+| 3 | **Modern** | a later screen-based control room (HMI) for the same plant, with a few modern features |
+
+- All three send the same commands and read the same instruments, so **no plant logic may live in a board.** That is what makes 2 and 3 cheap.
+- **Proposed for the modern board, not ruled:** features that only show (trends, alarm order, computed margins) come with the board. Features that act (automatic control the ship did not have) are a setup option, "modernized plant", so the 1965 ship stays the 1965 ship.
+- The cutaway (`NSS_CUTAWAY_SPEC.md`) stands beside all three.
+
 ---
 
 ## 2. Rules

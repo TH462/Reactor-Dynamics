@@ -133,6 +133,9 @@ and a quote.
   80 MW with fresh core physics; rods by hand; shrink and swell in the physics; straight line ship
   motion; shared math only; main auxiliaries working; no Westinghouse pumps at start. *(OWNER RULING,
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
+- **NS Savannah: three control boards on one plant, the realistic one first.** The player chooses. *(OWNER RULING, 2026-12-30: "I was thinking the first
+  version is as realistic as we can make it. Then we can adjust to keep the style but simplify and condense it for a more enjoyable experience." and, for later:
+  "We could even make a modern HMI version later that uses the same plant".)* `NSS_PANEL_SPEC.md` 1.1.
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
 - **NS Savannah no longer waits for the current plant.** All three engine steps may be built now, in her own work tree. *(OWNER RULING,
