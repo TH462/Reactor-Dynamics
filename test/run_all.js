@@ -1473,7 +1473,7 @@ var BASELINES = {
   'run_nss_radiation.js': { code: 0, score: '21checks 0failed', secs: 90 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah activity and the 13 radiation channels, step 2.
   'run_nss_instruments.js': { code: 0, score: '28checks 0failed', secs: 150 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah gauges and alarm windows, step 2; the thirteen false alarms of EOP 4.
   'run_nss_voyage.js': { code: 0, score: '13checks 0failed', secs: 170 },   // NEW, MEASURED 2026-12-31 (lane/nss-engine): NS Savannah acceptance tests on the whole ship under way, 10 faults; 43 s at 8 jobs
-  'run_nss_desk.js': { code: 0, score: '30checks 0failed', secs: 100 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah interface: every command in, every reading out; 47 faults, 0 blind
+  'run_nss_desk.js': { code: 0, score: '32checks 0failed', secs: 100 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah interface: every command in, every reading out; 50 faults, 0 blind
   'run_nss_reactor.js':    { code: 0, score: '68checks 0failed', secs: 28 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah reactor, step 1 part B; S6c is a declared miss, pinned.
   'run_nss_console.js':    { code: 0, score: '57checks 0failed', secs: 1 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah console, its data, orders and readings.
   'run_nss_console_live.js':    { code: 0, score: '12checks 0failed', secs: 45 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the console page with the NS Savannah engine behind it, 17 faults

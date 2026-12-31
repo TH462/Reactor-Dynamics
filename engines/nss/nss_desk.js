@@ -21,6 +21,8 @@
   function sh(d, part, id, v) { return WH.order(d.ship, part, id, v) || ''; }
   /* a station: a demand, or hand | auto. Taking it to HAND leaves the valve where it is */
   function station(part, id) { return function (d, a) { if (a.position === 'auto') return NOT; if (a.position === 'hand') return ''; var v = share(a); return v >= 0 ? sh(d, part, typeof id === 'function' ? id(a) : id, v) : POS; }; }
+  /* how far CW-29V stands open, 0 to 1: its own controller works in resistances */
+  function cwOpen(d) { var W = N.data.services.CW, kv = d.ship.services.cw.kv, v = d.ship.services.cw.valve; return v !== 'auto' ? v : kv > 0 ? Math.min(1, Math.sqrt(W.valve_open_psi / kv) / W.fresh_gpm) : 0; }
   function tag(ids) { return function (a) { return ids[a.id]; }; }
   function pick(name, of) { return function (d, a) { if (of.indexOf(a.position) < 0) return POS; d.sel[name] = a.position; return ''; }; }
   function motor(ids, words) { return function (d, a) { if (!has(ids, a.id)) return 'no such unit'; if (words.indexOf(a.position) < 0) return POS; return sh(d, 'services', ids[a.id], { stop: 'off', start: 'on' }[a.position] || a.position); }; }
@@ -82,7 +84,7 @@
     spray: function (d, a) { if (a.position === 'auto') return NOT; if (a.position === 'hand') return ''; var v = share(a); if (!(v >= 0)) return POS; d.spray = v; return spray(d); },
     relief_block: function (d, a) { var v = share(a); return v >= 0 ? sh(d, 'core', 'relief_block', v >= 0.5 ? 1 : 0) : POS; }, relief_valve: station('core', 'relief'),
     letdown: station('aux', tag({ pp6: 'PP-6V', pp7: 'PP-7V', pp8: 'PP-8V' })), makeup: station('aux', 'SL-121V'), makeup_alt: station('aux', 'SL-6V'), seal_pressure: station('aux', 'SL-9V'), purif_temp: station('aux', 'CW-39V'),
-    cw_valve: function (d, a) { if (a.position === 'hand') return ''; if (a.position === 'auto') return sh(d, 'services', 'CW-29V', 'auto'); var v = share(a); return v >= 0 ? sh(d, 'services', 'CW-29V', v) : POS; },
+    cw_valve: function (d, a) { if (a.position === 'hand') return d.ship.services.cw.valve === 'auto' ? sh(d, 'services', 'CW-29V', cwOpen(d)) : ''; if (a.position === 'auto') return sh(d, 'services', 'CW-29V', 'auto'); var v = share(a); return v >= 0 ? sh(d, 'services', 'CW-29V', v) : POS; },
     makeup_pump: function (d, a) { return sh(d, 'aux', 'makeup_pump', a.position); }, isolation_reset: function (d) { return sh(d, 'aux', 'isolation_reset'); }, isolation_bypass: function (d, a) { return sh(d, 'aux', 'isolation_bypass', a.position); },
     emergency_cooling: function (d, a) { return a.position === 'stop' ? MAN : sh(d, 'aux', 'emergency_cooling', 'start'); },
     valve: function (d, a) {
@@ -93,7 +95,7 @@
 
     throttle: function (d, a) {
       var other = a.id === 'ahead' ? 'astern' : 'ahead', v = share(a), w = d.ship.steam.orders; if (a.id !== 'ahead' && a.id !== 'astern') return 'no such throttle'; if (!(v >= 0)) return POS;
-      if (v > 0 && d.ship.prot.throttle) return 'throttle not reset'; if (v > 0 && d.fast[a.id]) return 'fast close is on'; if (v > 0 && (d.lever[other] > 0 || w['throttle_' + other] > 0)) return 'other throttle open';
+      if (v > 0 && d.ship.prot.throttle) return 'throttle not reset'; if (v > 0 && d.fast[a.id]) return 'fast close is on'; if (v > 0 && (d.lever[other] > 0 || w['throttle_' + other] > 0)) return 'other throttle open'; if (v > 0 && d.ship.brake > 0) return 'turning gear in';
       d.lever[a.id] = v; if (v > 0) sh(d, 'steam', 'throttle_fast', false); return sh(d, 'steam', 'throttle_' + a.id, v);
     },
     throttle_emergency: function (d, a) { if (a.id !== 'ahead' && a.id !== 'astern') return 'no such throttle'; if (a.position === 'normal') { d.fast[a.id] = false; return ''; } if (a.position !== 'fast_close') return POS; d.fast[a.id] = true; d.lever[a.id] = 0; sh(d, 'steam', 'throttle_fast', true); return sh(d, 'steam', 'throttle_' + a.id, 0); },
@@ -185,7 +187,7 @@
   function wrongWay(d) { var w = d.bell.order === 'stop' ? '' : d.bell.direction; return !!w && d.lever[w === 'ahead' ? 'astern' : 'ahead'] > 0; }
   function read(d) {
     return { t: d.ship.t, held: d.ship.held, held_why: d.ship.held_why, gauges: gauges(d), windows: Object.assign({}, d.win), horn: d.horn, log: d.log.slice(-20), bell: Object.assign({ wrong_way: wrongWay(d) }, d.bell), man: d.man ? { job: d.man.job, left_s: d.man.left_s } : null, report: d.report,
-      desk: { sel: Object.assign({}, d.sel), group: d.rods.group, locked: d.rods.lock.map(outName), speed: d.rods.speed, fast_insert: d.rods.fast, turning_gear: d.ship.brake > 0, mode: mode(d), logic: d.ship.prot.logic, throttle: Object.assign({ shut: d.ship.prot.throttle }, d.lever), scram: !!d.ship.prot.scram, first: d.now.protection.first, standing: d.now.protection.standing, no_withdrawal: d.now.protection.no_withdrawal },
+      desk: { sel: Object.assign({}, d.sel), cw_open: cwOpen(d), group: d.rods.group, locked: d.rods.lock.map(outName), speed: d.rods.speed, fast_insert: d.rods.fast, turning_gear: d.ship.brake > 0, mode: mode(d), logic: d.ship.prot.logic, throttle: Object.assign({ shut: d.ship.prot.throttle }, d.lever), scram: !!d.ship.prot.scram, first: d.now.protection.first, standing: d.now.protection.standing, no_withdrawal: d.now.protection.no_withdrawal },
       truth: { rods: truthRods(d), ship: d.now } };
   }
   RD.nss.desk = { create: create, step: step, read: read, command: command, fault: function (d, part, id, v) { return WH.fault(d.ship, part, id, v); }, save: WH.save, restore: WH.restore, clone: WH.clone, COMMANDS: Object.keys(CMD), JOBS: Object.keys(JOB) };
