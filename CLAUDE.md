@@ -250,8 +250,7 @@ pointers here, never a changelog (owner, 2026-07-27).
 ## Running it
 
 No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr2`)
-or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Standalone
-engine pages: `test_rbmk.html`, `test_bwr.html`. Offline single file:
+or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Offline single file:
 `node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB).
 `test/run_portable.js` keeps that possible — read its header before adding
 any runtime load.
@@ -271,12 +270,13 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 ```
 
 - `run_all` discovers `test/(run|verify)_*.js` and fails on a runner with no baseline — add the
-  `BASELINES` entry in the same change. Drift is symmetric: scoring better than baseline also
-  fails; acknowledge it (update `BASELINES`, close the issue).
+  `BASELINES` entry in the same change. Drift is symmetric: a better score also
+  fails; update `BASELINES`, close the issue.
 - **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
-  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
-  budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
-- CI runs what `tools/push_scope.js` chooses; everything at night and for a release, on 19 shards; shards plan from
+  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`) and may wait;
+  `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
+- CI runs what `tools/push_scope.js` chooses: the tests a push can affect only while a green full run of `develop` is at most 24 h old,
+  else everything; everything for a release, and at night once `nightly.yml` is on `main`. 19 shards, planned from
   `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why

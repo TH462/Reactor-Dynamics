@@ -89,8 +89,9 @@ node test/run_all.js                     # AGGREGATE GATE: OK
 **One full GitHub run per release** (owner, 2026-12-30). The push of the release commit (a version without `-rc`) runs everything and is never
 cancelled. Then, in this order:
 - open the pull request any time: its `scope` job waits for that run and reports `aggregate-gate` with its result, on one machine;
-- if the push run is red, the pull request is red without running anything: mend and push, or re-run the failed jobs of the push run and
-  then re-run the pull request's run;
+- if the push run is red, the pull request is red without running anything: mend and push, or re-run the failed jobs of the push run and,
+  when it is green, choose **Re-run all jobs** on the pull request's run (`gh run rerun <id>`, without `--failed`). "Re-run failed jobs" there
+  repeats only the last job with the old answer, red again;
 - after the merge, the pushes of `main` and of `develop` have the tested tree: `proven`, green in a minute. If either starts 19 shards, the
   tree is NOT the one tested: look at what the merge brought in (`git diff <develop tip> <merge>`), do not wave it through.
 
