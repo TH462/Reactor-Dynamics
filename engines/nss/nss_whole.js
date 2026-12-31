@@ -27,7 +27,7 @@
   var RATED = BANKS.map(function (b) { return b.reduce(function (s, x) { return s + N.data.services.HEATERS[x].kW; }, 0); });
   /* set here from another part's answer, so nobody may order them */
   var TAKEN = {
-    core: ['pumps', 'heaters', 'steam_kgs', 'steam_valve', 'feed_kgs', 'feed_h', 'flows', 'spray_aux_kgs', 'spray_aux_h', 'quench_in_kgs', 'quench_in_h'],
+    core: ['pumps', 'heaters', 'steam_kgs', 'steam_valve', 'feed_kgs', 'feed_h', 'flows', 'spray_aux_kgs', 'spray_aux_h', 'quench_in_kgs', 'quench_in_h', 'line_break', 'line_back_mpa', 'line_after', 'header_break'],
     steam: ['circ_pump', 'condensate', 'port_feed', 'tg_kw', 'tg_run', 'tap_kgs', 'condensate_out_kgs', 'throttle_trip']
   };
   function clip(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -65,6 +65,8 @@
     if (part === 'containment') return CT.fault(st.contain, id, v);
     if (part === 'radiation') return RA.fault(st.rad, id, v);
     if (part === 'instrument') return IN.fault(st.ins, id, v);
+    /* steam line broken: port | stbd, before its quick closing stop, inside containment or not, or (metered) after stop and flow nozzle, always outside; header, in the machinery space. in2 0 mends it */
+    if (part === 'steam_line') { if (!D.LINE_IN2.hasOwnProperty(id) || !v || typeof v.in2 !== 'number' || !(v.in2 >= 0 && v.in2 <= D.LINE_IN2[id]) || (v.inside && v.metered)) return 'no such fault'; st.torn[id] = { in2: v.in2, inside: id !== 'header' && !!v.inside, metered: id !== 'header' && !!v.metered }; return ''; }
     if (part === 'leak' && st.leaks.hasOwnProperty(id) && +v >= 0) { st.leaks[id] = +v; return ''; }
     return 'no such fault';
   }
@@ -147,6 +149,7 @@
     st.hand.core = {};
     SHUT.forEach(function (k) { o[k] = a0.isolate || (!air && k !== 'relief_block') ? 0 : st.valves[k]; });      /* diaphragm valves shut without air: EOP 4, spec 12 */
     o.breaks = st.breaks.map(function (b) { return { node: b.node, area_m2: b.area_m2, P_mpa: b.outside ? b.P_mpa || 0.101325 : st.contain.P }; });
+    var IN2 = 0.0254 * 0.0254, tn = st.torn; o.line_break = LOOPS.map(function (k) { return tn[k].in2 * IN2; }); o.line_back_mpa = LOOPS.map(function (k) { return tn[k].inside ? st.contain.P : 0.101325; }); o.line_after = LOOPS.map(function (k) { return tn[k].metered; }); o.header_break = tn.header.in2 * IN2;
     var l0 = { kg: st.core.ledger.steam_kg, kJ: st.core.ledger.steam_kJ, now: Object.assign({}, st.core.ledger, { start: null }) }, R = P.step(st.core, dt, o, imposed);
     if (R.held) { st.held = true; st.held_why = R.held_why; return read(st); }
     /* the loop's own price for what left it, against the price the auxiliaries paid */
@@ -159,7 +162,8 @@
     if (kg > 0) { var h0 = st.header_h; st.header_h = (D.MAIN_KG * h0 + kJ) / (D.MAIN_KG + kg); st.main_kJ += D.MAIN_KG * (st.header_h - h0); st.main_out_kJ += kg * st.header_h; }
     st.blow_kg += bk * dt;
     var bh = bk > 0 ? sum(blow.map(function (x, k) { return x * W.h_f(R.boilers[k].pressure_mpa); })) / bk : 0;
-    var w = S.step(st.steam, dt, { header_mpa: R.header_mpa, header_h: st.header_h, steam_kgs: kg / dt, boiler_mpa: R.boilers.map(function (b) { return b.pressure_mpa; }), blowdown_kgs: bk, blowdown_h: bh,
+    var gone = Math.min(kg, R.now.header_torn_kgs * dt); st.torn_kg += gone;      /* the shared line's break takes its part of what the boilers gave */
+    var w = S.step(st.steam, dt, { header_mpa: R.header_mpa, header_h: st.header_h, steam_kgs: (kg - gone) / dt, boiler_mpa: R.boilers.map(function (b) { return b.pressure_mpa; }), blowdown_kgs: bk, blowdown_h: bh,
       shaft_w: st.ship.w, ship_ms: st.ship.V, sea_c: st.sea_c, shaft_kJ: st.shaft_kJ });
     way.feed_kg = w.feed.kgs.map(function (x) { return x * dt; }); way.feed_h = w.feed.h;
     st.fed = (w.feed.pump_gpm || []).some(function (x) { return x > 0; }) || m.PFP.running;
@@ -178,7 +182,7 @@
     /* 6 */
     var l = st.core.ledger, ln = l0.now, out = st.breaks.length && st.breaks[0].outside;
     var sp = a.spill;
-    var c = CT.step(st.contain, dt, { sources: [{ kg: sp.inside_kgs * dt, kJ: sp.inside_kgs * sp.inside_h * dt }, { kg: out ? 0 : l.break_kg - ln.break_kg, kJ: out ? 0 : l.break_kJ - ln.break_kJ }, { kg: l.vent_kg - ln.vent_kg, kJ: l.vent_kJ - ln.vent_kJ, air_kg: l.vent_air_kg - ln.vent_air_kg }],
+    var c = CT.step(st.contain, dt, { sources: [{ kg: sp.inside_kgs * dt, kJ: sp.inside_kgs * sp.inside_h * dt }, { kg: out ? 0 : l.break_kg - ln.break_kg, kJ: out ? 0 : l.break_kJ - ln.break_kJ }, { kg: l.vent_kg - ln.vent_kg, kJ: l.vent_kJ - ln.vent_kJ, air_kg: l.vent_air_kg - ln.vent_air_kg }].concat(LOOPS.map(function (k, j) { var b = R.now.boilers[j], x = st.torn[k].inside ? dt : 0; return { kg: b.torn_kgs * x, kJ: b.torn_kW * x }; })),
       primary_c: R.T_avg_c, coils: [s.coolers.contain_1, s.coolers.contain_2], fans: [m['CC-P1'].running, m['CC-P2'].running], dk_coil: a.emergency_cooling.containment_coil_kgs > 0, sea_c: st.sea_c });
     sg.isolate = c.isolate;
     /* 7: no leak into boilers or cooling water exists yet (failures); radiation is ready for both */
@@ -201,7 +205,7 @@
     var c = P.closure(st.core), w = S.closure(st.steam), a = A.read(st.aux).books, l = st.core.ledger, q = st.steam.ledger, way = st.way;
     return { core_kJ: c.energy_kJ, core_kg: c.primary_kg, boilers_kg: c.boiler_kg, steam_kJ: w.kJ, steam_kg: w.kg, aux_kJ: a.kJ, aux_kg: a.kg, contain_kg: CT.closure(st.contain).kg, contain_kJ: CT.closure(st.contain).kJ, rad_uci: RA.closure(st.rad).uci, ship_J: SH.read(st.ship).closure_J,
       /* boilers' books against the steam plant's */
-      steam_given_kg: l.steam_kg - q.steam_kg, blow_given_kg: st.blow_kg - q.blow_kg, shaft_given_kJ: q.shaft_kJ - st.steam.last_shaft_kJ + st.shaft_kJ - st.ship.ledger.turbine_J / 1000, feed_given_kg: q.feed_kg - l.feed_kg - sum(way.feed_kg), feed_given_kJ: q.feed_kJ - l.feed_kJ - sum(way.feed_kg) * way.feed_h,
+      steam_given_kg: l.steam_kg - st.torn_kg - q.steam_kg, blow_given_kg: st.blow_kg - q.blow_kg, shaft_given_kJ: q.shaft_kJ - st.steam.last_shaft_kJ + st.shaft_kJ - st.ship.ledger.turbine_J / 1000, feed_given_kg: q.feed_kg - l.feed_kg - sum(way.feed_kg), feed_given_kJ: q.feed_kJ - l.feed_kJ - sum(way.feed_kg) * way.feed_h,
       /* what the bus carried against what steam made, and the letdown relief's water against the quench tank's own count */
       steam_given_kJ: l.steam_kJ - st.main_kJ - st.main_out_kJ,
       tg_given_kJ: st.bus_kJ - q.tg_kJ * N.data.steam.TG.gen_eff, quench_given_kg: st.quench_sent_kg - l.quench_in_kg - way.quench_kg };
@@ -210,7 +214,7 @@
 
   function read(st) {
     var R = P.read(st.core), s = st.saw;
-    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, containment: s.containment, radiation: s.radiation, instruments: s.instruments, leg_kJ: st.leg_kJ, protection: st.prot.out, pump_trip: st.pump_trip };
+    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, containment: s.containment, radiation: s.radiation, instruments: s.instruments, leg_kJ: st.leg_kJ, protection: st.prot.out, pump_trip: st.pump_trip, torn: st.torn };
   }
 
   /* ---------------------------------------------------------------- create: a plant that stands still */
@@ -239,7 +243,7 @@
     for (i = 0; i < 50; i++) s = SV.step(sv, 0.1, { steam_mpa: P.read(core).header_mpa, sea_c: sea });
     var R = P.read(core), letdown = N.data.aux.NODE.letdown;
     var st = { t: 0, held: false, held_why: null, lineup: typeof o.lineup === 'object' ? 'own' : o.lineup || 'in_port', sea_c: sea, core: core, services: sv, steam: S.create({ sea_c: sea, orders: L.steam, da_c: L.da_c }), ship: SH.create({ rpm: L.rpm, knots: L.knots }),
-      aux: null, main_kJ: 0, main_out_kJ: 0, hand: { core: {}, steam: {}, ship: {} }, gates: L.gates || {}, brake: L.rpm ? 0 : 1, signals: {}, breaks: [], contain: CT.create(L.contain), rad: RA.create(), ins: IN.create(), valves: {}, leaks: { cw_kgs: 0, air_receiver_kgs: 0, air_header_kgs: 0 }, header_h: W.h_g(R.header_mpa), shaft_kJ: 0, bus_kJ: 0, quench_sent_kg: 0, blow_kg: 0, leg_kJ: 0, lastOut: 0, fed: L.feed !== 'none',
+      aux: null, torn: mended(), torn_kg: 0, main_kJ: 0, main_out_kJ: 0, hand: { core: {}, steam: {}, ship: {} }, gates: L.gates || {}, brake: L.rpm ? 0 : 1, signals: {}, breaks: [], contain: CT.create(L.contain), rad: RA.create(), ins: IN.create(), valves: {}, leaks: { cw_kgs: 0, air_receiver_kgs: 0, air_header_kgs: 0 }, header_h: W.h_g(R.header_mpa), shaft_kJ: 0, bus_kJ: 0, quench_sent_kg: 0, blow_kg: 0, leg_kJ: 0, lastOut: 0, fed: L.feed !== 'none',
       way: { feed_kg: core.orders.feed_kgs.map(function (x) { return x * dt; }), feed_h: core.orders.feed_h, flows: [], spray_kg: 0, spray_h: 0, spray_paid: 0, quench_kg: 0, quench_h: 0 }, saw: null, base: null, prot: PR.create({ mode: L.mode }), rods: {}, sent: null, pump_trip: {}, water: null, da_kg: 0, level_in: core.now.level_in };
     st.aux = A.create(Object.assign({ P_mpa: R.P_mpa, hot_h: R.loop.h[letdown], services: s, drivers: {} }, L.aux));
     st.da_kg = st.steam.da.kg; st.water = R.boilers.map(function (b) { return b.water_kg; });
@@ -266,12 +270,14 @@
     st.settled_mw = kW / 1000; st.t = 0; st.leg_kJ = 0; st.base = {}; st.base = raw(st);
     return st;
   }
+  function mended() { return { port: { in2: 0, inside: false, metered: false }, stbd: { in2: 0, inside: false, metered: false }, header: { in2: 0, inside: false, metered: false } }; }
   function tC(f) { return (f - 32) / 1.8; }
 
   /* a save from before a field was there gets it, at rest; its new books start from here (HR: old saves migrate). Takes the ship or a desk with her in it */
   function restore(text) {
     var d = P.restore(text), st = d && !d.services && d.ship ? d.ship : d, l, k, n; if (!st || !st.services || !st.core || !st.way) return d;
     if (!st.services.seized) st.services.seized = {};
+    if (!st.torn) { st.torn = mended(); st.torn_kg = 0; }
     ['bus_kJ', 'quench_sent_kg', 'main_kJ', 'main_out_kJ'].forEach(function (f) { if (typeof st[f] !== 'number') { st[f] = 0; l = true; } });
     if (!(st.way.quench_kg >= 0)) { st.way.quench_kg = 0; st.way.quench_h = 0; l = true; }
     if (st.core.ledger.quench_in_kg === undefined) { st.core.ledger.quench_in_kg = 0; l = true; }

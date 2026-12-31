@@ -33,6 +33,7 @@ function suite(N, say, groups) {
       r = H.step(s, dt); if (r.held) throw new Error('held: ' + r.held_why); if (look) look((i + 1) * dt, r);
     } return r;
   }
+  var N_W = globalThis.RD.pwr2.water;
   function lifted(r) { return r.core.boilers.some(function (b) { return [].concat(b.safety_open).some(Boolean); }); }
   /* main steam gone in so many seconds: the studies' own ramp, faster than the ship's valve */
   function cut(s, sec) { N.data.steam.STROKE.ahead_fast = sec; o(s, 'steam', 'throttle_ahead', 0); o(s, 'steam', 'throttle_fast', true); }
@@ -66,7 +67,41 @@ function suite(N, say, groups) {
       /* the study squeezes the pressurizer's steam with no loss: 2,040 psia. Here steam condenses on the wall and the surge water over the half hour. The spec's limit, a lift at 30 min, belongs to that assumption */
       miss('T14b', '[study] primary pressure peaks', pk, 2025, 25, 1750, 15, 'psig'); near('T14c', '[study] hottest average: the study has its boilers, and so the water round them, at 519', T, 519, 5, 'F'); note('T14: hottest at ' + f(at) + ' min, study 48; relief ' + (rel ? 'at ' + f(rel / 60) + ' min' : 'never')); },
     J: function () { var s = sea(0.25, 40, 87, 19, { P_psig: 1700 }), r = H.read(s), P0 = psig(r.core.P_mpa), L0 = r.core.level_in; ['1', '2', '3', '4', '5A', '5B'].forEach(function (b) { o(s, 'services', 'heater_' + b, 1); }); o(s, 'core', 'spray', 1);
-      r = ride(s, [], 300, 0.1); near('T7', '[fit] full spray against every heater, 5 min, from 1700: pressure falls by', P0 - psig(r.core.P_mpa), 165, 10, 'psi'); note('T7: level ' + f(L0) + ' to ' + f(r.core.level_in) + ' in, spray ' + r.core.now.spray_kgs.toFixed(2) + ' kg/s'); }
+      r = ride(s, [], 300, 0.1); near('T7', '[fit] full spray against every heater, 5 min, from 1700: pressure falls by', P0 - psig(r.core.P_mpa), 165, 10, 'psi'); note('T7: level ' + f(L0) + ' to ' + f(r.core.level_in) + ' in, spray ' + r.core.now.spray_kgs.toFixed(2) + ' kg/s'); },
+    /* steam lines broken at sea, 69 MW, the ship's own alarms and scram (EOP 3, record 17.7). The hands stay off, as in the first half minute */
+    K: function () { var s = sea(1, 70, 109, 22), r = ride(s, [], 60, 0.1, null, true), q, V, z, y;
+      function broken(id, v, t, ev) { var x = H.restore(H.save(s)), q = { lit: {}, pk: 0, in2: 0, scram: 0, why: '', cont: 0, at8: null, kg: 0, kJ: 0 }, T0 = r.core.loop.pass2.T_in, B0 = r.core.loop.T.port_tube_8, c0 = Object.assign({}, x.contain.in), w = H.fault(x, 'steam_line', id, v); if (w) throw new Error(w);
+        q.r = ride(x, (ev || []).map(function (e) { return [e[0], function () { e[1](x); }]; }), t, 0.1, function (t, y) { var g = y.instruments.gauges, b = y.core.now.boilers[0]; q.kg += b.torn_kgs * 0.1; q.kJ += b.torn_kW * 0.1; q.pk = Math.max(q.pk, y.core.fission_mw); q.cont = Math.max(q.cont, g.containment_high_psig); y.instruments.lit.forEach(function (n) { q.lit[n] = q.lit[n] || t; });
+          if (!q.in2 && 1.8 * (T0 - y.core.loop.pass2.T_in) >= 2) q.in2 = t; if (!q.scram && y.protection.scram) { q.scram = t; q.why = y.protection.first; } if (!q.at8 && t > 7.95) q.at8 = { mw: y.core.fission_mw, rpm: y.ship.rpm }; if (!q.fall && t > 14.95) q.fall = 1.8 * (B0 - y.core.loop.T.port_tube_8); });
+        q.inKg = x.contain.in.water - c0.water; q.inKJ = x.contain.in.kJ - c0.kJ; q.c = H.closure(x); return q; }
+      function shut(x) { o(x, 'core', 'stop_open', [0, 0]); }
+      q = V = broken('port', { in2: 50.3, inside: true }, 60);
+      ck('K1', '[test] the tell-tale of EOP 3: the shaft slows while the power rises, and she scrams at 120 % (96 MW)', q.at8.mw > r.core.fission_mw + 5 && q.at8.rpm < r.ship.rpm - 2 && q.why === 'power_run' && q.pk > 96, f(r.core.fission_mw) + ' to ' + f(q.at8.mw) + ' MW, ' + f(r.ship.rpm) + ' to ' + f(q.at8.rpm) + ' rpm at 8 s; ' + q.why + ' at ' + f(q.scram) + ' s');
+      ck('K2', '[test] port line broken inside, before the meter: containment alarms, high steam flow does not', q.lit[22] && !q.lit[64] && !q.lit[81] && q.cont > 20 && q.r.instruments.gauges.steam_port_klb < 1, 'containment ' + f(q.cont) + ' psig');
+      ck('K3', '[test] ...the other boiler keeps its steam: the stop-check valve lets none back', q.r.core.boilers[1].pressure_mpa > 2 * q.r.core.boilers[0].pressure_mpa, q.r.core.boilers.map(function (b) { return f(psig(b.pressure_mpa)); }).join(' and ') + ' psig at 60 s');
+      ck('K7', '...what the boiler lost is what containment got, but for its own small sources', Math.abs(q.inKg / q.kg - 1) < 0.01 && Math.abs(q.inKJ / q.kJ - 1) < 0.01 && q.kg > 1000, f(q.kg) + ' and ' + f(q.inKg) + ' kg, ' + f(q.kJ / 1000) + ' and ' + f(q.inKJ / 1000) + ' MJ');
+      z = q.r.core.boilers[0].pressure_mpa; y = q.r.containment.pressure_mpa / z; y = 0.667 * 50.3 * 0.0254 * 0.0254 * Math.sqrt(z * 1e6 * N_W.rho_v_sat(z) * (1 - Math.pow(Math.max(0, (y - 0.55) / 0.45), 2)));
+      ck('K8', '...the pressure in containment holds the flow back, as the formula has it', Math.abs(q.r.core.now.boilers[0].torn_kgs / y - 1) < 0.05, f(q.r.core.now.boilers[0].torn_kgs) + ' and ' + f(y) + ' kg/s at 60 s, ' + f(psig(q.r.containment.pressure_mpa)) + ' psig outside');
+      miss('K9', '[test] EOP 3: water leaving the boiler falls "as much as 15F in fifteen seconds if the rupture were very large"', q.fall, 15, 3, 51.8, 2, 'F');
+      near('R5', '[test] 2 F colder at the core inlet, 26 in2 of the shared line', (y = broken('header', { in2: 26 }, 30)).in2, 7.5, 0.5, 's'); miss('R5b', '[test] ...full port break', q.in2, 7.5, 0.5, 6, 0.3, 's');
+      ck('K5', '[test] the shared line: both drums fall together, high total steam flow', Math.abs(y.r.core.boilers[0].pressure_mpa - y.r.core.boilers[1].pressure_mpa) < 0.05 && psig(y.r.core.boilers[0].pressure_mpa) < 420 && y.lit[81], y.r.core.boilers.map(function (b) { return f(psig(b.pressure_mpa)); }).join(' and ') + ' psig at 30 s; scram ' + f(y.scram) + ' s; water leaving the boiler ' + f(y.fall) + ' F colder at 15 s');
+      q = broken('port', { in2: 50.3, metered: true }, 60, [[30, shut]]); z = broken('port', { in2: 50.3 }, 60, [[30, shut]]);
+      ck('K4', '[test] the same past the meter: high steam flow, no containment alarm', q.lit[64] && q.lit[81] && !q.lit[22] && q.cont < 2, 'containment ' + f(q.cont) + ' psig');
+      ck('K10', '[test] EOP 3: the shut stop saves the steam if the break is past it; "if one drum still falls, the break is there"', q.r.core.now.boilers[0].torn_kgs === 0 && z.r.core.now.boilers[0].torn_kgs > 5 && q.r.core.boilers[0].pressure_mpa > 1.5 * z.r.core.boilers[0].pressure_mpa, f(psig(q.r.core.boilers[0].pressure_mpa)) + ' and ' + f(psig(z.r.core.boilers[0].pressure_mpa)) + ' psig 30 s after the stops');
+      z = [V, q, y].map(function (x) { return Math.max(Math.abs(x.c.boilers_kg), Math.abs(x.c.steam_given_kg), Math.abs(x.c.contain_kg)); }); ck('K6', 'the books of boilers, steam plant and containment close, kg', Math.max.apply(null, z) < 0.01, z.map(function (x) { return x.toExponential(1); }).join(', '));
+      note('K: energy books of the primary ' + f(V.c.core_kJ) + ', ' + f(q.c.core_kJ) + ', ' + f(y.c.core_kJ) + ' kJ'); },
+    /* BAW-1260 6.3, the 10 in line both boilers share broken at 69 MW, no scram, rods still (PDF pp 72-74): core and boilers alone. A third of the
+     * opening against time (Figures 44, 45), read off the curves +-7 MW and +-5 F; then highest power and lowest temperature by size (Figures 48, 49) */
+    L: function () { var P = N.plant, q = [1 / 3, 0.5, 1].map(function (part, j) { var s = P.create({ power_mw: 69, pumps: ['full', 'full', 'full', 'full'], tavg_f: 508, demand: 'valve' }), i, out = { top: 0, low: 999, first: 0 }, x; function steam() { var n = s.now; return (n.header_torn_kgs) * (N_W.h_g(P.read(s).header_mpa) - s.orders.feed_h) / 1000; }
+        for (i = 1; i <= 5000; i++) { P.step(s, 0.02, i === 1 ? { header_break: part * 78.5 * 0.0254 * 0.0254 } : {}); if (s.held) throw new Error('held: ' + s.held_why); if (i === 1) out.first = steam(); if (i % 25) continue; x = P.read(s); out[i / 50] = { mw: x.fission_mw, T: F(x.T_avg_c), S: F(N_W.T_sat(x.boilers[0].pressure_mpa)), all: (s.now.boilers[0].steam_kgs + s.now.boilers[1].steam_kgs) * (N_W.h_g(x.header_mpa) - s.orders.feed_h) / 1000 }; out.top = Math.max(out.top, x.fission_mw); out.low = Math.min(out.low, F(x.T_avg_c)); } out.c = P.closure(s); return out; }), a = q[0];
+      near('L1', '[study] a third: power still level at 8 s', a[8].mw, 69, 7, 'MW'); near('L2', '[study] ...at 20 s', a[20].mw, 90, 7, 'MW'); near('L3', '[study] ...at 30 s', a[30].mw, 104, 7, 'MW'); near('L4', '[study] ...at 40 s', a[40].mw, 112, 7, 'MW'); near('L5', '[study] ...at 64 s', a[64].mw, 119, 7, 'MW'); near('L6', '[study] ...average temperature at 20 s', a[20].T, 500, 5, 'F');
+      miss('L7', '[study] ...lowest average', a.low, 495, 5, 486.6, 1.5, 'F'); near('L8', '[study] half: highest power', q[1].top, 135, 7, 'MW');
+      /* the study's full break starts at 380 MW of steam, ours near 300: the lines from the boilers hold it back [estimate: 15 psi at rated flow] */
+      miss('L9', '[study] full: highest power', q[2].top, 165, 10, 145.3, 3, 'MW'); near('L10', '[study] ...lowest average', q[2].low, 480, 5, 'F');
+      /* the break itself: at a third it passes too much, at full too little, so the lines alone do not explain it. The study's boilers also start 11 F colder */
+      miss('L12', '[study] a third: steam through the break at first (380 / 3)', a.first, 127, 8, 152, 4, 'MW'); miss('L13', '[study] full: the same', q[2].first, 380, 20, 288, 8, 'MW'); miss('L14', '[study] a third: all steam at 64 s', a[64].all, 119, 7, 134, 3, 'MW');
+      miss('L15', '[study] ...steam temperature at 20 s', a[20].S, 421, 5, 434.3, 1.5, 'F'); miss('L16', '[study] ...at 64 s', a[64].S, 408, 5, 425.8, 1.5, 'F');
+      ck('L11', 'boiler water booked, kg', q.every(function (x) { return Math.abs(x.c.boiler_kg) < 0.01; }), q.map(function (x) { return x.c.boiler_kg.toExponential(1); }).join(', ')); note('L: steam through the break at first ' + q.map(function (x) { return f(x.first); }).join(', ') + ' MW; energy books ' + q.map(function (x) { return f(x.c.energy_kJ); }).join(', ') + ' kJ'); }
   };
   groups.forEach(function (g) { G[g](); }); return rec;
 }
@@ -80,6 +115,22 @@ var F = [
   ['emergency cooler at half duty', 'data_aux', 'rated_btuhr: 4e6', 'rated_btuhr: 2e6', ['C', 'E']],
   ['Doppler weak', 'data_reactor', "doppler_factor:   N(1.41", "doppler_factor:   N(0.2", ['A']],
   ['spray at 20 gpm', 'data_pressurizer', "N(31, 'gpm'", "N(20, 'gpm'", ['J']],
-  ['heaters twice as strong', 'data_pressurizer', "N(222, 'kW'", "N(444, 'kW'", ['J']]
+  ['heaters twice as strong', 'data_pressurizer', "N(222, 'kW'", "N(444, 'kW'", ['J']],
+  ['a broken line passes half', 'data_boiler', 'break_flow: 0.667', 'break_flow: 0.333', ['K', 'L']],
+  ['the break inside goes to the sea', 'whole', 'x = st.torn[k].inside ? dt : 0;', 'x = 0;', ['K']],
+  ['containment gets half the steam', 'whole', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x }', 'return { kg: b.torn_kgs * x / 2, kJ: b.torn_kW * x }', ['K']],
+  ['containment gets half the heat', 'whole', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x }', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x / 2 }', ['K']],
+  ['the break does not feel containment', 'whole', 'return tn[k].inside ? st.contain.P : 0.101325;', 'return 0.101325;', ['K']],
+  ['a break past the meter is before the stop', 'whole', 'return tn[k].metered; }); o.header_break', 'return false; }); o.header_break', ['K']],
+  ['the meter does not see the break', 'instruments', "r.torn && r.torn[n].metered ? u[i].torn_kgs : 0", '0', ['K']],
+  ['the meter sees every break', 'instruments', "r.torn && r.torn[n].metered ? u[i].torn_kgs : 0", 'u[i].torn_kgs', ['K']],
+  ['steam runs back into the broken boiler', 'whole', 'o.line_break = LOOPS.map(function (k) { return tn[k].in2 * IN2; });', 'o.line_break = LOOPS.map(function (k) { return (tn.port.in2 || tn.stbd.in2) * IN2; });', ['K']],
+  ['the shared line\'s break is not booked', 'whole', 'st.torn_kg += gone;', '', ['K']],
+  ['a break takes no heat with it', 'boiler', 'r.U -= h * r.torn * r.out.h;', '', ['K', 'L']],
+  ['the shared line cannot break', 'whole', 'o.header_break = tn.header.in2 * IN2;', 'o.header_break = 0;', ['K']],
+  ['a broken line passes three times as much', 'data_boiler', 'break_flow: 0.667', 'break_flow: 2', ['L']],
+  ['Doppler three times as strong, line broken', 'data_reactor', "doppler_factor:   N(1.41", "doppler_factor:   N(4.2", ['L']],
+  ['boiler steam booked 1 % short', 'plant', 'l.steam_kg += b.steam_kgs * dt;', 'l.steam_kg += 0.99 * b.steam_kgs * dt;', ['L']],
+  ['moderator four times as strong', 'reactor', 'return -(isoArea(T) - ISO_508) - DOP_SUM', 'return -4 * (isoArea(T) - ISO_508) - DOP_SUM', ['L']]
 ];
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_voyage', title: 'NS SAVANNAH UNDER WAY: the acceptance tests of spec 11 on the whole ship', groups: ['A', 'B', 'C', 'D', 'E', 'I', 'J'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_voyage', title: 'NS SAVANNAH UNDER WAY: the acceptance tests of spec 11 on the whole ship', groups: ['A', 'B', 'C', 'D', 'E', 'I', 'J', 'K', 'L'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });

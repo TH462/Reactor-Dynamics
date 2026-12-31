@@ -169,6 +169,12 @@
     return opening * KVALVE * Math.sqrt(Ph * W.rho_v_sat(Ph) * (1 - Math.pow(P_BACK / Ph, 2)));
   }
 
+  /* A broken steam line, kg/s: choked down to 0.55 of the pressure in it, then less, to nothing at the pressure outside.
+   * 0.667 is saturated steam's own (Napier: 51.45 lb/h per in2 and psia gives 0.65). Water in it goes by the weight of the mixture */
+  function breakFlow(area, P, back, rho) {
+    if (!(area > 0) || P <= back) return 0;
+    var y = Math.max(0, (back / P - 0.55) / 0.45); return D.STEAM.break_flow * area * Math.sqrt(P * 1e6 * rho * (1 - y * y));
+  }
   /* L: per boiler { P0: pressure if no steam left, a: MPa lost per kg/s of steam over this sub-step, c2: line conductance
    * squared x density }. Flow and pressure fall together, so a nearly level pair cannot swing however long the step.
    * A stop-check valve in each line (record 21.8): no flow back into a boiler. */
@@ -196,11 +202,12 @@
     b.safety = [false, false];
     return root(function (x) { return P(x) - set; }, w);
   }
-  function solveHeader(L, ask, opening, Pold) {
-    var top = 0, i, lo = P_BACK, hi, P, f, flo, fhi, side = 0;
+  /* least: the header's lowest pressure, that of the room when it is open to it */
+  function solveHeader(L, ask, opening, Pold, torn, least) {
+    var top = 0, i, lo = least || P_BACK, hi, P, f, flo, fhi, side = 0;
     for (i = 0; i < 2; i++) if (L[i].c2 > 0) top = Math.max(top, L[i].P0);
-    if (!(top > lo)) return { P: opening > 0 || ask > 0 ? lo : Pold, w: [0, 0] };
-    function gap(p) { return lineFlow(L[0], p) + lineFlow(L[1], p) - ask - valveFlow(opening, p); }
+    if (!(top > lo)) return { P: opening > 0 || ask > 0 || least ? lo : Pold, w: [0, 0], torn: 0 };
+    function gap(p) { return lineFlow(L[0], p) + lineFlow(L[1], p) - ask - valveFlow(opening, p) - torn(p); }
     hi = top; flo = gap(lo); fhi = gap(hi);
     if (flo <= 0) P = lo;                             /* more is asked than both can give */
     else if (fhi >= 0) P = hi;                        /* nothing asked */
@@ -209,7 +216,7 @@
       if (Math.abs(f) < 1e-9 || hi - lo < 1e-13) break;
       if (f > 0) { lo = P; flo = f; if (side === 1) fhi /= 2; side = 1; } else { hi = P; fhi = f; if (side === -1) flo /= 2; side = -1; }
     }
-    return { P: P, w: [lineFlow(L[0], P), lineFlow(L[1], P)] };
+    var w = [lineFlow(L[0], P), lineFlow(L[1], P)]; return { P: P, w: w, torn: Math.min(torn(P), Math.max(0, w[0] + w[1])) };
   }
 
   /* ---------------------------------------------------------------- state */
@@ -268,15 +275,28 @@
       slope();
       r.safe = safetyFlow(b, r.M - h * wl, r.U - h * wl * r.out.h, P0 - a * wl, h, r.out, can);   /* spring valves act by themselves (HR2) */
       if (r.safe > 0) { r.M -= h * r.safe; r.U -= h * r.safe * r.out.h; P0 = solveP(r.M, r.U, b.P); slope(); }
-      r.E = { blow: r.blow * hb, safe: r.safe * r.out.h };
-      L.push({ P0: P0, a: Math.max(0, a), c2: Math.pow(b.stop * KLINE, 2) * r.out.rho, max: can });
+      /* its line torn off: the flow that fits the pressure it leaves, as for the safeties. Before the stop it blows from the drum. After it (at the flow
+       * nozzle, between stop and stop-check) it blows from the line: half the line's loss on either side of it [estimate], and the stop ends it */
+      var c2 = Math.pow(b.stop * KLINE, 2) * r.out.rho, after = !!pick(dr.line_after, i, false), w0 = after ? Math.min(b.w, Math.sqrt(c2 * D.STEAM.choke_share * P0)) : 0;
+      function at(x) { var P = solveP(r.M - h * x, r.U - h * x * r.out.h, b.P); return after ? c2 > 0 ? P - Math.pow(x + w0, 2) / (2 * c2) : 0 : P; }
+      function through(x) { var P = at(x); return breakFlow(hole, P, Pb, r.out.rho * Math.max(0, P) / P0); }
+      var hole = pick(dr.line_break, i, 0), Pb = pick(dr.line_back_mpa, i, P_ATM), lo = 0, hi, x, n; r.torn = 0;
+      if (hole > 0 && P0 > Pb) {
+        hi = Math.min(can, breakFlow(hole, P0, Pb, r.out.rho)); if (after) hi = Math.min(hi, Math.sqrt(c2 * D.STEAM.choke_share * P0)); for (n = 0; n < 40 && hi - lo > 1e-7 * hi; n++) { x = (lo + hi) / 2; if (through(x) > x) lo = x; else hi = x; }
+        r.torn = (lo + hi) / 2; r.M -= h * r.torn; r.U -= h * r.torn * r.out.h; P0 = solveP(r.M, r.U, b.P); slope();
+      }
+      r.E = { blow: r.blow * hb, safe: r.safe * r.out.h, torn: r.torn * r.out.h };
+      var line = { P0: P0, a: Math.max(0, a), c2: c2, max: can };
+      /* the header draws from the line past the break: its pressure, straightened about the last flow */
+      if (hole > 0 && after && c2 > 0) { var v = r.torn + w0; line.P0 = Math.min(P0, P0 - (v * v - 2 * v * w0) / (2 * c2)); line.a += v / c2; line.c2 = 2 * c2; }
+      L.push(line);
       B.push(r);
     }
     /* Water carried over makes the throttle pass more: by the volume of what the boilers sent last sub-step. */
     var wt = st.boilers[0].w + st.boilers[1].w, vol = 0;
     for (i = 0; i < 2; i++) vol += st.boilers[i].w * B[i].p.rg / B[i].out.rho;
     var wetter = B[0].out.dry < 1 || B[1].out.dry < 1 ? Math.sqrt(wt > 0 ? wt / vol : 1) : 1;
-    var hd = solveHeader(L, Math.max(0, dr.steam_kgs || 0), Math.max(0, dr.steam_valve || 0) * wetter, st.header_mpa);
+    var hd = solveHeader(L, Math.max(0, dr.steam_kgs || 0), Math.max(0, dr.steam_valve || 0) * wetter, st.header_mpa, function (q) { return breakFlow(dr.header_break, q, dr.header_back_mpa || P_ATM, W.rho_v_sat(q) * wetter * wetter); }, dr.header_break > 0 ? dr.header_back_mpa || P_ATM : 0);
     st.header_mpa = hd.P;
     for (i = 0; i < 2; i++) {
       b = st.boilers[i]; r = B[i]; p = r.p; w = hd.w[i];
@@ -287,7 +307,7 @@
       else {
         /* Steam made: all of it, from the steam balance, against what the tubes make after warming the feed. The
          * difference is flashing, of which only a share lifts the surface. Cold feed cuts the second, so the level shrinks. */
-        var hfg = q.hg - q.hf, all = r.out.dry * (w + r.safe) + (q.steam - p.steam) / h;
+        var hfg = q.hg - q.hf, all = r.out.dry * (w + r.safe + r.torn) + (q.steam - p.steam) / h;
         var tubes = (r.heat.total - r.feed * (q.hf - r.h_feed)) / hfg, f = D.VOID.flash_share;
         var made = q.x > 0 && q.x < 1 ? f * all + (1 - f) * tubes : 0;
         var to = steadyVoid(made, b.P) * q.rg;
@@ -297,18 +317,19 @@
       var A = acc[i];
       for (k = 0; k < N; k++) A.cells[k] += r.heat.cells[k] * h;
       A.steam += w * h; A.steamE += w * h * r.out.h; A.safe += r.safe * h; A.blow += r.blow * h; A.feed += r.feed * h;
-      A.lost += (r.E.blow + r.E.safe) * h; A.steel += r.steel * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
+      A.lost += (r.E.blow + r.E.safe + r.E.torn) * h; A.torn += r.torn * h; A.tornE += r.E.torn * h; A.steel += r.steel * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
     }
-    st.t += h;
+    acc.torn += hd.torn * h; st.t += h;
   }
 
   /* step(state, dt, drivers): advances by exactly dt. Two-element lists are [port, stbd].
    *   primary    [{ flow_kgs, cells_c: [8] } or { flow_kgs, in_c }]: tube water, inlet end first
    *   feed_kgs, feed_h (kJ/kg)   steam_kgs: imposed total   steam_valve: opening, 1 passes rated flow; both may be given
+   *   line_break m2, line_back_mpa, line_after: each boiler's line broken, before its stop or (line_after) between it and the stop-check; header_break m2, header_back_mpa: the shared line
    *   stop_open 0..1: where each stop is sent   blowdown 0..1: valve opening
    * Returns read(state) with heat and flows averaged over dt. */
   function step(st, dt, dr) {
-    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0, steel: 0 }; });
+    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0, steel: 0, torn: 0, tornE: 0 }; }); acc.torn = 0;
     var n = Math.max(1, Math.ceil(dt / H_MAX - 1e-9));
     for (var i = 0; i < n; i++) sub(st, dt / n, dr || {}, acc);
     var out = read(st);
@@ -317,9 +338,10 @@
       o.Q_cells_kW = A.cells.map(function (x) { return x / dt; });
       o.Q_kW = o.Q_cells_kW.reduce(function (a, x) { return a + x; }, 0);
       o.primary_out_c = A.out_c; o.steam_kgs = A.steam / dt; o.steam_kW = A.steamE / dt; o.safety_kgs = A.safe / dt;
-      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry; o.steel_kW = A.steel / dt;
+      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry; o.torn_kgs = A.torn / dt; o.torn_kW = A.tornE / dt; o.steel_kW = A.steel / dt;
     });
     out.steam_kgs = out.boilers[0].steam_kgs + out.boilers[1].steam_kgs;
+    out.header_torn_kgs = acc.torn / dt;
     return out;
   }
 

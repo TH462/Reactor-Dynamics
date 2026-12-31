@@ -2290,7 +2290,7 @@ The CW-201V to 210V valves match the containment isolation list in section 17. T
 
 ### 21.8 Boilers, containment and waste
 
-- **Steam:** 8 in from each boiler, a quick closing piston valve outside containment (its small bypass closed), a stop-check, then a common 10 in main.
+- **Steam:** 8 in from each boiler, a quick closing piston valve outside containment (its small bypass closed), the flow nozzle with a vent and emergency discharge line (SA5 Part 1 p 115), a stop-check, then a common 10 in main.
 - **Feed:** 4 in to each boiler: SS-4 to port, SS-3 to starboard. Each has two regulating valves side by side, one throttled and one closed, then a check and an electric valve.
 - **Blowdown and chemicals:** SS-8 and SS-10, port; SS-7 and SS-9, starboard.
 - **Inside containment:** loops, pressurizer, tanks PR-T1 and PD-T4, letdown coolers and pressure reducing valves, all of emergency cooling but makeup pump DK-P3, and the air conditioning unit.
