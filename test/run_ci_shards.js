@@ -234,7 +234,7 @@ check('MATRIX', shardId, 'gate step runs: ' + (gateRun || '<none>'),
   gateRun === want ? 'the N the list was made from' : null);
 var gateEnv = gateSteps.length === 1 ? gateSteps[0].step.env || {} : {}, noNote = function (v) { return String(v).replace(/\s+#.*$/, ''); };
 check('MATRIX', shardId, 'RD_TESTS = ' + noNote(gateEnv.RD_TESTS), noNote(gateEnv.RD_TESTS) === '${{ needs.scope.outputs.tests }}' ? 'the chosen tests; empty means all' : null);
-check('MATRIX', shardId, 'RD_LOADS = ' + gateEnv.RD_LOADS, gateEnv.RD_LOADS === "${{ inputs.nightly && 'check' || '' }}" ? 'the night run notices a stale record' : null);
+check('MATRIX', shardId, 'RD_LOADS = ' + noNote(gateEnv.RD_LOADS), noNote(gateEnv.RD_LOADS) === "${{ (inputs.nightly || needs.scope.outputs.loads == 'check') && 'check' || '' }}" ? 'the night run and an everyday full run notice a stale record' : null);
 
 // The step NAME writes N a third time, and tools/refresh_ci_times.js parses N from it ("Aggregate gate (shard i of N)"):
 // it said 9 on an 11-way matrix after the 9 -> 11 change (2026-12-20) and the refresh recorded `shards: 9`.
@@ -298,7 +298,7 @@ var scopeJob = jobs.scope || {}, scopeStep = (scopeJob.steps || []).filter(funct
 var wfText = fs.readFileSync(path.join(ROOT, WF_REL), 'utf8'), wholeHistory = function (j) { return (j.steps || []).some(function (s) { return /checkout/.test(s.uses || '') && s['with'] && s['with']['fetch-depth'] === 0; }); };
 check('LIGHT', 'scope', 'runs: ' + scopeStep.run, scopeStep.run === 'node tools/push_scope.js --github' ? 'one place decides' : null);
 check('LIGHT', 'scope', 'BEFORE and GH_TOKEN', senv.BEFORE === '${{ github.event.before }}' && senv.GH_TOKEN === '${{ github.token }}' ? 'the push, and the right to read runs' : null);
-check('LIGHT', 'scope', 'hands on mode, shards, n and tests', ['mode', 'shards', 'n', 'tests'].every(function (k) { return (scopeJob.outputs || {})[k] === '${{ steps.scope.outputs.' + k + ' }}'; }) ? 'the step decides, not a constant' : null);
+check('LIGHT', 'scope', 'hands on mode, shards, n, tests and loads', ['mode', 'shards', 'n', 'tests', 'loads'].every(function (k) { return (scopeJob.outputs || {})[k] === '${{ steps.scope.outputs.' + k + ' }}'; }) ? 'the step decides, not a constant' : null);
 check('LIGHT', 'scope', 'checks out the whole history', wholeHistory(scopeJob) ? 'without it every push reads as full' : null);
 check('LIGHT', 'scope', 'timeout ' + scopeJob['timeout-minutes'], scopeJob['timeout-minutes'] === "${{ github.event_name == 'pull_request' && 180 || 45 }}" ? 'a pull request may wait 150 minutes for the push run' : null);
 check('LIGHT', 'workflow', 'no job or step may fail and count as green', !/^\s*(?:- )?['"]?continue-on-error/m.test(wfText) ? 'no continue-on-error' : null);
@@ -374,11 +374,24 @@ check('LIGHT', 'baselinesIn()', 'the real run_all.js with one count changed', St
 
 // ---- proves(): what counts as a green full run
 var REPO_N = 'o/r', green = function (n) { return { name: n, conclusion: 'success' }; }, fullJobs = [green('scope'), green('aggregate-gate')]; for (var gi = 1; gi <= 19; gi++) fullJobs.push(green('gate-shard (' + gi + ')'));
-var runF = function (o) { return Object.assign({ id: 1, event: 'push', status: 'completed', conclusion: 'success', head_repository: { full_name: REPO_N } }, o || {}); };
+var redC = { name: 'cancel-outdated', conclusion: 'failure' }, ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+var runF = function (o) { return Object.assign({ id: 1, created_at: ago(1), event: 'push', status: 'completed', conclusion: 'success', head_repository: { full_name: REPO_N } }, o || {}); };
 [['a green full push run', 'full', runF(), fullJobs], ['a green night run', 'full', runF({ event: 'workflow_dispatch' }), fullJobs], ['a pull request run', null, runF({ event: 'pull_request' }), fullJobs], ['a schedule, booked on main', null, runF({ event: 'schedule' }), fullJobs],
  ['a cancelled run', null, runF({ conclusion: 'cancelled' }), fullJobs], ['a run not ended', null, runF({ status: 'in_progress', conclusion: null }), fullJobs], ['a fork', null, runF({ head_repository: { full_name: 'x/r' } }), fullJobs],
  ['one shard red', null, runF(), fullJobs.concat([{ name: 'gate-shard (3)', conclusion: 'failure' }])], ['no shards at all', null, runF(), fullJobs.slice(0, 2)], ['a chosen run', 'push', runF(), [green('push-gate'), green('gate-shard (1)')]],
- ['a light run', null, runF(), [green('light-gate')]]].forEach(function (c) { var g = dox.proves(c[2], c[3], REPO_N); check('LIGHT', 'proves()', c[0] + ' proves ' + g, g === c[1] ? 'as meant' : null); });
+ ['a light run', null, runF(), [green('light-gate')]],
+ // GitHub calls the run failed when cancel-outdated failed; that says nothing about the tests (critic, 2026-12-31)
+ ['a full run whose only red job is cancel-outdated', 'full', runF({ conclusion: 'failure' }), fullJobs.concat([redC])], ['a chosen run whose only red job is cancel-outdated', 'push', runF({ conclusion: 'failure' }), [green('push-gate'), green('gate-shard (1)'), redC]],
+ ['a full run with another red job', null, runF({ conclusion: 'failure' }), fullJobs.concat([redC, { name: 'scope', conclusion: 'failure' }])], ['a chosen run with a red shard', null, runF({ conclusion: 'failure' }), [green('push-gate'), { name: 'gate-shard (1)', conclusion: 'failure' }]]].forEach(function (c) { var g = dox.proves(c[2], c[3], REPO_N); check('LIGHT', 'proves()', c[0] + ' proves ' + g, g === c[1] ? 'as meant' : null); });
+
+// ---- decide(): a chosen run needs a green full run of develop at most 24 hours old; without one everything runs, and the record is checked
+var dec = function (o) { var d = dox.decide(Object.assign({ event: 'push', ref: 'refs/heads/develop', release: false, proof: 'none', light: { mode: 'some' }, pick: { mode: 'some' }, fullAge: 1 }, o)); return d.mode + (d.loads ? ' loads' : ''); };
+[['23.9 hours', 'some', { fullAge: 23.9 }], ['24 hours', 'some', { fullAge: 24 }], ['24.1 hours', 'full loads', { fullAge: 24.1 }], ['an unknown age', 'full loads', { fullAge: null }], ['no age at all', 'full loads', { fullAge: undefined }],
+ ['an age that is no number', 'full loads', { fullAge: NaN }], ['an age in the future', 'full loads', { fullAge: -1 }], ['no green commit', 'full loads', { pick: null }], ['the harness changed', 'full loads', { pick: { mode: 'full' } }],
+ ['a light push, 99 hours', 'light', { light: { mode: 'light' }, fullAge: 99 }], ['a release', 'full', { release: true, fullAge: 99 }], ['an unknown version', 'full', { release: null }], ['a tested tree, 99 hours', 'proven', { proof: 'green', fullAge: 99 }],
+ ['main', 'full', { ref: 'refs/heads/main' }], ['a pull request', 'full', { event: 'pull_request', ref: '' }]
+].forEach(function (c) { var g = dec(c[2]); check('LIGHT', 'decide()', c[0] + ' -> ' + g, g === c[1] ? 'loads: the record is checked, never on a release' : null); });
+check('LIGHT', 'decide()', 'a red pull request says how to go on', /Re-run all jobs/.test(dox.decide({ event: 'pull_request', proof: 'red' }).why) ? 'the failed jobs alone would repeat the old answer' : null);
 
 // ---- outdated(): the script asks for develop's runs only; the decision does not trust that
 var ofRun = function (o) { return Object.assign({ id: 5, status: 'in_progress', head_branch: 'develop', event: 'push', head_sha: 's' }, o || {}); }, ends = function (r, rel) { return dox.outdated([r], { id: 9, older: function () { return true; }, release: function () { return rel; } }).length; };
@@ -395,7 +408,7 @@ fs.writeFileSync(path.join(BIN, 'gh'), '#!' + process.execPath + '\n' + 'var fs 
   'if (process.env.GH_DOWN) process.exit(1); if (/^workflow run|\\/cancel$/.test(a)) process.exit(0);\n' +
   'var n = fs.readFileSync(d + "/calls", "utf8").split("\\n").length, runs = JSON.parse(fs.readFileSync(d + "/runs", "utf8")).map(function (r) { return r.later && n > 4 ? Object.assign(r, r.later) : r; }), m;\n' +
   'if ((m = /runs\\/(\\d+)\\/jobs/.exec(a))) console.log(JSON.stringify({ jobs: runs.filter(function (r) { return r.id == m[1]; })[0].jobs }));\n' +
-  'else { var q = new URLSearchParams(a.split("?")[1]); console.log(JSON.stringify({ workflow_runs: runs.filter(function (r) { return (!q.get("head_sha") || r.head_sha === q.get("head_sha")) && (!q.get("branch") || r.head_branch === q.get("branch")) && (!q.get("status") || r.conclusion === q.get("status")); }) })); }\n', { mode: 493 });
+  'else { var q = new URLSearchParams(a.split("?")[1]); console.log(JSON.stringify({ workflow_runs: runs.filter(function (r) { return (!q.get("head_sha") || r.head_sha === q.get("head_sha")) && (!q.get("branch") || r.head_branch === q.get("branch")) && (!q.get("status") || r.conclusion === q.get("status") || r.status === q.get("status")); }) })); }\n', { mode: 493 });
 var RID = 0, run = function (sha, jobs, o) { return Object.assign(runF({ id: ++RID }), { head_sha: sha, head_branch: 'develop', jobs: jobs }, o || {}); }, some = [green('push-gate')], lightJ = [green('light-gate')];
 function script(arg, runs, env) {
   ['calls', 'out', 'ran'].forEach(function (f) { fs.writeFileSync(path.join(TMP, f), ''); }); fs.writeFileSync(path.join(TMP, 'runs'), JSON.stringify(runs || []));
@@ -435,13 +448,19 @@ var a1 = from(c0, 'engines/pwr2/pwr2_core.js'), b1 = from(a1, 'ui/shell.css');
 is('css after a cancelled engine push', tell(push(a1, G0.concat([run(a1, [], { conclusion: 'cancelled' })]))), 'some board_b,core,verify_page', 'compared with the last green commit');
 is('css after a green engine push', tell(push(a1, G0.concat([run(a1, some)]))), 'some verify_page');
 is('css after an engine push whose light run is green', tell(push(a1, G0.concat([run(a1, lightJ)]))), 'some board_b,core,verify_page', 'a light run proves nothing about the SLS-100');
+// the 24 hours
+var old = function (sha, jobs, h, o) { return run(sha, jobs, Object.assign({ created_at: ago(h) }, o || {})); }, lod = function (r) { return tell(r) + ' ' + (r.out.loads || '-'); };
+is('css, the full run 23 hours old', lod(push(a1, [old(c0, fullJobs, 23), run(a1, some)])), 'some verify_page -'); r1 = push(a1, [old(c0, fullJobs, 25), run(a1, some)]); is('css, the full run 25 hours old', lod(r1), 'full check', 'whatever a chosen run found since');
+is('and it says why', String(/25\.0 h old/.test(r1.text)), 'true'); is('css, no full run among the green ones', lod(push(a1, [run(a1, some)])), 'full check'); is('css, a full run without a date', lod(push(a1, [run(c0, fullJobs, { created_at: undefined })])), 'full check');
+is('css, a newer full run that failed', lod(push(a1, [old(c0, fullJobs, 25), run(a1, fullJobs.slice(0, 5), { conclusion: 'failure' })])), 'full check'); is('css, the night run is the full one', lod(push(a1, [old(c0, fullJobs, 25), run(a1, fullJobs, { event: 'workflow_dispatch' })])), 'some verify_page -');
+is('css, a full run that is not behind it', lod(push(a1, [run(a1, some), run(m0, fullJobs, { head_branch: 'main' })])), 'full check'); is('css after an engine push whose cancel-outdated failed', lod(push(a1, G0.concat([run(a1, some.concat([redC]), { conclusion: 'failure' })]))), 'some verify_page -', 'still the last green commit');
 is('no green run at all', tell(push(a1, [])), 'full'); is('GitHub cannot be asked', tell(push(a1, G0, { GH_DOWN: '1' })), 'full');
 from(a1, 'Blueprint/a.md'); is('a document after a cancelled engine push', tell(push(a1, G0)), 'light', 'as ruled; it is no green commit for the next push'); is('a document, GitHub cannot be asked', tell(push(a1, G0, { GH_DOWN: '1' })), 'light');
 var x1 = from(c0, 'Blueprint/a.md', 'one\n'); from(c0, 'Blueprint/a.md', 'two\n'); is('a rewritten history that differs only in a document', tell(push(x1, [])), 'full', 'nothing says what the old tip was');
 from(c0, 'ui/shell.css', 'other\n'); is('a rewritten history', tell(push(b1, [run(b1, fullJobs)])), 'full', 'the old tip is not behind the new one');
 is('the same tree again', (function () { g('checkout', '-q', '-B', 'w', c0); g('commit', '-q', '--allow-empty', '-m', 'y'); return tell(push(c0, G0)); })(), 'proven', 'nothing runs');
 // a release
-var rel = from(b1, 'site/release.js', REL('1.0.1')); is('a release commit', tell(push(b1, [run(b1, fullJobs)])), 'full', 'whatever it changed');
+var rel = from(b1, 'site/release.js', REL('1.0.1')); is('a release commit', lod(push(b1, [run(b1, fullJobs)])), 'full -', 'whatever it changed, and a stale record alone does not stop it');
 from(rel, 'Blueprint/a.md'); is('a document on an unmerged release', tell(push(rel, G0)), 'full', 'its commit may become main');
 g('update-ref', 'refs/remotes/origin/main', rel); is('a document after the release', tell(push(rel, G0)), 'light', 'main has that version'); g('update-ref', 'refs/remotes/origin/main', m0);
 from(c0, 'site/release.js', 'broken\n'); is('a version that cannot be read', tell(push(c0, G0)), 'full');
@@ -452,7 +471,7 @@ var prText = '', pr = function (runs, env) { var r = script('--github', runs, Ob
 var going = function (o) { return run(rel, [], Object.assign({ status: 'in_progress', conclusion: null }, o || {})); };
 merge(); is('main, the same tree', onMain([relRun]), 'proven', 'tested on develop'); is('main, that run cancelled', onMain([Object.assign({}, relRun, { conclusion: 'cancelled' })]), 'full'); is('main, only a chosen run', onMain([run(rel, some)]), 'full');
 is('main, only a pull request run', onMain([run(rel, fullJobs, { event: 'pull_request' })]), 'full', 'it tested a merge, not this tree'); is('main, GitHub cannot be asked', onMain([relRun], { GH_DOWN: '1' }), 'full'); is('main, that run still going', onMain([going()]), 'full', 'no proof yet');
-is('pull request, the push run green', pr([relRun]), 'proven'); is('pull request, the push run ends green meanwhile', pr([going({ later: { status: 'completed', conclusion: 'success', jobs: fullJobs } })]), 'proven', 'it waited');
+is('pull request, the push run green', pr([relRun]), 'proven'); is('pull request, only cancel-outdated red in the push run', pr([run(rel, fullJobs.concat([redC]), { conclusion: 'failure' })]), 'proven'); is('pull request, the push run ends green meanwhile', pr([going({ later: { status: 'completed', conclusion: 'success', jobs: fullJobs } })]), 'proven', 'it waited');
 is('pull request, the push run ends red meanwhile', pr([going({ later: { status: 'completed', conclusion: 'failure' } })]), 'red', 'said again, not run again'); is('pull request, the push run cancelled', pr([run(rel, [], { conclusion: 'cancelled' })]), 'full');
 is('pull request, the push run never ends', pr([going()]), 'full', 'after the longest wait'); is('pull request, only a chosen run', pr([run(rel, some)]), 'full', 'or main could merge untested'); is('pull request, GitHub cannot be asked', pr([relRun], { GH_DOWN: '1' }), 'full');
 is('pull request from another branch, a run going', pr([going()], { GITHUB_HEAD_REF: 'claude/x' }) + ', waited: ' + /is running|waited too long/.test(prText), 'full, waited: false', 'only a release push is sure to be full');
@@ -468,7 +487,27 @@ var open_ = { status: 'in_progress', conclusion: null }, cr = { rc: run(b1, [], 
   ended: run(b1, some), self: run(top, [], open_), side: run(side, [], open_), other: run(b1, [], Object.assign({ head_branch: 'claude/x' }, open_)), unknown: run('0123456789012345678901234567890123456789', [], open_) };
 r1 = script('--cancel-outdated', Object.keys(cr).map(function (k) { return cr[k]; })); var ended = Object.keys(cr).filter(function (k) { return r1.calls.indexOf('runs/' + cr[k].id + '/cancel') >= 0; }).join();
 is('a newer push ends', ended, 'rc,queued,pr', 'not a release, a night run, itself, another branch or an unknown commit');
-is('cancelling, GitHub cannot be asked', String(script('--cancel-outdated', [], { GH_DOWN: '1' }).code !== 0), 'true', 'a red job the verdict does not need');
+r1 = script('--cancel-outdated', [], { GH_DOWN: '1' }); is('cancelling, GitHub cannot be asked', r1.code + ' ' + /^::warning::/m.test(r1.text), '0 true', 'a red job here would make the whole run red');
+
+// ---- run_all.js itself. On the real tree: what is an order to it (RD_TESTS and its kind) does not reach a runner, nor the run_all a runner starts.
+var PEEK = path.join(__dirname, 'run_zz_env_probe_delete_me.js'), dropPeek = function () { try { fs.unlinkSync(PEEK); } catch (e) { /* gone */ } }; process.on('exit', dropPeek);
+fs.writeFileSync(PEEK, "var e = process.env, r = require('child_process').spawnSync(process.execPath, [__dirname + '/run_all.js', '--shard=1/" + N + "', '--list'], { encoding: 'utf8' });\n" +
+  "console.log('PEEK ' + ['RD_TESTS', 'RD_LOADS', 'RD_LOADS_DIR', 'RD_FORK_JOBS'].filter(function (k) { return k in e; }).join() + '|' + !!e.RD_LOADS_OUT + '|' + (r.stdout.match(/^ {2}\\S+\\.js$/mg) || []).length);\n");
+var pk = null; try { pk = /PEEK (.*)\|(.*)\|(\d+)/.exec(runAll([], { RD_TESTS: path.basename(PEEK), RD_LOADS: 'check', RD_LOADS_DIR: TMP, RD_FORK_JOBS: '7', RD_HEAVY_LOCK: '0' }).out); } finally { dropPeek(); }
+check('LIGHT', 'run_all', 'started with RD_TESTS, a runner sees of the orders: ' + (pk ? pk[1] || 'none' : '<it did not run>'), pk && pk[1] === '' && pk[2] === 'true' ? 'and it is still watched' : null);
+check('LIGHT', 'run_all', 'started with RD_TESTS, the run_all of a runner lists ' + (pk && pk[3]) + ' in shard 1/' + N, pk && +pk[3] >= 5 ? 'a share of the whole suite, not of the choice' : null);
+// In a small tree, the same file with two baselines: a stale record is red whatever the re-run alone says.
+var SM = path.join(TMP, 'suite'), smRun = function (record, flaky) {
+  fs.rmSync(path.join(SM, 'ran'), { force: true }); fs.writeFileSync(path.join(SM, 'test', 'runner_loads.json'), JSON.stringify({ sets: {}, runners: { 'run_a.js': { files: record } } }));
+  var r = cp.spawnSync(process.execPath, ['test/run_all.js'], { cwd: SM, encoding: 'utf8', env: Object.assign({}, process.env, { RD_LOADS: 'check', RD_HEAVY_LOCK: '0', FLAKY: flaky ? '1' : '' }) });
+  return r.status + ' after ' + (fs.existsSync(path.join(SM, 'ran')) ? fs.readFileSync(path.join(SM, 'ran'), 'utf8').length : 0) + (/loads 1 file/.test(r.stdout) ? ', stale' : '');
+};
+['test', 'tools'].forEach(function (d) { fs.mkdirSync(path.join(SM, d), { recursive: true }); }); ['record_loads.js', 'record_loads_hook.js', 'heavy_lock.js'].forEach(function (f) { fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(SM, 'tools', f)); });
+fs.writeFileSync(path.join(SM, 'test', 'run_all.js'), RAT.replace('\nvar CI_TIMES = ', "\nBASELINES = { 'run_a.js': { code: 0, rerun_alone: true } };\nvar CI_TIMES = ")); fs.writeFileSync(path.join(SM, 'data.txt'), 'x');
+fs.writeFileSync(path.join(SM, 'test', 'run_a.js'), "var fs = require('fs'), p = __dirname + '/../ran'; fs.readFileSync(__dirname + '/../data.txt'); var first = !fs.existsSync(p); fs.appendFileSync(p, 'x'); process.exit(first && process.env.FLAKY ? 1 : 0);\n");
+cp.spawnSync('git', ['init', '-q'], { cwd: SM }); cp.spawnSync('git', ['add', '-A'], { cwd: SM });
+[['a true record', ['test/run_a.js', 'data.txt'], false, '0 after 1'], ['a true record, red once', ['test/run_a.js', 'data.txt'], true, '0 after 2'], ['a stale record', ['test/run_a.js'], false, '1 after 1, stale'],
+ ['a stale record, red once', ['test/run_a.js'], true, '1 after 2, stale']].forEach(function (c) { var g = smRun(c[1], c[2]); check('LIGHT', 'run_all', 'RD_LOADS=check, ' + c[0] + ': exit ' + g + ' run(s)', g === c[3] ? 'the re-run alone excuses timing, never the record' : null); });
 fs.rmSync(TMP, { recursive: true, force: true });
 
 // ---- the record on this tree

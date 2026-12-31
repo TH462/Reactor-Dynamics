@@ -16,12 +16,14 @@
  *
  * AN EVERYDAY PUSH IS COMPARED WITH THE LAST GREEN COMMIT, not with the push before it: a cancelled or red push leaves its files to the
  * next one, so nothing is skipped by pushing twice. A light push proves nothing about the SLS-100 and is never that commit.
+ * AND ONLY WHILE A GREEN FULL RUN BEHIND IT ON DEVELOP IS AT MOST FULL_H HOURS OLD. Older, none, or unknown: the push runs everything and checks
+ * the record too (RD_LOADS), as the night run does. So it does not depend on nightly.yml, which GitHub starts only once it is on main.
  * A RELEASE (a version without -rc that main does not have yet) is always full and is never cancelled.
  * HER RUNNERS (run_nss_*) are found by name, never listed. They run when her files, or a file they read, changed. */
 'use strict';
 var cp = require('child_process'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 var CHECKS = ['run_doc_budget.js', 'run_hardrules.js', 'run_session_labels.js'], BASE = 'test/run_all.js', LOADS = 'test/runner_loads.json', WF = 'gates.yml';
-var SHARDS = 19, TARGET_S = 1200;   /* machines of a full run (the reasons are in gates.yml), and the planned wall of one machine of a chosen run */
+var SHARDS = 19, TARGET_S = 1200, FULL_H = 24;   /* machines of a full run (the reasons are in gates.yml), and the planned wall of one machine of a chosen run */
 var DOC = /^(?:Blueprint\/(?:nss_manual\/)?[^\/]+\.(?:md|png)|CLAUDE\.md|\.claude\/(?:skills|agents)\/.+\.md)$/;
 var SHIP = /^(?:engines\/nss\/nss_\w+\.js|test\/run_nss_\w+\.js|tools\/nss_\w+\.\w+|ui\/nss\/.+\.(?:html|css|js|md)|layers\/control\/nss_\w+\.js)$/;
 var SHIP_RUN = /^run_nss_\w+\.js$/, SHIP_PACK = ['run_portable.js', 'run_site_build.js'];
@@ -104,27 +106,38 @@ function shardCount(tests, secs) {
   tests.forEach(function (r) { var m = MULTI.test(r); if (m) multi++; sum += (secs[r] || 120) * (m ? 2 : 1); });
   return Math.max(1, Math.min(SHARDS, Math.max(Math.ceil(sum / 3 / TARGET_S), multi)));
 }
-/* What the jobs of one finished run prove. Only a run that checked out its own head_sha counts: a pull request tests a merge. */
+/* May this run prove anything? It ended by itself, and checked out its own head_sha: a pull request tests a merge. */
+function counts(run, repo) {
+  return !!run && ['success', 'failure'].indexOf(run.conclusion) >= 0 && ['push', 'workflow_dispatch'].indexOf(run.event) >= 0 &&
+    !(run.head_repository && run.head_repository.full_name !== repo);
+}
+/* What its jobs prove. GitHub calls a whole run failed when any job failed, `cancel-outdated` too, and that job tests nothing: so the jobs are
+ * read, not the run's own conclusion, and every OTHER job must be green or skipped. */
 function proves(run, jobs, repo) {
-  if (!run || run.conclusion !== 'success' || ['push', 'workflow_dispatch'].indexOf(run.event) < 0) return null;
-  if (run.head_repository && run.head_repository.full_name !== repo) return null;
+  if (!counts(run, repo)) return null;
+  if (!jobs.every(function (j) { return j.name === 'cancel-outdated' || j.conclusion === 'success' || j.conclusion === 'skipped'; })) return null;
   var ok = function (n) { return jobs.some(function (j) { return j.name === n && j.conclusion === 'success'; }); };
   var sh = jobs.filter(function (j) { return /^gate-shard\b/.test(j.name); });
   if (ok('aggregate-gate') && sh.length >= 10 && sh.every(function (j) { return j.conclusion === 'success'; })) return 'full';
   return ok('push-gate') ? 'push' : null;
 }
 /* c: event, ref, release (true, false, or null for unknown), proof ('green' | 'running' | 'red' | 'none'), light (choose() on this push
- * alone), pick (choose() against the last green commit, null without one) */
+ * alone), pick (choose() against the last green commit, null without one), fullAge (hours since the newest green full run behind this push on
+ * develop started; null when unknown). `loads` in the answer: check the record too. Never on a release, which a stale record alone must not stop. */
 function decide(c) {
   if (c.event === 'push' && c.ref === 'refs/heads/develop') {
     if (c.proof === 'green') return { mode: 'proven', why: 'this tree already passed the full suite' };
     if (c.release !== false) return { mode: 'full', why: c.release ? 'a release' : 'the version could not be read' };
     if (c.light && c.light.mode === 'light') return c.light;
-    return c.pick || { mode: 'full', why: 'no green run to compare with' };
+    if (!c.pick) return { mode: 'full', why: 'no green run to compare with', loads: true };
+    if (c.pick.mode === 'full') return Object.assign({}, c.pick, { loads: true });
+    if (c.pick.mode === 'some' && !(typeof c.fullAge === 'number' && c.fullAge >= 0 && c.fullAge <= FULL_H))
+      return { mode: 'full', why: (typeof c.fullAge === 'number' ? 'the last green full run of develop is ' + c.fullAge.toFixed(1) + ' h old' : 'no green full run of develop is known') + ', and a chosen run needs one of at most ' + FULL_H + ' h', loads: true };
+    return c.pick;
   }
   if (c.event === 'push' || c.event === 'pull_request') {
     if (c.proof === 'green') return { mode: 'proven', why: 'this tree already passed the full suite' };
-    if (c.event === 'pull_request' && c.proof === 'red') return { mode: 'red', why: 'the full suite already failed on this commit: mend it, or re-run that run and then this one' };
+    if (c.event === 'pull_request' && c.proof === 'red') return { mode: 'red', why: 'the full suite already failed on this commit: mend it and push; or re-run that run, and when it is green choose "Re-run all jobs" here ("Re-run failed jobs" would only repeat this answer)' };
     if (c.event === 'pull_request' && c.proof === 'running') return { mode: 'wait', why: 'the full suite is running on this commit' };
     return { mode: 'full', why: 'no green full run of this tree' };
   }
@@ -188,7 +201,7 @@ function scope(base, head, root) {
 var REPO = process.env.GITHUB_REPOSITORY || 'TH462/Reactor-Dynamics';
 function api(p, post) { return JSON.parse(cp.execFileSync('gh', ['api'].concat(post ? ['-X', 'POST'] : [], 'repos/' + REPO + '/actions/' + p), { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }) || '{}'); }
 function runsOf(q) { return api('workflows/' + WF + '/runs?per_page=100&' + q).workflow_runs || []; }
-function verdict(run) { return run.conclusion === 'success' ? proves(run, api('runs/' + run.id + '/jobs?per_page=100').jobs || [], REPO) : null; }
+function verdict(run) { return counts(run, REPO) ? proves(run, api('runs/' + run.id + '/jobs?per_page=100').jobs || [], REPO) : null; }
 /* has the tree of `sha` passed the full suite? Commits with the same tree: itself, and what it merged. */
 function proofOf(sha, o) {
   try {
@@ -206,17 +219,19 @@ function proofOf(sha, o) {
     return state;
   } catch (e) { console.log('GitHub could not be asked: ' + String(e.message).split('\n')[0]); return 'none'; }
 }
-/* the newest commit behind sha that a chosen or a full run found green */
-function lastGreen(sha) {
+/* green: the newest commit behind sha that a chosen or a full run found green. fullAge: hours since the newest green FULL run behind sha started */
+function history(sha) {
+  var h = { green: null, fullAge: null };
   try {
-    var runs = runsOf('branch=develop&status=success').sort(function (x, y) { return y.id - x.id; }), asked = 0;   /* newest first */
-    for (var i = 0; i < runs.length && asked < 25; i++) {
-      try { git(['merge-base', '--is-ancestor', runs[i].head_sha, sha]); } catch (e) { continue; }
-      if (runs[i].head_sha === sha) continue;
-      asked++; if (verdict(runs[i])) return runs[i].head_sha;
+    var runs = runsOf('branch=develop&status=completed').sort(function (x, y) { return y.id - x.id; }), asked = 0;   /* newest first */
+    for (var i = 0; i < runs.length && asked < 50 && !(h.green && h.fullAge !== null); i++) {
+      var r = runs[i]; if (r.head_sha === sha || !counts(r, REPO)) continue;
+      try { git(['merge-base', '--is-ancestor', r.head_sha, sha]); } catch (e) { continue; }
+      asked++; var v = verdict(r), age = (Date.now() - Date.parse(r.created_at)) / 3600000; if (!v) continue;
+      h.green = h.green || r.head_sha; if (v === 'full' && isFinite(age)) h.fullAge = age;
     }
   } catch (e) { console.log('GitHub could not be asked: ' + String(e.message).split('\n')[0]); }
-  return null;
+  return h;
 }
 function runTests(tests) { return cp.spawnSync(process.execPath, [path.join(ROOT, 'test', 'run_all.js'), '--tests=' + tests.join(',')], { cwd: ROOT, stdio: 'inherit' }).status === 0; }
 function sleep(s) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, s * 1000); }
@@ -239,7 +254,7 @@ function github() {
     if (c.ref === 'refs/heads/develop' && c.event === 'push') {
       c.release = isRelease(sha); c.light = scope(env.BEFORE, sha);
       d = decide(c);
-      if (d.why === 'no green run to compare with') { var g = lastGreen(sha); if (g) { c.pick = scope(g, sha); c.pick.why += ' (since the last green commit ' + g.slice(0, 9) + ')'; } }
+      if (d.why === 'no green run to compare with') { var h = history(sha); c.fullAge = h.fullAge; if (h.green) { c.pick = scope(h.green, sha); c.pick.why += ' (since the last green commit ' + h.green.slice(0, 9) + ')'; } }
     }
     d = decide(c);
   }
@@ -248,12 +263,15 @@ function github() {
   console.log(d.mode + '\n' + d.why + (tests.length ? '\n' + tests.join(' ') : ''));
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '**' + d.mode + '**: ' + d.why + (d.mode === 'some' ? ', on ' + n + ' machine(s)' : '') + '\n');
   if (d.mode === 'light' && !runTests(tests)) return 1;
-  fs.appendFileSync(env.GITHUB_OUTPUT, 'mode=' + d.mode + '\nshards=' + JSON.stringify(list) + '\nn=' + n + '\ntests=' + (d.mode === 'some' ? tests.join(',') : '') + '\n');
+  fs.appendFileSync(env.GITHUB_OUTPUT, 'mode=' + d.mode + '\nshards=' + JSON.stringify(list) + '\nn=' + n + '\ntests=' + (d.mode === 'some' ? tests.join(',') : '') + '\nloads=' + (d.loads ? 'check' : '') + '\n');
   return 0;
 }
+/* Never a red job: the older run then simply goes on, which costs machines and hides nothing. */
 function cancelOutdated() {
-  var sha = git(['rev-parse', 'HEAD']).trim();
-  outdated(runsOf('branch=develop'), { id: +process.env.GITHUB_RUN_ID, release: isRelease,
+  var sha, runs;
+  try { sha = git(['rev-parse', 'HEAD']).trim(); runs = runsOf('branch=develop'); }
+  catch (e) { console.log('::warning::no older run was ended, GitHub could not be asked: ' + String(e.message).split('\n')[0]); return 0; }
+  outdated(runs, { id: +process.env.GITHUB_RUN_ID, release: isRelease,
     older: function (s) { if (s === sha) return false; try { git(['merge-base', '--is-ancestor', s, sha]); return true; } catch (e) { return false; } }
   }).forEach(function (r) {
     try { api('runs/' + r.id + '/cancel', true); console.log('cancelled run ' + r.id + ' of ' + r.head_sha.slice(0, 9)); } catch (e) { console.log('could not cancel ' + r.id); }

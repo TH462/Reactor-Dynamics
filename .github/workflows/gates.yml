@@ -1,7 +1,7 @@
 # The gate. What it runs is decided by tools/push_scope.js, in the `scope` job (OWNER, 2026-12-30: "We need to find a way to reduce the
 # number of GitHub tests", and "Implement your ideas and plan as recommended."). An everyday push of develop runs the tests that load a
-# file it changed; a release, a pull request, the nightly run (nightly.yml) and a run by hand run everything; a tree that already passed
-# everything is not run again. One full run cost 632 machine-minutes, and a release used to run it three times on the same files.
+# file it changed, while a green full run of develop is at most 24 hours old, and everything otherwise; a release, a pull request, the nightly
+# run (nightly.yml) and a run by hand run everything; a tree that already passed everything is not run again. One full run cost 632 machine-minutes, and a release used to run it three times on the same files.
 #
 # `node test/run_all.js` runs every discovered runner (~90 — the count grows; the map is
 # the authority, this comment said "38" while the suite stood at 89) and compares each
@@ -137,6 +137,7 @@ jobs:
       shards: ${{ steps.scope.outputs.shards }}
       n: ${{ steps.scope.outputs.n }}
       tests: ${{ steps.scope.outputs.tests }}
+      loads: ${{ steps.scope.outputs.loads }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -152,7 +153,8 @@ jobs:
         run: node tools/push_scope.js --github
 
   # A NEWER PUSH ENDS THE OLDER RUN. Never a release's, never one started by hand or at night, and never for a light push, which tests
-  # nothing the older run was testing. If this job fails, the older run simply goes on.
+  # nothing the older run was testing. If GitHub cannot be asked, the script warns and is green, and the older run simply goes on. A failed
+  # job here (checkout, setup) does make GitHub call the WHOLE RUN failed; so push_scope.js, proves(), reads the jobs and leaves this one out.
   cancel-outdated:
     needs: scope
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.scope.outputs.mode != 'light'
@@ -342,7 +344,7 @@ jobs:
         timeout-minutes: 70
         env:
           RD_TESTS: ${{ needs.scope.outputs.tests }}   # empty on a full run, and empty means every test
-          RD_LOADS: ${{ inputs.nightly && 'check' || '' }}
+          RD_LOADS: ${{ (inputs.nightly || needs.scope.outputs.loads == 'check') && 'check' || '' }}   # is the record of what each test loads still true? never on a release
         run: node test/run_all.js --shard=${{ matrix.shard }}/${{ needs.scope.outputs.n }}
 
       - name: Upload diagnostic reports

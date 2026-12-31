@@ -4,7 +4,8 @@
 # GitHub runs a schedule only from the default branch, main, and books the run on main's commit. So this file tests nothing itself: it
 # looks at develop's tip and, unless that exact tree already has a green full run, starts gates.yml ON develop. That run then belongs to
 # the commit it tested. A run started with the workflow's own token does start another one when it is a workflow_dispatch
-# (docs.github.com, "Triggering a workflow" and its note on GITHUB_TOKEN, read 2026-12-30). This file works from the first release that carries it to main.
+# (docs.github.com, "Triggering a workflow" and its note on GITHUB_TOKEN, read 2026-12-30). This file works from the first release
+# that carries it to main. Until then, and on any night it fails, the 24 hour rule in tools/push_scope.js makes the next push run everything.
 name: nightly
 
 on:
