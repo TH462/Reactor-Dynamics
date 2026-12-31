@@ -32,6 +32,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | PowerShips_Savannah_articles.pdf | 6 | https://shiphistory.org/wp-content/uploads/2019/06/Savannah-articles.pdf | walk through the plant |
 | ASME_Landmark_brochure.pdf | 1 | https://www.asme.org/wwwasmeorg/media/ResourceFiles/AboutASME/Who%20We%20Are/Engineering%20History/Landmarks/87-NS-Savannah-1962.pdf | plant performance table |
 | Landmark_nomination.pdf | 2 | https://vesselhistory.marad.dot.gov/documents/11b92117-75b9-4049-ab01-162ab10da24c.pdf | history, training, bridge |
+| HAER_138_reactor_panel.tif | 215 | https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/color/582678cu.tif | **The reactor panel, every label readable** (record section 34.5) |
 | HAER_photo_captions.pdf | 1 | https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/data/dc1047cap.pdf | index to the 165 photos in list B |
 | General_Plans_booklet.pdf | 2 | https://legacy.maritime.org/doc/plans/savannah.pdf | 12 sheets, every deck |
 | AEC_booklet_1960.txt | 1 | https://www.gutenberg.org/cache/epub/63584/pg63584.txt | public booklet, plain text |
@@ -44,6 +45,11 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 
 **Already fetched 2026-12-29** (the script skips them): both Safety Assessment V parts, the Technical Specifications, and the eight files of 1 MB or less.
 
+**Commons limits shared cloud addresses:** the three photo sets were refused there on 2026-12-30 (error 429). Fetch them on the Mac.
+**HAER drawings are also at the Library of Congress,** open to scripts, 1 to 2 MB each: `https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/sheet/00018a.tif` is sheet 18.
+
+**One page out of a huge scan:** `python3 -I tools/nss_fetch_scan_pages.py URL FOLDER CAP_MB PAGE,PAGE` pulls about 1 MB a page. It needs `pypdf`.
+
 ## List B: open in a browser
 
 | Save as | Address | What it is |
@@ -53,17 +59,17 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 | UFSAR_Rev_VII_2013.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/docs/national-defense-reserve-fleet/ns-savannah-program/9526/nss-ufsar-rev-vii-2013.pdf | final safety report, later revision |
 | UFSAR_Rev_IV_2007.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/docs/national-defense-reserve-fleet/ns-savannah-program/6081/sts004002.pdf | lists the symbols of the auxiliary systems |
 | MARAD_Technical_Description_2023.pdf | https://www.maritime.dot.gov/sites/marad.dot.gov/files/2023-11/MR-007%20Technical%20Description%20Post%20Decommissioning.pdf | drawing numbers; the ship's technical library |
-| folder `marad/` | https://www.maritime.dot.gov/national-defense-reserve-fleet/ns-savannah-program/document-library | anything here not in this list |
+| folder `marad/`: **fetched 2026-12-30** from the Wayback Machine, 61 different files; photo log part 3 missing | https://www.maritime.dot.gov/national-defense-reserve-fleet/ns-savannah-program/document-library | anything here not in this list |
 | Coast_Guard_Proceedings_1962-09.pdf | https://www.dco.uscg.mil/Portals/9/DCO%20Documents/Proceedings%20Magazine/Archive/1962/Vol19_No9_Sep1962.pdf | article |
 | ILO_Safeguards_for_Crew.pdf | https://researchrepository.ilo.org/view/pdfCoverPage?instCode=41ILO_INST&filePid=13100856970002676&download=true | plant from the crew's side |
 | Kramer_1962.pdf | https://books.google.com/books?id=EQgzAAAAMAAJ | *Nuclear Propulsion for Merchant Ships*. Free PDF button on the page. Pages 201-202 are missing there; loan copy: https://archive.org/details/nuclearpropulsio0000kram |
 | Lawson_Turso_2012.pdf | https://www.researchgate.net/figure/Overview-of-NS-Savannah-s-reactor-and-propulsion-plant-4_fig1_270881382 | boiler level controller. Ask the authors through "Request full text" |
 | Survey_Nuclear_Merchant_Ships.pdf | https://www.researchgate.net/publication/281580382_Historic_survey_on_nuclear_merchant_ships | core and coolant tables |
 | folder `flickr_michals/` | https://www.flickr.com/photos/rocbolt/albums/72157632493733676 | 387 photos, 2012. Includes McCready's sketches. License CC BY-NC on the pages checked |
-| folder `tour/` | https://legacy.maritime.org/tour/savannah/index.php | 360 degree pictures. The control room one may show alarm windows 1 to 39 |
+| folder `tour/` | https://legacy.maritime.org/tour/savannah/index.php | 360 degree pictures. Not needed for the alarm windows any more |
 | folder `press_kit/` | https://maritime.org/tour/savannah/press/index.php | builder's data and cutaways |
 
-**These OSTI pages answered, but not with a PDF.** Open each in a browser once. If there is no file, use "Request document" on the page: https://www.osti.gov/biblio/NUMBER
+**OSTI has no digital copy of these** (Tim looked, 2026-12-30). Ask a library or MARAD. Page: https://www.osti.gov/biblio/NUMBER
 
 | Number | Report |
 |---|---|
@@ -78,7 +84,7 @@ Addresses and sizes checked 2026-12-29. "Set" means many files into one folder.
 
 ## List C: ask for these
 
-Write to MARAD (marad.history@dot.gov) or the Savannah Association (https://www.ns-savannah.com/). A draft letter to MARAD already exists.
+Write to the ship's program (savannah@dot.gov) or the Savannah Association (https://www.ns-savannah.com/). **Both letters are ready in `NS_SAVANNAH.md` section 9,** for Tim to send.
 
 | Document | Why |
 |---|---|
@@ -89,15 +95,25 @@ Write to MARAD (marad.history@dot.gov) or the Savannah Association (https://www.
 | Engineers Operating Manual (3019); Kinetics Instrumentation manual (3087) | auxiliary systems; nuclear instruments |
 | Quarterly operations reports, 1962 to 1965 (3196, 3249, 3284) | real events and plant data |
 | Set point list standard | alarm points and their dates |
-| Drawing 3254-302-01, electrical one-line; primary pump section; steam drum internals | still missing for the engine |
+| Primary pump section; steam drum internals | still missing for the engine. The electrical one-line was found: Safety Assessment I, scans 419 to 422 |
 | The rest of McCready's 1965 notebook | one hand-drawn page for each system |
 
 ## Already on this Mac
 
 In the same folder: BAW-1260 (o4741092), BAW-1249 Vol I (o4524567), BAW-1124 (o4212571), BAW-1203 Vol I (o4063851), AECU-4494 (o4080875), BMI-1269 (o4305338), ORNL-3261 and its supplement (o4818689, o4735242), ORNL-3476 (o4164274), ORNL-2867 (o4801494), the five ORNL annual reports (o4271766, o4196901, o4106795, o4785484, o4735241), TID-11250 (o4027498), the AEC booklet (o1143686), the bibliography (o4302454), maintenance experience (o4585219), patent 2,982,713 (o4013878), the HAER written report, and single pages of Safety Assessment I and IV. One folder up: BAW-1264 and the final safety report Rev VI.
 
-## Then: the database
+## The database
 
-1. Run list A, add list B, and run the script again. It adds hand-saved files to the manifest.
-2. Text recognition on the scans. Safety Assessment I, II and IV, maintenance experience and the patent have no text.
-3. One record per page: document, page, text, picture. One record per fact: value, unit, year, condition, document, page, and whether it was read from the picture or the text layer. `NS_SAVANNAH.md` already holds the first few hundred facts in tables.
+**Built 2026-12-30:** `savannah.db` in the archive folder, one SQLite file, not in git. Every document, every page's text, and every table row and bullet of `NS_SAVANNAH.md`.
+
+| To do | Command |
+|---|---|
+| Search | `python3 tools/nss_db.py find "surge line" -n 20` |
+| Read one page | `python3 tools/nss_db.py page UFSAR 124` |
+| Record values in a range | `python3 tools/nss_db.py value psig 1700 1800 heater` |
+| What is in it | `python3 tools/nss_db.py stats` |
+| Add new files | run `nss_fetch_sources.js` (it records hand-saved files), then `nss_read_pages.swift` (Mac only; how to run it is at its top), then `nss_db.py build` |
+
+- Page numbers are PDF pages, not printed ones.
+- **Text read by machine has mistakes. Check a number on the page's picture before use.** That holds for the old scans' own text layer too.
+- **Values** are taken from the record by pattern, with unit and, where the cell or column names one, year. Conditions are not split out: read the row. It is for finding conflicts, not for quoting.

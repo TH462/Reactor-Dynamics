@@ -119,7 +119,7 @@ case where the owner is present to answer in seconds.
 replacing 2026-07-31's "never merge unless I say so". Merge finished, gated lane work; re-run the
 gates it touches on the merged tree. Check the other trees first: a clean `git status` elsewhere
 does not mean nobody is mid-change on `develop`. A reset or rebase that rewrites `develop` still
-asks (`tools/hook_guard_push_merge.js`). Pushing is unchanged: only when he says so (§5, CLAUDE.md).
+asks (`tools/hook_guard_push_merge.js`). `develop` is pushed whenever it is ready (2026-12-12, CLAUDE.md).
 
 ## 5. The lanes are LOCAL — never push them
 
@@ -373,3 +373,44 @@ matches until they reach zero.
 **When it is worth it:** two or more agents whose work touches the same file, or any agent whose
 task will run a browser gate while another is working. **When it is not:** a single agent, or
 tasks in genuinely separate files — the primary tree is simpler and the merge step is real work.
+
+---
+
+## 10. Cloud sessions: working without permission prompts
+
+*(OWNER, 2026-12-30: "they stop your work and I can't always give permission right away when I'm
+away from the phone.")* A prompt in a cloud session waits until he answers it on the phone.
+
+**What he can do, once per session:** pick **Auto** in the mode dropdown beside the prompt box, if it
+is offered. It runs most commands without asking. An agent cannot turn it on. Cloud sessions have no
+"bypass permissions" mode and ignore it in a settings file.
+
+**What the agent does, in every cloud session**
+
+| Do | Instead of |
+|---|---|
+| change files with the Edit and Write tools; they never ask | Python, `sed -i` or a heredoc |
+| read with Read, Grep, Glob, or plain `ls`, `cat`, `grep`, `git log`, `git diff`; they never ask | a script that reads files |
+| **one command per call,** spelled as in `permissions.allow` | chains with `cd`, `for`, `$(...)`, variables: one part that is not allowed makes the whole line ask |
+| write the commit message to a file, then `git commit -aq -F <file>` | a heredoc in the commit command |
+| tell every subagent: Read, Grep and Glob only; the coordinator runs the commands | a reviewer that writes its own test scripts. Two such prompts stopped the 2026-12-30 review |
+| do everything else first when a prompt cannot be avoided, then group what needs it | a prompt in the middle of the work |
+
+**The two places that decide**
+1. `permissions.allow` in `.claude/settings.json`: exact commands, or a fixed start with ` *`. Never
+   `node *`, `python3 *`, `bash *` or `curl *`: each one allows anything at all.
+2. `tools/hook_guard_push_merge.js`. **It overrides the list.** On 2026-12-30 the push was on the list
+   and still asked, because the guard asked for every branch but `develop`. A guard question is asked in
+   Auto mode too.
+
+**Pushes to any `claude/` branch pass both** (owner, 2026-12-30: "Pushes to any Claude branch should go
+through without asking"), spelled `git push origin claude/<name>` or `git push -u origin claude/<name>`.
+The guard matches the **whole** command: its first version compared only the words after `push`, and a
+`-c` setting could have sent the branch to `main`. Force, delete, tags, `:main` and `-c` still ask, and
+so does a push to `main` later in the same line. The guard stops accidents. It is not proof against a
+command built to get round it. After changing it, run `node test/run_push_guard.js`.
+The settings start it by its full path (`${CLAUDE_PROJECT_DIR}`): with a relative path it did not run at
+all from a subfolder, and the push went through unchecked.
+
+**A cloud session reads these files from the branch it starts on,** normally `main`. A change here
+reaches new sessions only after it is merged and released.

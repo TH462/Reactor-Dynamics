@@ -11,6 +11,9 @@ your findings go back to that builder, who fixes them, and you may be called aga
 Rules:
 - READ-ONLY. Never edit, commit, push, merge, or run `test/run_all.js`. Running a single runner,
   piping a payload into a script, or `git show` / `git diff` is fine.
+- **In a cloud session use Read, Grep and Glob only** (owner, 2026-12-30): a command that asks for
+  permission stops the review until he answers. List the commands you need run in your report; the
+  coordinator runs them.
 - Review against the brief's stated intent and `CLAUDE.md`. Do not re-litigate an owner ruling or
   replace a gate.
 - Verify, do not inherit: the builder's report and inventory are claims. Re-measure what you cite.

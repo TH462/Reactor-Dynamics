@@ -3,7 +3,7 @@
  *
  * WHY THIS EXISTS (2026-10-18). Three owner rules govern what moves between trees and to GitHub:
  *   - push `develop` whenever it is ready     (owner, 2026-12-12, superseding 2026-09-14's never-push); main,
- *     tags, other branches and a force still ask
+ *     tags, other branches and a force still ask; a `claude/` branch passes (owner, 2026-12-30)
  *   - merging into `develop` is allowed as needed (owner, 2026-12-11, replacing 2026-07-31's never-merge);
  *     only a reset or rebase that rewrites develop, or a force that re-points it, still asks
  *   - the overflow lanes are LOCAL: never push `workbench` / `backshop`      (owner, 2026-07-31)
@@ -34,7 +34,7 @@
  *  - DEVELOP CAN BE MOVED WITHOUT STANDING ON IT: `fetch <x>:develop`, `branch -f develop`,
  *    `update-ref refs/heads/develop`, `checkout -B develop`, `switch -C develop` all ask.
  *
- * Test it by piping payloads:  echo '{"tool_input":{"command":"git push"}}' | node tools/hook_guard_push_merge.js
+ * Gate: test/run_push_guard.js. By hand:  echo '{"tool_input":{"command":"git push"}}' | node tools/hook_guard_push_merge.js
  */
 'use strict';
 var cp = require('child_process');
@@ -54,7 +54,7 @@ var PR_RULE = 'OWNER RULE: merging a pull request moves `main` (a release) or `d
   'owner-gated (2026-07-31 never-merge, 2026-09-14 never-push). Approve here only if he has asked.';
 
 var LANE = /^(workbench|backshop)$/i;
-var PREFIX = /^(&|env|command|time|nohup|exec|sudo|builtin)$/i;
+var PREFIX = /^(&|env|command|time|nohup|exec|sudo|builtin|then|do|else|elif|if|while|until|!|\{)$/i;
 var SHELL = /^(bash|sh|zsh|dash|powershell|pwsh|cmd)(\.exe)?$/i;
 
 function out(decision, reason) {
@@ -93,13 +93,57 @@ function baseIs(tok, name) {
   return b === name || b === name + '.exe';
 }
 
+/* Before anything is split: join continued lines, drop comments, and drop heredoc bodies. Text in those is not a
+ * command, and one apostrophe in it opens a "quote" that hides every later line (review, 2026-12-30). It must be
+ * quote-aware: a commit message ending in `#975"` is not a comment, and dropping that line dropped the push after it.
+ * A heredoc fed to a shell keeps its body, because there the text IS commands. */
+function clean(cmd) {
+  var o = '', q = null, ends = [];
+  for (var i = 0; i < cmd.length; i++) {
+    var c = cmd[i], n = cmd[i + 1], p = cmd[i - 1];
+    if (c === '\\' && q !== '\'') {
+      var nl = /^\\\r?\n/.exec(cmd.slice(i, i + 3));
+      if (nl) { o += ' '; i += nl[0].length - 1; continue; }
+      if (n === '"' || n === '\'' || n === '\\') { o += c + n; i++; continue; }
+    }
+    if (c === '\n' && ends.length) {
+      var rest = cmd.slice(i + 1).split('\n'), at = 0, all = ends.every(function (w) {
+        while (at < rest.length && rest[at].trim() !== w) at++;
+        return at++ < rest.length;
+      });
+      ends = [];
+      if (all) i += rest.slice(0, at).join('\n').length;      // the newline itself is kept below
+      o += '\n'; if (all && cmd[i + 1] === '\n') i++;
+      continue;
+    }
+    if (c === '<' && n === '<' && cmd[i + 2] !== '<' && p !== '<' &&
+        (!q || (q === '"' && /\$\([^)]*$/.test(o.slice(o.lastIndexOf('"')))))) {
+      var h = /^<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(cmd.slice(i, i + 80));
+      if (h) {
+        var from = cmd.lastIndexOf('\n', i) + 1, to = cmd.indexOf('\n', i);
+        if (!/(^|[\s;|&(\/])(bash|sh|zsh|dash|ssh)(\s|$)/.test(cmd.slice(from, to < 0 ? cmd.length : to))) ends.push(h[2]);
+        i += h[0].length - 1; continue;
+      }
+    }
+    if (q) { if (c === q) q = null; o += c; continue; }
+    if (c === '"' || c === '\'') { q = c; o += c; continue; }
+    if (c === '#' && (i === 0 || /[\s;&|(]/.test(p))) {
+      while (i + 1 < cmd.length && cmd[i + 1] !== '\n') i++;
+      continue;
+    }
+    o += c;
+  }
+  return o;
+}
+
 // ---- quote-aware splitting and tokenizing ---------------------------------------------------
 // Segments: split at &&, ||, |, ;, newline and a LONE & (not `2>&1`, `&>`, `<&`), outside quotes.
 function splitSegments(cmd) {
   var segs = [], cur = '', q = null;
   for (var i = 0; i < cmd.length; i++) {
     var c = cmd[i], n = cmd[i + 1], p = cmd[i - 1];
-    if (q) { cur += c; if (c === q && p !== '\\') q = null; continue; }
+    if (q) { cur += c; if (c === q && (q === '\'' || p !== '\\')) q = null; continue; }
+    if (c === '\\' && (n === '"' || n === '\'')) { cur += c + n; i++; continue; }
     if (c === '"' || c === '\'') { q = c; cur += c; continue; }
     if (c === '\n' || c === ';') { segs.push(cur); cur = ''; continue; }
     if (c === '|') { segs.push(cur); cur = ''; if (n === '|') i++; continue; }
@@ -124,6 +168,7 @@ function tokenize(seg) {
       if (c === q) { q = null; continue; }
       cur += c; continue;
     }
+    if (c === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\'')) { cur += seg[++i]; continue; }
     if (c === '"' || c === '\'') { q = c; had = true; continue; }
     if (/\s/.test(c)) { if (cur || had) t.push(cur); cur = ''; had = false; continue; }
     cur += c;
@@ -151,6 +196,7 @@ function stripPrefixes(t) {
   var i = 0;
   while (i < t.length) {
     if (PREFIX.test(t[i])) { i++; continue; }
+    if (/^timeout$/i.test(t[i])) { i++; while (i < t.length && (t[i][0] === '-' ? (/^-[sk]$/.test(t[i]) && i++, true) : /^[0-9.]+[smhd]?$/.test(t[i]))) i++; continue; }
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t[i])) { i++; continue; }   // env assignment (bare or after `env`)
     break;
   }
@@ -158,15 +204,17 @@ function stripPrefixes(t) {
 }
 function parseGit(t) {
   if (!t.length || !baseIs(t[0], 'git')) return null;
-  var i = 1, dir = null;
+  var i = 1, dir = null, cfg = false;      // cfg: a one-off setting, which can redirect a push
   while (i < t.length && t[i][0] === '-') {
     if (t[i] === '-C') { dir = t[i + 1] || null; i += 2; continue; }
-    if (t[i] === '-c') { i += 2; continue; }
+    if (t[i] === '-c' || t[i] === '--config-env') { cfg = true; i += 2; continue; }
+    if (/^--(git-dir|work-tree|namespace|exec-path)$/.test(t[i])) { i += 2; continue; }
+    if (/^--config-env=/.test(t[i])) cfg = true;
     if (/^-C.+/.test(t[i])) { dir = t[i].slice(2); i++; continue; }
     i++;   // --no-pager, --git-dir=…, etc.
   }
   if (i >= t.length) return null;
-  return { verb: t[i].toLowerCase(), args: t.slice(i + 1), dir: dir ? normPath(dir) : null };
+  return { verb: t[i].toLowerCase(), args: t.slice(i + 1), dir: dir ? normPath(dir) : null, cfg: cfg };
 }
 function positionals(args) { return args.filter(function (a) { return a[0] !== '-'; }); }
 
@@ -175,6 +223,7 @@ function pushTargets(args) {
   var pos = [], i = 0;
   for (; i < args.length; i++) {
     var a = args[i];
+    if (/^(\d*[<>]|&>)/.test(a)) { if (/[<>]$/.test(a)) i++; continue; }      // `2>&1`, `> file`: not a refspec
     if (a === '--') { pos = pos.concat(args.slice(i + 1)); break; }
     if (a[0] === '-') {
       if (/^(-o|--push-option|--receive-pack|--exec|--repo)$/.test(a)) i++;   // flags that take a value
@@ -183,15 +232,16 @@ function pushTargets(args) {
     pos.push(a);
   }
   var refspecs = pos.slice(1);           // pos[0] is the remote (or absent)
-  var dests = [], needsHead = refspecs.length === 0;
+  var dests = [], needsHead = refspecs.length === 0, deletes = false;
   refspecs.forEach(function (r) {
     var s = r.replace(/^\+/, '');
     var dst = s.indexOf(':') >= 0 ? s.slice(s.indexOf(':') + 1) : s;
-    if (!dst) return;                     // `src:` = delete; the generic push rule still asks
+    if (s[0] === ':') deletes = true;      // `:dst` deletes dst on the remote
+    if (!dst) return;
     if (dst === 'HEAD') { needsHead = true; return; }
-    dests.push(dst.replace(/^refs\/heads\//, ''));
+    dests.push(dst.replace(/^refs\/heads\//, '').replace(/\)+$/, ''));      // `( … develop)`
   });
-  return { dests: dests, needsHead: needsHead };
+  return { dests: dests, needsHead: needsHead, deletes: deletes };
 }
 
 function scan(cmd, ctx) {
@@ -223,7 +273,7 @@ function scan(cmd, ctx) {
     // Nested shells: bash -c "…", powershell -Command "…", cmd /c "…".
     if (SHELL.test(t[0])) {
       for (var n = 1; n < t.length; n++) {
-        if (/^(-c|-command|\/c)$/i.test(t[n]) && t[n + 1]) {
+        if (/^(-[a-z]*c|-command|\/c)$/i.test(t[n]) && t[n + 1]) {
           var rn = scan(t[n + 1], ctx); if (rn) return rn; break;
         }
       }
@@ -250,15 +300,22 @@ function scan(cmd, ctx) {
       if (forceIdx >= 0 && /^develop$/i.test(g.args[forceIdx + 1] || '')) return { d: 'ask', r: MERGE_RULE };
       // Track the checked-out BRANCH for later segments — only when it really is a ref, so that
       // `git checkout CLAUDE.md && git merge foo` still resolves the live branch.
+      var mk = g.args.findIndex(function (a) { return /^(-b|-c|-B|-C|--create|--force-create)$/.test(a); });
+      if (mk >= 0 && g.args[mk + 1]) { ctx.checkedOut = g.args[mk + 1]; continue; }      // a new branch, not the old one
       var b = pos[0];
       if (b && g.args.indexOf('--') < 0 && forceIdx < 0 && g.args.indexOf('-b') < 0 && g.args.indexOf('-c') < 0 &&
-          isRef(dir, b)) ctx.checkedOut = b;
+          (isRef(dir, b) || isRef(dir, 'refs/remotes/origin/' + b))) ctx.checkedOut = b;
       continue;
     }
 
     if (g.verb === 'push') {
+      /* Cloud-session branches pass (owner, 2026-12-30: "Pushes to any Claude branch should go through without
+       * asking"). The WHOLE raw command must match, so a force, a tag, a second refspec, a `:destination` or a
+       * `-c` setting that redirects the push still asks; `continue`, not return, so the rest of a chain is still
+       * checked. */
+      if (/^git push (-u )?origin claude\/[A-Za-z0-9][A-Za-z0-9._\/-]*( 2>&1)?$/.test(segs[s])) continue;
       if (g.args.some(function (a) { return a === '--all' || a === '--mirror' || a === '--branches'; })) return { d: 'deny', r: LANE_RULE };
-      if (!g.args.some(function (a) { return a === '-d' || a === '--delete'; })) {
+      if (!g.args.some(function (a) { return /^-[a-zA-Z]*d/.test(a) || /^--del/.test(a); })) {
         var pt = pushTargets(g.args);
         if (pt.dests.some(function (d) { return LANE.test(d); })) return { d: 'deny', r: LANE_RULE };
         if (pt.needsHead) {
@@ -268,10 +325,10 @@ function scan(cmd, ctx) {
         /* develop passes (owner, 2026-12-12, superseding 2026-09-14's never-push: "push develop whenever it is
          * ready" — RULINGS.md). A non-force push whose every destination is develop needs no prompt; until
          * 2026-12-19 this still asked, and a night of work sat at the prompt waiting for a yes already given. */
-        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || a === '-f' || a === '--force' || /^--force-with-lease/.test(a) || /^\+/.test(a); });
+        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || a === '-f' || a === '--force' || /^--force-with-lease/.test(a) || /^\+/.test(a) || /^-[a-zA-Z]*f/.test(a); }) || pt.deletes || g.cfg;
         var dests = pt.dests.slice();
         if (pt.needsHead) dests.push(ctx.checkedOut || branchOf(dir) || '');
-        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) return null;
+        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) continue;   // not return: the rest of the chain is still checked
       }
       return { d: 'ask', r: PUSH_RULE };
     }
@@ -307,6 +364,7 @@ function scan(cmd, ctx) {
 function decide(input) {
   var cmd = input && input.tool_input && input.tool_input.command;
   if (typeof cmd !== 'string' || !cmd.trim()) return null;
+  cmd = clean(cmd);
   var cwd = (input.cwd && typeof input.cwd === 'string') ? normPath(input.cwd) : process.cwd();
   return scan(cmd, { cwd: cwd, checkedOut: null });
 }

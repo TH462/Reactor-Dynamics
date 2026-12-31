@@ -1168,8 +1168,9 @@
     if (wd) {
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
       if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)
+        var from = this.timeAcceleration;   // told with the drop: the page may see this clock for the first time here (a save loaded), and has to know what to go back to
         this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.press ? 'press' : wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.press ? 'press' : wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to, from: from } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;

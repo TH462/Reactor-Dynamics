@@ -106,9 +106,42 @@ env:
   PW_VERSION: 1.61.1
 
 jobs:
+  # LIGHT OR FULL (OWNER DIRECTIVES, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."). A push to `develop` that
+  # changes only documents, the NS Savannah's own code or this gate runs their checks here and skips the shards.
+  # tools/push_scope.js decides, and says "full" whenever it cannot tell. A pull request, a push to `main` and a run started by hand are always full.
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Light checks, or the full suite
+        id: scope
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+          MAY_SKIP: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+        run: |
+          mode=full
+          if [ "$MAY_SKIP" = "true" ]; then
+            node tools/push_scope.js "$BASE" "$HEAD" --check | tee "$RUNNER_TEMP/scope.txt"
+            test "${PIPESTATUS[0]}" = "0" || exit 1
+            mode="$(head -n 1 "$RUNNER_TEMP/scope.txt")"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "mode: $mode"
+
   # THE SHARDS. Any id EXCEPT `aggregate-gate` — see the header note; that name belongs to the
   # fan-in job below and to nothing else.
   gate-shard:
+    needs: scope
+    if: needs.scope.outputs.mode != 'light'
     # PINNED to ubuntu-24.04 (2026-10-04): ubuntu-latest moves to Ubuntu 26 from 2026-10-19 (GitHub
     # runner-images #14748). The font-metric and float-branch fixtures were fitted to 24.04
     # (CLAUDE.md, the #543/#588/#713 bullet); move the pin deliberately, re-measuring them.
@@ -290,9 +323,13 @@ jobs:
   # `gate-shard (1..3)`; nothing there can ever satisfy a required context of `aggregate-gate`,
   # so without this job every release pull request would block for ever on a check that is
   # never reported. Give it no `name:` — a display name would replace the id as the context.
+  # ONE EXCEPTION, 2026-12-30: a light push (tools/push_scope.js) reports as `light-gate`. A release pull request's head is develop's tip, so a green
+  # `aggregate-gate` from a run that skipped the shards would satisfy the ruleset before the pull request's own run had tested anything.
+  # Do not turn this into an `if:` on the job: GitHub counts a SKIPPED required job as passed.
   aggregate-gate:
+    name: ${{ needs.scope.outputs.mode == 'light' && 'light-gate' || 'aggregate-gate' }}
     runs-on: ubuntu-24.04
-    needs: gate-shard
+    needs: [scope, gate-shard]
     # always(), so a failed or cancelled shard still produces a REPORTED red rather than a
     # skipped check. A skipped required check blocks a pull request exactly as a missing one
     # does, which is the failure this job exists to prevent, arriving by the other door.
@@ -304,6 +341,11 @@ jobs:
         # succeeded. Anything else — failure, cancelled, skipped — is a red here, named.
         run: |
           r="${{ needs.gate-shard.result }}"
+          # skipped is a pass in ONE case: the scope job succeeded, its light checks with it, and said "light"
+          if [ "${{ needs.scope.result }}" = "success" ] && [ "${{ needs.scope.outputs.mode }}" = "light" ] && [ "$r" = "skipped" ]; then
+            echo "::warning::light push: it did not touch the SLS-100, so the simulator was NOT tested by this run. Its state is that of the last full run"
+            exit 0
+          fi
           if [ "$r" != "success" ]; then
             echo "::error::gate-shard result is '$r', not 'success' — open the gate-shard (1..4) jobs; at least one shard failed, was cancelled, or never ran"
             exit 1

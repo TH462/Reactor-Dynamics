@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.4] — 2026-12-30
+
+### The clock on a slow machine (2026-12-30)
+
+- **When a walkthrough asks for the rods, the clock comes down to 10× with its reason, and goes back to the player's own speed, on a slow machine too.** There the step budget ends a broadcast before the walkthrough is graded inside it, so the rule fell due after the service had taken its drops. The page then slowed the clock itself: no "Slowed to 10×" line, and a 60× pressed by the player stayed at 10×. Measured with the budget spent: 6 of 6 wrong, now 0 of 6. `consumeWatchDrop` asks the rules again first. The drop also says which speed it came from (`speed_snap.from`, a new field, absent on other reasons), and the page keeps the player's speed when it slows the clock itself: both for a save loaded just before the rods are needed. This was the red of `verify_grid_day_ui` on `main` (runs 52796689783 and 52846061999). `run_grid_day` checks it, with an injection.
+
 ## [1.12.3] — 2026-12-30
 
 ### The accident lists, after a playtest (2026-12-29)

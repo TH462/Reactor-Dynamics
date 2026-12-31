@@ -91,6 +91,9 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   branch. A permanent lane junctions `node_modules` from the primary and is never removed; a
   SCRATCH worktree uses `NODE_PATH` instead, because `worktree remove` follows a junction and
   empties the primary's (`LANES.md` §9).
+- **In a cloud session, avoid permission prompts** (owner, 2026-12-30: they stop the work while he is
+  away): edit with Edit/Write, never a script; one allowed command per call, no chains; subagents get
+  Read, Grep and Glob only. What decides, and how to add a branch: `LANES.md` §10.
 - Two subagents at once get a scratch worktree each (`LANES.md` §9); brief step 1 is
   `git reset --hard <develop tip>`, and remove the worktree when it merges (owner, 2026-09-29).
 
@@ -289,6 +292,8 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   change, `run_all.js --only <the runners it touches>`. Run the aggregate once, immediately before
   a push he has called for, tree settled, nothing else live in it (a commit mid-run voids it). No
   push means no `run_all`; say when cross-effects are overdue, never run it on your own.
+  **Test only the plant a push touches** (owner, 2026-12-30): if `node tools/push_scope.js origin/develop HEAD --check`
+  says `light`, that is the whole gate, here and on GitHub. `full` means the aggregate.
 - **Agent cost is tool calls, not prompt length** (owner, 2026-09-12). Every subagent gets a
   ~150-call ceiling: past it, stop and report. A subagent never runs the aggregate (the Bash
   ceiling is 600 s; the coordinator owns it). No polling: put "wait for the notification; do not

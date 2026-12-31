@@ -67,7 +67,7 @@ function saveAt(step) {
   async function reason(breaks) { await open(breaks); await start(); var o = {}; await p.click('[data-speed="10"]'); await p.evaluate(function () { window.TABS = {}; setInterval(function () { var t = document.querySelector('#warpTab'); if (t && !t.hidden) TABS[document.querySelector('#warpTabText').textContent] = 1; }, 50); RD.__dev.cmd({ action: 'set_load_target', mwe: 50 }); });
     await until(async function () { return await rate() === 1; }, 9000); await p.waitForTimeout(500); o.toast = await p.evaluate(function () { return document.querySelector('#appToast').textContent; }); o.tab = await p.evaluate(function () { return Object.keys(TABS).filter(function (x) { return /^Back to/.test(x); })[0]; }); return o; }
   /* step 7 asks for 60x. The player's speed, the reading out (10x), a save and its load, the reading back */
-  async function hand(breaks, x) { await open(breaks); await start(); await load(S7); await p.waitForTimeout(600); var o = {}; await p.click('[data-speed="' + x + '"]'); await p.waitForTimeout(500); o.set = await rate();
+  async function hand(breaks, x, slow) { await open(breaks); await start(); await load(S7); await p.waitForTimeout(600); var o = {}; if (slow) await p.evaluate(function () { var t = 0.01; Object.defineProperty(RD.__dev.service().pacing, 'stepBudgetMs', { get: function () { return t; }, set: function () {} }); }); await p.click('[data-speed="' + x + '"]'); await p.waitForTimeout(500); o.set = await rate();
     await rods('rod_start', -1); await until(async function () { return await dref() < -5.6; }, 40000 * SLOW); await rods('rod_stop'); await until(async function () { return await rate() === 10; }, 8000 * SLOW); o.out = await rate(); await file(await p.evaluate(function () { return JSON.stringify(RD.__dev.service().saveState()); }));
     await rods('rod_start', 1); await until(async function () { return await dref() > -2.6; }, 40000 * SLOW); await rods('rod_stop'); await until(async function () { return await rate() === x; }, 6000 * SLOW); await p.waitForTimeout(300); o.back = await rate(); o.offer = await p.evaluate(function () { var g = document.querySelector('[data-ckl-warp]'); return g && g.getClientRects().length ? g.textContent : ''; }); o.badge = await p.evaluate(function () { return document.querySelector('#ffRate').textContent; }); return o; }
   if (!only || only === 'load') {
@@ -77,6 +77,17 @@ function saveAt(step) {
     r = await reason(); ck('LOAD: a Load typed too early: the toast and the tab say why the clock came down', told(r), r);
     r = await reason([[A, '(?:—|:) $/.test(base)', '— $/.test(base)']]); ck('INJECTED the reason is left out -> goes red', !told(r), r);
     r = await hand(null, 60); ck('LOAD: 60x pressed by the player is back after the rods and a load, and no other speed is offered', r.set === 60 && r.out === 10 && r.back === 60 && !r.offer && /60×/.test(r.badge), r);
+    /* a slow machine, every time: the step budget is spent at once, so a broadcast ends before the walkthrough is graded inside it (1.12.3 lost the 60x there) */
+    var ask = ['layers/instructor_layer.js', '    if (this.checklist) this._shortWhen();', ''], own = [A, 'if (want === RD.CklShort.SLOW_MOST && want < cur && !moved && cklAuto.over && RD.CklShort.most10(a.st, a.ck)) { cklAuto.look = cur; cklAuto.was = want; }', ''], kept = function (o) { return o.set === 60 && o.out === 10 && o.back === 60 && !o.offer; };
+    r = await hand(null, 60, true); ck('LOAD: ...on a slow machine too', kept(r) && !p.errs.length, r);
+    r = await hand([ask], 60, true); ck('LOAD: ...and when the page takes the clock down itself', kept(r), r);
+    /* 60x pressed, a wrong Load typed (1x), the right one again: no jump from 1x to 60x without the warning */
+    async function jump(breaks) { await open(breaks); await start(); await load(S7); await p.waitForTimeout(600); var o = {}, put = function (n) { return p.evaluate(function (n) { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: n }); }, n); }; await p.click('[data-speed="60"]'); await p.waitForTimeout(500); o.set = await rate();
+      await put(90); await until(async function () { return await rate() === 1; }, 9000 * SLOW); o.wrong = await rate(); await p.waitForTimeout(700); await put(100); await p.waitForTimeout(1200); o.right = await rate(); return o; }
+    var calm = function (o) { return o.set === 60 && o.wrong === 1 && o.right === 1; }, wide = [A, 'want === RD.CklShort.SLOW_MOST && want < cur && !moved && cklAuto.over && RD.CklShort.most10(a.st, a.ck)', 'want < cur && !moved && cklAuto.over'];
+    r = await jump(); ck('LOAD: a wrong number put right: no jump from 1x to 60x without the warning', calm(r) && !p.errs.length, r);
+    r = await jump([wide]); ck('INJECTED every drop is put back -> goes red', !calm(r) && r.wrong === 1, r);
+    r = await hand([ask, own], 60, true); ck('INJECTED neither keeps the speed -> goes red', !kept(r), r);
     r = await hand([[A, 'cklAuto.look = pc.look || 0;', '']], 60); ck('INJECTED the save does not say which speed to go back to -> goes red', r.back !== 60 || !!r.offer, r);
   }
   /* the card as drawn */

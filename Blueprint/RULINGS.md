@@ -77,6 +77,10 @@ and a quote.
 - **Push develop without asking.** *(OWNER DIRECTIVE, 2026-12-12: "You can push develop whenever you
   want you don't have to wait for my permission any more."; re-issued 2026-12-18: "From now on, you may push to develop as needed")* — supersedes 2026-09-14's never-push for
   `develop`; `main` remains a release (skill `release-to-main`). One aggregate per push still binds.
+- **Test only the plant a push touches,** here and on GitHub. *(OWNER DIRECTIVE, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."
+  and "Also, if a push doesn't touch the Savannah it shouldn't test it.")* `tools/push_scope.js` decides: documents no simulator check reads, NS
+  Savannah code and that gate itself are a light push and run their own checks; any doubt, and `main`, gets the full suite. A file both plants
+  read touches both. Widens the same day's rule for documents only ("Change as recommended"). The second half follows once her tests are on `develop`.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
@@ -89,6 +93,12 @@ and a quote.
   day, git run against it reported 542 of 542 tracked files deleted (cloud placeholders), and the
   sync drops every dotfile (`.claude/`, `.github/`, `.gitignore`). `tools/lane_root.js` keeps
   `C:/grok_build` on Windows so the old box still works.
+- **Cloud sessions must not keep stopping at permission prompts.** *(OWNER DIRECTIVE, 2026-12-30: "We need to
+  set you up so you don't keep asking for permission. Then we need to document how we did that so future sessions
+  don't have to figure it out again."; the same day: "they stop your work and I can't always give permission right
+  away when I'm away from the phone.")* The how is `LANES.md` §10. Allowed by name that day: the document checks,
+  `git commit`, and pushes to the session's branch, then widened to every
+  `claude/` branch. *(OWNER RULING, 2026-12-30: "Pushes to any Claude branch should go through without asking")* Force pushes, tags, `main` and any other branch still ask.
 
 ## Design criteria, curriculum and the premise
 
@@ -125,6 +135,30 @@ and a quote.
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
+- **NS Savannah: code that has to change is copied, not shared.** No file of the PWR engine is edited for her (`NSS_ENGINE_SPEC.md`
+  3.4). *(OWNER RULING, 2026-12-30: "If we need to change code Savannah should probably have its own version.")*
+- **NS Savannah: the cutaway spec is approved**, C1 to C6, the layout and the rod groups (`NSS_CUTAWAY_SPEC.md`). Playable,
+  like the SLS-100. No 3D core in version 1; a coarse core map may follow. *(OWNER RULING, 2026-12-30: "I approve the cutaway spec with the changes from your message.")*
+- **NS Savannah: the engine spec and the panel spec are approved** (`NSS_ENGINE_SPEC.md`, `NSS_PANEL_SPEC.md`, draft 4).
+  *(OWNER RULING, 2026-12-30: "Yes", to approving both as they stand.)* Left out of version 1 with it: starting water solid,
+  losing the control room, and fire, collision or sinking. Building still waits for the current PWR (2026-12-24).
+- **NS Savannah panel: P1 to P6 settled** (`NSS_PANEL_SPEC.md` section 1): flat console, 1965 look, starboard on the left,
+  a phone for outside jobs, lamp test only for systems not modeled; **the unread alarm windows are filled with our best guess,
+  not left blank** (6.2a). *(OWNER RULING, 2026-12-30: "We could leave those windows blank until we figure out what they say.
+  Or we could find the gaps in our alarms and fill them in which our best guess. The rest as recommended.")*
+- **NS Savannah: the four original Allis-Chalmers primary pumps at start; Westinghouse is a setup option**
+  (`NSS_ENGINE_SPEC.md` section 1, row 7). *(OWNER RULING, 2026-12-30: "Yes", to switching back to the originals.)* Replaces
+  "Yes, Westinghouse 1965 pumps." of earlier the same day.
+- **NS Savannah panel: real controls with no system behind them are drawn under a cover marked "not simulated"**
+  (`NSS_PANEL_SPEC.md` P7). *(OWNER RULING, 2026-12-30: "I agree", to that recommendation.)*
+- **NS Savannah: normal sea power 70 MW, 80 is the limit to push to; the two desk wells of panel 3 are drawn empty, no data display;
+  the 1966 main feed pumps are a setup option** (`NSS_ENGINE_SPEC.md` 1.1, `NSS_PANEL_SPEC.md` P8, P9).
+  *(OWNER RULING, 2026-12-30: "I agree with all three.")* The second changes "data display working" in P2.
+- **NS Savannah: the two desk wells hold a working data display** (`NSS_PANEL_SPEC.md` P8, 3.3b). *(OWNER RULING, 2026-12-30:
+  "Add the display")* Replaces the empty wells of the row above, after photos in service showed it fitted.
+- **NS Savannah panel: no blank plates.** Each gets what it most likely held, marked as inferred (`NSS_PANEL_SPEC.md` 3.3a);
+  windows 5 to 18 are filled too. Changes P2. *(OWNER RULING, 2026-12-30: "Don't leave the panels blank try to infer what they
+  may have been")*
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.
