@@ -89,12 +89,13 @@
       vessel_wall: { C: 28000 * 0.549, t_in: 6.5, n: 20, mat: 'carbon', film: 'annulus' },
       vessel_wall_upper: { C: 28000 * 0.296, t_in: 6.5, n: 20, mat: 'carbon', film: 'plenum' },
       vessel_head: { C: 28000 * 0.155, t_in: 6, n: 20, mat: 'carbon', film: 'plenum' },
-      /* [estimate], per loop: two pumps at 10,000 lb on the pump leg, the rest in thirds; 1 3/8 in is the pipe wall [sourced] */
-      hot_loop: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
-      outlet_head: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
-      pump_leg: { C: (5000 - 400 - 65 - 2600) / 3 + 2600, t_in: 1.375, n: 3, mat: 'stainless' },
-      hot_reactor: { C: 400, t_in: 0.75, n: 2, mat: 'stainless' },
-      cold_reactor: { C: 65, t_in: 0.75, n: 2, mat: 'stainless' },
+      /* [estimate], per loop: two pumps at 10,000 lb on the pump leg, the rest in thirds; 1 3/8 in is the pipe wall [sourced].
+       * Layers near 1/8 in: with three of them the pump leg gave 76 % of a slab's heat in 10 s */
+      hot_loop: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 10, mat: 'stainless' },
+      outlet_head: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 10, mat: 'stainless' },
+      pump_leg: { C: (5000 - 400 - 65 - 2600) / 3 + 2600, t_in: 1.375, n: 10, mat: 'stainless' },
+      hot_reactor: { C: 400, t_in: 0.75, n: 6, mat: 'stainless' },
+      cold_reactor: { C: 65, t_in: 0.75, n: 6, mat: 'stainless' },
       tubes: { C: 1300 }
     },
     k_total: {
