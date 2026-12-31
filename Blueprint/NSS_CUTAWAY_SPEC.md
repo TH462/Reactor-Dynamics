@@ -1,6 +1,6 @@
 # NS Savannah cutaway spec (NSS)
 
-**Status: APPROVED by Tim 2026-12-30** *("I approve the cutaway spec with the changes from your message.")* **DESIGN ONLY, nothing is built.** Issue #975.
+**Status: APPROVED by Tim 2026-12-30** *("I approve the cutaway spec with the changes from your message.")* **Stage A begun 2026-12-31: the reactor is drawn.** Issue #975.
 A picture of the whole plant, cut open, that the player can run the ship from, the way the SLS-100 is played.
 *(OWNER, 2026-12-30: "I would like to be able to play using this diagram similar to the SLS-100")*
 
@@ -99,11 +99,15 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 
 *(OWNER, 2026-12-30: "How do we handle the different rod groups with the diagram?")*
 
-21 rods: A to E of four each, X alone in the center (§27.1). **A straight cut crosses only C, A and X,** so the picture bends the rule in one place, and says so in its hover text.
+*(OWNER, 2026-12-31: "what if we show the cutaway as intended, but place the other rods "behind" the visible rods to indicate the other groups?" and "The visible portions sticking out of the top of the reactor is what i mean")* This replaces the row of nine rods, which no cut through the real core shows.
+
+21 rods: A to E of four each, X alone in the center (§27.1). The cut goes through the middle row, as on the full size picture that hangs in the reactor's place in the ship (§49.2).
 
 | Where | Shows | Reads |
 |---|---|---|
-| **Reactor, cut open** | nine rods, **D C B A X A B C E**, in order of their real distance from the center, each with its letter. Drive, rod and follower move as one. The group being moved is lit | truth. Four rods stand behind one: every copy of a letter shows the average of the group's rods that are in line. **A rod off its group is left out of that average and drawn at its own height beside the nearest copy**, with its number |
+| **Reactor, cut open** | the **five** rods of the cut, **C A X A C**, whole: drive, rod and follower move as one, each at its own height | truth |
+| **Above the head** | the drives of those five and, dimmer and a third of a step to the right, of the two rows behind them: **D B A B E** and **E C D**. 13 drives, every group among them. What moves is the nut carriage and the coupling on the rod's shaft (SA4 Figure 14). The picked group is lit; a rod off its group stands at its own height and is marked. The two rows in front of the cut are cut away: their eight rods are on the map | truth |
+| **Close-up of the drives** | the same drives larger, with a scale of inches out; on a phone it stands under the reactor | truth |
 | **Rods from above** | all 21 in the ship's pattern, the picked group lit; one rod off its group is marked | rod dials |
 | **Rod block in the panel** | six keys in the ship's pull order, **A E D C B X**, each with its inches out; then IN, OUT, One rod, Speed | group dials for A to E, X's own wing dial for X |
 
@@ -112,7 +116,7 @@ A picture of the whole plant, cut open, that the player can run the ship from, t
 - **Letters tell groups apart, not colors.** Color here means temperature or state.
 - **Normal at power: A does the work** (§14.1, "Group S1"), about 25.5 in at base load and further out at sea. With a clean core E stands at 50 in, D at 58, C about 12; B and X are in. Xenon pulls C, then B, X last. (Fuel use does too, on the real ship; version 1 has none.) The hover text of each key gives its place in the pull order and, in Learning, its job.
 - **The core glows evenly within each pass.** The engine has one power for the whole core and no flux shape (E 13), so the drawing must not suggest one: no bright spot under a half-pulled rod.
-- **Scram:** all drop at once in the drawing. The carriages then run in for about 4 min, drawn apart from their rods: that is why nothing can be pulled yet (E 5.3).
+- **Scram:** all rods drop at once in the drawing. The carriages then run in for about 4 min, drawn apart from the couplings under them: that is why nothing can be pulled yet (E 5.3).
 - **Phone:** the picked group stands in the fixed strip; a tap on it opens the whole fixed block: Start-Run, trip state, the six keys in two rows of three, One rod, Speed, and the two bridge and throttle lamps. The map is in the Reactor tab.
 
 ### 4.2 What the engine must publish
@@ -165,7 +169,7 @@ Mostly carried already (E 8). To check at engine step 2, as `true_state` fields 
 
 | Stage | After | Work | Done when |
 |---|---|---|---|
-| **A. Drawing** | any time once the PWR is finished | all parts drawn, with made-up readings | Tim has seen it on a computer and a phone |
+| **A. Drawing** *(begun 2026-12-31: "Also work on the display."; the reactor is drawn, `ui/nss/reactor.html`)* | now | all parts drawn, with made-up readings | Tim has seen it on a computer and a phone |
 | **B. Playable** | engine step 2; **before panel stage B** [recommendation], because feedback on the plant comes sooner here | tabs, readings, animation, Outside Man | port to sea and back, and one lost loop, played on the cutaway alone. **Until panel stage B, Industry opens the cutaway too and "Go to the console" is not shown** |
 | **C. Failures** | engine step 3 | leaks, failed gauges, automatic positions | every failure of E 10 can be seen on the drawing, a figure or an alarm |
 
