@@ -24,7 +24,8 @@
   };
   /* No analysis of her steel is in hand. The two formulas are those for carbon steel, in C, taken at 600 F (315.6 C):
    * EN 1993-1-2:2005, 3.4.1.2 (PDF p 27): 425 + 0.773 T - 1.69e-3 T^2 + 2.22e-6 T^3 = 570 J/kg K
-   * and 3.4.1.3 (PDF p 28): 54 - 3.33e-2 T = 43.5 W/m K. */
+   * and 3.4.1.3 (PDF p 28): 54 - 3.33e-2 T = 43.5 W/m K.
+   * With the 23,200 lb that the wall sizes give, the shell holds about 3,160 Btu/F (6,000 kJ/K). */
   var STEEL = {
     density:   N(490, 'lb/ft3', D, '5.5: gives the 23,000 lb'),
     cp:        N(0.136, 'Btu/lb F', S, 'EN 1993-1-2, 3.4.1.2, at 600 F'),

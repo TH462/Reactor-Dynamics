@@ -72,6 +72,15 @@ function suite(Z, say) {
     near('H5', 'share of the heat taken by the cold bottom water, by rod length', (q.h_sub - off.h_sub) * q.m_sub / 22.2, +part.toFixed(3), 0.01, 'of 222 kW');
     for (i = 0; i < 1800; i++) r = Z.step(s, 0.1, { surge_kgs: 0, heaters: ALL });
     ck('H6', 'all banks for 3 min after it raise the pressure', r.P > P0, n(psia(r.P - P0)) + ' psi');
+    /* rods half bare: the share is of the length under water, not of the whole rod */
+    s = Z.create({ level_in: -15 });
+    for (i = 0; i < 600; i++) r = Z.step(s, 0.1, { surge_kgs: m8 * 10 / 8 / 60, h_hot: W.h_l(C(521), 1750 * PSI) });
+    q = JSON.parse(JSON.stringify(s)); off = JSON.parse(JSON.stringify(s)); q.wall = off.wall = null; q.layer_s = off.layer_s = q.surface_s = off.surface_s = 1e30;
+    zb = Z.levelIn(q.m_sub / W.rho_from_h(q.h_sub, r.P)) + 28.78; var zt = r.level_in + 28.78;
+    var o7 = Z.step(q, 0.1, { P: r.P, heaters: ALL }); Z.step(off, 0.1, { P: r.P });
+    ck('H7', 'level ' + n(r.level_in) + ' in, rods part bare: share and heat by the wet length',
+       zt < 34 && zb > 11 && zb < zt - 2 && Math.abs((q.h_sub - off.h_sub) * q.m_sub / (o7.heater_kW * 0.1) - (zb - 10) / (zt - 10)) < 0.01 && Math.abs(o7.heater_kW / 222 - (zt - 10) / 24.65) < 0.01,
+       n((q.h_sub - off.h_sub) * q.m_sub / (o7.heater_kW * 0.1)) + ' (' + n((zb - 10) / (zt - 10)) + ' +-0.01), ' + n(o7.heater_kW) + ' kW (' + n(222 * (zt - 10) / 24.65) + ')');
     function cut(l) { return Z.step(Z.create({ level_in: l, P_mpa: g2(1735) }), 0.1, { surge_kgs: 0 }).heater_cutout; }
     ck('H4', 'cutout flag below 6 in', cut(5.5) && !cut(6.5), 'at 5.5 in ' + cut(5.5) + ', at 6.5 in ' + cut(6.5));
   })();
@@ -126,12 +135,12 @@ function suite(Z, say) {
     ck('S1', 'spray goes as vessel flow; no pumps, no spray', Math.abs(half / full - 0.5) < 1e-6 && off === 0, n(half / full) + ' of full at half flow, ' + off + ' at none');
     /* external_kg against what the vessel gained beyond its surge */
     var bad = [], d3 = { spray: { spray: 1, flow_frac: 1 }, aux: { spray_aux_kgs: 1.3, spray_aux_h: 200 }, relief: { relief: 1 }, all: { spray: 1, flow_frac: 1, spray_aux_kgs: 1.3, spray_aux_h: 200, relief: 1 } };
-    Object.keys(d3).forEach(function (k) {
-      var s = Z.create(), m = s.m_pzr, r = Z.step(s, 0.1, Object.assign({ surge_kgs: 0.5, h_cold: h496 }, d3[k])), got = s.m_pzr - m - 0.05;
-      var sum = r.spray_kg + r.spray_aux_kg - r.relief_kgs * 0.1;
+    [0.1, 0.5].forEach(function (dt) { Object.keys(d3).forEach(function (k) {
+      var s = Z.create(), m = s.m_pzr, r = Z.step(s, dt, Object.assign({ surge_kgs: 0.5, h_cold: h496 }, d3[k])), got = s.m_pzr - m - 0.5 * dt;
+      var sum = r.spray_kg + r.spray_aux_kg - r.relief_kgs * dt;
       if (Math.abs(got - r.external_kg) > 1e-9 || Math.abs(got - sum) > 1e-9 || !(k === 'relief' ? got < -0.1 : got > 0.1 || k === 'all')) bad.push(k + ' ' + n(got) + ' against ' + n(r.external_kg));
-    });
-    ck('S3', 'external_kg is what crossed besides the surge: spray, aux, relief, all', !bad.length, bad.join('; ') || 'four cases, within 1e-9 kg');
+    }); });
+    ck('S3', 'external_kg is what crossed besides the surge: spray, aux, relief, all', !bad.length, bad.join('; ') || 'four cases at dt 0.1 and 0.5, within 1e-9 kg');
     ck('S4', 'nodes it asks for', Z.SPRAY_NODE === 'stbd_cold_reactor' && Z.SURGE_NODE === 'stbd_hot_reactor' && Z.AUX_NODE === 'port_hot_reactor', [Z.SPRAY_NODE, Z.SURGE_NODE, Z.AUX_NODE].join(', ') + ' (record 21.2)');
     var x = one({ flow_frac: 0, spray_aux_kgs: 1, spray_aux_h: 200 });
     ck('S2', 'emergency cooling can spray with the pumps off', x.spray_cond_kgs > 0 && x.external_kg > 0.0999, n(x.spray_cond_kgs) + ' kg/s of steam condensed by 1 kg/s');
@@ -261,7 +270,7 @@ function suite(Z, say) {
     ck('U1', 'its gauge follows the hot leg as it is swept', Math.abs(part - 0.632) < 0.03 && Math.abs(r.T_surge_c - C(521)) < 0.3, n(part) + ' of the way after one filling (0.632), ' + n(r.T_surge_c * 1.8 + 32) + ' F after ten (521)');
     s = Z.create({ wall: false }); var E = Z.energy(s), h = s.h_line; r = Z.step(s, 0.5, { surge_kgs: -3 * one / 0.5 });
     var owed = -3 * one * h - (Z.energy(s) - E), Tb = r.T_surge_c;
-    ck('U2', 'three fillings out in a step: the heat the loop did not book is reported, the line is left at the pool\'s', owed > 1000 && Math.abs(r.surge_misfit_kW * 0.5 / owed - 1) < 0.02 && Math.abs(Tb - r.T_pool_c) < 2, n(r.surge_misfit_kW * 0.5) + ' kJ (' + n(owed) + ' +-2 %), line ' + n(Tb) + ' C, pool ' + n(r.T_pool_c));
+    ck('U2', 'three fillings out in a step: the heat the loop did not book is reported, the line is left at the pool\'s', owed > 1000 && Math.abs(r.surge_misfit_kJ / owed - 1) < 0.02 && Math.abs(r.surge_misfit_kW * 0.5 / owed - 1) < 0.02 && Math.abs(Tb - r.T_pool_c) < 2, n(r.surge_misfit_kJ) + ' kJ (' + n(owed) + ' +-2 %), line ' + n(Tb) + ' C, pool ' + n(r.T_pool_c));
     s = Z.create({ wall: false }); E = Z.energy(s); r = Z.step(s, 0.5, { surge_kgs: 6, h_hot: h521, surge_kJ: 3 * h521 + 100 });
     ck('U3', 'given surge_kJ, the vessel takes exactly what the loop booked', Math.abs(r.surge_kW * 0.5 - 3 * h521 - 100) < 1e-6 && Math.abs(Z.energy(s) - E - 3 * h521 - 100) < 1, n(Z.energy(s) - E) + ' kJ (' + n(3 * h521 + 100) + ' +-1)');
     function room(d) { var s = Z.create(); Z.step(s, 0.1, Object.assign({ P: g2(1735) }, d)); return Z.step(s, 0.1, { P: g2(1760) }).surge_kgs * 0.1; }
@@ -288,7 +297,7 @@ function suite(Z, say) {
     for (i = 0; i < 600; i++) {
       var d = { h_hot: h521, h_cold: h496, flow_frac: 1, spray: i > 300 ? 1 : 0, heaters: ALL }, r = Z.step(A, 0.1, Object.assign({ surge_kgs: 3 * Math.sin(i / 40) }, d));
       off = Math.max(off, Math.abs(f(r.P) - f.held() - r.surge_kgs * 0.1)); var q = Z.step(B, 0.1, Object.assign({ P: r.P }, d));
-      worst = Math.max(worst, Math.abs(q.surge_kgs - r.surge_kgs), Math.abs(q.surge_misfit_kW) / 1000);
+      worst = Math.max(worst, Math.abs(q.surge_kgs - r.surge_kgs), Math.abs(q.surge_misfit_kJ) / 100);
       if (i === 300) B = Object.assign(B, JSON.parse(JSON.stringify(B)));                      /* a save and a load change nothing */
     }
     ck('J1', 'given the pressure, the vessel finds the same surge', worst < 1e-5 && off < 1e-6, n(worst) + ' kg/s, seat less held() ' + n(off) + ' kg');
@@ -351,10 +360,13 @@ var FAULTS = [
   ['spray left out of external_kg', 'engine', "(loopSpray + aux - gone) * dt", "(aux - gone) * dt"],
   ['aux left out of external_kg', 'engine', "(loopSpray + aux - gone) * dt", "(loopSpray - gone) * dt"],
   ['spray owed as a rate', 'engine', "spray_kg: loopSpray * dt,", "spray_kg: loopSpray * 0.1,"],
+  ['aux owed as a rate', 'engine', "spray_aux_kg: aux * dt,", "spray_aux_kg: aux * 0.1,"],
+  ['heat split over the whole rod', 'engine', "(Math.min(zTop, Z_ROD[1]) - Z_ROD[0])", "(Z_ROD[1] - Z_ROD[0])"],
   ['spray reported 10 % high', 'engine', "spray_kgs: loopSpray,", "spray_kgs: 1.1 * loopSpray,"],
   ['spray from the port leg', 'data', "'stbd_cold_reactor'", "'port_cold_reactor'"],
   ['surge from the port leg', 'data', "'stbd_hot_reactor'", "'port_hot_reactor'"],
-  ['misfit always 0', 'engine', "(booked - H_line) / dt", "0"],
+  ['misfit always 0', 'engine', "surge_misfit_kJ: booked - H_line", "surge_misfit_kJ: 0"],
+  ['misfit rate not divided by the step', 'engine', "(booked - H_line) / dt", "(booked - H_line)"],
   ['line keeps its heat when emptied', 'engine', "H_line = f2 < -dm ? -f2 * pz.h_line + (dm + f2) * (H_surge / dm) : booked;", "H_line = H_surge;"],
   ['line never mixes', 'engine', "pz.h_line += (H_line - H_surge) / pz.m_line;", ""],
   ['surge_kJ ignored', 'engine', "isFinite(drv.surge_kJ) ? +drv.surge_kJ : ", ""],

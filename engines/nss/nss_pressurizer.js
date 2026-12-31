@@ -17,7 +17,8 @@
  * at 107 psi per F (4.6), swings on such a lag. A node pair would need two temperatures and a moving wall in one node.
  * The assembler, each step:
  *   1. loop = LOOP.create({ extraMass: PZ.seat(pz), surge_node: PZ.SURGE_NODE }), once.
- *   2. LOOP.step(loop, dt, { surge_h: pz.h_line, vessel_kg: last.external_kg, flows: [
+ *   2. LOOP.step(loop, dt, { surge_h: pz.h_line, vessel_kg: last.external_kg,
+ *        surge_owed_kJ: last.surge_misfit_kJ, flows: [
  *        { node: PZ.SPRAY_NODE, mdot: -last.spray_kg / dt }, { node: PZ.AUX_NODE, mdot: -last.spray_aux_kg / dt }] })
  *      `last` is the step before. The loop owes KILOGRAMS: dt may have changed, and a rate would make or lose water.
  *      Emergency cooling draws from the port hot leg (record 21.2); what its cooler takes out is the caller's to book.
@@ -27,7 +28,8 @@
  *      measured joined at dt 0.5, 556 kJ apart after a 765 kg insurge (0.06 %), 18 kJ at dt 0.02. Given, they agree.
  *   4. external_kg is spray in less relief out, the vessel's part of the core's total. LOOP.step adds vessel_kg to M_total
  *      itself. With the core alone: sys.M_total += out.external_kg, after PZ.step. One or the other, never both.
- *   5. out.surge_misfit_kW * dt is heat the loop is still owed at SURGE_NODE. It is 0 unless one step empties the surge line.
+ *   5. surge_misfit_kJ is heat the vessel gave that the loop has not booked, + owed to the loop. The next LOOP.step puts it in at
+ *      SURGE_NODE. It is 0 unless one step empties the surge line; in a pipe break that is tens of MJ.
  * Between steps the vessel changes by itself (heaters, spray, wall), so m(P) at the old pressure is no longer what it holds:
  * the difference is the next surge. seat(pz).held() is what it truly holds. A loop that takes surge as m(P1) - m(P0) must take
  * held() for the first m(P0), or those kilograms never cross the surge line in its own books.
@@ -449,7 +451,8 @@
     return {
       P: P, beyond_model: beyond, m_pzr: pz.m_pzr,
       surge_kgs: surge, surge_kW: H_line / dt,                     /* + into the vessel; the heat it carried at the loop end */
-      surge_misfit_kW: (booked - H_line) / dt,                     /* not 0 only when a step empties the surge line */
+      surge_misfit_kJ: booked - H_line,                            /* owed to the loop; not 0 only when a step empties the surge line */
+      surge_misfit_kW: (booked - H_line) / dt,                     /* the same as a rate: nss_plant.js reads it */
       surge_h: pz.h_line, T_surge_c: TFH(pz.h_line, P),
       external_kg: (loopSpray + aux - gone) * dt,                  /* the core's M_total is owed this, once */
       spray_kg: loopSpray * dt, spray_aux_kg: aux * dt,            /* what the loop owes for this step, kg */
