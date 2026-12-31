@@ -99,7 +99,7 @@
   };
   var WASTE = {
     gal: 2000,                            /* each [sourced] ST p 268 */
-    start_gal: { 'PD-T2': 1800, 'PD-T3': 200 },    /* [estimate] spec 5.10 */
+    start_gal: { 'PD-T2': 1200, 'PD-T3': 200 },    /* [estimate] spec 5.10; at 1,800 the console's 80 in gauge began off its scale */
     temp_f: 100, full_in: 92              /* [estimate]; the high alarm is at 87 in (record 23.2) */
   };
 

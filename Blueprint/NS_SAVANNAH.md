@@ -3907,6 +3907,12 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - **The original main feed pumps could not be started from the console.** The 1966 ones could; their status lights show when a pump is lined up for a remote start. So the windows of §45 are the 1966 fit, now sourced.
 - Radiation monitors: 16 channels at first, never all working; replaced by the 13 channel set. Year not given here.
 - **Second major failure, March 1969:** the rod buffer seals, in service since 1961, leaked at base load; all 21 were rebuilt.
+- **More from Allen (read in full 2026-12-31):**
+  - Containment leak at 60 psig: about 1.3 % a day with the first electrical penetrations, under 0.7 % with the fused glass ones (p 23). The accident study of §51 assumes 1.5 %.
+  - Rod drive overhaul, 1968: 14 days (p 27). Repaired pumps: 24 hours of test each, half at half speed, half at full (p 29).
+  - To take a pump out, its loop was isolated by the gate valves and drained to the waste system (p 28).
+  - Total to the time of writing: 21,225 effective full power hours; reactor available 99 % of the time at sea (p 32).
+  - **Figure 5 (PDF p 15) places the pumps, for the cutaway:** a cross section of the containment with the reactor in the middle and two pumps on each side, motor up, their flanges a little below the middle line. A sketch, without dimensions.
 - One yearly outage in 1965 to 1966 also moved the boiler blowdown isolation valves outside the containment, and fitted charge pump desurger SL-T4.
 
 ### 46.1 The defueling film (looked at 2026-12-30)
