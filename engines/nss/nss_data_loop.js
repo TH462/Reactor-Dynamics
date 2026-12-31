@@ -23,7 +23,8 @@
     dead: 200 - 3.3,                                /* 4.2 [estimate] */
     hot_reactor: 26, hot_loop: 41.2 - 26, tubes: 43.5, outlet_head: 37.7, pump_leg: 32.8 - 5, cold_reactor: 5
   };
-  /* 4.2 asks for at least 4 and 8. The last shield cell is also the turnaround on top of pass 2. */
+  /* 4.2 asks for at least 4 and 8. The last shield cell is also the turnaround on top of pass 2 (a manifold of its own
+   * was tried: 10 ft3, flat; natural circulation took the same two forms). */
   var CELLS = { pass1: 4, tubes: 8 };
   var DEAD_EXCHANGE_GPM = 150;                      /* 4.2 [estimate], at full flow, in proportion to vessel flow */
 
@@ -52,7 +53,10 @@
   /* How the loop loss and inertia lie along the loop [estimate]: only their sums are known, and only the
    * sums matter until the edges carry different flows (a break). Shares of 1. */
   var LOOP = {
-    inertia_per_m: 675,                             /* [estimate], sum of L/A, fitted to the design coastdown (4.4) */
+    /* [estimate], sum of L/A, fitted to the design coastdown (4.4). At 12.56 in it stands for about 177 ft of pipe;
+     * the loop's volume makes about 86. So it also absorbs something else (rotors, pump law off its speed, or the
+     * design curve's own assumptions). Do not read a length from it. */
+    inertia_per_m: 675,
     loss: { hot_nozzle: 0.1, hot_gate: 0.1, tubes: 0.5, tubes_out: 0.1, pump_suction: 0.1, cold_nozzle: 0.1 },
     inertia: { hot_nozzle: 0.25, hot_gate: 0.1, tubes: 0.1, tubes_out: 0.05, pump_suction: 0.2, cold_gate: 0.2, cold_nozzle: 0.1 }
   };
@@ -67,23 +71,51 @@
     k: 0.039, shut_below: 0.002
   };
 
-  /* 4.5 [sourced total, derived and estimated shares], Btu/F and s */
+  /* 4.5, rewritten 2026-12-30. Two sets; the assembler picks one, 'counted' unless told otherwise.
+   * counted: C in Btu/F, t_in the conducting thickness in inches (half of a wall wet on both sides), n layers,
+   *   outermost adiabatic. 47,700 Btu/F here; boiler shells and drums (3,500 each) sit on the steam side, not here.
+   * k_total: the first version, 105,000 Btu/F from K's total, one lag tau in seconds per lump. For T1 both ways. */
   var STEEL = {
-    pass1: { C: 42400, tau: 15 },
-    upper_plenum: { C: 40000, tau: 120 },
-    hot_loop: { C: 10000 - 400 - 65, tau: 120 },
-    hot_reactor: { C: 400, tau: 30 },
-    cold_reactor: { C: 65, tau: 30 },
-    tubes: { C: 1300 },
-    film_share: 0.1                                 /* [estimate] film's part of a lump's resistance at rated flow */
+    counted: {
+      /* [sourced] 1.70 m3 in 1, 2 and 1 in walls wet on both sides: mean half thickness 2/3 in */
+      shields: { C: 3900, t_in: 2 / 3, n: 3, mat: 'stainless' },
+      /* [sourced] 1.43 m3, half in each plenum [estimate]; 1 in plate wet on both sides [estimate] */
+      internals_lower: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless' },
+      internals_upper: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless' },
+      /* [derived] 28,000 in all. By the sizes in 4.5 with round heads, the top head is 15.5 % of it; barrel and bottom on pass 1 */
+      vessel_wall: { C: 28000 * 0.845, t_in: 6.5, n: 6, mat: 'carbon' },
+      vessel_head: { C: 28000 * 0.155, t_in: 6, n: 6, mat: 'carbon' },
+      /* [estimate], per loop: two pumps at 10,000 lb on the pump leg, the rest in thirds; 1 3/8 in is the pipe wall [sourced] */
+      hot_loop: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
+      outlet_head: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
+      pump_leg: { C: (5000 - 400 - 65 - 2600) / 3 + 2600, t_in: 1.375, n: 3, mat: 'stainless' },
+      hot_reactor: { C: 400, t_in: 0.75, n: 2, mat: 'stainless' },
+      cold_reactor: { C: 65, t_in: 0.75, n: 2, mat: 'stainless' },
+      tubes: { C: 1300 }
+    },
+    k_total: {
+      shields: { C: 42400, tau: 15 }, vessel_head: { C: 40000, tau: 120 }, hot_loop: { C: 10000 - 400 - 65, tau: 120 },
+      hot_reactor: { C: 400, tau: 30 }, cold_reactor: { C: 65, tau: 30 }, tubes: { C: 1300 }
+    },
+    film_share: 0.1                                 /* k_total only [estimate]: film's part of a lump's resistance at rated flow */
   };
+  /* k W/mK near 500 F, rho kg/m3; cp 0.13 Btu/lb-F (4.5) */
+  var MATERIAL = { stainless: { k: 18, rho: 7900 }, carbon: { k: 45, rho: 7850 }, cp: 0.13 * 4.1868 };
   /* 4.2 CHECK, 4.5: 812 tubes of 25 ft, 0.606 in inside, 3/4 in outside [derived]; stainless */
-  var TUBES = { n: 812, L_ft: 25, id_in: 0.606, od_in: 0.75, k_W_mK: 18 };
+  var TUBES = { n: 812, L_ft: 25, id_in: 0.606, od_in: 0.75 };
 
   /* 3.4 item 2: her own wall film. h_rated [derived]: Dittus-Boelter in the tubes, 591 kg/s in 812 tubes,
    * Re 5.6e5, Pr 0.85, gives 34,000 W/m2K. The rest [estimate]: free convection to water near 800, steam half
    * as good when forced and a tenth when still. */
   var FILM = { h_rated_W_m2K: 34000, h_stagnant_W_m2K: 800, dittus_exp: 0.8, vapor_ratio: 0.5, vapor_ratio_free: 0.1 };
+
+  /* [estimate] cold water let into steam does not mix at once (nss_loop.js, COLD WATER INTO STEAM). tau: a drop of about
+   * 0.1 mm in steam gives up its cold in some tens of ms. share: how much shrinking is allowed at once; under 1. */
+  var QUENCH = { share: 0.5, tau_s: 0.02 };
+
+  /* Record 14.3 [sourced]: clad melts at 2,550 F. Steam in a dry pass is not made hotter than that: power given as a
+   * number would heat a few pounds of steam without end, where real fuel would stop at its own temperature. */
+  var DRY_F = 2550;
 
   /* B1, record 14.3 and 14.5: the 12.56 in pipe [derived], open to a fixed pressure */
   var BREAK = { pipe_id_in: 12.56 };
@@ -97,7 +129,7 @@
   root.RD.nss.data.loop = {
     CONV: CONV, RATED: RATED, VOL_FT3: VOL_FT3, CELLS: CELLS, DEAD_EXCHANGE_GPM: DEAD_EXCHANGE_GPM, Z_FT: Z_FT,
     SPLIT: SPLIT, VESSEL_LOSS_SHARE: VESSEL_LOSS_SHARE, PUMP: PUMP, LOOP: LOOP, VESSEL_INERTIA: VESSEL_INERTIA,
-    GATE: GATE, STEEL: STEEL, TUBES: TUBES, FILM: FILM, BREAK: BREAK,
+    GATE: GATE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
     F2C: F2C, C2F: C2F,
     psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; }      /* psig -> MPa */
   };

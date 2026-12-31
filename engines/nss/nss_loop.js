@@ -11,7 +11,17 @@
  * WHY SOLVED AND NOT LAGGED: taking last step's expansion flows, as the PWR's loop does, has a gain of
  * (h_donor - h) d(ln rho)/dh, which has no dt in it and passes 1 in steam at low pressure. No step is small enough.
  *
- * What is left over after a sub-step (mass and energy, per node) is carried into the next, so it cannot pile up.
+ * What is left over after a sub-step (mass and energy, per node) is owed to the next ones, so it cannot pile up. It is
+ * repaid at a fixed rate, NUM.REPAY_S, never at once: a debt of a 1,000 kg node pushed through a node of steam in
+ * 0.1 ms is a flow that grows as 1/dt, and then halving the sub-step makes it worse, not better.
+ *
+ * COLD WATER INTO STEAM (D.QUENCH). A node is one well mixed state. Let cold water into superheated steam and the mix
+ * SHRINKS: at 300 kJ/kg of superheat 1 kg in makes room for 1.7 more. In the node's mass balance the inflow then has the
+ * wrong sign: a node that needs a little water has no solution at any sub-step (assume inflow, get outflow, and back),
+ * and pass 3 drying out in a 3 in break froze the plant. Instant mixing is what is wrong. So where the shrinking passes
+ * QUENCH.share of the water's own mass, the rest of its cold waits in st.unmixed (kJ, real energy, in the books) and
+ * reaches the steam at QUENCH.tau_s. Below that share nothing is changed.
+ * STEEL is kept here, not in the core: a node may touch several walls, and each wall sees its own loop's flow.
  * ONE PRESSURE in step 1. Every node carries its zone ('reactor', 'port', 'stbd') so a loop can be split off (4.6). */
 (function (root) {
   'use strict';
@@ -30,16 +40,18 @@
   var NUM = {
     COURANT: 0.8,          /* share of a node swept per sub-step; past 1 the core's limiter would bind */
     H_MAX: 0.25,           /* s, longest sub-step */
-    H_MIN: 1e-4,           /* s: below it a sub-step is taken as it is and counted in r.forced */
+    H_MIN: 1e-4,           /* s: refused at this length, the plant holds on its last good state; r.shortest counts those taken */
     DP_MAX: 0.2,           /* MPa per sub-step: past it the sub-step is halved */
-    ITER: 8, TOL: 1e-4,    /* node mass balance, share of node mass */
+    ITER: 8, TOL: 1e-4,    /* node mass balance, share of node mass: iterate until under TOL */
+    MISS_MAX: 1e-2,        /* past this a sub-step is refused, whatever its length */
+    REPAY_S: 0.02,         /* s, time to repay a node's leftover mass and energy */
     CORE_ITER: 18          /* halvings of the core's pressure bracket */
   };
 
   /* ---------------------------------------------------------------- layout, once */
-  var NODES = [], EDGES = [], NI = {}, EI = {};
-  function node(id, V_ft3, z_ft, zone, steel) {
-    NI[id] = NODES.length; NODES.push({ id: id, V: V_ft3 * C.ft3, z: z_ft * C.ft, zone: zone, steel: steel || null });
+  var NODES = [], EDGES = [], NI = {}, EI = {}, TOP = 'shield_' + D.CELLS.pass1;
+  function node(id, V_ft3, z_ft, zone) {
+    NI[id] = NODES.length; NODES.push({ id: id, V: V_ft3 * C.ft3, z: z_ft * C.ft, zone: zone });
   }
   /* k: ft per (thousand gpm)^2 of this edge's own flow. z: height of the junction. */
   function edge(id, from, to, k, inertia, z_ft, extra) {
@@ -50,16 +62,16 @@
   (function layout() {
     var V = D.VOL_FT3, Z = D.Z_FT, S = D.SPLIT, i, n1 = D.CELLS.pass1, nt = D.CELLS.tubes;
     var z1 = function (i) { return Z.cold_nozzle + (Z.core_top - Z.cold_nozzle) * i / n1; };
-    for (i = 1; i <= n1; i++) node('shield_' + i, V.pass1 / n1, (z1(i - 1) + z1(i)) / 2, 'reactor', { C: D.STEEL.pass1.C / n1, tau: D.STEEL.pass1.tau });
+    for (i = 1; i <= n1; i++) node('shield_' + i, V.pass1 / n1, (z1(i - 1) + z1(i)) / 2, 'reactor');
     var mid = (Z.core_bottom + Z.core_top) / 2;
     node('pass2', V.pass2, mid, 'reactor');
     node('lower_plenum', V.lower_plenum, Z.core_bottom, 'reactor');
     node('pass3', V.pass3, mid, 'reactor');
     node('rod_channels', V.rod_channels, mid, 'reactor');
-    node('upper_plenum', V.upper_plenum, Z.hot_nozzle, 'reactor', D.STEEL.upper_plenum);
+    node('upper_plenum', V.upper_plenum, Z.hot_nozzle, 'reactor');
     node('dead', V.dead, Z.hot_nozzle, 'reactor');
     for (i = 1; i < n1; i++) edge('shield_' + i, 'shield_' + i, 'shield_' + (i + 1), 0, D.VESSEL_INERTIA.pass1 / n1, z1(i));
-    var top = 'shield_' + n1, kv = D.PUMP.vessel_loss, sh = D.VESSEL_LOSS_SHARE;
+    var top = TOP, kv = D.PUMP.vessel_loss, sh = D.VESSEL_LOSS_SHARE;
     var k = function (share, flow) { return share * kv * Math.pow(S.vessel / flow, 2); };   /* 4.4: loss at this split = share of the vessel loss */
     var path = function (id, a, b, kk, I, za, zb) {
       edge(id + '_in', a, id, kk / 2, I / 2, za); edge(id + '_out', id, b, kk / 2, I / 2, zb);
@@ -71,12 +83,12 @@
     edge('dead', 'upper_plenum', 'dead', 0, 1, Z.hot_nozzle);
     LOOPS.forEach(function (L, li) {
       var p = L + '_', kl = D.PUMP.loop_loss, a = D.LOOP.loss, I = D.LOOP.inertia, It = D.LOOP.inertia_per_m;
-      node(p + 'hot_reactor', V.hot_reactor, Z.hot_nozzle, 'reactor', D.STEEL.hot_reactor);
-      node(p + 'hot_loop', V.hot_loop, (Z.hot_nozzle + Z.boiler) / 2, L, D.STEEL.hot_loop);
-      for (i = 1; i <= nt; i++) node(p + 'tube_' + i, V.tubes / nt, Z.boiler, L, { C: D.STEEL.tubes.C / nt, tubes: 1 / nt });
+      node(p + 'hot_reactor', V.hot_reactor, Z.hot_nozzle, 'reactor');
+      node(p + 'hot_loop', V.hot_loop, (Z.hot_nozzle + Z.boiler) / 2, L);
+      for (i = 1; i <= nt; i++) node(p + 'tube_' + i, V.tubes / nt, Z.boiler, L);
       node(p + 'outlet_head', V.outlet_head, Z.boiler, L);
       node(p + 'pump_leg', V.pump_leg, (Z.boiler + Z.cold_nozzle) / 2, L);
-      node(p + 'cold_reactor', V.cold_reactor, Z.cold_nozzle, 'reactor', D.STEEL.cold_reactor);
+      node(p + 'cold_reactor', V.cold_reactor, Z.cold_nozzle, 'reactor');
       edge(p + 'hot_nozzle', 'upper_plenum', p + 'hot_reactor', kl * a.hot_nozzle, It * I.hot_nozzle, Z.hot_nozzle);
       edge(p + 'hot_gate', p + 'hot_reactor', p + 'hot_loop', kl * a.hot_gate, It * I.hot_gate, Z.hot_nozzle, { kind: 'gate', loop: li });
       for (i = 1; i <= nt; i++) edge(p + 'tube_' + i, i === 1 ? p + 'hot_loop' : p + 'tube_' + (i - 1), p + 'tube_' + i,
@@ -87,7 +99,7 @@
       edge(p + 'cold_nozzle', p + 'cold_reactor', 'shield_1', kl * a.cold_nozzle, It * I.cold_nozzle, Z.cold_nozzle);
     });
   })();
-  var NN = NODES.length, NE = EDGES.length, NQ = NE + 1, TOP = 'shield_' + D.CELLS.pass1;
+  var NN = NODES.length, NE = EDGES.length, NQ = NE + 1;
 
   /* The four circles: signed edge lists. The loops close through the bypass path. */
   var CIRCLES = (function () {
@@ -136,16 +148,56 @@
   }
 
   /* ---------------------------------------------------------------- steel (4.5) */
-  function wallSpec(s) {
-    var Cm = s.C * C.btuF, k = D.TUBES.k_W_mK, h = D.FILM.h_rated_W_m2K;
-    if (s.tubes) {
-      var T = D.TUBES, A = Math.PI * T.id_in * C.inch * T.L_ft * C.ft * T.n * s.tubes;
-      return { M_kg: Cm / 0.5, cp: 0.5, k: k, A_m2: A, t_m: (T.od_in - T.id_in) / 2 * C.inch, lumps: 1 };
-    }
-    /* area and thickness that give the lump's own lag, with film_share of the resistance in the film */
-    var g = Cm / s.tau, Ax = g * 1000 / D.STEEL.film_share / h;
-    return { M_kg: Cm / 0.5, cp: 0.5, k: k, A_m2: Ax, t_m: 2 * k * Ax * (1 - D.STEEL.film_share) / (g * 1000), lumps: 1 };
+  /* part -> nodes it touches; a part missing from the chosen set is not there */
+  var TOUCHES = (function () {
+    var o = { shields: [], internals_lower: ['lower_plenum'], internals_upper: ['upper_plenum'], vessel_wall: [], vessel_head: ['upper_plenum'] };
+    for (var i = 1; i <= D.CELLS.pass1; i++) { o.shields.push('shield_' + i); o.vessel_wall.push('shield_' + i); }
+    return o;
+  })();
+  function wallSpec(p, share) {
+    var M = D.MATERIAL, Cm = p.C * C.btuF * share, h = D.FILM.h_rated_W_m2K, A, t, T = D.TUBES, m = M[p.mat || 'stainless'];
+    if (p.t_in) { t = p.t_in * C.inch; A = Cm / M.cp / m.rho / t; }              /* real thickness, 4.5 */
+    else if (p.tau) {                                /* area and thickness that give the lump's own lag */
+      var g = Cm / p.tau; A = g * 1000 / D.STEEL.film_share / h; t = 2 * m.k * A * (1 - D.STEEL.film_share) / (g * 1000);
+    } else { t = (T.od_in - T.id_in) / 2 * C.inch; A = Math.PI * T.id_in * C.inch * T.L_ft * C.ft * T.n * share; }
+    return { M_kg: Cm / M.cp, cp: M.cp, k: m.k, A_m2: A, t_m: t, lumps: p.n || 1 };
   }
+  function buildSteel(set, T) {                      /* T: node temperatures; steel starts at its water's */
+    var S = D.STEEL[set], out = [];
+    if (!S) throw new Error('nss_loop: steel must be counted, k_total or none, not ' + set);
+    function put(part, id, share, loop) {
+      out.push({ part: part, n: NI[id], loop: loop, w: CORE.buildWall(wallSpec(S[part], share), T[NI[id]], D.FILM), Q: 0, G: 0 });
+    }
+    for (var part in TOUCHES) if (S[part]) TOUCHES[part].forEach(function (id) { put(part, id, 1 / TOUCHES[part].length, -1); });
+    LOOPS.forEach(function (L, li) {
+      ['hot_reactor', 'hot_loop', 'outlet_head', 'pump_leg', 'cold_reactor'].forEach(function (p) { if (S[p]) put(p, L + '_' + p, 1, li); });
+      for (var i = 1; i <= D.CELLS.tubes; i++) put('tubes', L + '_tube_' + i, 1 / D.CELLS.tubes, li);
+    });
+    return out;
+  }
+  /* heat from each wall over dt, at the state now. The water relaxes toward the wall and may not pass it, so in a node
+   * of little steam the exact exponential is used, not the first step of it. In boiling water the temperature stands. */
+  function steelHeat(st, dt, E) {
+    var sys = st.sys, P = sys.P;
+    st.steel.forEach(function (x) {
+      var h = sys.nodes[x.n].h, v = W.quality(h, P), Tf = TFH(h, P), dT = x.w.T[0] - Tf;
+      var fr = x.loop < 0 ? st.flowFrac : 2 * Math.abs(st.q[EI[LOOPS[x.loop] + '_tubes_out']]) / RATED_KGS;
+      x.G = CORE.wallG0(x.w, fr, v);
+      var z = v > 0 && v < 1 ? 0 : x.G * dt / (NODES[x.n].V * RHO(h, P) * CORE.cpLocal(h, P, Tf));
+      x.Q = x.G * dT * (z > 1e-6 ? (1 - Math.exp(-z)) / z : 1);
+      E[x.n] += x.Q * dt;
+    });
+  }
+  function steelSoak(st, dt) {                       /* the wall's side of the same heat, once the sub-step is accepted */
+    st.steel.forEach(function (x) {
+      var w = x.w, T = w.T, n = w.n, prev = -x.Q, i, next;
+      for (i = 0; i < n; i++) {                      /* prev: kW entering this layer from the inside */
+        next = i < n - 1 ? w.Gc * (T[i] - T[i + 1]) : 0;
+        T[i] += (prev - next) * dt / w.C; prev = next;
+      }
+    });
+  }
+  function steelEnergy(st) { return st.steel.reduce(function (a, x) { return a + x.w.C * x.w.T.reduce(function (b, t) { return b + t; }, 0); }, 0); }
 
   /* ---------------------------------------------------------------- first guess of the flows, by the pump law alone */
   function network(speeds, Rho) {
@@ -165,6 +217,7 @@
   /* ---------------------------------------------------------------- create */
   /* options: P_mpa, T_avg_c, pumps [4], gates { port:{hot,cold}, stbd:{..} } 0..1,
    *   Q_core_pass2_kW, Q_core_pass3_kW: start with the profile of that power, both boilers sharing it by flow
+   *   steel 'counted' (default) | 'k_total' | 'none' (4.5)
    *   extraMass f(P) kg: a pressurizer; it breathes through surge_node (default stbd_hot_reactor, 5.5) */
   function create(o) {
     o = o || {};
@@ -183,17 +236,16 @@
       else if (id === 'upper_plenum' || id === 'dead' || /_hot_/.test(id)) h = hh;
       else if (/_tube_/.test(id)) h = hh - rise * (+id.split('_')[2]) / nt;
       if (o.h) h = typeof o.h === 'object' ? o.h[id] : o.h;
-      var r = { id: id, V: n.V, h: h };
-      if (n.steel && !o.noSteel) r.wall = wallSpec(n.steel);
-      return r;
+      return { id: id, V: n.V, h: h };
     });
     var sys = CORE.createSystem({ nodes: nodes, P: P, iterCap: NUM.CORE_ITER, wallFilm: D.FILM,
                                   P_jump_max: NUM.DP_MAX, extraMass: o.extraMass });
     var gates = LOOPS.map(function (L) { var g = (o.gates || {})[L] || {}; return { hot: g.hot === undefined ? 1 : g.hot, cold: g.cold === undefined ? 1 : g.cold }; });
     var st = {
       sys: sys, pumps: pumps, speed: speeds, gates: gates, surge: NI[o.surge_node || 'stbd_hot_reactor'],
-      q: new Float64Array(NE), dq: null, mDebt: new Float64Array(NN), eDebt: new Float64Array(NN),
-      hTry: NUM.H_MAX, simTime: 0, beyond_model: false,
+      q: new Float64Array(NE), dq: null, mDebt: new Float64Array(NN), eDebt: new Float64Array(NN), unmixed: new Float64Array(NN),
+      steel: o.steel === 'none' ? [] : buildSteel(o.steel || 'counted', nodes.map(function (n) { return TFH(n.h, P); })),
+      hTry: NUM.H_MAX, simTime: 0, exHeld: null, owed_kJ: 0, surge_kg: 0, surge_kJ: 0, beyond_model: false,
       ledger: { mass_kg: 0, energy_kJ: 0 }           /* what has crossed the boundary, in */
     };
     EDGES.forEach(function (e, i) {
@@ -243,23 +295,39 @@
 
   /* ---------------------------------------------------------------- one sub-step */
   /* Tries to advance by dt. Returns null when dt is too long (state restored), else the core's result. */
-  function attempt(st, dt, src, heat, stirOn, force) {
+  function attempt(st, dt, src, heat, stirOn) {
     var sys = st.sys, P0 = sys.P, i, e, k, c;
     var h0 = new Float64Array(NN), m0 = new Float64Array(NN), rho0 = new Float64Array(NN);
     for (i = 0; i < NN; i++) { h0[i] = sys.nodes[i].h; rho0[i] = RHO(h0[i], P0); m0[i] = rho0[i] * NODES[i].V; }
-    var walls = sys.nodes.map(function (n) { return n.wall ? n.wall.T.slice() : null; });
-    var M0 = sys.M_total, t0 = sys.simTime, hold0 = sys._ceilHold, ex = sys.extraMass, ex0 = ex ? ex(P0) : 0;
+    var M0 = sys.M_total, t0 = sys.simTime, hold0 = sys._ceilHold, ex = sys.extraMass, ex0 = !ex ? 0 : st.exHeld !== null ? st.exHeld : ex.held ? ex.held() : ex(P0);
     function restore() {
       sys.P = P0; sys.M_total = M0; sys.simTime = t0; sys._ceilHold = hold0; sys.beyond_model = false;
-      for (var j = 0; j < NN; j++) { sys.nodes[j].h = h0[j]; if (walls[j]) sys.nodes[j].wall.T = walls[j].slice(); }
+      for (var j = 0; j < NN; j++) sys.nodes[j].h = h0[j];
     }
+    function no(why) { restore(); st.refused = why; return null; }
     var srcM = new Float64Array(NN), E0 = new Float64Array(NN);        /* E0: kJ into the node that no edge brings */
-    for (i = 0; i < NN; i++) E0[i] = heat[i] * dt - st.eDebt[i];
-    src.forEach(function (s) { srcM[s.n] += s.mdot * dt; E0[s.n] += dt * s.mdot * (s.h - h0[s.n]); });
-    for (i = 0; i < NN; i++) {                                         /* steel, so that the linear system knows it */
-      var w = sys.nodes[i].wall;
-      if (w) E0[i] += dt * CORE.wallG0(w, st.flowFrac, W.quality(h0[i], P0)) * (w.T[0] - TFH(h0[i], P0));
+    var part = Math.min(1, dt / NUM.REPAY_S), mD = new Float64Array(NN), eD = new Float64Array(NN), Qs = new Float64Array(NN);
+    for (i = 0; i < NN; i++) { mD[i] = part * st.mDebt[i]; eD[i] = part * st.eDebt[i]; }
+    steelHeat(st, dt, Qs);
+    var due = Math.min(1, dt / D.QUENCH.tau_s), rel = new Float64Array(NN), wait = new Float64Array(NN);
+    /* what leaves a node takes its share of the unmixed cold along: hd is the enthalpy it carries */
+    var hd = new Float64Array(NN);
+    for (i = 0; i < NN; i++) hd[i] = h0[i] + st.unmixed[i] / m0[i];
+    /* cold (kJ/kg) that water from `don` brings into `to` within this sub-step */
+    var sl = new Float64Array(NN);
+    for (i = 0; i < NN; i++) {
+      sl[i] = (RHO(h0[i] + 0.5, P0) - rho0[i]) / 0.5 / rho0[i];
+      /* waiting cold comes in at tau_s, and no faster than would draw QUENCH.share of the node's mass in that time */
+      rel[i] = due * Math.max(st.unmixed[i], -D.QUENCH.share * m0[i] / Math.max(-sl[i], 1e-9));
+      E0[i] = heat[i] * dt + Qs[i] - eD[i] + rel[i];
     }
+    function brings(don, to) {
+      var d = hd[don] - h0[to], kap = sl[to] * d;                      /* kg of new room per kg let in, less the kg itself */
+      return kap > D.QUENCH.share ? d * D.QUENCH.share / kap : d;
+    }
+    var extra = new Float64Array(NN), fwd = new Float64Array(NE), bwd = new Float64Array(NE);
+    for (i = 0; i < NE; i++) { fwd[i] = brings(EDGES[i].from, EDGES[i].to); bwd[i] = brings(EDGES[i].to, EDGES[i].from); }
+    src.forEach(function (s) { srcM[s.n] += s.mdot * dt; E0[s.n] += dt * s.mdot * (s.h - h0[s.n]); });
     var up = NI.upper_plenum, de = NI.dead, stir = stirOn;
     E0[up] += dt * stir * (h0[de] - h0[up]); E0[de] += dt * stir * (h0[up] - h0[de]);
 
@@ -300,7 +368,7 @@
         for (i = 0; i < NN; i++) {
           var Ai = A[i], a = NODES[i].V * rh[i] / m0[i];               /* kg per kJ into the node */
           Ai[NE] = NODES[i].V * rp[i] + a * 1000 * NODES[i].V;
-          Ai[NQ] = m0[i] - st.mDebt[i] + srcM[i] - mk[i] + NODES[i].V * rh[i] * dhk[i] + NODES[i].V * rp[i] * dPk - a * (E0[i] + corr[i]);
+          Ai[NQ] = m0[i] - mD[i] + srcM[i] - mk[i] + NODES[i].V * rh[i] * dhk[i] + NODES[i].V * rp[i] * dPk - a * (E0[i] + corr[i]);
           if (ex && i === st.surge) {
             Ai[NE] += exp; Ai[NQ] += ex0 - exk + exp * dPk - a * surgeE;
           }
@@ -309,8 +377,8 @@
           e = EDGES[i];
           var F = e.from, T = e.to;
           A[F][i] += dt; A[T][i] -= dt;
-          if (q[i] >= 0) A[T][i] += dt * (NODES[T].V * rh[T] / m0[T]) * (h0[F] - h0[T]);
-          else A[F][i] -= dt * (NODES[F].V * rh[F] / m0[F]) * (h0[T] - h0[F]);
+          if (q[i] >= 0) A[T][i] += dt * (NODES[T].V * rh[T] / m0[T]) * fwd[i];
+          else A[F][i] -= dt * (NODES[F].V * rh[F] / m0[F]) * bwd[i];
         }
         for (c = 0; c < 4; c++) {
           var row = A[NN + c], li = c < 2 ? c : -1, L = c < 2 ? LOOPS[c] : '';
@@ -325,66 +393,73 @@
             row[NQ] += s * (EDGES[j].I / dt * st.q[j] - f[j] + fp[j] * q[j]);
           }
         }
-        if (!solveLinear()) { restore(); return null; }
+        if (!solveLinear()) return no('no solution');
         var flip = false;
         for (i = 0; i < NE; i++) { if ((X[i] >= 0) !== (q[i] >= 0)) flip = true; q[i] = X[i]; }
         if (!flip) break;
       }
       /* the core divides by the old mass; energy is kept only if it is the new one. Hand it the difference. */
+      wait.fill(0); extra.fill(0);
       var dP = X[NE], hx = new Float64Array(NN), dEin = E0.slice(), out = new Float64Array(NN), inn = new Float64Array(NN);
       for (i = 0; i < NE; i++) {
         var F2 = EDGES[i].from, T2 = EDGES[i].to, aq = Math.abs(q[i]) * dt;
-        if (q[i] >= 0) { dEin[T2] += aq * (h0[F2] - h0[T2]); inn[T2] += aq; out[F2] += aq; }
-        else { dEin[F2] += aq * (h0[T2] - h0[F2]); inn[F2] += aq; out[T2] += aq; }
+        if (q[i] >= 0) { dEin[T2] += aq * fwd[i]; extra[T2] += aq * (fwd[i] - h0[F2] + h0[T2]); wait[T2] += aq * (hd[F2] - h0[T2] - fwd[i]); wait[F2] -= aq * (hd[F2] - h0[F2]); inn[T2] += aq; out[F2] += aq; }
+        else { dEin[F2] += aq * bwd[i]; extra[F2] += aq * (bwd[i] - h0[T2] + h0[F2]); wait[F2] += aq * (hd[T2] - h0[F2] - bwd[i]); wait[T2] -= aq * (hd[T2] - h0[T2]); inn[F2] += aq; out[T2] += aq; }
       }
+      src.forEach(function (z) { if (z.mdot < 0) wait[z.n] += dt * z.mdot * (hd[z.n] - h0[z.n]); });
       var swept = false;
       for (i = 0; i < NN; i++) {
         if (inn[i] + Math.max(0, srcM[i]) > m0[i]) swept = true;
-        var mNew = m0[i] - st.mDebt[i] + inn[i] - out[i] + srcM[i];
+        var mNew = m0[i] - mD[i] + inn[i] - out[i] + srcM[i];
         if (ex && i === st.surge) { mNew -= ex(P0 + dP) - ex0; dEin[i] += surgeE; }
         if (!(mNew > 0.2 * m0[i])) swept = true;
         corr[i] = (m0[i] - mNew) * (dEin[i] + 1000 * NODES[i].V * dP) / Math.max(mNew, 1e-6);
       }
-      if (swept && !force) { restore(); return null; }
+      if (swept) return no('node swept');
       var flows = [], heats = {};
       for (i = 0; i < NE; i++) flows.push({ from: NODES[EDGES[i].from].id, to: NODES[EDGES[i].to].id, mdot: q[i] });
       flows.push({ from: 'upper_plenum', to: 'dead', mdot: stir }, { from: 'dead', to: 'upper_plenum', mdot: stir });
-      for (i = 0; i < NN; i++) heats[NODES[i].id] = heat[i] + (corr[i] - st.eDebt[i] + (ex && i === st.surge ? surgeE : 0)) / dt;
+      for (i = 0; i < NN; i++) heats[NODES[i].id] = heat[i] + (Qs[i] + corr[i] - eD[i] + rel[i] + extra[i] + (ex && i === st.surge ? surgeE : 0)) / dt;
       if (iter > 0) restore();
       r = CORE.step(sys, dt, {
-        flows: flows, heats: heats, flowFrac: st.flowFrac, splitOnJump: !force,
+        flows: flows, heats: heats, splitOnJump: true,
         sources: src.map(function (s) { return { node: NODES[s.n].id, mdot: s.mdot, h: s.h }; })
       });
-      if (r.held) { if (!force || r.splitWanted) { restore(); return null; } break; }
+      if (r.held) return no(r.splitWanted ? 'pressure jump' : 'outside the water table');
+      if (r.envelopeExceeded || r.enthalpyClamped) return no('outside the water table');
       dPk = sys.P - P0; worst = 0; surgeUsed = surgeE;
       surgeM = ex ? ex(sys.P) - ex0 : 0;                           /* kg that left through the surge line */
       for (i = 0; i < NN; i++) {
         dhk[i] = sys.nodes[i].h - h0[i]; mk[i] = NODES[i].V * RHO(sys.nodes[i].h, sys.P);
-        hx[i] = mk[i] - (m0[i] - st.mDebt[i] + inn[i] - out[i] + srcM[i] - (ex && i === st.surge ? surgeM : 0));
+        hx[i] = mk[i] - (m0[i] - mD[i] + inn[i] - out[i] + srcM[i] - (ex && i === st.surge ? surgeM : 0));
         worst = Math.max(worst, Math.abs(hx[i]) / m0[i]);
       }
       if (ex) surgeE = surgeM < 0 ? -surgeM * ((st.surge_h === undefined ? h0[st.surge] : st.surge_h) - h0[st.surge]) : 0;
       if (worst < NUM.TOL) break;
     }
-    if (!r.held && worst >= 100 * NUM.TOL && !force) { restore(); return null; }
+    if (!(worst < NUM.MISS_MAX)) return no('mass balance');
 
     /* accept, and carry what did not balance. Per node, exactly:
      * d(m h) - V dP = heat in + sum(m_in h_donor) - m_out h, so the misses telescope instead of adding up. */
     r.iters = iter + 1; r.worst = worst;
-    if (r.held) return r;
     var hs = st.surge_h === undefined ? h0[st.surge] : st.surge_h;
     for (i = 0; i < NN; i++) {
-      var net = mk[i] - m0[i] + st.mDebt[i] - hx[i], Ein = dEin[i] + h0[i] * net;
+      var net = mk[i] - m0[i] + mD[i] - hx[i], Ein = dEin[i] + h0[i] * net;
       if (ex && i === st.surge) Ein += surgeE - surgeUsed;
-      st.mDebt[i] = hx[i];
-      st.eDebt[i] = mk[i] * (h0[i] + dhk[i]) - m0[i] * h0[i] - 1000 * NODES[i].V * dPk - Ein;
+      st.unmixed[i] += wait[i] - rel[i];
+      st.mDebt[i] += hx[i] - mD[i];
+      st.eDebt[i] += -eD[i] + mk[i] * (h0[i] + dhk[i]) - m0[i] * h0[i] - 1000 * NODES[i].V * dPk - Ein;
     }
     st.q = q;
+    steelSoak(st, dt);
     var L0 = st.ledger;
     for (i = 0; i < NN; i++) { L0.mass_kg += srcM[i]; L0.energy_kJ += heat[i] * dt; }
-    src.forEach(function (z) { L0.energy_kJ += dt * z.mdot * z.h; });
-    L0.energy_kJ -= surgeM * (surgeM < 0 ? hs : h0[st.surge]);
-    st.surge_kgs = surgeM / dt;                                        /* + into the pressurizer */
+    src.forEach(function (z) { var e1 = dt * z.mdot * (z.mdot < 0 ? hd[z.n] : z.h); L0.energy_kJ += e1; if (z.brk) st.break_kJ -= e1; });
+    var surgeH = surgeM * (surgeM < 0 ? hs : hd[st.surge]);            /* + into the pressurizer */
+    if (ex && surgeM > 0) st.unmixed[st.surge] -= surgeM * (hd[st.surge] - h0[st.surge]);
+    L0.energy_kJ -= surgeH;
+    st.surge_kg += surgeM; st.surge_kJ += surgeH;
+    st.exHeld = ex ? ex(sys.P) : null;                                 /* only an accepted sub-step moves it */
     return r;
   }
 
@@ -403,13 +478,29 @@
    *   Q_core_pass2_kW, Q_core_pass3_kW; Q_boiler_kW [port, stbd]: TAKEN from the water, each a number or 8 cell values
    *   flows [{ node, mdot, h }]: extra water, + in; without h it leaves at the node's own
    *   breaks [{ node, area_m2, P_mpa }]: openings to a fixed pressure, choked flow by pwr2's chokedFlux (3.4 item 2)
-   *   surge_h: enthalpy of water coming out of the pressurizer */
+   *   surge_h: enthalpy of water coming out of the pressurizer
+   *   surge_owed_kJ: heat of an outsurge larger than the surge line held, which surge_h did not tell (the pressurizer's
+   *     surge_misfit_kJ of the step before); booked in the ledger at once, given to the surge node evenly over this
+   *     step but never above surge_h. What waits is in energy_kJ and published as owed_kJ
+   *   vessel_kg: mass the pressurizer took from or gave to anything but the surge line since the last step (spray in less
+   *     relief out: its external_kg). The one entry for it; nobody else writes sys.M_total.
+   * Returns read() and, over the step, surge_kg and surge_kJ (+ into the pressurizer, at the loop's own price),
+   *   break_kJ (out through the breaks), pump_kJ (pump heat),
+   *   vessel_gap_kg (what the pressurizer says it holds less what the loop's books leave for it: near 0, or vessel_kg is wrong). */
   function step(st, dt, drv) {
     drv = drv || {};
-    var sys = st.sys, spent = 0, n = 0, i, up = 0, dn = 0, forced = 0, iters = 0, last = null, jumpP = sys.P, solves = 0, bound = 0, brk = 0;
+    var sys = st.sys, spent = 0, n = 0, i, up = 0, dn = 0, forced = 0, gap = 0, iters = 0, jumpP = sys.P, worst = 0, keptBy = [0, 0], solves = 0, bound = 0, brk = 0, pumpE = 0;
     if (drv.pumps) st.pumps = drv.pumps.slice();
     var target = st.pumps.map(speedOf), Pstart = sys.P;
-    st.surge_h = drv.surge_h;
+    st.surge_h = drv.surge_h; st.surge_kg = 0; st.surge_kJ = 0; st.break_kJ = 0;
+    /* between steps the vessel lives its own life (heaters, spray, relief): what it holds NOW is held(), not m(old P) */
+    st.exHeld = null;
+    if (drv.surge_owed_kJ) { st.owed_kJ += drv.surge_owed_kJ; st.ledger.energy_kJ += drv.surge_owed_kJ; }
+    if (drv.vessel_kg) sys.M_total += drv.vessel_kg;
+    if (sys.extraMass) {
+      gap = (sys.extraMass.held ? sys.extraMass.held() : sys.extraMass(sys.P)) - sys.M_total;
+      for (i = 0; i < NN; i++) gap += NODES[i].V * RHO(sys.nodes[i].h, sys.P);
+    }
     var QB = drv.Q_boiler_kW || [0, 0], nt = D.CELLS.tubes;
     while (dt - spent > 1e-12) {
       if (st.beyond_model) break;
@@ -420,7 +511,7 @@
       brk = 0;
       (drv.breaks || []).forEach(function (b) {
         var nd = sys.nodes[NI[b.node]], g = RD.pwr2.break_.chokedFlux(nd.h, sys.P, b.P_mpa, false);
-        addSrc(b.node, -g * b.area_m2); brk += g * b.area_m2;
+        addSrc(b.node, -g * b.area_m2, undefined, true); brk += g * b.area_m2;
       });
       for (i = 0; i < NN; i++) if (sw[i] > 0) cap = Math.min(cap, NUM.COURANT * m[i] / sw[i]);
       var h = Math.min(cap, st.hTry), speed0 = st.speed.slice(), gate0 = st.gates.map(function (g) { return { hot: g.hot, cold: g.cold }; }), r;
@@ -437,36 +528,47 @@
         st.flowFrac = Math.abs(vesselFlow(st)) / RATED_KGS;
         var heat = new Float64Array(NN);
         heat[NI.pass2] = drv.Q_core_pass2_kW || 0; heat[NI.pass3] = drv.Q_core_pass3_kW || 0;
+        /* owed heat makes the node no hotter than the water that carried it; the rest waits. 388 MJ at once would ask for 9,600 kJ/kg */
+        var give = st.owed_kJ / (dt - spent);
+        if (give > 0 && st.surge_h !== undefined) give = Math.min(give, Math.max(0, st.surge_h - sys.nodes[st.surge].h) * m[st.surge] / h);
+        heat[st.surge] += give;
+        var kept = HEATED.map(function (a) {         /* a dry pass takes no more heat than brings its steam to DRY_F; the fuel keeps the rest */
+          var nd = sys.nodes[a], full = heat[a];
+          if (full > 0 && nd.h > W.h_g(sys.P)) heat[a] = Math.min(full, Math.max(0, W.h_v(D.F2C(D.DRY_F), sys.P) - nd.h) * m[a] / h);
+          return (full - heat[a]) * h;
+        });
         for (i = 0; i < 2; i++) {
           for (var k = 1; k <= nt; k++) heat[NI[LOOPS[i] + '_tube_' + k]] = -(typeof QB[i] === 'object' ? orZero(QB[i][k - 1]) : orZero(QB[i]) / nt);
           heat[NI[LOOPS[i] + '_pump_leg']] = D.PUMP.heat_kW_each * (Math.pow(st.speed[2 * i], 3) + Math.pow(st.speed[2 * i + 1], 3));
         }
         var stir = D.DEAD_EXCHANGE_GPM * C.gpm * RHO(sys.nodes[NI.upper_plenum].h, sys.P) * Math.min(1, st.flowFrac);
-        r = attempt(st, h, src, heat, stir, last1);
+        r = attempt(st, h, src, heat, stir);
         if (r) break;
         st.speed = speed0; st.gates = gate0;
-        if (last1) { st.beyond_model = true; r = { held: true, iters: 0 }; break; }
+        if (last1) { st.beyond_model = true; st.held_why = st.refused; break; }
         h = Math.max(h / 2, NUM.H_MIN);
       }
-      if (r.held) { st.beyond_model = true; last = r; break; }
+      if (!r) break;
       if (last1) forced++;
-      /* the pressure has left the water table (0.002 to 18 MPa) even at the shortest sub-step: hold, and say so */
-      if (last1 && r.envelopeExceeded) st.beyond_model = true;
-      n++; iters = Math.max(iters, r.iters); solves += r.iters; bound += r.limiterBound; spent += h;
+      st.owed_kJ -= give * h; st.ledger.energy_kJ -= give * h;           /* booked when it was handed over */
+      pumpE += (heat[NI.port_pump_leg] + heat[NI.stbd_pump_leg]) * h;
+      keptBy[0] += kept[0]; keptBy[1] += kept[1];
+      n++; iters = Math.max(iters, r.iters); solves += r.iters; bound += r.limiterBound; spent += h; worst = Math.max(worst, r.worst);
       st.hTry = Math.min(NUM.H_MAX, 1.6 * h);
-      up = Math.max(up, sys.P - jumpP); dn = Math.min(dn, sys.P - jumpP); jumpP = sys.P; last = r;
+      up = Math.max(up, sys.P - jumpP); dn = Math.min(dn, sys.P - jumpP); jumpP = sys.P;
     }
     st.simTime += dt;
     var out = read(st);
+    out.surge_kg = st.surge_kg; out.surge_kJ = st.surge_kJ; out.surge_kgs = st.surge_kg / dt; out.vessel_gap_kg = gap;
     out.dP = sys.P - Pstart; out.up_max_mpa = up; out.down_max_mpa = dn; out.subSteps = n; out.iterMax = iters; out.coreSteps = solves;
-    out.forced = forced; out.limiterBound = bound; out.held = st.beyond_model; out.break_kgs = brk;
+    out.shortest = forced; out.miss_max = worst; out.pass2.kept_kJ = keptBy[0]; out.pass3.kept_kJ = keptBy[1]; out.limiterBound = bound; out.held = st.beyond_model; out.held_why = st.held_why || null; out.break_kgs = brk; out.break_kJ = st.break_kJ; out.pump_kJ = pumpE;
     return out;
 
-    function addSrc(id, mdot, hh) {
+    function addSrc(id, mdot, hh, brk1) {
       var a = NI[id];
       if (a === undefined) throw new Error('nss_loop: no node ' + id);
       if (!mdot) return;
-      src.push({ n: a, mdot: mdot, h: hh === undefined || mdot < 0 ? sys.nodes[a].h : hh });
+      src.push({ n: a, mdot: mdot, h: hh === undefined || mdot < 0 ? sys.nodes[a].h : hh, brk: brk1 });
       if (mdot > 0) sw[a] += mdot; else sw[a] = Math.max(sw[a], -mdot);
     }
   }
@@ -475,16 +577,26 @@
 
   /* what the assembler reads. Flows kg/s, signed along the normal direction; temperatures C. */
   function read(st) {
-    var sys = st.sys, P = sys.P, T = {}, h = {}, F = {}, i;
+    var sys = st.sys, P = sys.P, T = {}, h = {}, F = {}, debt = 0, i;
     for (i = 0; i < NN; i++) { h[NODES[i].id] = sys.nodes[i].h; T[NODES[i].id] = TFH(sys.nodes[i].h, P); }
     for (i = 0; i < NE; i++) F[EDGES[i].id] = st.q[i];
+    for (i = 0; i < NN; i++) debt = Math.max(debt, Math.abs(st.mDebt[i]) / (NODES[i].V * RHO(sys.nodes[i].h, P)));
     function pass(id, above, below) {                /* inlet: where the water comes from now */
       var a = F[id + '_in'], b = F[id + '_out'];
       return { flow: a, T_in: T[a >= 0 ? above : below], T_out: T[id], h_in: h[a >= 0 ? above : below], h_out: h[id], flow_out: b };
     }
+    /* pass 2, along its normal direction, down (Pa): what friction takes and what the water column gives. For the hot channel, R6 */
+    var p2 = pass('pass2', TOP, 'lower_plenum'), nz = NODES[NI.pass2].z, rin = RHO(p2.h_in, P), rown = RHO(p2.h_out, P);
+    p2.dp_friction_pa = 0;
+    ['pass2_in', 'pass2_out'].forEach(function (id) {
+      var e = EDGES[EI[id]], w = st.q[EI[id]], up = w >= 0 ? e.from : e.to;
+      p2.dp_friction_pa += FT_PA * e.k * KGPM * KGPM * w * Math.abs(w) / RHO(sys.nodes[up].h, P);
+    });
+    p2.height_m = 2 * (EDGES[EI.pass2_in].z - nz); p2.rho_column = 0.5 * (rin + rown);
+    p2.dp_column_pa = G * p2.rho_column * p2.height_m;
     return {
       P: P, T: T, h: h, flow: F, vessel_flow: vesselFlow(st), flow_frac: vesselFlow(st) / RATED_KGS,
-      pass2: pass('pass2', TOP, 'lower_plenum'), pass3: pass('pass3', 'lower_plenum', 'upper_plenum'),
+      pass2: p2, pass3: pass('pass3', 'lower_plenum', 'upper_plenum'),
       rod_channels: pass('rod_channels', 'lower_plenum', 'upper_plenum'), bypass_flow: F.bypass,
       loops: LOOPS.map(function (L, k) {
         var e = EI[L + '_cold_gate'], r0 = RHO(sys.nodes[NI[L + '_pump_leg']].h, P);
@@ -493,8 +605,9 @@
                  T_boiler_out: T[L + '_outlet_head'], head_ft: pp.H, pump_gpm: [1000 * pp.q1, 1000 * pp.q2],
                  gate_hot: st.gates[k].hot, gate_cold: st.gates[k].cold };
       }),
-      pump_speed: st.speed.slice(), surge_kgs: st.surge_kgs || 0, spray_drive: Math.max(0, vesselFlow(st) / RATED_KGS),
-      mass_kg: sys.M_total, energy_kJ: CORE.internalEnergy(sys)
+      pump_speed: st.speed.slice(), spray_drive: Math.max(0, vesselFlow(st) / RATED_KGS),
+      debt_max: debt,                                  /* largest mass still owed by a node, share of its own */
+      mass_kg: sys.M_total, owed_kJ: st.owed_kJ, energy_kJ: CORE.internalEnergy(sys) + steelEnergy(st) + st.owed_kJ + st.unmixed.reduce(function (a, x) { return a + x; }, 0)
     };
   }
 
