@@ -3,6 +3,7 @@
  * It holds no physics. It carries what one part gives to the part that takes it, and keeps count of what is under way.
  *
  * ORDER IN A STEP, and what each part sees
+ *   0 protection   the plant as the LAST step left it -> scram, cutouts, pumps let go
  *   1 services     header pressure, heats, loads and calls of the LAST step -> power, motors, cooling water, air
  *   2 core plant   motors of THIS step; feed and auxiliary flows made in the LAST; the opening the steam plant's demand asks for
  *   3 steam plant  the steam the boilers really gave in THIS step -> feed for the next, torque
@@ -17,14 +18,14 @@
  * TAKEN lists it. Losing power moves no switch (nss_electric.js). */
 (function (root) {
   'use strict';
-  var RD = root.RD || {}, N = RD.nss || {}, W = RD.pwr2 && RD.pwr2.water, P = N.plant, SV = N.services, S = N.steam, SH = N.ship, A = N.aux, PZ = N.pressurizer, RX = N.reactor, D = N.data && N.data.whole;
-  if (!P || !SV || !S || !SH || !A || !D) throw new Error('nss_whole: load every nss module and nss_data_whole first');
+  var RD = root.RD || {}, N = RD.nss || {}, W = RD.pwr2 && RD.pwr2.water, P = N.plant, SV = N.services, S = N.steam, SH = N.ship, A = N.aux, PZ = N.pressurizer, RX = N.reactor, PR = N.protection, D = N.data && N.data.whole;
+  if (!P || !SV || !S || !SH || !A || !PR || !D) throw new Error('nss_whole: load every nss module and nss_data_whole first');
   var PUMPS = ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'], BANKS = [['1'], ['2'], ['3'], ['4'], ['5A', '5B']], LOOPS = ['port', 'stbd'];
   var RATED = BANKS.map(function (b) { return b.reduce(function (s, x) { return s + N.data.services.HEATERS[x].kW; }, 0); });
   /* set here from another part's answer, so nobody may order them */
   var TAKEN = {
     core: ['pumps', 'heaters', 'steam_kgs', 'steam_valve', 'feed_kgs', 'feed_h', 'flows', 'spray_aux_kgs', 'spray_aux_h'],
-    steam: ['circ_pump', 'condensate', 'port_feed', 'tg_kw', 'tg_run', 'tap_kgs']
+    steam: ['circ_pump', 'condensate', 'port_feed', 'tg_kw', 'tg_run', 'tap_kgs', 'throttle_trip']
   };
   function clip(x, a, b) { return x < a ? a : x > b ? b : x; }
   function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
@@ -33,7 +34,11 @@
    * services (switches, breakers, valves of water and air, heater_<bank>), aux (nss_aux.js), ship (brake, bell) */
   function order(st, part, id, v) {
     if (TAKEN[part] && TAKEN[part].indexOf(id) >= 0) return 'not by hand';
-    if (part === 'services') return SV.order(st.services, id, v);
+    if (part === 'services') {
+      var i = PUMPS.indexOf(id), no = i < 0 || (v !== 'half' && v !== 'full') ? '' : PR.pumpRefused(st.prot, i, v, view(st));
+      return no || SV.order(st.services, id, v);
+    }
+    if (part === 'protection') return PR.order(st.prot, id, v);
     if (part === 'aux') return A.order(st.aux, id, v);
     if (part === 'core') { if (!P.ORDERS.hasOwnProperty(id)) return 'no such order'; if (id === 'gates') { for (var l in v) { st.gates[l] = Object.assign({}, st.gates[l], v[l]); } return ''; } st.hand.core[id] = P.clone(v); return ''; }
     if (part === 'steam') { if (!S.ORDERS.hasOwnProperty(id)) return 'no such order'; st.hand.steam[id] = P.clone(v); return ''; }
@@ -46,6 +51,7 @@
   function fault(st, part, id, v) {
     if (part === 'services') return SV.fault(st.services, id, v) || '';
     if (part === 'aux') return A.fault(st.aux, id, v) || '';
+    if (part === 'protection') return PR.fault(st.prot, id, v);
     if (part === 'leak' && st.leaks.hasOwnProperty(id) && +v >= 0) { st.leaks[id] = +v; return ''; }
     return 'no such fault';
   }
@@ -63,25 +69,54 @@
     return Object.assign({ P_mpa: R.P_mpa, P_port_mpa: R.loop.loops[0].P, P_stbd_mpa: R.loop.loops[1].P, hot_h: x.h, services: s, primary_kg: R.loop.water_kg, sea_c: st.sea_c,
       feed: !!st.fed }, st.signals);
   }
+  /* what protection is shown: truth, which it reads through its own channels */
+  function view(st) {
+    var R = P.read(st.core), L = R.loop.loops, C = N.data.steam.CONV, s = st.saw.services, w = st.saw.steam, rods = st.core.reactor ? st.core.reactor.rods : {}, ids = Object.keys(rods);
+    return { power: (R.fission_mw || 0) / N.data.protection.FULL_MW, P_psig: R.P_mpa / C.psi - C.atm_psi, hot_f: L.map(function (l) { return fF(l.T_hot); }), loop_f: L.map(function (l) { return fF(l.T_boiler_out); }), core_f: fF(R.T_avg_c),
+      flow_gpm: L.map(function (l) { return l.flow / W.rho_l(l.T_cold, l.P) / N.data.loop.CONV.gpm; }), oil_psig: st.saw.aux.rod_oil.pressure_mpa / C.psi - C.atm_psi, level_in: R.now.level_gauge_in, air: s.air.gauges,
+      drum_psig: Math.min.apply(null, R.boilers.map(function (b) { return b.pressure_mpa; })) / C.psi - C.atm_psi, cond_psig: -w.condenser.vacuum_inHg * 0.4912, pumps: speeds(s.electric),
+      gates: L.map(function (l) { return { hot: l.gate_hot, cold: l.gate_cold }; }), rods_drive: s.electric.rods.drive, rods_safety: s.electric.rods.f_bus, rods_bottomed: ids.every(function (r) { return rods[r].height_in < 0.01; }),
+      dropped: st.rods.drop, fast_insert: st.rods.fast_insert };
+  }
+  function fF(c) { return c * 1.8 + 32; }
+  /* the rods get the desk's order less what protection forbids. A rod goes in on its own stored oil: one without it stays */
+  function rodOrder(st, g) {
+    var o = Object.assign({}, st.rods), can = st.saw.aux.rod_oil.rods;
+    if (g.no_withdrawal) ['group', 'rod'].forEach(function (k) { if (o[k]) { o[k] = Object.assign({}, o[k]); for (var id in o[k]) if (o[k][id] > 0) o[k][id] = 0; } });
+    if (g.scram && !st.sent) { st.sent = Object.keys(can).filter(function (id) { return can[id].can_scram; }); }
+    if (!g.scram) st.sent = null;
+    if (st.sent) o.drop = st.sent.concat(Array.isArray(st.rods.drop) ? st.rods.drop : []);
+    return o;
+  }
+
   /* step(state, dt, imposed_kW): dt 0.02 to 0.5 s. imposed: core heat with the reactor left still, for create(). Returns read(state) */
   function step(st, dt, imposed) {
     if (st.held) return read(st);
     var way = st.way, sg = st.signals, R0 = P.read(st.core), Ph = R0.header_mpa, a0 = st.saw.aux, i;
 
+    /* 0 */
+    if (st.hand.core.rods) { st.rods = st.hand.core.rods; delete st.hand.core.rods; }
+    var g = PR.step(st.prot, dt, view(st)), rods = rodOrder(st, g), load = Object.assign({}, a0.load);
+    sg.scram = g.scram; sg.start_dk = g.start_dk;
+    for (i in g.pumps_off) { SV.order(st.services, PUMPS[i], 'off'); st.pump_trip[i] = g.pumps_off[i]; }
+    if (g.heaters_cut) Object.keys(N.data.services.HEATERS).forEach(function (b) { load['heater_' + b] = 0; });
+    if (g.throttle_shut) { st.hand.steam.throttle_ahead = 0; st.hand.steam.throttle_astern = 0; }      /* so that a reset opens nothing by itself */
+    if (g.dump_shut) st.hand.steam.dump = 0;
+
     /* 1 */
-    SV.advance(st.services, dt, { steam_mpa: Ph, heat_kW: a0.heat_kW, calls: a0.calls, load: a0.load, isolate: a0.isolate, scram: !!sg.scram, emergency_cooling: !!sg.start_dk, tg_trip: sg.tg_trip,
+    SV.advance(st.services, dt, { steam_mpa: Ph, heat_kW: a0.heat_kW, calls: a0.calls, load: load, isolate: a0.isolate, scram: !!sg.scram, emergency_cooling: !!sg.start_dk, tg_trip: sg.tg_trip,
       take_home: st.services.el.take_home ? 1 : 0, sea_c: st.sea_c, cw_leak_kgs: st.leaks.cw_kgs, air_leak_receiver_kgs: st.leaks.air_receiver_kgs, air_leak_header_kgs: st.leaks.air_header_kgs });
     var s = SV.read(st.services), el = s.electric, m = el.motors, air = s.air.valves > 0.5;
 
     /* 2 */
     var drums = R0.boilers.map(function (b) { return b.pressure_mpa; });
-    var so = Object.assign({}, st.hand.steam, { circ_pump: m.MCP.running, condensate: [m['COND-1'].running, m['COND-2'].running], port_feed: m.PFP.running,
+    var so = Object.assign({}, st.hand.steam, { circ_pump: m.MCP.running, condensate: [m['COND-1'].running, m['COND-2'].running], port_feed: m.PFP.running, throttle_trip: g.throttle_shut,
       tg_kw: el.tg.map(function (g) { return g.kW; }), tg_run: el.tg.map(function (g) { return g.running; }), tap_kgs: a0.from_deaerator_kgs });
     st.hand.steam = {};
     var supply = { throttle: el.valves.throttle, guard: el.valves.throttle, aux_circ: m['ACP-1'].running || m['ACP-2'].running, air: air, dump: air };
     Object.assign(st.steam.orders, so); Object.assign(st.steam.supply, supply);      /* before the demand, which goes by them */
     var ask = S.demand(st.steam, Ph, st.header_h, { shaft_w: st.ship.w, boiler_mpa: drums });
-    var o = Object.assign({}, st.hand.core, { pumps: speeds(el), heaters: BANKS.map(function (b, k) { return sum(b.map(function (x) { return el.heaters_kW[x]; })) / RATED[k]; }),
+    var o = Object.assign({}, st.hand.core, { rods: rods, pumps: speeds(el), heaters: BANKS.map(function (b, k) { return sum(b.map(function (x) { return el.heaters_kW[x]; })) / RATED[k]; }),
       gates: el.valves.gate ? st.gates : shut(), steam_kgs: 0, steam_valve: ask.steam_valve, feed_kgs: way.feed_kg.map(function (x) { return x / dt; }), feed_h: way.feed_h,
       flows: way.flows.map(function (f) { return f.h === undefined ? { node: f.node, mdot: f.kg / dt } : { node: f.node, mdot: f.kg / dt, h: f.h }; }),
       spray_aux_kgs: way.spray_kg / dt, spray_aux_h: way.spray_h });
@@ -128,7 +163,7 @@
 
   function read(st) {
     var R = P.read(st.core), s = st.saw;
-    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, leg_kJ: st.leg_kJ };
+    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, leg_kJ: st.leg_kJ, protection: st.prot.out, pump_trip: st.pump_trip };
   }
 
   /* ---------------------------------------------------------------- create: a plant that stands still */
@@ -158,7 +193,7 @@
     var R = P.read(core), letdown = N.data.aux.NODE.letdown;
     var st = { t: 0, held: false, held_why: null, lineup: typeof o.lineup === 'object' ? 'own' : o.lineup || 'in_port', sea_c: sea, core: core, services: sv, steam: S.create({ sea_c: sea, orders: L.steam, da_c: L.da_c }), ship: SH.create({ rpm: L.rpm, knots: L.knots }),
       aux: null, hand: { core: {}, steam: {}, ship: {} }, gates: L.gates || {}, brake: L.rpm ? 0 : 1, signals: {}, leaks: { cw_kgs: 0, air_receiver_kgs: 0, air_header_kgs: 0 }, header_h: W.h_g(R.header_mpa), shaft_kJ: 0, blow_kg: 0, leg_kJ: 0, lastOut: 0, fed: L.feed !== 'none',
-      way: { feed_kg: core.orders.feed_kgs.map(function (x) { return x * dt; }), feed_h: core.orders.feed_h, flows: [], spray_kg: 0, spray_h: 0, spray_paid: 0 }, saw: null, base: null, water: null, da_kg: 0, level_in: core.now.level_in };
+      way: { feed_kg: core.orders.feed_kgs.map(function (x) { return x * dt; }), feed_h: core.orders.feed_h, flows: [], spray_kg: 0, spray_h: 0, spray_paid: 0 }, saw: null, base: null, prot: PR.create({ mode: L.mode }), rods: {}, sent: null, pump_trip: {}, water: null, da_kg: 0, level_in: core.now.level_in };
     st.aux = A.create(Object.assign({ P_mpa: R.P_mpa, hot_h: R.loop.h[letdown], services: s, drivers: {} }, L.aux));
     st.da_kg = st.steam.da.kg; st.water = R.boilers.map(function (b) { return b.water_kg; });
     st.saw = { services: s, steam: S.read(st.steam), ship: SH.read(st.ship), aux: A.read(st.aux) };
@@ -175,6 +210,7 @@
     var saw = P.coreSees(st.core), on = L.power_mw > 0; st.core.reactor = RX.create({ power_mw: on ? kW / 1000 : 0, rods: L.rods || P.RODS, drivers: saw, history: L.history });
     if (on) RX.setCritical(st.core.reactor, saw);
     st.core.now.fission_mw = st.core.now.thermal_mw = on ? kW / 1000 : 0;
+    if (st.prot.out.scram !== !!L.scram) throw new Error('nss_whole.create: scram ' + (st.prot.out.first || 'missing'));
     st.settled_mw = kW / 1000; st.t = 0; st.leg_kJ = 0; st.base = {}; st.base = raw(st);
     return st;
   }

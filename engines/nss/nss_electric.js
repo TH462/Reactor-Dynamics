@@ -279,7 +279,7 @@
       else if (!(full && st.dropped[id])) st.in[id] = true;
       put(id, boardOf(id, pos), st.in[id] ? SPEEDS[id][pos] * (load[id] === undefined ? 1 : load[id]) : 0);
     });
-    HIDS.forEach(function (b, n) { put(HN[n], D.HEATERS[b].board, D.HEATERS[b].kW * st.heaters[b]); });
+    HIDS.forEach(function (b, n) { put(HN[n], D.HEATERS[b].board, D.HEATERS[b].kW * st.heaters[b] * (load[HN[n]] === undefined ? 1 : load[HN[n]])); });
     KIDS.forEach(function (b) {
       var B = D.BLOCKS[b], r = rootOf(st, B.board); if (B.restart === false && (sagged(b, !st.out[b], can[r] ? lastV[r] : 0) || !(can[r] && lastV[r] >= V.contactor_out))) st.out[b] = true;
       put(b, B.board, (B.shed && st.shed) || st.out[b] ? 0 : B.kW * (load[b] === undefined ? 1 : load[b]));

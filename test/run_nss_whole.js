@@ -11,7 +11,7 @@
 'use strict';
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js'), ENG = path.join(__dirname, '..', 'engines');
 ['water', 'vtable', 'break'].forEach(function (f) { require(path.join(ENG, 'pwr2', 'pwr2_' + f + '.js')); });
-var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_whole', 'whole'], SRC = {};
+var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_protection', 'protection', 'data_whole', 'whole'], SRC = {};
 FILES.forEach(function (f) { SRC[f] = fs.readFileSync(path.join(ENG, 'nss', 'nss_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); });
 var TAIL = "(typeof globalThis !== 'undefined' ? globalThis : this)", W = globalThis.RD.pwr2.water, PSI = 6.894757e-3, GPM = 6.30902e-5 * 992, IN = 0.0254;
 function load(file, from, to) {
@@ -29,6 +29,8 @@ function suite(N, say, groups) {
   function on(g) { return !groups || groups.indexOf(g) >= 0; }
   function fresh(name) { if (!made[name]) made[name] = H.create({ lineup: name }); return H.clone(made[name]); }
   function ride(st, secs, dt, each) { var r = H.read(st), n = Math.round(secs / dt); for (var i = 0; i < n; i++) { r = H.step(st, dt); if (r.held) break; if (each && each(r, (i + 1) * dt) === false) break; } return r; }
+  /* pumps to full, then RUN: in START she scrams at 16 MW */
+  function sail(st) { ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'].forEach(function (p) { sv(st, p, 'full'); }); ride(st, 1, 0.1); return H.order(st, 'protection', 'mode', 'run'); }
   function drop(st) { H.order(st, 'core', 'rods', { drop: true }); }
   function sv(st, id, pos) { return H.order(st, 'services', id, pos); }
   /* own sums over a ride, from read() alone */
@@ -88,7 +90,7 @@ function suite(N, say, groups) {
 
   if (on('S')) {
     if (say) console.log('\nS  steam, ship and reactor (couplings 1, 5, 9)');
-    st = fresh('in_port'); r0 = H.read(st); H.order(st, 'ship', 'brake', 0); H.order(st, 'steam', 'main_feed', [true, false]); H.order(st, 'steam', 'throttle_ahead', 0.12); H.order(st, 'steam', 'feed_valve', [0.14, 0.14]);
+    st = fresh('in_port'); r0 = H.read(st); sail(st); H.order(st, 'ship', 'brake', 0); H.order(st, 'steam', 'main_feed', [true, false]); H.order(st, 'steam', 'throttle_ahead', 0.12); H.order(st, 'steam', 'feed_valve', [0.14, 0.14]);
     x = 0; z = sums(); m0 = st.steam.ledger.steam_kg; r = ride(st, 300, 0.1, function (r) { z.each(r, 0.1); });
     ck('S1', 'throttle opened, no rod moved: steam, then power follow, temperature falls [couplings 1, 9]', r.core.thermal_mw > r0.core.thermal_mw + 5 && r.core.T_avg_c < r0.core.T_avg_c - 1 && r.core.header_mpa < r0.core.header_mpa, f(r0.core.thermal_mw) + ' to ' + f(r.core.thermal_mw) + ' MW, ' + f(F(r0.core.T_avg_c)) + ' to ' + f(F(r.core.T_avg_c)) + ' F');
     ck('S2', 'the shaft turns and she gathers way', r.ship.rpm > 20 && r.ship.knots > 2, f(r.ship.rpm) + ' rpm, ' + f(r.ship.knots) + ' knots');
@@ -108,7 +110,7 @@ function suite(N, say, groups) {
   if (on('G')) {
     if (say) console.log('\nG  method');
     var story = [0.02, 0.1, 0.5].map(function (dt) {
-      var st = fresh('in_port'), r; H.order(st, 'ship', 'brake', 0); H.order(st, 'steam', 'main_feed', [true, false]); H.order(st, 'steam', 'throttle_ahead', 0.1); H.order(st, 'steam', 'feed_valve', [0.14, 0.14]);
+      var st = fresh('in_port'), r; sail(st); H.order(st, 'ship', 'brake', 0); H.order(st, 'steam', 'main_feed', [true, false]); H.order(st, 'steam', 'throttle_ahead', 0.1); H.order(st, 'steam', 'feed_valve', [0.14, 0.14]);
       ride(st, 60, dt); N.services.fault(st.services, 'tg_1', true); r = ride(st, 60, dt); return [F(r.core.T_avg_c), PSIG(r.core.P_mpa), r.core.level_in, PSIG(r.core.header_mpa), r.core.thermal_mw, r.ship.rpm, r.steam.deaerator.level_in, r.aux.surge_tank.level_m / IN];
     }), lim = [0.3, 5, 0.3, 5, 0.4, 0.5, 0.5, 0.2];
     x = lim.map(function (l, k) { var v = story.map(function (s) { return s[k]; }); return Math.max.apply(null, v) - Math.min.apply(null, v); });
@@ -154,6 +156,7 @@ var FAULTS = [
   ['nothing holds the feed while settling', 'data_whole', 'feed: 0.02,', 'feed: 0,', ['A']],
   ['reactor critical in hot shutdown', 'whole', 'on = L.power_mw > 0;', 'on = true;', ['A']],
   ['cold starts at 1,735 psig', 'data_whole', 'P_psig: 125, ', '', ['A']],
+  ['heaters left on after settling', 'whole', '    st.settled_mw = kW / 1000;', "    Object.keys(N.data.services.HEATERS).forEach(function (b) { SV.order(sv, 'heater_' + b, 1); });\n    st.settled_mw = kW / 1000;", ['A']],
   ['cold starts at 27 in', 'data_whole', 'level_in: 46, ', '', ['A']],
   ['hot shutdown on no source', 'data_whole', "tavg_f: 508, sources: 'dg'", "tavg_f: 508, sources: 'none'", ['A']],
   ['diesels off in hot shutdown and cold', 'data_whole', "aux_boiler: true }, aux: {} }", "aux_boiler: false, dump: 0.05 }, aux: {} }", ['A']],
@@ -169,45 +172,4 @@ var FAULTS = [
   ['scram lost', 'whole', 'st.hand.core = {};', 'if (o.rods && o.rods.drop) o.rods = {}; st.hand.core = {};', ['S']]
 ];
 
-/* ---------------------------------------------------------------- a child does one job and prints it as JSON */
-var GROUPS = ['A', 'E', 'S', 'G'], job = (process.argv.filter(function (a) { return a.indexOf('--job=') === 0; })[0] || '').slice(6);
-if (job) {
-  var m = job[0] === 'f' ? FAULTS[+job.slice(1)] : null, lines = [], tell = console.log, out;
-  console.log = function (x) { lines.push(x); };
-  try { out = { rec: suite(m ? load(m[1], m[2], m[3]) : load(), !m, m ? m[4] : [job.slice(1)]) }; } catch (e) { out = { rec: [], threw: e.message }; }
-  console.log = tell; out.lines = lines; process.stdout.write(JSON.stringify(out));
-} else parent();
-
-/* groups and faults run as separate processes, two at a time (NSS_JOBS to change) */
-function parent() {
-  var t0 = Date.now(), CHOSEN = MUT.select(FAULTS), res = {}, live = 0, todo = GROUPS.map(function (g) { return 'g' + g; }).concat(CHOSEN.map(function (m) { return 'f' + FAULTS.indexOf(m); }));
-  function pump() {
-    while (live < (+process.env.NSS_JOBS || 2) && todo.length) (function (id) {
-      live++;
-      require('child_process').execFile(process.execPath, [__filename, '--job=' + id], { maxBuffer: 1 << 24, timeout: 120000 }, function (err, so) {
-        try { res[id] = JSON.parse(so); } catch (e) { res[id] = { rec: [], lines: [], threw: 'child gave no result' }; }
-        live--; if (todo.length || live) pump(); else report();
-      });
-    })(todo.shift());
-  }
-  function report() {
-    var rec = [], failed = 0, blind = 0, seen = {};
-    console.log('\nNS Savannah in one piece, engine step 2');
-    GROUPS.forEach(function (g) { var x = res['g' + g]; x.lines.forEach(function (l) { console.log(l); }); if (x.threw) { failed++; console.log('  FAIL  group ' + g + ' threw: ' + x.threw); } rec = rec.concat(x.rec); });
-    failed += rec.filter(function (r) { return !r.ok; }).length;
-    if (CHOSEN.length) console.log('\nFaults, and the checks each turns red');
-    CHOSEN.forEach(function (m) {
-      var n = SRC[m[1]].split(m[2]).length - 1, x = res['f' + FAULTS.indexOf(m)], red = x.rec.filter(function (r) { return !r.ok; }).map(function (r) { return r.id; });
-      red.forEach(function (id) { seen[id] = 1; });
-      if (n !== 1 || !red.length) blind++;
-      console.log('  ' + (n !== 1 ? 'ERROR, text found ' + n + ' times: ' : red.length ? 'caught ' : 'BLIND  ') + m[0].padEnd(46) + red.join(' ') + (x.threw ? ' threw: ' + x.threw : ''));
-    });
-    var never = CHOSEN.length === FAULTS.length ? rec.filter(function (r) { return !seen[r.id]; }).map(function (r) { return r.id; }) : [];
-    if (never.length) console.log('  NEVER RED: ' + never.join(' '));
-    blind += never.length;
-    console.log('\nrun_nss_whole: ' + CHOSEN.length + ' faults, ' + blind + ' blind  (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
-    console.log(rec.length + ' checks, ' + failed + ' failed');
-    process.exit(failed || blind ? 1 : 0);
-  }
-  pump();
-}
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_whole', title: 'NS Savannah in one piece, engine step 2', groups: ['A', 'E', 'S', 'G'], faults: FAULTS, chosen: MUT.select, src: SRC, load: load, suite: suite });
