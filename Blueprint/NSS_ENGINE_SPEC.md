@@ -1009,6 +1009,8 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Worth with many rods out | group worths are simply added. All rods out, clean, 508 °F: 9.4 % dk above critical, against 7.2 in the design curve (§14.2); at 85 °F, 13.7 against 9.9. **Spoils:** pulling far past the normal pattern, and several stuck rods in a cold core (four A, B or C rods out is critical at 85 °F; the ship stayed subcritical, §12.4). Normal startup, power, scram and one stuck rod are fine | the core map, below |
 | Heatup pressure limits | **in hand:** PS-09 Figure II (record §37.1). Not a plant effect: draw it as a limit band on a trend, for the heatup scenario | Figure III, for fewer pumps |
 | T4 | 472 is printed; 482 is the likely intended number | the study's own run records. Not expected to survive |
+| Reactor power in port, parts joined | 10.3 MW with all known users of steam on, against the 12.5 ruled. Ship's load 1,430 kW, feed 65 gpm on the port pump against the "about 100" of section 8 | a heat balance in port; who takes the other 2 MW |
+| Hot shutdown does not stand still | cools 40 °F an hour: letdown takes 1,250 kW, ship's steam 350, decay heat and pumps give 120 (measured, parts joined). Whether the watch cut letdown back is not known | SOP for hot standby |
 
 **Not in version 1:** steering, core life, refueling and samarium, rod worth that changes with pattern, flux shape, two-phase accident detail past core uncovery, elevators, hotel systems; starting water solid; losing the control room; fire, collision and sinking (emergency plans 1 to 3), flooding the lower void; hydrogen, sampling and water chemistry (the phone reports a normal value).
 

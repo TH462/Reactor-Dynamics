@@ -1,0 +1,184 @@
+/* nss_whole.js: the NS Savannah in one piece: core plant, steam plant, ship, electric plant with cooling water and air, and the
+ * reactor auxiliaries, each its own module, joined here. NSS_ENGINE_SPEC 8, step 2. SI: MPa, C, kJ/kg, kg/s, kW, s.
+ * It holds no physics. It carries what one part gives to the part that takes it, and keeps count of what is under way.
+ *
+ * ORDER IN A STEP, and what each part sees
+ *   1 services     header pressure, heats, loads and calls of the LAST step -> power, motors, cooling water, air
+ *   2 core plant   motors of THIS step; feed and auxiliary flows made in the LAST; the opening the steam plant's demand asks for
+ *   3 steam plant  the steam the boilers really gave in THIS step -> feed for the next, torque
+ *   4 ship         torque of THIS step
+ *   5 auxiliaries  primary and motors of THIS step -> flows for the next
+ *
+ * NOTHING LOST BETWEEN THEM. What is made in one step and used in the next is handed over as kilograms (state.way), never as a rate,
+ * so a change of step length loses nothing. Water leaving the primary is priced by the auxiliaries before the loop has priced
+ * it; the difference (state.leg_kJ) is put into the next price. closure(state) adds up every part and every hand-over.
+ *
+ * ORDERS go to the part that owns the thing: order(state, part, id, value). What one part decides for another cannot be ordered:
+ * TAKEN lists it. Losing power moves no switch (nss_electric.js). */
+(function (root) {
+  'use strict';
+  var RD = root.RD || {}, N = RD.nss || {}, W = RD.pwr2 && RD.pwr2.water, P = N.plant, SV = N.services, S = N.steam, SH = N.ship, A = N.aux, PZ = N.pressurizer, RX = N.reactor, D = N.data && N.data.whole;
+  if (!P || !SV || !S || !SH || !A || !D) throw new Error('nss_whole: load every nss module and nss_data_whole first');
+  var PUMPS = ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'], BANKS = [['1'], ['2'], ['3'], ['4'], ['5A', '5B']], LOOPS = ['port', 'stbd'];
+  var RATED = BANKS.map(function (b) { return b.reduce(function (s, x) { return s + N.data.services.HEATERS[x].kW; }, 0); });
+  /* set here from another part's answer, so nobody may order them */
+  var TAKEN = {
+    core: ['pumps', 'heaters', 'steam_kgs', 'steam_valve', 'feed_kgs', 'feed_h', 'flows', 'spray_aux_kgs', 'spray_aux_h'],
+    steam: ['circ_pump', 'condensate', 'port_feed', 'tg_kw', 'tg_run', 'tap_kgs']
+  };
+  function clip(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
+
+  /* order(state, part, id, value): '' or why it was refused. part: core (nss_plant.js ORDERS), steam (nss_steam.js ORDERS),
+   * services (switches, breakers, valves of water and air, heater_<bank>), aux (nss_aux.js), ship (brake, bell) */
+  function order(st, part, id, v) {
+    if (TAKEN[part] && TAKEN[part].indexOf(id) >= 0) return 'not by hand';
+    if (part === 'services') return SV.order(st.services, id, v);
+    if (part === 'aux') return A.order(st.aux, id, v);
+    if (part === 'core') { if (!P.ORDERS.hasOwnProperty(id)) return 'no such order'; if (id === 'gates') { for (var l in v) { st.gates[l] = Object.assign({}, st.gates[l], v[l]); } return ''; } st.hand.core[id] = P.clone(v); return ''; }
+    if (part === 'steam') { if (!S.ORDERS.hasOwnProperty(id)) return 'no such order'; st.hand.steam[id] = P.clone(v); return ''; }
+    if (part === 'ship') { if (id !== 'brake' && id !== 'bell') return 'no such order'; st.hand.ship[id] = P.clone(v); return ''; }
+    return 'no such part';
+  }
+
+  /* fault(state, part, id, value): services (sense:<sensor> too) and aux keep their own lists; leak: cw_kgs | air_receiver_kgs |
+   * air_header_kgs, kg/s. '' or why it was refused */
+  function fault(st, part, id, v) {
+    if (part === 'services') return SV.fault(st.services, id, v) || '';
+    if (part === 'aux') return A.fault(st.aux, id, v) || '';
+    if (part === 'leak' && st.leaks.hasOwnProperty(id) && +v >= 0) { st.leaks[id] = +v; return ''; }
+    return 'no such fault';
+  }
+
+  /* ---------------------------------------------------------------- one step */
+  function speeds(el) { return PUMPS.map(function (id) { var m = el.motors[id]; return !m.running ? 'off' : m.speed < 0.75 ? 'half' : 'full'; }); }
+  function shut(gates) { var o = {}; LOOPS.forEach(function (l) { o[l] = { hot: 'stop', cold: 'stop' }; }); return gates ? gates : o; }
+  function legsSeen(st, R, dt) {
+    var h = R.loop.h[N.data.aux.NODE.letdown], out = st.lastOut;                /* kg/s that left at that price in the last step */
+    var fix = out > 0 ? clip(st.leg_kJ / (out * dt), -D.leg_fix_kJkg, D.leg_fix_kJkg) : 0;
+    return { h: h - fix, fix: fix };
+  }
+  function auxDrivers(st, R, s, dt) {
+    var x = legsSeen(st, R, dt);
+    return Object.assign({ P_mpa: R.P_mpa, P_port_mpa: R.loop.loops[0].P, P_stbd_mpa: R.loop.loops[1].P, hot_h: x.h, services: s, primary_kg: R.loop.water_kg, sea_c: st.sea_c,
+      feed: !!st.fed }, st.signals);
+  }
+  /* step(state, dt, imposed_kW): dt 0.02 to 0.5 s. imposed: core heat with the reactor left still, for create(). Returns read(state) */
+  function step(st, dt, imposed) {
+    if (st.held) return read(st);
+    var way = st.way, sg = st.signals, R0 = P.read(st.core), Ph = R0.header_mpa, a0 = st.saw.aux, i;
+
+    /* 1 */
+    SV.advance(st.services, dt, { steam_mpa: Ph, heat_kW: a0.heat_kW, calls: a0.calls, load: a0.load, isolate: a0.isolate, scram: !!sg.scram, emergency_cooling: !!sg.start_dk, tg_trip: sg.tg_trip,
+      take_home: st.services.el.take_home ? 1 : 0, sea_c: st.sea_c, cw_leak_kgs: st.leaks.cw_kgs, air_leak_receiver_kgs: st.leaks.air_receiver_kgs, air_leak_header_kgs: st.leaks.air_header_kgs });
+    var s = SV.read(st.services), el = s.electric, m = el.motors, air = s.air.valves > 0.5;
+
+    /* 2 */
+    var drums = R0.boilers.map(function (b) { return b.pressure_mpa; });
+    var so = Object.assign({}, st.hand.steam, { circ_pump: m.MCP.running, condensate: [m['COND-1'].running, m['COND-2'].running], port_feed: m.PFP.running,
+      tg_kw: el.tg.map(function (g) { return g.kW; }), tg_run: el.tg.map(function (g) { return g.running; }), tap_kgs: a0.from_deaerator_kgs });
+    st.hand.steam = {};
+    var supply = { throttle: el.valves.throttle, guard: el.valves.throttle, aux_circ: m['ACP-1'].running || m['ACP-2'].running, air: air, dump: air };
+    Object.assign(st.steam.orders, so); Object.assign(st.steam.supply, supply);      /* before the demand, which goes by them */
+    var ask = S.demand(st.steam, Ph, st.header_h, { shaft_w: st.ship.w, boiler_mpa: drums });
+    var o = Object.assign({}, st.hand.core, { pumps: speeds(el), heaters: BANKS.map(function (b, k) { return sum(b.map(function (x) { return el.heaters_kW[x]; })) / RATED[k]; }),
+      gates: el.valves.gate ? st.gates : shut(), steam_kgs: 0, steam_valve: ask.steam_valve, feed_kgs: way.feed_kg.map(function (x) { return x / dt; }), feed_h: way.feed_h,
+      flows: way.flows.map(function (f) { return f.h === undefined ? { node: f.node, mdot: f.kg / dt } : { node: f.node, mdot: f.kg / dt, h: f.h }; }),
+      spray_aux_kgs: way.spray_kg / dt, spray_aux_h: way.spray_h });
+    st.hand.core = {};
+    var l0 = { kg: st.core.ledger.steam_kg, kJ: st.core.ledger.steam_kJ }, R = P.step(st.core, dt, o, imposed);
+    if (R.held) { st.held = true; st.held_why = R.held_why; return read(st); }
+    /* the loop's own price for what left it, against the price the auxiliaries paid */
+    way.flows.forEach(function (f) { if (f.kg < 0) st.leg_kJ += f.kg * ((R0.loop.h[f.node] + R.loop.h[f.node]) / 2 - f.paid); });
+    if (way.spray_kg > 0) st.leg_kJ -= way.spray_kg * (R.loop.h[PZ.AUX_NODE] - way.spray_paid);
+
+    /* 3 */
+    var kg = st.core.ledger.steam_kg - l0.kg, kJ = st.core.ledger.steam_kJ - l0.kJ, blow = R.now.boilers.map(function (b) { return b.blowdown_kgs; }), bk = sum(blow);
+    if (kg > 0) st.header_h = kJ / kg;
+    st.blow_kg += bk * dt;
+    var bh = bk > 0 ? sum(blow.map(function (x, k) { return x * W.h_f(R.boilers[k].pressure_mpa); })) / bk : 0;
+    var w = S.step(st.steam, dt, { header_mpa: R.header_mpa, header_h: st.header_h, steam_kgs: kg / dt, boiler_mpa: R.boilers.map(function (b) { return b.pressure_mpa; }), blowdown_kgs: bk, blowdown_h: bh,
+      shaft_w: st.ship.w, ship_ms: st.ship.V, sea_c: st.sea_c, shaft_kJ: st.shaft_kJ });
+    way.feed_kg = w.feed.kgs.map(function (x) { return x * dt; }); way.feed_h = w.feed.h;
+    st.fed = (w.feed.pump_gpm || []).some(function (x) { return x > 0; }) || m.PFP.running;
+
+    /* 4 */
+    var y = SH.step(st.ship, dt, Object.assign({ T0_Nm: w.torque.T0_Nm, slope_Nms: w.torque.slope_Nms, take_home_kW: el.take_home_kW, brake: st.brake }, st.hand.ship.bell ? { bell: st.hand.ship.bell } : {}));
+    if (st.hand.ship.brake !== undefined) st.brake = +st.hand.ship.brake || 0;
+    st.hand.ship = {}; st.shaft_kJ = y.turbine_kJ;
+
+    /* 5 */
+    var d = auxDrivers(st, R, s, dt), a = A.step(st.aux, dt, d);
+    way.flows = a.flows.map(function (f) { return f.mdot < 0 ? { node: f.node, kg: f.mdot * dt, paid: d.hot_h } : { node: f.node, kg: f.mdot * dt, h: f.h }; });
+    way.spray_kg = a.spray_aux.kgs * dt; way.spray_h = a.spray_aux.h; way.spray_paid = d.hot_h;
+    st.lastOut = -sum(a.flows.map(function (f) { return Math.min(0, f.mdot); }));
+    st.t += dt; st.saw = { services: s, steam: w, ship: y, aux: a };
+    return read(st);
+  }
+
+  /* ---------------------------------------------------------------- books */
+  /* each part's own, and what is handed over; all near 0 but `leg_kJ` and what is on its way */
+  function raw(st) {
+    var c = P.closure(st.core), w = S.closure(st.steam), a = A.read(st.aux).books, l = st.core.ledger, q = st.steam.ledger, way = st.way;
+    return { core_kJ: c.energy_kJ, core_kg: c.primary_kg, boilers_kg: c.boiler_kg, steam_kJ: w.kJ, steam_kg: w.kg, aux_kJ: a.kJ, aux_kg: a.kg, ship_J: SH.read(st.ship).closure_J,
+      /* boilers' books against the steam plant's */
+      steam_given_kg: l.steam_kg - q.steam_kg, blow_given_kg: st.blow_kg - q.blow_kg, shaft_given_kJ: q.shaft_kJ - st.steam.last_shaft_kJ + st.shaft_kJ - st.ship.ledger.turbine_J / 1000, feed_given_kg: q.feed_kg - l.feed_kg - sum(way.feed_kg), feed_given_kJ: q.feed_kJ - l.feed_kJ - sum(way.feed_kg) * way.feed_h };
+  }
+  function closure(st) { var n = raw(st), o = {}; for (var k in n) o[k] = n[k] - st.base[k]; return o; }
+
+  function read(st) {
+    var R = P.read(st.core), s = st.saw;
+    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, leg_kJ: st.leg_kJ };
+  }
+
+  /* ---------------------------------------------------------------- create: a plant that stands still */
+  /* What the watch does by hand until the plant stands still. Only here: afterwards every valve stands where it was left */
+  function hands(st, r, dt, line) {
+    var w = r.steam, b = r.core.boilers, n = r.core.now, so = st.steam.orders, PSI = N.data.steam.CONV.psi, atm = N.data.steam.CONV.atm_psi, G = D.HANDS;
+    function gauge(p) { return p / PSI - atm; }
+    function set(id, x) { order(st, 'steam', id, clip(x, 0, 1)); }
+    order(st, 'steam', 'feed_valve', [0, 1].map(function (k) {
+      if (line.feed === 'none') return 0;
+      var want = n.boilers[k].steam_kgs + n.boilers[k].blowdown_kgs + G.level_s * (st.water[k] - b[k].water_kg);
+      return clip(so.feed_valve[k] + G.feed * dt * (want - w.feed.kgs[k]) / G.feed_kgs, 0, 1);
+    }));
+    set('makeup', (st.da_kg - w.deaerator.kg) / G.da_kg);
+    set('exhaust_surplus', so.exhaust_surplus + G.slow * dt * (gauge(w.heater3_mpa || 0.1) - G.heater3_psig));
+    set('da_dump', so.da_dump + G.slow * dt * (gauge(w.deaerator.pressure_mpa) - G.da_high_psig));
+    set('da_steam', so.da_steam + G.slow * dt * (G.da_low_psig - gauge(w.deaerator.pressure_mpa)));
+  }
+  /* create(options): lineup: a name in nss_data_whole.js LINEUPS or an object like one; sea_c (12); settle_s */
+  function create(o) {
+    o = o || {};
+    var L = typeof o.lineup === 'object' ? o.lineup : D.LINEUPS[o.lineup || 'in_port']; if (!L) throw new Error('nss_whole: no lineup ' + o.lineup);
+    var sea = o.sea_c === undefined ? D.sea_c : o.sea_c, T = L.tavg_f, dt = 0.5, i, half = L.switches['PS-P1'] === 'half', mw = L.power_mw;
+    var core = P.create({ power_mw: mw, pumps: PUMPS.map(function (id) { return L.switches[id]; }), tavg_f: T, rods: L.rods, P_mpa: L.P_psig === undefined ? undefined : N.data.loop.psig(L.P_psig), level_in: L.level_in, history: L.history });
+    var sv = SV.create({ sources: L.sources, switches: L.switches, sea_c: sea }), s;
+    for (i = 0; i < 50; i++) s = SV.step(sv, 0.1, { steam_mpa: P.read(core).header_mpa, sea_c: sea });
+    var R = P.read(core), letdown = N.data.aux.NODE.letdown;
+    var st = { t: 0, held: false, held_why: null, lineup: typeof o.lineup === 'object' ? 'own' : o.lineup || 'in_port', sea_c: sea, core: core, services: sv, steam: S.create({ sea_c: sea, orders: L.steam, da_c: L.da_c }), ship: SH.create({ rpm: L.rpm, knots: L.knots }),
+      aux: null, hand: { core: {}, steam: {}, ship: {} }, gates: L.gates || {}, brake: L.rpm ? 0 : 1, signals: {}, leaks: { cw_kgs: 0, air_receiver_kgs: 0, air_header_kgs: 0 }, header_h: W.h_g(R.header_mpa), shaft_kJ: 0, blow_kg: 0, leg_kJ: 0, lastOut: 0, fed: L.feed !== 'none',
+      way: { feed_kg: core.orders.feed_kgs.map(function (x) { return x * dt; }), feed_h: core.orders.feed_h, flows: [], spray_kg: 0, spray_h: 0, spray_paid: 0 }, saw: null, base: null, water: null, da_kg: 0, level_in: core.now.level_in };
+    st.aux = A.create(Object.assign({ P_mpa: R.P_mpa, hot_h: R.loop.h[letdown], services: s, drivers: {} }, L.aux));
+    st.da_kg = st.steam.da.kg; st.water = R.boilers.map(function (b) { return b.water_kg; });
+    st.saw = { services: s, steam: S.read(st.steam), ship: SH.read(st.ship), aux: A.read(st.aux) };
+    BANKS.forEach(function (b, k) { b.forEach(function (x) { SV.order(sv, 'heater_' + x, core.orders.heaters[k]); }); });
+    var kW = mw * 1000, r = read(st), n = (o.settle_s || D.settle_s) / dt;
+    for (i = 0; i < n; i++) {
+      hands(st, r, dt, L);
+      if (i % 20 === 0 && i > 60) A.setFor(st.aux, auxDrivers(st, r.core, r.services, dt), { seal_dp_psi: 60, makeup_gpm: clip((r.aux.makeup.main_kgs - r.aux.net_kgs) / A.SI.kgs_per_gpm + (n - i > D.HANDS.still_s / dt ? D.HANDS.makeup_gpm_in * (st.level_in - r.core.level_in) : 0), 0, D.HANDS.makeup_most_gpm) });      /* at the end only what balances */
+      /* core heat that holds the average temperature; what the steam plant draws decides it */
+      kW = Math.max(0, kW + D.HANDS.heat * dt * (P.read(st.core).T_avg_c - tC(T)) * -1 - D.HANDS.heat_rate * (r.core.T_avg_c - (st.was || r.core.T_avg_c))); st.was = r.core.T_avg_c;
+      r = step(st, dt, kW); if (r.held) throw new Error('nss_whole.create: would not settle: ' + r.held_why);
+    }
+    delete st.was;
+    var saw = P.coreSees(st.core), on = L.power_mw > 0; st.core.reactor = RX.create({ power_mw: on ? kW / 1000 : 0, rods: L.rods || P.RODS, drivers: saw, history: L.history });
+    if (on) RX.setCritical(st.core.reactor, saw);
+    st.core.now.fission_mw = st.core.now.thermal_mw = on ? kW / 1000 : 0;
+    st.settled_mw = kW / 1000; st.t = 0; st.leg_kJ = 0; st.base = {}; st.base = raw(st);
+    return st;
+  }
+  function tC(f) { return (f - 32) / 1.8; }
+
+  RD.nss.whole = { create: create, step: step, read: read, order: order, fault: fault, closure: closure, save: P.save, restore: P.restore, clone: P.clone, TAKEN: TAKEN };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,32 @@
+/* nss_data_whole.js: the starting points of the whole ship and the numbers of the hands that settle her. NSS_ENGINE_SPEC 8.
+ * Every number carries its tag: [sourced], [derived], [estimate]. */
+(function (root) {
+  'use strict';
+  var sea = root.RD.nss.data.services.SEA, dk = root.RD.nss.data.aux.SWITCHES;
+  function sw(x) { return Object.assign({}, sea, dk, x); }
+  var HALF = { 'PS-P1': 'half', 'PS-P2': 'half', 'PS-P3': 'half', 'PS-P4': 'half' };
+
+  /* The hands: used only while a starting point settles [estimate], all of them: gains that bring it to rest without ringing */
+  var HANDS = {
+    feed: 0.02, feed_kgs: 15, level_s: 0.02,               /* feed valve share per s for 15 kg/s of error; kg/s per kg of boiler water missing */
+    da_kg: 300, slow: 0.002, heater3_psig: 125, da_high_psig: 26, da_low_psig: 23,    /* set points [sourced] Sea Trials PDF p 120 */
+    makeup_gpm_in: 2, makeup_most_gpm: 45, still_s: 120,    /* gpm per inch of pressurizer level, but not in the last 2 min */
+    heat: 20, heat_rate: 40000                             /* kW per s for 1 C of average temperature; kW per C of its change in a step */
+  };
+  var IN = { A: 0, B: 0, C: 0, D: 0, E: 0, X: 0 };
+  /* Lineups [estimate] unless marked, from spec 8's table */
+  var LINEUPS = {
+    /* critical, 12.5 MW, both generators on, port feed pump [spec 8] */
+    in_port: { power_mw: 12.5, tavg_f: 508, sources: 'tg', switches: sw(Object.assign({ MCP: 'on', PFP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0,
+      steam: { feed_valve: [0.1, 0.1], main_feed: [false, false], evaporator: 1 }, aux: {} },
+    /* 508 F, rods in, diesels carrying the load, 24 h after 100 h at 12.5 MW [spec 8]. The auxiliary boiler gives ship's steam, or the
+     * generators' boilers would be drained by it. It does not stand still: decay heat is less than letdown takes */
+    hot_shutdown: { power_mw: 0, tavg_f: 508, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', PFP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN,
+      history: { power_mw: 12.5, hours: 100, down_h: 24 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: {} },
+    /* 150 F and 125 psig, the 1961 start condition (13.1); two pumps a loop at half (SOP 1101 II 2f); deaerator cold, no feed; the pressurizer
+     * reads 30 in, 46 true [spec 8]; shut down 30 days. No seal water needed: SOP 1101 keeps it on */
+    cold: { power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 40,
+      history: { power_mw: 12.5, hours: 100, down_h: 720 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: { tanks: { 'PD-T2': 1500, 'PD-T3': 200 } } }
+  };
+  root.RD.nss.data.whole = { HANDS: HANDS, LINEUPS: LINEUPS, sea_c: 12, settle_s: 2400, leg_fix_kJkg: 5 };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
