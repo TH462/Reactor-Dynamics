@@ -557,5 +557,11 @@
     });
   });
 
-  NSS.console = { UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS, DATA: DATA, DGROUPS: DGROUPS };
+  /* what an instructor can break, and mend: [name, industry words, plain words, the engine's part, which, how]. No control on the ship's board: the page keeps them in a menu.
+   * Sizes: a boiler's line whole is 50.3 in2 (8 in pipe); 26 in2 is a third of the 10 in steam main, the case of EOP 3. {26} is written in the units on show */
+  var CASUALTIES = [['sl-in', 'Port steam line rupture, inside containment', 'Port boiler: steam pipe bursts inside the containment', 'steam_line', 'port', { in2: 50.3, inside: true }],
+    ['sl-out', 'Port steam line rupture, downstream of the stop', 'Port boiler: steam pipe bursts past its steam stop valve', 'steam_line', 'port', { in2: 50.3, metered: true }],
+    ['main-26', 'Steam main break, {26}', 'Shared steam pipe: a third of it tears open', 'steam_line', 'header', { in2: 26 }],
+    ['main-2', 'Steam main leak, {2}', 'Shared steam pipe: a small leak', 'steam_line', 'header', { in2: 2 }]];
+  NSS.console = { CASUALTIES: CASUALTIES, UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS, DATA: DATA, DGROUPS: DGROUPS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

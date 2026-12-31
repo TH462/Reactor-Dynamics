@@ -10,7 +10,7 @@ async function look(b, fault) {
   var out = [], errs = []; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); }
   async function open(q) {
     var x = await b.newContext({ viewport: { width: 1366, height: 800 }, reducedMotion: 'reduce' }), p = await x.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
-    if (fault) await p.route('**/ui/nss/' + fault[1], function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: 'text/javascript', body: t }); });
+    if (fault) await p.route('**/ui/nss/' + fault[1] + '*', function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: /html$/.test(fault[1]) ? 'text/html' : 'text/javascript', body: t }); });
     p.setDefaultTimeout(5000); await p.goto(URL + q); return p;
   }
   var p = await open('#panel=3'), r;
@@ -71,7 +71,7 @@ async function look(b, fault) {
   ck('V12', 'a scram she makes herself: the cause is shown, and is in the alarm log', /scrammed: too few primary pumps/.test(why[0]) && /scrammed: too few primary pumps/.test(why[1]), why);
   ck('V5', 'Start over gives the ship back as she was; a bridge order reaches her and shows on the telegraph', r[0] === false && r[1] < 5 && r[2] === '' && r[3] !== 'stop' && r[4] !== 'STOP' && r[4].toLowerCase().indexOf(r[3].replace('_', ' ')) >= 0, r);
   await p.context().close();
-  if (!fault || fault[4] === 'V6') { p = await open('?demo#panel=3'); await p.waitForTimeout(fault ? 4000 : 1500); r = await p.evaluate(function () { return [!!RD.nss.live, document.getElementById('notice').textContent]; }); ck('V6', '?demo keeps the made up readings, and the page says they are', !r[0] && /made up/.test(r[1]), r); await p.context().close(); }
+  if (!fault || fault[4] === 'V6') { p = await open('?demo#panel=3'); await p.waitForTimeout(fault ? 4000 : 1500); r = await p.evaluate(function () { return [!!RD.nss.live, document.getElementById('notice').textContent, document.getElementById('break').offsetHeight]; }); ck('V6', '?demo keeps the made up readings, the page says they are, and there is nothing to break', !r[0] && /made up/.test(r[1]) && r[2] === 0, r); await p.context().close(); }
   return { out: out, errs: errs };
 }
 var FAULTS = [
@@ -83,6 +83,7 @@ var FAULTS = [
   ['card over the words', PAGE, 'clear(t, W, H); }', '}', 'V13'], ['caught up in one stride', PAGE, 'Math.min(left, 1)', 'left', 'V14'], ['report over the list', PAGE, 'tell(said, true)', 'tell(said)', 'V15'],
   ['second report over the first', PAGE, "wait = wait ? wait + ' ' + m : m;", 'wait = m;', 'V17'], ['old report after Start over', PAGE, "start(); wait = ''; shut();", 'start(); shut();', 'V17'],
   ['pane drawn once', PANE, 'views.forEach(function (v) { v.set(s); }); map.set(s);', 'if (!pane.seen) { pane.seen = 1; views.forEach(function (v) { v.set(s); }); map.set(s); }', 'V16'], ['pane keeps the keys', PANE, 'open(false); btn.focus();', 'open(false);', 'V16'],
+  ['casualties without a ship', 'console.html', 'id="break" hidden', 'id="break"', 'V6'],
   ['demo not kept', LIVE, 'test(location.search)) return', 'test(location.search)) 0', 'V6']
 ];
 (async function () {

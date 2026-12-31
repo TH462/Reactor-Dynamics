@@ -15,7 +15,9 @@
     5: [['bus_volts', '480 V BUS', 'Main bus'], ['kw_tg1', 'T.G. 1', 'Turbine set 1'], ['kw_tg2', 'T.G. 2', 'Turbine set 2'], ['kw_dg1', 'D.G. 1', 'Diesel 1'], ['kw_dg2', 'D.G. 2', 'Diesel 2']],
     6: []
   }, KEYS = SHOW[3].slice(1).concat([SHOW[4][0]]);
-  function line(q, S) { return '<span' + (S.care && S.care[q[0]] ? ' class="cy"' : '') + '><i>' + esc(q[S.learn ? 2 : 1]) + '</i> <b>' + esc(D.say(Q[q[0]], q[0] === 'power_nuclear' && S.g[q[0]] < 0.05 && S.g[q[0]] >= 0 ? 0 : S.g[q[0]], S.si, S).replace(/^no reading.*/, '--').replace(/^pinned at the (\w+).*/, 'off scale, $1').split(',')[0].replace(/ \(.*\)$/, '')) + '</b></span>'; }
+  /* a fine gauge at the end of its scale hands over to the coarse one of the same thing; with none, the line says so */
+  var WIDE = { pzr_press_narrow: 'outlet_press', cont_press_lo: 'cont_press_hi' };
+  function line(q, S) { var g = Q[q[0]], v = S.g[q[0]], w = WIDE[q[0]]; if (w && v != null && (v >= g.sc.max || D.atEnd(g.sc, v)) && S.g[w] != null) q = [w, q[1], q[2]]; else if (v != null && D.atEnd(g.sc, v)) return '<span' + (S.care && S.care[q[0]] ? ' class="cy"' : '') + '><i>' + esc(q[S.learn ? 2 : 1]) + '</i> <b>off scale, ' + (D.atEnd(g.sc, v) > 0 ? 'top' : 'bottom') + '</b></span>'; return '<span' + (S.care && S.care[q[0]] ? ' class="cy"' : '') + '><i>' + esc(q[S.learn ? 2 : 1]) + '</i> <b>' + esc(D.say(Q[q[0]], q[0] === 'power_nuclear' && S.g[q[0]] < 0.05 && S.g[q[0]] >= 0 ? 0 : S.g[q[0]], S.si, S).replace(/^no reading.*/, '--').replace(/^pinned at the (\w+).*/, 'off scale, $1').split(',')[0].replace(/ \(.*\)$/, '')) + '</b></span>'; }
   box.innerHTML = C.PANELS.map(function (p) { return '<section data-far="' + p.p + '"><button data-v="up"></button><button data-v="desk"></button><div class="foot"><p class="al"></p><p class="rd"></p></div></section>'; }).join('');
   var secs = [].slice.call(box.children), was = [];
   function fill(S) {

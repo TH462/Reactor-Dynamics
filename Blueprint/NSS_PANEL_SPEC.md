@@ -635,6 +635,7 @@ A phone has none of the last three. The horn sounds in the first window only, un
 | Doors under the desk, handrail (a steel tube on brackets along the desk edge), bowl, black base; floor with green tiles and the emblem; **steel cornice with screws between console and ceiling, 0.37 of the height of the two window rows (0.34 and 0.41 read on MD1 and MD2; owner: "looks a bit thicker than the real one"); milky trays of light under a plain ceiling** | photos MD1, MD2 (Acroterion) and "Control Room" | [sourced], sizes [estimate] |
 | Tiles 9 by 9 in, green among them | survey of the ship, `marad/6171` PDF p 37 | [sourced] |
 | Test board "Periodic Tests Check Off" | photos IMG_1960, IMG_1985; dates and later scrawls left out | [sourced]; **its place is not known**, it hangs on the television cabinet so that it can be seen |
+| The eye in the room: a person 6 ft tall, eyes 5 ft 7.5 in (1.71 m) above the floor, at all three stands | owner, 2026-12-31: "You could move the eyes down a little if it is too close to the ceiling."; "Go with the 6' person" | owner; from the middle the telephones are then hidden by the table |
 | Steel topped table in the middle, behind the emblem, two telephones hanging on its side | owner, 2026-12-31: "There's also a table in the middle of the room probably right where the camera is in your room render."; "I think the table was a bit closer to the consoles then in your render"; photos MD1, MD2 | [sourced]; its edge a tile and a half (13 in, 34 cm) from the emblem, read against the tiles of MD1; size [estimate]; the telephones hang on the side toward the console, so from behind only their tops show (owner: "all you would be able to see is the very top of those phones"); the binder on it is ours. Three places to stand (left, middle, right), because from behind the table hides most of the emblem; the middle one is close enough that only part of the table shows (owner) |
 | Light and shade | the look of the photos | overlays, strong in the room, weak on the flat console |
 
@@ -685,7 +686,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | Engine interface at the end of step 2, not in step 3 | section 8 |
 | Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85 to 88, 93 to 96, 119, 144 |
 
-`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor's page and have no control here.
+`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor and have no control on the board. The page has a menu, Casualties (2026-12-31): four steam breaks, pressed again to mend.
 Alarm commands belong to the control layer, not the engine. The names are proposals.
 
 ---

@@ -31,8 +31,10 @@
   /* where the pointer stands, in the figures of the printed face. No reading: at rest, which is zero for an electric meter and the bottom for one on air */
   D.point = function (q, S) { var sc = q.sc, v = S.g[q.id], use = D.inUse(q, S); if (v == null) return D.value(q.air !== 'P' && sc.min < 0 ? 0 : sc.min, sc, S.si); return D.value(use === sc ? v : v * sc.max / use.max, sc, S.si); };
   D.pinned = function (sc, v) { var e = sc.log ? sc.min * 1e-6 : (sc.max - sc.min) * 1e-6; return v > sc.max + (sc.log ? sc.max * 1e-6 : e) ? 1 : v < sc.min - e ? -1 : 0; };
+  /* a pointer resting at either end of a scale that does not start at zero may stand for anything beyond: 1650 psig on the narrow pressure gauge is "1650 or less" */
+  D.atEnd = function (sc, v) { var e = (sc.max - sc.min) * 1e-6; return sc.log || v == null || sc.min === 0 ? 0 : v >= sc.max - e ? 1 : v <= sc.min + e ? -1 : 0; };
   /* the reading in words: US with SI beside it, or the other way around. Past the end of its scale a gauge gives no number (spec rule 5) */
-  D.say = function (q, v, si, S) { if (!q.sc) return 'no reading: the scale is not known'; if (v == null) return 'no reading'; var use = D.inUse(q, S), pin = D.pinned(use, v); if (pin) return 'pinned at the ' + (pin > 0 ? 'top' : 'bottom') + ' of the scale'; return words(q, v, si) + (use === q.sc ? '' : ', on the red scale'); };
+  D.say = function (q, v, si, S) { if (!q.sc) return 'no reading: the scale is not known'; if (v == null) return 'no reading'; var use = D.inUse(q, S), pin = D.pinned(use, v); if (pin) return 'pinned at the ' + (pin > 0 ? 'top' : 'bottom') + ' of the scale'; return words(q, v, si) + (use === q.sc ? '' : ', on the red scale') + (D.atEnd(use, v) ? ', the ' + (D.atEnd(use, v) > 0 ? 'top' : 'bottom') + ' end of the scale' : ''); };
   function words(q, v, si) { var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
   D.range = function (q, si, S) { if (!q.sc) return 'Scale not known'; var u = D.inUse(q, S); return words(q, u.min, si) + ' to ' + words(q, u.max, si); };
 
