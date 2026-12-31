@@ -80,7 +80,13 @@ and a quote.
 - **Test only the plant a push touches,** here and on GitHub. *(OWNER DIRECTIVE, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."
   and "Also, if a push doesn't touch the Savannah it shouldn't test it.")* `tools/push_scope.js` decides: documents no simulator check reads, NS
   Savannah code and that gate itself are a light push and run their own checks; any doubt, and `main`, gets the full suite. A file both plants
-  read touches both. Widens the same day's rule for documents only ("Change as recommended"). A push that touches nothing her tests read runs the suite with `--skip-ship`.
+  read touches both. Widens the same day's rule for documents only ("Change as recommended"). The second half follows once her tests are on `develop`.
+- **GitHub tests the same files once, and an everyday push only what it can affect.** *(OWNER, 2026-12-30: "We need to find a way to reduce the
+  number of GitHub tests. Ideas?" and, to the plan, "Implement your ideas and plan as recommended.")* The plan: never test the same tree twice; a
+  newer push ends the older run; an everyday push runs the tests recorded as loading its files (`test/runner_loads.json`, measured); everything
+  every night and before every release. `tools/push_scope.js` decides. GitHub starts the night run (`nightly.yml`) only once that file is on
+  `main`, so the condition as built (coordinator, 2026-12-31, not the owner's words): a chosen run needs a green full run behind it on `develop` at
+  most 24 hours old; without one the push runs everything and checks the record. Light pushes stay light. A change of the chooser or the workflow is now a full push, not a light one.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
@@ -133,18 +139,8 @@ and a quote.
   80 MW with fresh core physics; rods by hand; shrink and swell in the physics; straight line ship
   motion; shared math only; main auxiliaries working; no Westinghouse pumps at start. *(OWNER RULING,
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
-- **NS Savannah: four control boards on one plant: the cutaway, and three consoles, the realistic one first.** The player chooses. *(OWNER RULING, 2026-12-30: "I was thinking the first
-  version is as realistic as we can make it. Then we can adjust to keep the style but simplify and condense it for a more enjoyable experience." and, for later:
-  "We could even make a modern HMI version later that uses the same plant".)* `NSS_PANEL_SPEC.md` 1.1.
-- **NS Savannah: feedwater of the Yorktown run is 285 Btu/lb,** from 326, on the ship's own steady readings. *(OWNER RULING, 2026-12-30: "Use the feedwater heat you think is
-  best.")* Asked: 285, recommended for better evidence though it helps the score?
-- **NS Savannah: the console is designed part by part from the photos.** *(OWNER RULING, 2026-12-30: "When we build the console we should go through the
-  pictures and design each component as accurately as possible.")* `NSS_PANEL_SPEC.md` section 8.
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
-- **NS Savannah no longer waits for the current plant.** All three engine steps may be built now, in her own work tree. *(OWNER RULING,
-  2026-12-30: "Savannah doesn't need to wait for sls100. I have extra tokens to spend on Savannah right now.")* Supersedes 2026-12-24's "after we
-  finish the current plant" and the same day's "Start step 1". Step 1 stays out of `develop` until the owner has seen its results.
 - **NS Savannah: code that has to change is copied, not shared.** No file of the PWR engine is edited for her (`NSS_ENGINE_SPEC.md`
   3.4). *(OWNER RULING, 2026-12-30: "If we need to change code Savannah should probably have its own version.")*
 - **NS Savannah: the cutaway spec is approved**, C1 to C6, the layout and the rod groups (`NSS_CUTAWAY_SPEC.md`). Playable,

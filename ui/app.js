@@ -11773,6 +11773,9 @@
       try { return t.event(name, props) === true; } catch (e) { return false; }   // never break the sim
     }
     function since(ms) { return Math.max(0, Math.round((Date.now() - ms) / 1000)); }
+    // The days and minutes this browser adds up for itself (site/telemetry.js, THE PLAY COUNTERS); never breaks the sim.
+    function play(what, arg) { var t = api(); try { return (t && t.play && t.play[what](arg)) || {}; } catch (e) { return {}; } }
+    function withPlay(o, p) { for (var k in p) o[k] = p[k]; return o; }
     /* RETURNING VISITOR (#816). Two device-local timestamps, `rd_first_seen` / `rd_last_seen`,
      * never sent; what IS sent on session_start is `returning` (had this device been here
      * before) and `days_since_last` (whole days since the previous visit, capped at 365). A
@@ -11794,6 +11797,7 @@
         return v;
       } catch (e) { return null; }
     })();   // this closing form, deliberately: run_telemetry's TEL extractor ends at the first two-space-indented IIFE close (#816)
+    play('begin', !!(visit && visit.returning));
 
     return {
       sessionStart: function (reason, meta) {
@@ -11815,6 +11819,7 @@
         if (reason === 'scenario' && meta && meta.scenario_id) {
           mission = { id: meta.scenario_id, at: Date.now() };
           ev('mission_start', { id: meta.scenario_id });
+          play('first', 'scenario');
         }
       },
 
@@ -11832,7 +11837,10 @@
         // count(session_start) — one session can legitimately carry several.
         var k = 'start:' + pendingStart.initial_state;
         if (seen[k]) { pendingStart = null; return; }
-        if (ev('session_start', pendingStart)) {
+        if (ev('session_start', withPlay(pendingStart, play('startProps')))) {
+          play('reported');
+          // A mark is said once, so it does not wait up to a minute in the queue: a phone may close the page before that.
+          if (pendingStart.passed && pendingStart.passed !== 'none') { try { api().flush(); } catch (e) {} }
           seen[k] = true;
           ssSet(SEEN_KEY, JSON.stringify(seen));
           pendingStart = null;
@@ -11844,6 +11852,9 @@
       command: function (c, blocked) {
         if (!c || !c.action) return;
         ev('command', { action: String(c.action), blocked: !!blocked });
+        // What a browser began with: a control of the plant moved before any walkthrough, scenario or lesson is free play (telemetry.js NOT_PLAY). The first one stands.
+        var m = latest && latest.metadata;
+        if (!(m && m.start_script)) play('pressed', String(c.action));
       },
 
       panel: function (id) {
@@ -11940,6 +11951,7 @@
           gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
           for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
           ev('guided_start', { id: ss.id, steps: total });
+          play('first', 'scenario');
         }
         var t = Math.max(0, Math.round((s.metadata.sim_time || 0) - (ss.starts_at == null ? ss.armed_at : ss.starts_at)));
         for (i = 0; i < done.length; i++) {
@@ -12001,6 +12013,7 @@
                  step: ck.step_index || 0,
                  at: Date.now(), stepAt: Date.now(), ended: false };
           ev('walkthrough_start', { id: id, steps: wt.steps });
+          play('first', 'walkthrough');
           return;                                  // the entry tick checks nothing off
         }
         if (wt.ended) return;
@@ -12052,6 +12065,7 @@
       walkthroughEnd: function (reason) {
         if (!wt || wt.ended) return;
         wt.ended = true;
+        if (reason === 'complete') play('finished');
         ev('walkthrough_end', { id: wt.id, step: wt.step, steps: wt.steps,
                                 seconds: since(wt.at), reason: reason });
       },
@@ -12071,11 +12085,11 @@
         // sim_seconds > 0 IS "they pressed play" — the clock only advances while
         // running, so no separate flag is needed (and the one that was here read
         // false on a session that had obviously run: play is not a dispatched command).
-        ev('session_end', {
+        if (ev('session_end', withPlay({
           seconds: startedAt ? since(startedAt) : 0,
           sim_seconds: Math.round((latest && latest.metadata && latest.metadata.sim_time) || 0),
           last_panel: lastPanel || 'none',
-        });
+        }, play('endProps')))) play('reported');
         var t = api(); if (t) { try { t.flush(true); } catch (e) {} }
       },
     };

@@ -295,27 +295,12 @@ function readSrc(rel) {
   return src.split(spec[1]).join(spec[2]);
 }
 
-/* ------------------------------------------------------- loading the Worker's ES modules
- * The idiom from run_dashboard_auth.js/run_dashboard_trend.js/run_rollup.js: there is no
- * package.json declaring module type (the repo root is gated against gaining one), so a
- * `data:` URL carries each module and the graph is resolved BOTTOM-UP — a dependency is
- * built before the specifier that names it is rewritten to point at the built copy.
- * Reads through readSrc(), so an active --inject= targeting 'worker/src/index.js' still
- * reaches the module actually imported and executed here. */
+/* Loading the Worker's ES modules: esm_dir.js, through readSrc(), so an active --inject= targeting
+ * 'worker/src/index.js' reaches the module actually imported and executed here. */
 function loadWorkerEsm(entry, stubs) {
-  var built = {};
-  function build(rel) {
-    if (built[rel]) return built[rel];
-    var src = (stubs && Object.prototype.hasOwnProperty.call(stubs, rel))
-      ? stubs[rel]
-      : readSrc('worker/src/' + rel);
-    src = src.replace(/from\s+'\.\/([\w.]+\.js)'/g, function (_, dep) {
-      return "from '" + build(dep) + "'";
-    });
-    built[rel] = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
-    return built[rel];
-  }
-  return import(build(entry));
+  return require('./esm_dir.js')(entry, function (rel) {
+    return (stubs && Object.prototype.hasOwnProperty.call(stubs, rel)) ? stubs[rel] : readSrc('worker/src/' + rel);
+  });
 }
 // A stub for cfapi.js's whole export surface (every name any worker/src module imports
 // from it) that never makes a real network call. Every route this runner drives (events,
@@ -2195,7 +2180,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
       /String\(p\.id \|\| ''\),\s*refHost,\s*refKind,\s*country,\s*botKind,\s*/.test(noCmt),
       (noCmt.match(/String\(p\.id[\s\S]{0,120}/) || [''])[0].replace(/\s+/g, ' '));
     ck('...and device/browser/os are APPENDED after THOSE, not spliced in among them',
-      /country,\s*botKind,\s*deviceKind,\s*browserKind,\s*osKind,\s*\]/.test(noCmt),
+      /country,\s*botKind,\s*deviceKind,\s*browserKind,\s*osKind,\s*[^\n]*p\.first_kind : '',\s*[^\n]*p\.walkthroughs_done[^\n]*,\s*[^\n]*p\.passed : '',\s*\]/.test(noCmt),   // 1.12.5: the three play columns come after them
       (noCmt.match(/country,[\s\S]{0,120}/) || [''])[0].replace(/\s+/g, ' '));
     /* WAS anchored on `botKind ? 1 : 0,` being the LAST double before `]`. That could not
      * survive the next append, and on 2026-09-20 it did not: `count` was appended after it,

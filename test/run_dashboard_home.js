@@ -119,20 +119,15 @@ var INJECTIONS = {
 if (process.argv.indexOf('--list-injections') !== -1) { console.log(Object.keys(INJECTIONS).join('\n')); process.exit(0); }
 
 function loadEsm(entry) {
-  var built = {};
-  function build(rel) {
-    if (built[rel]) return built[rel];
+  return require('./esm_dir.js')(entry, function (rel) {
     var src = fs.readFileSync(path.join(ROOT, 'worker', 'src', rel), 'utf8');
     var inj = INJECT && INJECTIONS[INJECT];
     if (inj && inj[0] === rel) {
       if (src.indexOf(inj[1]) === -1) throw new Error('injection anchor not found: ' + INJECT);
       src = src.replace(inj[1], function () { return inj[2]; });
     }
-    src = src.replace(/from\s+'\.\/([\w.]+\.js)'/g, function (_, dep) { return "from '" + build(dep) + "'"; });
-    built[rel] = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
-    return built[rel];
-  }
-  return import(build(entry));
+    return src;
+  });
 }
 
 /* Wednesday 2026-12-23, 15:00 Eastern. Week: Dec 16 to 22. Week before: Dec 9 to 15. */

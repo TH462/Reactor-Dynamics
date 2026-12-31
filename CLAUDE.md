@@ -159,10 +159,10 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
   with the hollow plant). Manual-mode acceptance first; the auto row asserts the controller holds
   what manual proved.
 - **RBMK AND BWR ARE ON HOLD.** Do not implement, tune, refactor or fix-while-you're-here their
-  engines, controls, scenarios, UI or tests; leave their known reds alone. PWR and Savannah only until the
+  engines, controls, scenarios, UI or tests; leave their known reds alone. PWR only until the
   owner reopens them — no end date, and they may never be built (owner, 2026-10-18). Shared code
-  may change for a PWR need. **The NS Savannah is being built now, beside this plant**
-  (owner, 2026-12-30; #975, `Blueprint/NSS_HANDOFF.md`): her own files, no edit of `engines/pwr2`.
+  may change for a PWR need. **The NS Savannah is the next plant, only after this one is finished**
+  (owner, 2026-12-24; #975, `Blueprint/NS_SAVANNAH.md`).
 - **Verify a claim before you act on it.** Issue comments, file headers, specs and this file age
   fast here (#326: correct when written, wrong hours later). Re-measure on the tree you stand in.
 
@@ -250,8 +250,7 @@ pointers here, never a changelog (owner, 2026-07-27).
 ## Running it
 
 No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr2`)
-or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Standalone
-engine pages: `test_rbmk.html`, `test_bwr.html`. Offline single file:
+or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Offline single file:
 `node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB).
 `test/run_portable.js` keeps that possible — read its header before adding
 any runtime load.
@@ -271,12 +270,13 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 ```
 
 - `run_all` discovers `test/(run|verify)_*.js` and fails on a runner with no baseline — add the
-  `BASELINES` entry in the same change. Drift is symmetric: scoring better than baseline also
-  fails; acknowledge it (update `BASELINES`, close the issue).
+  `BASELINES` entry in the same change. Drift is symmetric: a better score also
+  fails; update `BASELINES`, close the issue.
 - **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
-  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
-  budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
-- CI is a 19-way `--shard=i/19` matrix (fan-in `aggregate-gate`); shards plan from
+  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`) and may wait;
+  `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
+- CI runs what `tools/push_scope.js` chooses: the tests a push can affect only while a green full run of `develop` is at most 24 h old,
+  else everything; everything for a release, and at night once `nightly.yml` is on `main`. 19 shards, planned from
   `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
@@ -293,7 +293,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   a push he has called for, tree settled, nothing else live in it (a commit mid-run voids it). No
   push means no `run_all`; say when cross-effects are overdue, never run it on your own.
   **Test only the plant a push touches** (owner, 2026-12-30): if `node tools/push_scope.js origin/develop HEAD --check`
-  says `light`, that is the whole gate, here and on GitHub. `full` means the aggregate, with `--skip-ship` if it adds "without NS Savannah".
+  says `light`, that is the whole gate, here and on GitHub. `some` names the tests to run; `full` means the aggregate.
 - **Agent cost is tool calls, not prompt length** (owner, 2026-09-12). Every subagent gets a
   ~150-call ceiling: past it, stop and report. A subagent never runs the aggregate (the Bash
   ceiling is 600 s; the coordinator owns it). No polling: put "wait for the notification; do not
