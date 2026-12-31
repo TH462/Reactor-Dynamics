@@ -1,0 +1,86 @@
+/* nss_data_boiler.js: the numbers of the NS Savannah's two boilers and the stand-in steam header.
+ * NSS_ENGINE_SPEC 5.6 and 5.7; "record" is Blueprint/NS_SAVANNAH.md. Values are in the source's units; CONV makes them SI.
+ * Rule 3.4 item 9: only an [estimate] may move, and only with a note here. Each boiler unless it says pair. */
+(function (root) {
+  'use strict';
+
+  var CONV = {
+    ft: 0.3048, ft3: 0.028316847, inch: 0.0254, lb: 0.45359237, lbhr: 0.45359237 / 3600,
+    btulb: 2.326,                /* kJ/kg per Btu/lb */
+    psi: 6.894757e-3, atm_psi: 14.696,
+    ua: 1055.056 * 1.8 / 3.6     /* kW/K per million Btu/hr-F (527.5) */
+  };
+
+  var RATED = {
+    power_mw_pair: 80,           /* [sourced] 4.1 */
+    steam_lbhr: 307400 / 2,      /* [sourced] 5.7 */
+    primary_Mlbhr: 9.38 / 2,     /* [sourced] 4.1: the flow that counts as 1 */
+    primary_psig: 1735           /* [sourced] 4.1 */
+  };
+
+  /* 5.6 "Tried on paper 2026-12-30" [derived]: per boiler, in million Btu/hr-F,
+   *   1/UA = base + flow x (loop flow share)^flow_exp + load x (MW / load_ref)^load_exp
+   * fitted to the five fit points on paper. NOT to be tuned to 55 MW, 38 MW or run 3D: those are the tests. */
+  var UA = {
+    base: 0.198, flow: 0.013, flow_exp: -0.8, load: 0.096, load_ref_mw: 38, load_exp: -0.7,
+    flow_min: 0.02,              /* [estimate] 5.6: flow share never taken below this */
+    /* [estimate] 5.6, 4.6: a still loop keeps 11 % of full UA. In the older flow-only rule 0.02 gave the 11 %;
+     * the three term rule has no such floor (it goes to zero with load), so the 11 % is written out. */
+    floor_share: 0.11
+  };
+  var CELLS = 8;                 /* 4.2: tube cells per boiler, as the loop has them */
+
+  var WATER = {
+    program_lb: 8500,            /* [sourced], disputed (9,700); 5.6 says why this one */
+    dry_share: 0.5               /* [estimate] 5.6: drum empty at about half the water; below it UA falls with the water */
+  };
+
+  var VOLUME = {
+    full_ft3: 355,               /* [sourced] 5.6 */
+    drum_od_in: 55.7, drum_wall_in: 1.85, drum_straight_in: 144,  /* [derived] 5.6: SA1 Figure 23, HAER sheet 15; 2:1 ends */
+    zero_below_center_in: 2.8,   /* [derived] 5.6: midway between the nozzle pairs */
+    tap_span_in: 30.6            /* [derived] 5.6: the gauge cannot read past its taps */
+  };
+
+  /* Steam below the surface. Two points [derived] 5.6, 8,500 lb and 1.85 in wall. Between and beyond them the void goes as
+   * a power of the steam volume made per second [estimate]: the two points give the power. */
+  var VOID = {
+    points: [{ load: 0.2, psia: 655, ft3: 25 }, { load: 0.8, psia: 490, ft3: 84 }],
+    tau_s: 12,                   /* [estimate] 5.6 */
+    /* [estimate]: share of the steam flashed by falling pressure that forms in the exchanger and risers and so lifts the
+     * level; the rest forms in the drum and leaves at once. 0.6 is the share of the water below the drum at mid-range. */
+    flash_share: 0.6
+  };
+
+  var SAFETY = {
+    /* [sourced] record 12.6: they open at 795 to 805. Which one is first is an [estimate]. */
+    open_psig: [795, 805], reseat_psig: 760,     /* [sourced] 5.6 */
+    pair_lbhr: 108000, rated_psig: 800           /* [sourced] 5.6: both valves of one boiler */
+  };
+
+  var STEAM = {
+    stop_shut_s: 0.5,            /* [sourced] 5.6 */
+    stop_open_s: 0.5,            /* [estimate]: no opening time in hand, taken the same */
+    /* [estimate]: drum to header at rated flow. 8 in pipe (record 21.8), 35 m/s, loss factor about 10. */
+    line_loss_psi: 15,
+    choke_share: 0.45,           /* [estimate]: the line passes no more than this share of drum pressure can drive */
+    /* Stand-in throttle, 5.7: opening 1 passes the pair's rated flow at this header pressure [estimate]:
+     * the drums at 80 MW less the line loss. Flow then goes as root(pressure x density). */
+    valve_ref_psig: 460,
+    back_psia: 0.7,              /* [sourced] 5.7: condenser at 28.5 in Hg. Nothing flows below it */
+    /* [estimate]: the steam line starts to take water when steam space falls under this share of the drum */
+    wet_share: 0.05
+  };
+
+  var BLOWDOWN = { share_of_steam: 0.01, ref_psig: 480 };   /* [sourced] 5.6; at the 76 MW drum pressure */
+
+  root.RD = root.RD || {};
+  root.RD.nss = root.RD.nss || {};
+  root.RD.nss.data = root.RD.nss.data || {};
+  root.RD.nss.data.boiler = {
+    CONV: CONV, RATED: RATED, UA: UA, CELLS: CELLS, WATER: WATER, VOLUME: VOLUME, VOID: VOID, SAFETY: SAFETY,
+    STEAM: STEAM, BLOWDOWN: BLOWDOWN,
+    psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; },   /* psig -> MPa */
+    toPsig: function (P) { return P / CONV.psi - CONV.atm_psi; }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

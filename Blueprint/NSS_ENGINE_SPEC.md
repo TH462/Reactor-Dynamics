@@ -469,7 +469,7 @@ Meaning for play: **xenon hardly blocks a restart.** The 1.80 % in §14.2 is the
 |---|---|---|
 | Heat transfer, UA | **3.2 million Btu/hr-°F (1.69 MW/K)** at full flow | [derived] from 1962 tests |
 | UA against flow | 1/UA = (1/UA0) × (0.643 + 0.357 × flow^-0.8) | [derived] from the 4 and 2 pump tests |
-| **Flow in that rule** | the loop's own flow over its rated flow, **never taken below 0.02**: a still loop keeps 11 % of UA. Without the floor UA goes to zero | [estimate] |
+| **Flow in that rule** | the loop's own flow over its rated flow, **never taken below 0.02**: a still loop keeps 11 % of UA. Without the floor UA goes to zero. The three term rule below would keep about half, so the 11 % is a floor of its own on the whole UA | [estimate] |
 | **UA when a boiler runs dry** | the tubes sit about 11.5 ft under the drum, so UA holds until the drum is empty, at about half the operating water. Below that it falls in proportion to the water left, to zero. Steam flow and shaft speed then drop, as EOP 11 A2 and A3 say | [estimate] |
 | Water and steam below the surface, operating | 227 ft³ (6.43 m³) | [sourced] |
 | Water mass | **8,500 lb (3,860 kg)**; the same report also says 9,700 | [sourced], disputed. Why 8,500: see Level |
@@ -947,6 +947,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Steel time constants | 15 and 120 s | wall thicknesses; T1 constrains them |
 | Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
 | Loop volume beyond the gate valves | 124 of 155 ft³, good to about 3 | a pipe drawing with lengths |
+| Boiler module, chosen while building | drum to header loss 15 psi at rated flow; throttle opening 1 = rated flow at 460 psig; stop valve 0.5 s; 60 % of flashed steam lifts the level; void as a power of steam volume; water carried over when steam space is under 5 % of the drum; line flow no more than 45 % of drum pressure; which safety opens first | a level trace of the ship; valve drawings |
 | Boiler free surface | 56 ft² gross, 40 to 60 with baffles | an inside drawing of the drum; the site's Steam Drum page |
 | Level nozzles | the three nozzle pairs on the drum head, 30.6 in apart | a labeled drum drawing |
 | Level controller gains | none. Shape known: level error plus steam flow sets feed flow, and a second controller moves the valve | full text of Lawson and Turso 2012 |
