@@ -1,6 +1,6 @@
 /*
  * verify_all_readings_ui.js: with Readings on All no text of the 1.13 desktop board lies on another text, a pipe or a machine, in any state of the plant (told to the owner 2026-12-28: "Source" stood on "Shutdown", words at the injection line cut by the edge).
- * verify_reading_boxes_ui.js measures the boxes at full power; here every TEXT, letter by letter box, in STATES x WINDOWS: full power, cold shutdown, startup, a large break (early and late), after a trip. Measured on the picture: with the texts
+ * verify_reading_boxes_ui.js measures the boxes at full power; here every TEXT, letter by letter box, in STATES x WINDOWS: full power, cold shutdown, startup, a large break (early and late), after a trip; in small windows also with the steam dump open and at 100 %, US and SI. Measured on the picture: with the texts
  * hidden, every pixel that is not the ground is a drawn thing. And every text stands whole inside the diagram, says by itself what it is (no two alike), and the readings of #920 come as soon as they matter.
  * Run: node test/verify_all_readings_ui.js [-w 1863] [-s break] [--shots=dir] [-v]     wide fonts: NODE_OPTIONS="--require <repo>/test/wide_font.js" RD_WIDE_FONT=1
  */
@@ -39,7 +39,7 @@ async function measure(p) {
   L.forEach(function (q, i) {
     if (!q.own && px[i][0] < 1) bad.push('"' + q.t + '" (' + q.g + ') on the drawing at ' + px[i].slice(1));
     if (q.r[0] < S.view[0] + EDGE || q.r[1] < S.view[1] + EDGE || q.r[2] > S.view[2] - EDGE || q.r[3] > S.view[3] - EDGE) bad.push('"' + q.t + '" (' + q.g + ') is cut by the edge');
-    for (var j = i + 1; j < L.length; j++) { var t = L[j]; if (t.g === q.g && !(q.svg && t.svg && !q.head) || q.head && t.head) continue; var d = gap(q.r, t.r); if (d < 2) bad.push('"' + q.t + '" (' + q.g + ') on "' + t.t + '" (' + t.g + ') ' + J(d)); }
+    for (var j = i + 1; j < L.length; j++) { var t = L[j]; /* one reading's own texts stand close, never on each other: "20 %" was printed on AUTO under Steam dump after every trip in a small window, and this test skipped the pair (review, 2026-12-31) */ if (t.g === q.g && !q.svg && !t.svg && Math.min(q.r[2], t.r[2]) - Math.max(q.r[0], t.r[0]) > 0.5 && Math.min(q.r[3], t.r[3]) - Math.max(q.r[1], t.r[1]) > 0.5) bad.push('"' + q.t + '" on "' + t.t + '", both of ' + q.g); if (t.g === q.g && !(q.svg && t.svg && !q.head) || q.head && t.head) continue; var d = gap(q.r, t.r); if (d < 2) bad.push('"' + q.t + '" (' + q.g + ') on "' + t.t + '" (' + t.g + ') ' + J(d)); }
   });
   /* ONE NAME, ONE READING: two readings that are called the same leave the player guessing which part each belongs to; and a name says more than what kind of part it is */
   var names = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pwr-board-stage:not(.pp-col) :is(.cc-tag, .pp-li, .pp-ri) .cc-lab'), function (e) { return e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length; }).map(function (e) { return e.textContent.replace(/\s+/g, ' ').trim(); }); }), seen = {};
@@ -63,6 +63,19 @@ async function all(p, on) { await p.evaluate(async function (on) { var e = docum
       if (on && await p.evaluate(function () { return document.querySelector('.cc').classList.contains('cc-small'); })) continue; await all(p, on); var M = await measure(p), k = w.join('x') + ' ' + st + (on ? ' All' : ' Main');
       ck(k + ': no text lies on another one or on the drawing, none is cut', M.n > 40 && !M.bad.length, M.bad.join('; ') || M.n + ' texts'); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, k.replace(/ /g, '_') + '.png') });
     }
+    await p.close();
+  }
+  /* THE DUMP OPEN in a small window, after a trip and at 100 % after a turbine trip, US and SI: figure and AUTO share one line (2026-12-31) */
+  var dump = function () { return document.querySelector('.cc-tag[data-tag="imsgunuyvon"]').innerText.replace(/\s+/g, ' ').trim(); }, unit = function (u) { document.querySelector('[data-units="' + u + '"]').click(); return new Promise(function (d) { setTimeout(d, 300); }); };
+  /* the frame round it: how far from the nearest drawn thing, the condenser on the right, the feed pipe below */
+  var room = async function (p) { var f = await p.evaluate(function () { var e = document.querySelector('.cc-tag[data-tag="imsgunuyvon"]'), q = e.getBoundingClientRect(), k = q.width / e.offsetWidth, c = getComputedStyle(e, '::before'), n = parseFloat; return c.content === 'none' ? null : [q.left + n(c.left) * k, q.top + n(c.top) * k, q.right - n(c.right) * k, q.bottom - n(c.bottom) * k]; }); if (!f) return -1; await p.evaluate(bare, true); var g = (await p.screenshot()).toString('base64'), x = await p.evaluate(pixels, { png: g, box: [f] }); await p.evaluate(bare, false); return x[0][0]; };
+  STATES.open = [HFP, [{ action: 'scram' }], 20]; STATES.full = [HFP, [{ action: 'trip_turbine' }], 10];
+  if (!arg('-w') && !arg('-s')) for (var y of [[1280, 720], [1366, 768]]) for (st of ['open', 'full']) {
+    p = await open(b, y, st); var D = [], T = ''; for (var u of ['US', 'SI']) { await p.evaluate(unit, u); M = await measure(p); T = await p.evaluate(dump); D = D.concat(M.bad); if (!M.small || !(st === 'full' ? /100 ?% ?AUTO/ : /[1-9]\d? ?% ?AUTO/).test(T)) D.push('Steam dump reads ' + T); }
+    var rm = await room(p); if (rm < 0.3) D.push('the frame of Steam dump stands ' + J(rm) + ' from the drawing');
+    ck(y.join('x') + ' dump ' + (st === 'full' ? 'at 100 %' : 'open') + ', US and SI: no text lies on another one or on the drawing, none is cut, its frame touches nothing', !D.length, D.join('; ') || T + ', frame ' + J(rm) + ' px free');
+    if (y[0] === 1280 && st === 'full') { await p.addStyleTag({ content: '.cc.pp.cc-small .cc-tag[data-tag="imsgunuyvon"][data-tag][data-tag][data-tag][data-tag] { margin-left: 8px !important; }' }); rm = await room(p); ck('INJECTED Steam dump further right, its frame on the condenser: red', rm >= 0 && rm < 0.3, J(rm)); }
+    if (y[0] === 1366 && st === 'open') { await p.addStyleTag({ content: '.cc.pp.cc-small .cc-tag[data-tag="imsgunuyvon"][data-tag][data-tag][data-tag][data-tag] > .cc-copy:not(.pp-st) { grid-area: 2 / 1 / 3 / 5 !important; justify-self: center !important; }' }); M = await measure(p); ck('INJECTED the figure on AUTO, as it was: red', M.bad.some(function (q) { return /AUTO.*both of imsgunuyvon/.test(q); }), M.bad[0]); }
     await p.close();
   }
   /* on a machine with much wider letters (DejaVu, GitHub's Linux) the readings close up: board_ctl.js letters() */
