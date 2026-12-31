@@ -67,24 +67,27 @@ function groups(N) {
     return r;
   }
   /* one break for 300 s: scram at 1 s, then 2.4 MW a pass. pz: with the real pressurizer */
-  function blow(node, d, dt, inj, pz, at) {
-    var j = pz ? join() : { s: L.create(AT80) }, s = j.s, a = L.read(s), pz0 = pz ? PZ.energy(j.pz) : 0, o = { owed: 0, up: 0, left: 0, gap: 0 }, sat = false, r, t;
-    for (var i = 1; i <= Math.round((QUICK ? 120 : 300) / dt); i++) {
+  function blow(node, d, dt, inj, pz, at, whole) {
+    var j = pz ? join() : { s: L.create(AT80) }, s = j.s, a = L.read(s), pz0 = pz ? PZ.energy(j.pz) : 0, o = { owed: 0, up: 0, left: 0, gap: 0, way: 0, books: 0, low: 1e9 }, sat = false, r, t;
+    for (var i = 1; i <= Math.round((QUICK && !whole ? 120 : 300) / dt); i++) {
       t = i * dt; var q = t <= 1.5 ? 40000 : 2400, drv = {
         pumps: t <= 1 ? ON : OFF, Q_core_pass2_kW: q, Q_core_pass3_kW: q, Q_boiler_kW: t <= 1.5 ? [40300, 40300] : [0, 0],
         breaks: [{ node: node, area_m2: area(d), P_mpa: 14.7 * PSI }], flows: inj && t > 8 ? [{ node: at || 'upper_plenum', mdot: inj, h: 160 }] : [] };
       r = pz ? both(j, dt, drv, {}) : L.step(s, dt, drv);
       if (sat) o.up = Math.max(o.up, r.up_max_mpa / PSI, r.dP / PSI); else sat = s.sys.nodes.some(function (n) { return W.quality(n.h, r.P) > 0; });
+      var miss = r.energy_kJ - a.energy_kJ - s.ledger.energy_kJ;
+      o.way = Math.max(o.way, Math.abs(miss) / a.energy_kJ); o.books = Math.max(o.books, Math.abs(miss - s.eDebt.reduce(function (x, y) { return x + y; }, 0))); o.low = Math.min(o.low, r.P / PSI);
       o.owed = Math.max(o.owed, r.debt_max); o.gap = Math.max(o.gap, Math.abs(r.vessel_gap_kg));
       if (r.held) { o.left = 100 * r.mass_kg / a.mass_kg; break; }
     }
     o.clos = Math.abs(r.energy_kJ - a.energy_kJ - s.ledger.energy_kJ) / a.energy_kJ;
+    o.held = r.held ? 1 : 0; o.wait = Math.abs(r.owed_kJ) / 1000;
     if (pz) o.both = Math.abs(r.energy_kJ - a.energy_kJ + PZ.energy(j.pz) - pz0 - j.outside + j.owed) / (a.energy_kJ + pz0);
     o.text = d + ' in ' + node.replace('_reactor', '').replace('_', ' ') + (inj ? ' +' + inj + ' kg/s' : '') + ': ' + (r.held ? 'HELD at ' + t.toFixed(1) + ' s, ' : '') + (r.P / PSI).toFixed(0) + ' psia, ' + (100 * r.mass_kg / a.mass_kg).toFixed(1) + ' %' + (pz ? ', most heat owed ' + (j.most / 1000).toFixed(0) + ' MJ' : '');
     return o;
   }
   function blows(ck, note, dt, pz) {
-    var list = [['port_cold_reactor', 3], ['port_cold_reactor', 4], ['stbd_hot_reactor', 3], ['stbd_hot_reactor', 4]].concat(pz ? [['port_cold_reactor', 12.56]] : []), w = { left: 0, owed: 0, up: 0, clos: 0, gap: 0, both: 0 }, tx = [];
+    var list = [['port_cold_reactor', 3], ['port_cold_reactor', 4], ['stbd_hot_reactor', 3], ['stbd_hot_reactor', 4]].concat(pz ? [['port_cold_reactor', 12.56]] : []), w = { left: 0, owed: 0, up: 0, clos: 0, gap: 0, both: 0, way: 0, books: 0, wait: 0 }, tx = [];
     if (QUICK) list = [list[pz ? 4 : 3]];
     else if (!pz) list.push(['port_cold_reactor', 4, 20]);
     list.forEach(function (c) { var o = blow(c[0], c[1], dt, c[2], pz); for (var k in w) w[k] = Math.max(w[k], o[k] || 0); tx.push(o.text); });
@@ -93,6 +96,9 @@ function groups(N) {
     ck(h + 'most a node owes, share of its mass', w.owed, 0, 1e-2, '[estimate]');
     ck(h + 'largest upward jump, psi', w.up, 0, 50, '11.2 B1');
     ck(h + 'energy closure, loop', w.clos, 0, L2_BUDGET, '3.4');
+    ck(h + 'worst energy closure on the way', w.way, 0, L2_BUDGET, '3.4');
+    ck(h + 'energy missing that no node owes, worst, kJ', w.books, 0, 5, '[estimate]: the waiting cold is 5,000');
+    if (pz) ck(h + 'surge heat still waiting at the end, MJ', w.wait, 0, 1, '[estimate]');
     if (pz) ck(h + 'energy, both together', w.both, 0, L2_BUDGET, '3.4');
     if (pz) ck(h + 'loop and vessel books, kg apart', w.gap, 0, 0.05, '[estimate]');
     note('   ' + dt + ' s' + (pz ? ', pressurizer' : '') + ', at 300 s: ' + tx.join(' | '));
@@ -121,11 +127,102 @@ function groups(N) {
     note('   ' + what + ' after ' + T + ' s: ' + tx.join(' | '));
   }
 
+  /* pumps tripped, power held 2 h, boilers at 11 % of full UA (4.6) to 500 F steam side: 23.2 kW/K a cell.
+   * from: the power whose temperatures the ride starts with; 0 = its own */
+  function calm(Q, from) {
+    var q0 = from || Q, s = L.create({ extraMass: SOFT, Q_core_pass2_kW: q0 / 2, Q_core_pass3_kW: q0 / 2 }), r = L.read(s), Ts = C(500), o = { lo: 9, hi: -9, boil: null };
+    for (var i = 1; i <= 14400 && !r.held; i++) {
+      var qb = L.LOOPS.map(function (P) { return [1, 2, 3, 4, 5, 6, 7, 8].map(function (k) { return 23.2 * (r.T[P + '_tube_' + k] - Ts); }); });
+      r = L.step(s, 0.5, { pumps: OFF, Q_core_pass2_kW: Q / 2, Q_core_pass3_kW: Q / 2, Q_boiler_kW: qb });
+      if (o.boil === null && Math.max(W.quality(r.h.pass2, r.P), W.quality(r.h.pass3, r.P)) > 0) o.boil = i / 120;
+      if (i > 12960) { o.lo = Math.min(o.lo, 100 * r.flow_frac); o.hi = Math.max(o.hi, 100 * r.flow_frac); }
+    }
+    o.flow = 100 * r.flow_frac; o.up = F(r.T.upper_plenum); o.held = r.held ? i / 120 : 0;
+    o.text = Q / 1000 + ' MW: ' + o.flow.toFixed(2) + ' %, ' + (o.boil === null ? 'no boiling' : 'boils at ' + o.boil.toFixed(0) + ' min') + ', upper plenum ' + o.up.toFixed(0) + ' F' + (r.held ? ', HELD at ' + o.held.toFixed(0) + ' min, ' + (r.P / PSI).toFixed(0) + ' psia' : '');
+    return o;
+  }
+  function still(ck, note, from) {
+    var h = 'N1 from ' + (from ? '80 MW' : 'its own power') + ', ', a = calm(800, from), b = calm(2000, from), c = calm(4000, from);
+    /* two stable forms: about 1.4 or 1.1 % with the plant near 585 F, or 0.3 to 0.5 % with it heating up. 1 % of power decides which at 4 MW, so either is allowed there */
+    ck(h + '0.8 MW, % of full', a.flow, 0.18, 0.38, '11 N1; pinned');
+    ck(h + '4 MW, points from the nearer form (1.40, 0.47)', Math.min(Math.abs(c.flow - 1.40), Math.abs(c.flow - 0.47)), 0, 0.12, '11 N1; pinned');
+    ck(h + 'most of the three, % of full', Math.max(a.flow, b.flow, c.flow), 0, 2.5, '11 N1');
+    if (from) note('   ' + h + '2 h: ' + [a, b, c].map(function (x) { return x.text; }).join(' | '));
+    else {
+      ck('natural circulation at 2 MW, % of full', b.held ? NaN : b.hi, 0.9, 1.6, '4.4, hand balance',
+         { at: 0.31, band: 0.1, why: 'AND A FUEL PASS BOILS AT ABOUT 23 MIN, the upper plenum is near 630 F at 2 h and still rising. The path inside the vessel is sourced (1260 PDF p 79; UFSAR Rev V PDF p 127): up pass 2, through the orifices, down the rod channels. The hand balance leaves out that this heat enters high in the upper plenum, above the boilers, where it gives the loops no draught. There are two stable forms; with the k_total steel 2 MW ends in either (0.4 or 1.1 %), and 1 % of power decides which' });
+      ck('natural circulation at 2 MW: a fuel pass boils at, min', b.boil === null ? NaN : b.boil, 20, 27, 'pinned, with the miss above');
+      ck('natural circulation at 2 MW: upper plenum at 2 h, F', b.up, 620, 640, 'pinned, with the miss above');
+      ck('natural circulation, swing in the last 12 min, points', b.hi - b.lo, 0, 0.1, '[estimate]');
+      note('   ' + h + '2 h: ' + [a, b, c].map(function (x) { return x.text; }).join(' | ') + '. The hold is the top of the water table (2,611 psia): the boilers take 3.2 of 4 MW and this crude pressurizer has no relief valve');
+    }
+  }
+
   return {
     breaks: function (ck, note) { blows(ck, note, 0.02); },
-    refill: function (ck) {
-      ck('12.56 in hot leg break, 80 kg/s into the cold leg: water left at a hold, %', blow('stbd_hot_reactor', 12.56, 0.02, 80, false, 'stbd_cold_reactor').left, 0, 1, '3.4; ruled 1 %',
-         { at: 37, band: 5, why: 'holds near 222 s at 15 psia, a node swept or out of balance at the shortest sub-step; the cause is not found. The ship has no safety injection; at 0.1 and 0.5 s the ride runs through' });
+    refill: function (ck, note) {
+      /* the whole 300 s also under a fault: the holds come late */
+      var rows = [[20, 'stbd_cold_reactor'], [40, 'stbd_cold_reactor'], [80, 'stbd_cold_reactor'], [20, 'shield_1'], [40, 'upper_plenum'], [80, 'upper_plenum']].map(function (x) {
+        var o = blow('stbd_hot_reactor', 12.56, 0.02, x[0], false, x[1], true); o.text = x[0] + ' kg/s into ' + x[1] + ': ' + o.text.split(': ')[1]; return o;
+      });
+      ck('12.56 in hot leg break refilled at 20 to 80 kg/s: rides that hold, of 6', rows.reduce(function (n, o) { return n + o.held; }, 0), 0, 0, '3.4; ruled 1 %',
+         { at: 4, band: 1, why: 'cold water condenses steam near 15 psia and a node is swept or out of balance at the shortest sub-step; cause not cured. Which rides hold moves with small changes. No ride with the plant\'s own water alone holds' });
+      ck('12.56 in hot leg break refilled: lowest pressure, psia', rows.reduce(function (n, o) { return Math.min(n, o.low); }, 1e9), 14.7, 200, 'the containment is at 14.7',
+         { at: 4.7, band: 2, why: 'a break lets water out and nothing back in: no air or steam returns, so condensing pulls the plant under the containment' });
+      note('   12.56 in hot leg break refilled, 0.02 s: ' + rows.map(function (o) { return o.text; }).join(' | '));
+    },
+    waiting: function (ck) {
+      /* cold that waits: what leaves carries it, never colder than it came, and it is gone in a few times 0.02 s */
+      function out(perKg, coldest) {
+        var s = L.create({ extraMass: SOFT }), k = L.NODES.findIndex(function (n) { return n.id === 'port_hot_reactor'; }), n = s.sys.nodes[k];
+        s.unmixed[k] = perKg * n.V * globalThis.RD.pwr2.vtable.rho_from_h(n.h, s.sys.P); s.coldest[k] = coldest;
+        var h = n.h, r = L.step(s, 1e-4, { breaks: [{ node: 'port_hot_reactor', area_m2: area(4), P_mpa: 0.1 }] });
+        return [r.break_kJ / (r.break_kgs * 1e-4), h];
+      }
+      var x = out(-100, 100); ck('waiting cold leaves with the water, kJ/kg', x[1] - x[0], 98, 102, 'conservation');
+      x = out(-5000, 500); ck('water with waiting cold leaves no colder than it came, kJ/kg', x[0], 498, 502, 'conservation');
+      var s = L.create({ extraMass: SOFT }), k = L.NODES.findIndex(function (n) { return n.id === 'dead'; }), r;
+      s.unmixed[k] = -1000; s.coldest[k] = 500; ride(s, 0.02, 3, {});
+      ck('waiting cold left after 0.06 s, share', s.unmixed[k] / -1000, 0, 0.1, '4: some tens of ms [estimate]');
+      /* water from outside into a dry node */
+      var h = L.read(L.create({})).h; h.dead = 3000; s = L.create({ h: h, extraMass: SOFT }); L.step(s, 0.001, { flows: [{ node: 'dead', mdot: 10, h: 160 }] });
+      var alone = L.create({ h: h, extraMass: SOFT }); L.step(alone, 0.001, {});        /* the plenum breathes into it as well */
+      ck('cold water from outside into steam waits too, share of its cold', (s.unmixed[k] - alone.unmixed[k]) / (-0.01 * 2840), 0.3, 1, 'same rule');
+      /* mass lost through a break against area times choked flux at the start */
+      s = L.create({ extraMass: SOFT }); r = L.read(s); var G = globalThis.RD.pwr2.break_.chokedFlux(r.h.port_cold_reactor, s.sys.P, 0.1, false), m0 = r.mass_kg;
+      r = L.step(s, 0.001, { breaks: [{ node: 'port_cold_reactor', area_m2: area(4), P_mpa: 0.1 }] });
+      ck('break flow against area times choked flux', (m0 - r.mass_kg) / (0.001 * area(4) * G), 0.98, 1.02, '3.4 item 2');
+    },
+    steel: function (ck) {
+      /* 4.5 against a slab worked out here from the spec's own sizes: 80 thin layers, bare film, 36 F hotter than its water at the start.
+       * Heat given back, engine over slab. Limits [estimate], set after a first look: six wall layers gave 0.69 at 10 s and failed them. */
+      var cp = 0.13 * 4.1868, parts = {
+        /* area m2, thickness m, k, rho, film W/m2K, water */
+        shields: [1.70 / (2 / 3 * 0.0254), 2 / 3 * 0.0254, 18, 7900, 5300],
+        vessel_wall: [28000 * 1.899101 * 0.549 / cp / 7850 / 0.1651, 0.1651, 45, 7850, 5300],
+        vessel_wall_upper: [28000 * 1.899101 * 0.296 / cp / 7850 / 0.1651, 0.1651, 45, 7850, 1350]
+      };
+      function heat(list) { return list.reduce(function (a, x) { return a + x.w.C * x.w.T.reduce(function (b, t) { return b + t; }, 0); }, 0); }
+      function cap(list) { return list.reduce(function (a, x) { return a + x.w.C * x.w.n; }, 0) / 1.899101; }
+      var all = L.create({}).steel, vessel = all.filter(function (x) { return /^vessel/.test(x.part); });
+      ck('steel in all, Btu/F', cap(all), 47700 * 0.99, 47700 * 1.01, '4.5, less 7,000 on the steam side');
+      ck('vessel steel on the upper plenum, %', 100 * cap(vessel.filter(function (x) { return L.NODES[x.n].id === 'upper_plenum'; })) / cap(vessel), 44.6, 45.6, 'by height: pass 1 ends at 14.7 ft');
+      Object.keys(parts).forEach(function (p) {
+        var s = L.create({ extraMass: SOFT }), g = parts[p], n = 80, dx = g[1] / n, T = [], Q = 0, dt = 0.1, w, i, j;
+        s.steel = s.steel.filter(function (x) { return x.part === p; });
+        s.steel.forEach(function (x) { for (var a = 0; a < x.w.n; a++) x.w.T[a] += 20; });
+        var e0 = heat(s.steel), T0 = L.read(s).T.shield_1 + 20, K = 1 / (1 / g[4] + dx / 2 / g[2]);
+        for (i = 0; i < n; i++) T.push(T0);
+        for (var step = 1; step <= 3000; step++) {
+          var r = L.step(s, dt, { Q_boiler_kW: [300, 300] }), sub = Math.ceil(dt / (0.4 * dx * dx * g[3] * cp * 1000 / g[2])), d = dt / sub;
+          w = p === 'vessel_wall_upper' ? r.T.upper_plenum : (r.T.shield_1 + r.T.shield_2 + r.T.shield_3 + r.T.shield_4) / 4;
+          for (j = 0; j < sub; j++) {
+            var into = -K * (T[0] - w); Q -= into * g[0] * d / 1000;
+            for (i = 0; i < n; i++) { var nx = i < n - 1 ? g[2] / dx * (T[i] - T[i + 1]) : 0; T[i] += (into - nx) * d / (g[3] * cp * 1000 * dx); into = nx; }
+          }
+          if (step === 100 || step === 3000) ck('steel, ' + p + ': heat given in ' + (step === 100 ? '10 s' : '5 min') + ', over a slab', (e0 - heat(s.steel)) / Q, 0.93, 1.07, '4.5 [estimate]');
+        }
+      });
     },
     breaks_long: function (ck, note) { blows(ck, note, 0.1); blows(ck, note, 0.5); },
     breaks_pz: function (ck, note) { blows(ck, note, 0.02, true); },
@@ -266,19 +363,8 @@ function groups(N) {
       ck('0.02 against 0.5 s: temperature, F', Math.max(d[1], d[2]), 0, 0.5, '3.4 item 3 [estimate]');
       ck('0.02 against 0.5 s: pressure, psi', d[3], 0, 5, '3.4 item 3 [estimate]');
     },
-    natural: function (ck) {
-      /* pumps tripped, 2 MW, boilers at 11 % of full UA (4.6) to 500 F steam side: 23.2 kW/K a cell */
-      var Q = 2000, s = L.create({ extraMass: SOFT, Q_core_pass2_kW: Q / 2, Q_core_pass3_kW: Q / 2 }), r = L.read(s), lo = 9, hi = -9, Ts = C(500);
-      for (var i = 0; i < 14400 && !r.held; i++) {
-        var qb = L.LOOPS.map(function (P) { return [1, 2, 3, 4, 5, 6, 7, 8].map(function (k) { return 23.2 * (r.T[P + '_tube_' + k] - Ts); }); });
-        r = L.step(s, 0.5, { pumps: OFF, Q_core_pass2_kW: Q / 2, Q_core_pass3_kW: Q / 2, Q_boiler_kW: qb });
-        if (i >= 12960) { lo = Math.min(lo, 100 * r.flow_frac); hi = Math.max(hi, 100 * r.flow_frac); }
-      }
-      ck('natural circulation at 2 MW, % of full', r.held ? NaN : hi, 0.9, 1.6, '4.4, hand balance',
-         { at: 0.31, band: 0.1, why: 'the hand balance has all water through the core. The engine also has the path inside the vessel (4.4): up pass 2, through the orifices, down the rod channels. That puts the heat into the upper plenum, above the boilers, and the loops lose their draught. With the k_total steel the same ride ends in the other form, 1.1 %' });
-      ck('N1 natural circulation at 2 MW, % of full', r.held ? NaN : hi, 0, 2.5, '11 N1');
-      ck('natural circulation, swing in the last 12 min, points', hi - lo, 0, 0.1, '[estimate]');
-    },
+    natural: function (ck, note) { still(ck, note, 80000); },
+    natural_low: function (ck, note) { still(ck, note, 0); },
     valves: function (ck) {
       var s = L.create({}), r, tHot = null, tCold = null, shut = { gates: { port: { hot: 'shut', cold: 'shut' } } };
       for (var i = 1; i <= 2500; i++) {
@@ -349,12 +435,12 @@ var FAULTS = [
   ['the clock runs 10 % ahead of the sub-steps', 'nss_loop', 'spent += h;', 'spent += 1.1 * h;', ['split'], ['0.02 against 0.5 s: pressure']],
   ['pump speed moves per sub-step, not per second', 'nss_loop', 'Math.exp(-h / (t > x', 'Math.exp(-0.02 / (t > x', ['split'], ['0.02 against 0.5 s: flow']],
   ['steel cools per sub-step, not per second', 'nss_loop', '(prev - next) * dt / w.C', '(prev - next) * 0.02 / w.C', ['split'], ['0.02 against 0.5 s: temperature']],
-  ['no buoyancy', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = 0;', ['natural'], ['natural circulation at 2 MW']],
-  ['stopped pumps still turn at a tenth', 'nss_data_loop', 'speed: { off: 0,', 'speed: { off: 0.1,', ['natural'], ['N1']],
-  ['buoyancy flips every 5 min', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = buoy[c] * (st.simTime % 600 < 300 ? 1 : 0.5);', ['natural'], ['natural circulation, swing']],
+  ['no buoyancy', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = 0;', ['natural', 'natural_low'], ['natural circulation at 2 MW, %', 'natural circulation at 2 MW: a', 'natural circulation at 2 MW: u', 'N1 from 80 MW, 0.8', 'N1 from 80 MW, 4', 'N1 from its own power, 0.8', 'N1 from its own power, 4']],
+  ['stopped pumps still turn at a tenth', 'nss_data_loop', 'speed: { off: 0,', 'speed: { off: 0.1,', ['natural', 'natural_low'], ['N1 from 80 MW, most', 'N1 from its own power, most']],
+  ['buoyancy flips every 5 min', 'nss_loop', 'row[NQ] = buoy[c];', 'row[NQ] = buoy[c] * (st.simTime % 600 < 300 ? 1 : 0.5);', ['natural_low'], ['natural circulation, swing']],
   ['gate travel times swapped', 'nss_data_loop', 'hot_travel_s: 60, cold_travel_s: 240', 'hot_travel_s: 240, cold_travel_s: 60', ['valves'], ['hot gate', 'cold gate']],
   ['a shut gate still leaks', 'nss_loop', 'if (cold0 || hot0) {', 'if (false) {', ['valves'], ['shut loop']],
-  ['break a hundred times too small', 'nss_loop', 'addSrc(b.node, -g * b.area_m2,', 'addSrc(b.node, -g * b.area_m2 / 100,', ['b1', 'refill'], ['12.56 in hot leg', 'B1 cold leg: time', 'B1 hot leg: time', 'B1 cold leg, 188 psia: time']],
+  ['break a hundred times too small', 'nss_loop', 'addSrc(b.node, -g * b.area_m2,', 'addSrc(b.node, -g * b.area_m2 / 100,', ['b1', 'refill'], ['12.56 in hot leg break refilled at', '12.56 in hot leg break refilled: lowest', 'B1 cold leg: time', 'B1 hot leg: time', 'B1 cold leg, 188 psia: time']],
   ['sub-steps not split when pressure jumps', 'nss_loop', 'H_MIN: 1e-4', 'H_MIN: 0.02', ['b1'], ['B1 cold leg: ran', 'B1 hot leg: ran', 'B1 cold leg, 188 psia: ran']],
   ['3 MW into each kilogram of water for 0.1 s', 'nss_loop', 'heat[NI.pass2] = drv.Q_core_pass2_kW || 0;', 'if (st.simTime >= 10 && st.simTime < 10.1) for (i = 0; i < NN; i++) heat[i] = 3000 * m[i];', ['b1', 'breaks', 'breaks_long', 'breaks_pz', 'breaks_pz_long'], ['3 and 4 in breaks, 0.02 s: largest', '3 and 4 in breaks, 0.1 s: largest', '3 and 4 in breaks, 0.5 s: largest', 'B1 cold leg: largest', 'B1 hot leg: largest', 'B1 cold leg, 188 psia: largest']],
   ['gate loss ten times too high', 'nss_data_loop', 'k: 0.039', 'k: 0.39', ['parts'], ['quarter open']],
@@ -374,6 +460,24 @@ var FAULTS = [
   ['the spray and relief never reach the books', 'nss_loop', 'sys.M_total += drv.vessel_kg', 'sys.M_total += 0', ['pz_spray'], ['pressurizer, spray, 0.1 s: surge', 'pressurizer, spray, 0.5 s: surge']],
   ['heat owed for a big outsurge is dropped', 'nss_loop', 'heat[st.surge] += give;', '', ['breaks_pz', 'breaks_pz_long'], ['breaks with pressurizer, 0.02 s: energy, both', 'breaks with pressurizer, 0.1 s: energy, both', 'breaks with pressurizer, 0.5 s: energy, both']],
   ['owed heat goes in all at once', 'nss_loop', 'if (give > 0 && st.surge_h !== undefined)', 'if (false)', ['breaks_pz_long'], ['breaks with pressurizer, 0.5 s: most water']],
+  ['owed heat waits for good above surge_h', 'nss_loop', ' + st.owed_kJ / NUM.OWED_S', '', ['breaks_pz_long'], ['breaks with pressurizer, 0.5 s: surge heat']],
+  ['owed heat is never given', 'nss_loop', 'var give = st.owed_kJ / (dt - spent);', 'var give = 0;', ['breaks_pz', 'breaks_pz_long'], ['breaks with pressurizer, 0.02 s: surge heat', 'breaks with pressurizer, 0.1 s: surge heat', 'breaks with pressurizer, 0.5 s: surge heat']],
+  ['energy without the waiting cold', 'nss_loop', ' + st.unmixed.reduce(function (a, x) { return a + x; }, 0)', '', ['breaks', 'breaks_long', 'breaks_pz', 'breaks_pz_long'], ['3 and 4 in breaks, 0.02 s: energy missing', 'breaks with pressurizer, 0.02 s: energy missing', '3 and 4 in breaks, 0.1 s: energy missing', 'breaks with pressurizer, 0.1 s: energy missing', '3 and 4 in breaks, 0.5 s: energy missing', 'breaks with pressurizer, 0.5 s: energy missing']],
+  ['waiting cold stays behind when water leaves', 'nss_loop', 'hd[i] = st.unmixed[i] < 0 ?', 'hd[i] = false ?', ['waiting'], ['waiting cold leaves']],
+  ['no floor under what leaves', 'nss_loop', 'Math.max(h0[i] + st.unmixed[i] / m0[i], Math.min(st.coldest[i], h0[i]))', 'h0[i] + st.unmixed[i] / m0[i]', ['waiting'], ['water with waiting']],
+  ['cold waits 2 s, not 0.02', 'nss_data_loop', 'tau_s: 0.02 }', 'tau_s: 2 }', ['waiting'], ['waiting cold left']],
+  ['water from outside mixes at once', 'nss_loop', 's.mdot > 0 ? mixes(s.d, s.n) : s.d', 's.d', ['waiting'], ['cold water from outside']],
+  ['break flow doubled', 'nss_loop', 'addSrc(b.node, -g * b.area_m2,', 'addSrc(b.node, -2 * g * b.area_m2,', ['waiting'], ['break flow']],
+  ['shields 42,400 Btu/F', 'nss_data_loop', 'shields: { C: 3900,', 'shields: { C: 42400,', ['steel'], ['steel in all', 'steel, shields: heat given in 10 s', 'steel, shields: heat given in 5 min']],
+  ['no shields', 'nss_loop', "o.shields.push('shield_' + i);", '', ['steel'], ['steel in all', 'steel, shields: heat given in 10 s']],
+  ['vessel wall ten times too thin', 'nss_data_loop', '0.549, t_in: 6.5,', '0.549, t_in: 0.65,', ['steel'], ['steel, vessel_wall: heat given in 10 s', 'steel, vessel_wall: heat given in 5 min']],
+  ['vessel wall three times too thin', 'nss_data_loop', '0.549, t_in: 6.5,', '0.549, t_in: 2.17,', ['steel'], ['steel, vessel_wall: heat given in 10 s', 'steel, vessel_wall: heat given in 5 min']],
+  ['upper vessel wall three times too thin', 'nss_data_loop', '0.296, t_in: 6.5,', '0.296, t_in: 2.17,', ['steel'], ['steel, vessel_wall_upper: heat given in 10 s', 'steel, vessel_wall_upper: heat given in 5 min']],
+  ['vessel wall in one layer', 'nss_data_loop', '0.549, t_in: 6.5, n: 20', '0.549, t_in: 6.5, n: 1', ['steel'], ['steel, vessel_wall: heat given in 10 s']],
+  ['vessel wall in six layers', 'nss_data_loop', '0.549, t_in: 6.5, n: 20', '0.549, t_in: 6.5, n: 6', ['steel'], ['steel, vessel_wall: heat given in 10 s']],
+  ['carbon steel conducts like stainless', 'nss_data_loop', 'carbon: { k: 45', 'carbon: { k: 18', ['steel'], ['steel, vessel_wall: heat given in 10 s', 'steel, vessel_wall: heat given in 5 min', 'steel, vessel_wall_upper: heat given in 5 min']],
+  ['shields with the boiler tubes\' film', 'nss_data_loop', 'annulus: 5300', 'annulus: 34000', ['steel'], ['steel, vessel_wall: heat given in 10 s']],
+  ['the whole barrel on pass 1', 'nss_data_loop', '28000 * 0.549', '28000 * 0.845', ['steel'], ['vessel steel on']],
   ['the vessel is booked 0.1 kg too high', 'nss_loop', 'if (drv.vessel_kg) sys.M_total += drv.vessel_kg;', 'sys.M_total += (drv.vessel_kg || 0) + 0.1;', ['breaks_pz', 'breaks_pz_long'], ['breaks with pressurizer, 0.02 s: loop', 'breaks with pressurizer, 0.1 s: loop', 'breaks with pressurizer, 0.5 s: loop']],
   ['surge counted from the old pressure, not from what is held', 'nss_loop', 'ex.held ? ex.held() : ex(P0)', 'ex(P0)', ['pz_heaters'], ['pressurizer, heaters, 0.5 s: most']]
 ];

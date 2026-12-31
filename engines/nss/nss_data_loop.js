@@ -78,13 +78,17 @@
   var STEEL = {
     counted: {
       /* [sourced] 1.70 m3 in 1, 2 and 1 in walls wet on both sides: mean half thickness 2/3 in */
-      shields: { C: 3900, t_in: 2 / 3, n: 3, mat: 'stainless' },
+      shields: { C: 3900, t_in: 2 / 3, n: 6, mat: 'stainless', film: 'annulus' },
       /* [sourced] 1.43 m3, half in each plenum [estimate]; 1 in plate wet on both sides [estimate] */
-      internals_lower: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless' },
-      internals_upper: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless' },
-      /* [derived] 28,000 in all. By the sizes in 4.5 with round heads, the top head is 15.5 % of it; barrel and bottom on pass 1 */
-      vessel_wall: { C: 28000 * 0.845, t_in: 6.5, n: 6, mat: 'carbon' },
-      vessel_head: { C: 28000 * 0.155, t_in: 6, n: 6, mat: 'carbon' },
+      internals_lower: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless', film: 'plenum' },
+      internals_upper: { C: 1600, t_in: 0.5, n: 2, mat: 'stainless', film: 'plenum' },
+      /* [derived] 28,000 in all, cut by height. 98 in inside, 6 1/2 in wall, 6 in round heads, 26.87 ft high: each head is
+       * 15.5 % of the steel and the barrel, 4.6 to 22.3 ft, is 69.0 %. Pass 1 ends at the top of the core, 14.7 ft: 57.2 % of
+       * the barrel is below it. So pass 1 has bottom head and lower barrel, 54.9 %; the upper plenum the rest, 45.1 %.
+       * The 15 % the spec adds for flanges is spread evenly; all of it at the head joint would make the plenum's part 52 %. */
+      vessel_wall: { C: 28000 * 0.549, t_in: 6.5, n: 20, mat: 'carbon', film: 'annulus' },
+      vessel_wall_upper: { C: 28000 * 0.296, t_in: 6.5, n: 20, mat: 'carbon', film: 'plenum' },
+      vessel_head: { C: 28000 * 0.155, t_in: 6, n: 20, mat: 'carbon', film: 'plenum' },
       /* [estimate], per loop: two pumps at 10,000 lb on the pump leg, the rest in thirds; 1 3/8 in is the pipe wall [sourced] */
       hot_loop: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
       outlet_head: { C: (5000 - 400 - 65 - 2600) / 3, t_in: 1.375, n: 3, mat: 'stainless' },
@@ -109,6 +113,11 @@
    * as good when forced and a tenth when still. */
   var FILM = { h_rated_W_m2K: 34000, h_stagnant_W_m2K: 800, dittus_exp: 0.8, vapor_ratio: 0.5, vapor_ratio_free: 0.1 };
 
+  /* W/m2K at rated flow, Dittus-Boelter again [derived], water at 500 F, 1,182 kg/s.
+   * annulus: pass 1 is 200 ft3 over 11.1 ft, so 1.67 m2; 0.90 m/s. Wetted 126 m2 (shields 100, vessel 26): 4 V / A = 0.18 m.
+   *   Re 1.2e6, Nu 1,600. plenum: the whole 98 in bore, 4.87 m2; 0.31 m/s, Re 5.9e6, Nu 5,600 [estimate: no jets, no baffles]. */
+  var FILM_AT = { annulus: 5300, plenum: 1350 };
+
   /* [estimate] cold water let into steam does not mix at once (nss_loop.js, COLD WATER INTO STEAM). tau: a drop of about
    * 0.1 mm in steam gives up its cold in some tens of ms. share: how much shrinking is allowed at once; under 1. */
   var QUENCH = { share: 0.5, tau_s: 0.02 };
@@ -129,7 +138,7 @@
   root.RD.nss.data.loop = {
     CONV: CONV, RATED: RATED, VOL_FT3: VOL_FT3, CELLS: CELLS, DEAD_EXCHANGE_GPM: DEAD_EXCHANGE_GPM, Z_FT: Z_FT,
     SPLIT: SPLIT, VESSEL_LOSS_SHARE: VESSEL_LOSS_SHARE, PUMP: PUMP, LOOP: LOOP, VESSEL_INERTIA: VESSEL_INERTIA,
-    GATE: GATE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
+    GATE: GATE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, FILM_AT: FILM_AT, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
     F2C: F2C, C2F: C2F,
     psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; }      /* psig -> MPa */
   };
