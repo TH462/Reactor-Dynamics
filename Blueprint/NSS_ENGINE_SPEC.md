@@ -906,6 +906,19 @@ At a third, against time: 72, 96, 104, 110, 118 MW at 8, 20, 30, 40, 64 s; study
 
 On the whole ship from 69 MW, hands off. The full port line inside containment gives EOP 3's tell-tale, shaft 109.5 to 105.5 rpm and power 69 to 75 MW at 8 s, then scram at 120 % (96 MW) at 11.9 s; containment reaches 83 psig in 60 s. The full break of the main scrams at 3.8 s on the pump monitor: the generators lose their steam, and the pumps their current. **R5:** 2 °F colder at the core inlet 7.4 s after a 26 in² break of the main; EOP 3 "some 7.5 second". 6.1 s after the full port break, **miss**. EOP 3 also says the water leaving the boiler "could drop as much as 15F in fifteen seconds if the rupture were very large": 18 °F after the 26 in² break, 52 °F after the full port break, **miss**.
 
+**Feed line break** (built 2026-12-31; `fault(ship, 'feed_line', 'port' | 'stbd', { in2, inside })`; bore 11.5 in² from the 4 in nozzle of SA1 Figure 23, schedule 80 [estimate]). Two places, on either side of the feed stop (SS-12V port on the console's plate, SS-16V in EOP 3; SS-13V starboard; just outside the containment, SA1 PDF p 276): *inside*, between stop and boiler, spilling into the containment; or before the stop, in the reactor compartment. The stop-check valves stand upstream of both, at the engine room bulkhead (same page), so the drum can drain back through either. The pressure at the hole is where pumps' water and drum's water together equal what the hole lets out at critical flow; the feed valves pump against that pressure and the feed meter reads the pumps' side. Nothing enters the drum but pumped water. The drum gives boiling water until its level is at the pipe, taken at the lower gauge tap, -15.3 in [estimate], then steam. Loss from drum to hole 3 velocity heads [estimate]. No study of this break has been found, so no size of it is checked against one; the signs are checked against EOP 3 (record 17.7).
+
+From 69 MW, hands off, port line, at 10 s unless noted:
+
+| Hole, in² | Feed meter, thousand lb/hr (125 before) | Steam meter (126 before) | Port level, in (2.8 before) | Low level window 66, s | Containment at 60 s, psig (inside) |
+|---|---|---|---|---|---|
+| 11.5 | 151 | 128 | -8.0 | 13 | 32 |
+| 4 | 135 | 132 | -3.9 | 19 | 20 |
+| 1 | 125 | 136 | 0.5 | 44 | 13 |
+| 0.3 | 125 | 137 | 2.2 | 100 | 5 |
+
+**Feed flow tells only a large break:** the valves are set by hand, so under about 1 in² the falling level is the sign. She does not scram by herself within 90 s; EOP 3 has the operator do it. In port the full break scrams between 30 and 60 s. Shutting the stop saves the boiler only from a hole before it, and the pumps go on feeding that hole until their valve is shut or they are stopped (EOP 3: a leak that continues "requires that the main feed pump be shut off"). The pumps' part of the balance is a step old, so holes under about 0.3 in² settle late: 0.01 in² before a shut stop with the valve wide open spills 228 kg in 180 s at 0.5 s steps where 118 could pass (142 at 0.1 s), right after about 2 minutes; at the valve's place in port, 2 s. With the stop open and the valve wide, a hole of no size loses up to 0.2 kg/s at 0.5 s steps. The books close throughout. Not built: a hole upstream of the check valves, or in the discharge line both boilers share; air drawn into a cold boiler through the hole. No order works the feed stop by itself: the desk sets it (`feed_stop`).
+
 **Open:** the generators book too much of their load when the stops shut, break or no break, and the slip grows with the step: at sea 56 kJ at 0.02 s steps, 182 at 0.1, 912 at 0.5 (145 in port at 0.1). **Open:** the primary's energy book drifts with the step on a break, 105 kJ in 30 s at 0.1 s steps and about 800 at 0.5 (26 in² of the main), of some 2 million; not traced.
 
 Not run: V5.

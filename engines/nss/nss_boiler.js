@@ -263,13 +263,16 @@
       b.stop = want < b.stop ? Math.max(want, b.stop - h / D.STEAM.stop_shut_s) : Math.min(want, b.stop + h / D.STEAM.stop_open_s);
       r.feed = Math.max(0, pick(dr.feed_kgs, i, 0)); r.h_feed = pick(dr.feed_h, i, 0);
       if (r.feed > 0 && !(r.h_feed > 0)) throw new Error('nss_boiler.step: feed_h missing');
+      /* feed line torn: what runs back out of the drum through it, worked out by the ship (nss_whole.js) */
       var can = 0.2 * b.M_kg / h;                    /* never take more than a fifth of what is there in one sub-step */
       r.blow = p.water > 0 && b.P > P_ATM ? Math.min(can, pick(dr.blowdown, i, 0) * D.BLOWDOWN.share_of_steam * W_RATED *
         Math.sqrt((b.P - P_ATM) / (D.psig(D.BLOWDOWN.ref_psig) - P_ATM))) : 0;
       var hb = p.x <= 0 || p.x >= 1 ? p.h : p.hf;
       r.steel = b.steel_c ? stepSteel(b.steel_c, p.T, Math.min(1, p.water / (0.1 * DRY_KG)), h) : 0;
-      r.M = b.M_kg + h * (r.feed - r.blow);
-      r.U = b.U_kJ + h * (r.heat.total + r.steel + r.feed * r.h_feed - r.blow * hb);
+      r.back = Math.min(can, Math.max(0, pick(dr.feed_back_kgs, i, 0))); r.h_back = r.back > 0 ? pick(dr.feed_back_h, i, 0) : 0; r.back_x = r.back > 0 ? Math.max(0, Math.min(1, (r.h_back - p.hf) / (p.hg - p.hf))) : 0;
+      if (r.back > 0 && !(r.h_back > 0)) throw new Error('nss_boiler.step: feed_back_h missing');
+      r.M = b.M_kg + h * (r.feed - r.blow - r.back);
+      r.U = b.U_kJ + h * (r.heat.total + r.steel + r.feed * r.h_feed - r.blow * hb - r.back * r.h_back);
       var P0 = solveP(r.M, r.U, b.P), w = Math.min(can, Math.max(b.w, 0.05 * W_RATED)), a = 0, wl = b.stop > 0 ? b.w : 0;
       function slope() { a = b.stop > 0 ? (P0 - solveP(r.M - h * w, r.U - h * w * r.out.h, P0)) / w : 0; }
       slope();
@@ -285,7 +288,7 @@
         hi = Math.min(can, breakFlow(hole, P0, Pb, r.out.rho)); if (after) hi = Math.min(hi, Math.sqrt(c2 * D.STEAM.choke_share * P0)); for (n = 0; n < 40 && hi - lo > 1e-7 * hi; n++) { x = (lo + hi) / 2; if (through(x) > x) lo = x; else hi = x; }
         r.torn = (lo + hi) / 2; r.M -= h * r.torn; r.U -= h * r.torn * r.out.h; P0 = solveP(r.M, r.U, b.P); slope();
       }
-      r.E = { blow: r.blow * hb, safe: r.safe * r.out.h, torn: r.torn * r.out.h };
+      r.E = { blow: r.blow * hb, safe: r.safe * r.out.h, torn: r.torn * r.out.h, back: r.back * r.h_back };
       var line = { P0: P0, a: Math.max(0, a), c2: c2, max: can };
       /* the header draws from the line past the break: its pressure, straightened about the last flow */
       if (hole > 0 && after && c2 > 0) { var v = r.torn + w0; line.P0 = Math.min(P0, P0 - (v * v - 2 * v * w0) / (2 * c2)); line.a += v / c2; line.c2 = 2 * c2; }
@@ -307,7 +310,7 @@
       else {
         /* Steam made: all of it, from the steam balance, against what the tubes make after warming the feed. The
          * difference is flashing, of which only a share lifts the surface. Cold feed cuts the second, so the level shrinks. */
-        var hfg = q.hg - q.hf, all = r.out.dry * (w + r.safe + r.torn) + (q.steam - p.steam) / h;
+        var hfg = q.hg - q.hf, all = r.out.dry * (w + r.safe + r.torn) + r.back_x * r.back + (q.steam - p.steam) / h;
         var tubes = (r.heat.total - r.feed * (q.hf - r.h_feed)) / hfg, f = D.VOID.flash_share;
         var made = q.x > 0 && q.x < 1 ? f * all + (1 - f) * tubes : 0;
         var to = steadyVoid(made, b.P) * q.rg;
@@ -317,7 +320,7 @@
       var A = acc[i];
       for (k = 0; k < N; k++) A.cells[k] += r.heat.cells[k] * h;
       A.steam += w * h; A.steamE += w * h * r.out.h; A.safe += r.safe * h; A.blow += r.blow * h; A.feed += r.feed * h;
-      A.lost += (r.E.blow + r.E.safe + r.E.torn) * h; A.torn += r.torn * h; A.tornE += r.E.torn * h; A.steel += r.steel * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
+      A.lost += (r.E.blow + r.E.safe + r.E.torn + r.E.back) * h; A.back += r.back * h; A.backE += r.E.back * h; A.torn += r.torn * h; A.tornE += r.E.torn * h; A.steel += r.steel * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
     }
     acc.torn += hd.torn * h; st.t += h;
   }
@@ -326,10 +329,11 @@
    *   primary    [{ flow_kgs, cells_c: [8] } or { flow_kgs, in_c }]: tube water, inlet end first
    *   feed_kgs, feed_h (kJ/kg)   steam_kgs: imposed total   steam_valve: opening, 1 passes rated flow; both may be given
    *   line_break m2, line_back_mpa, line_after: each boiler's line broken, before its stop or (line_after) between it and the stop-check; header_break m2, header_back_mpa: the shared line
+   *   feed_back_kgs, feed_back_h: water or steam that leaves a drum backward through a torn feed line
    *   stop_open 0..1: where each stop is sent   blowdown 0..1: valve opening
    * Returns read(state) with heat and flows averaged over dt. */
   function step(st, dt, dr) {
-    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0, steel: 0, torn: 0, tornE: 0 }; }); acc.torn = 0;
+    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0, steel: 0, torn: 0, tornE: 0, back: 0, backE: 0 }; }); acc.torn = 0;
     var n = Math.max(1, Math.ceil(dt / H_MAX - 1e-9));
     for (var i = 0; i < n; i++) sub(st, dt / n, dr || {}, acc);
     var out = read(st);
@@ -338,7 +342,7 @@
       o.Q_cells_kW = A.cells.map(function (x) { return x / dt; });
       o.Q_kW = o.Q_cells_kW.reduce(function (a, x) { return a + x; }, 0);
       o.primary_out_c = A.out_c; o.steam_kgs = A.steam / dt; o.steam_kW = A.steamE / dt; o.safety_kgs = A.safe / dt;
-      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry; o.torn_kgs = A.torn / dt; o.torn_kW = A.tornE / dt; o.steel_kW = A.steel / dt;
+      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry; o.torn_kgs = A.torn / dt; o.torn_kW = A.tornE / dt; o.back_kgs = A.back / dt; o.back_kW = A.backE / dt; o.steel_kW = A.steel / dt;
     });
     out.steam_kgs = out.boilers[0].steam_kgs + out.boilers[1].steam_kgs;
     out.header_torn_kgs = acc.torn / dt;
