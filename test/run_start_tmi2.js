@@ -238,8 +238,8 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,
      'highest margin ' + (hot * 1.8).toFixed(1) + ' degF; ' + txt('vent') + '; ' + txt('shut2') + '; flow ' + flowVent.toFixed(3));
   /* THE ROW'S OWN NUMBERS (owner, 2026-12-29: "I don't see any gas going out on this step or water coming in"): the water within 15 min, the gas after one to three hours. INJECTION: INJECT=vent_text puts "within minutes" for the hydrogen -> red. */
-  var vr = rowsT[rowOf('vent')][2]; if (process.env.INJECT === 'vent_text') vr = vr.replace('after 1 to 3 hours', 'after 0 to 1 hours');
-  var vn = /falls to about ([\d,]+) psi within 15 min, so Injection rises from under 20 to about (\d+) gpm.*only after (\d+) to (\d+) hours.*climbs to about (\d+) %/.exec(vr) || [], num = function (i) { return +String(vn[i]).replace(',', ''); };
+  var vr = rowsT[rowOf('vent')][2]; if (process.env.INJECT === 'vent_text') vr = vr.replace('takes 1 to 3 hours', 'takes 0 to 1 hours');   // since 2026-12-31 the row prints the hours only; 1,100 psi, 60 gpm and 4 % are what it said before
+  var vh = /pumps can add water\. Hydrogen takes (\d+) to (\d+) hours to leave\./.exec(vr), vn = vh ? [vh[0], 1100, 60, vh[1], vh[2], 4] : [], num = function (i) { return +String(vn[i]).replace(',', ''); };
   ck('what the open row says is what the gauges show: pressure and injection within 15 min, hydrogen only later', !!vn[0] && Math.abs(ven.p - num(1)) <= 60 && Math.abs(ven.gpm - num(2)) <= 15 && ven.out >= num(3) * 3600 && ven.out <= num(4) * 3600 && on.shut2 && Math.abs(on.shut2.h2 - num(5)) < 0.3,
      ven.p.toFixed(0) + ' psi, ' + ven.gpm.toFixed(0) + ' gpm, gas leaves after ' + (ven.out / 60).toFixed(0) + ' min with ' + (ven.h2 || 0).toFixed(2) + ' % in the containment');
   /* 6.7 -> 7 kg on 2026-12-30: the alarm comes with 6.5 to 6.8 kg left on ten routes (start_tmi2.js). INJECTION, by hand 2026-12-23: the shut row's cue and `and` 6.6 kg raised to 12 and the 4.1 % dropped -> red. */
@@ -391,7 +391,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   var withA = ride(true), noA = ride(false), LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
   var vD = RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 1 }, {}, [19]) || '';
   ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the auxiliary feed',
-     withA === null && noA !== null && /open the auxiliary feed valve at 8 min; shut the block valve and start injection by 1 h 40 min/.test(vD) && /open the auxiliary feed valve at 8 min; shut the block valve and start injection by 1 h 40 min/.test(LT.end),
+     withA === null && noA !== null && /open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min/.test(vD) && /open the auxiliary feed valve at 8 min, then shut the block valve and start injection by 1 h 40 min/.test(LT.end),
      'AFW 8 min: ' + (withA === null ? 'never damaged' : 'damaged ' + withA / 60 + ' min') + '; no AFW: ' + (noA === null ? 'never damaged' : 'damaged ' + noA / 60 + ' min'));
 })();
 

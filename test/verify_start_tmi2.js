@@ -54,7 +54,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps, from AUTO under HEATER on\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^To save the fuel, open the auxiliary feed valve at 8 min, [\s\S]* Then go on from AUTO under HEATER\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -117,7 +117,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'with the last step checked the end line gives the verdict, and it is in sight', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
-    ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'and un-checked, the end line is the lesson again', /^To save the fuel, open the auxiliary feed valve/.test(await text('.sl-end') || ''), await text('.sl-end'));
     // A WIDE SYSTEM FONT (CI's, some players'): the list gets longer, never smaller. Arial widened by letter-spacing, because Verdana is not on every machine.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
     await p.waitForTimeout(600);

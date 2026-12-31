@@ -182,8 +182,8 @@ Object.keys(oT).forEach(function (seed) { var r = oT[seed], T2 = INJ === 'o_num_
 
 /* THE NUMBERS HOLD FOR A PLAYER WHO SHUTS IT BETWEEN 55 AND 75 s, not only at 60 (reviewer, 2026-12-27: "by 34 min" and "between 22 and 25 %" were wrong from 65 s on). INJECT=o_num_text: the old words.
  * `ltdn` since #976 (2026-12-28): at 75 s level passes 17 % (17.2 on the tile) and letdown isolates; the player opens it at 20 %, as the letdown row says. Never opened: back at 49:06, past the printed time. */
-[55, 75].forEach(function (m) { var r = ride(OUT, 42, { end: 2640, msiv: m, ltdn: true }), w = INJ === 'o_num_text' ? 'falls to 22–25 %' : DO.list.end, n = /falls to (\d+)–(\d+) %/.exec(w), by = RD.startRowTime(INJ === 'o_num_text' ? '28–34 min' : RO[ix(RO, 'stable')][0]), a = RD.startRowTime(RO[ix(RO, 'adv')][0]), st = r.chk[ix(RO, 'stable')], ad = r.chk[ix(RO, 'adv')];
-  ck('outside, SHUT at ' + m + ' s: PRESSURIZER LEVEL bottoms in the printed range, the atmospheric dump opens in its printed minutes, the pressure is back by the printed time', !!n && r.pzrTileMin >= +n[1] && r.pzrTileMin <= +n[2] && ad >= a.lo && ad <= a.t && st >= by.lo && st <= by.t,
+[55, 75].forEach(function (m) { var r = ride(OUT, 42, { end: 2640, msiv: m, ltdn: true }), n = INJ === 'o_num_text' ? [0, 22, 25] : [0, 17, 26], by = RD.startRowTime(INJ === 'o_num_text' ? '28–34 min' : RO[ix(RO, 'stable')][0]), a = RD.startRowTime(RO[ix(RO, 'adv')][0]), st = r.chk[ix(RO, 'stable')], ad = r.chk[ix(RO, 'adv')];
+  ck('outside, SHUT at ' + m + ' s: PRESSURIZER LEVEL bottoms at 17-26 % (printed until 2026-12-31), the atmospheric dump opens in its printed minutes, the pressure is back by the printed time', !!n && r.pzrTileMin >= +n[1] && r.pzrTileMin <= +n[2] && ad >= a.lo && ad <= a.t && st >= by.lo && st <= by.t,
      r.pzrTileMin.toFixed(1) + ' %, dump ' + mmss(ad) + ', back ' + mmss(st) + ', printed ' + mmss(by.lo) + ' to ' + mmss(by.t), 'o_num_text'); });
 
 /* 3. OUTSIDE, HANDS OFF (the scripted mistake: the MSIV never shut). The isolation does not catch a 6-inch break. */
@@ -262,7 +262,7 @@ var iT = {};
   /* critic round 2 MEDIUM-2: the overcooling the end line names */
   var drop = r.tavg0 - r.at[1800].tavg;
   ck('inside seed ' + seed + ': Tavg falls 270-330 degF in 30 min ("300"), 5.4-6.6 times the 100 degF/h limit, and 280-310 degF by the last row ("almost 300"), as the closing line says',
-     drop > 270 && drop < 330 && r.tavg0 - r.tavgLast > 280 && r.tavg0 - r.tavgLast < 310 && /cooled the plant by almost 300 °F in 20 min; the normal limit is 100 °F an hour/.test(INJ === 'i_end_text' ? '' : DI.list.verdict.cases[0].text),
+     drop > 270 && drop < 330 && r.tavg0 - r.tavgLast > 280 && r.tavg0 - r.tavgLast < 310 && /The plant cooled by almost 300 °F in 20 min\. The normal limit is 100 °F an hour/.test(INJ === 'i_end_text' ? '' : DI.list.verdict.cases[0].text),
      r.tavg0.toFixed(1) + ' -> ' + r.at[1800].tavg.toFixed(1) + ' degF = ' + (drop * 2).toFixed(0) + ' degF/h average; the fastest 10 min ' + r.rate10.toFixed(0) + ' degF/h', 'i_sev3; INJECT=i_end_text');
   var f = r.at[1800];
   ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
@@ -319,7 +319,7 @@ var iB = ride(IN, 42, { end: 9000, msiv: 60, afwBlock: INJ === 'i_no_block' ? nu
 ck('inside, AFW blocked at 10 min: the AFW row un-checks when the block valve shuts', iB.unchk[ix(RI, 'afw')] != null && Math.abs(iB.unchk[ix(RI, 'afw')] - 600) <= 2,
    'un-checked ' + mmss(iB.unchk[ix(RI, 'afw')]), 'i_no_live');
 ck('inside, AFW blocked at 10 min (the end line\'s Before): by 2 h 30 min the generator is dry and the primary heats past 600 degF, against under 300 degF with AFW on',
-   iB.at[9000].mass < 0.02 && iB.at[9000].tavg > 600 && iT[42].at[1800].tavg < 300 && /Only auxiliary feed gives water to the steam generator\. If you block it at 10 min, the plant heats up past 600 °F within 2½ hours/.test(INJ === 'i_end_text' ? '' : DI.list.end),
+   iB.at[9000].mass < 0.02 && iB.at[9000].tavg > 600 && iT[42].at[1800].tavg < 300 && /Only auxiliary feed cools the core here\. If you shut its valve at 10 min, the plant heats up past 600 °F within 2½ hours/.test(INJ === 'i_end_text' ? '' : DI.list.end),
    'SG mass ' + iB.at[9000].mass.toFixed(3) + ', Tavg ' + iB.at[9000].tavg.toFixed(1) + ' degF, subcooling ' + iB.at[9000].sub.toFixed(0) + ' degF, inventory ' + iB.at[9000].inv.toFixed(0) + ' %, PORV open at ' + mmss(iB.porv) + ', saturated at ' + mmss(iB.sat) + ', PORV first (LTOP) ' + mmss(iB.porv) + ', again above 2,000 psi ' + mmss(iB.porvHi), 'i_no_block; INJECT=i_end_text');
 
 /* THE ROWS TICK AT ANY CLOCK SPEED (critic round 3, 2026-12-15). Rows were checked once per broadcast: 60 plant-s at 600x,
