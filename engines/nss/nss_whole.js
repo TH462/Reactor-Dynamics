@@ -208,7 +208,7 @@
     o = o || {};
     var L = typeof o.lineup === 'object' ? o.lineup : D.LINEUPS[o.lineup || 'in_port']; if (!L) throw new Error('nss_whole: no lineup ' + o.lineup);
     var sea = o.sea_c === undefined ? D.sea_c : o.sea_c, T = L.tavg_f, dt = 0.5, i, half = L.switches['PS-P1'] === 'half', mw = L.power_mw;
-    var core = P.create({ power_mw: mw, pumps: PUMPS.map(function (id) { return L.switches[id]; }), tavg_f: T, rods: L.rods, P_mpa: L.P_psig === undefined ? undefined : N.data.loop.psig(L.P_psig), level_in: L.level_in, history: L.history });
+    var core = P.create({ power_mw: mw, pumps: PUMPS.map(function (id) { return L.switches[id]; }), tavg_f: T, rods: L.rods, P_mpa: L.P_psig === undefined ? undefined : N.data.loop.psig(L.P_psig), level_in: L.level_in, history: L.history, water_kg: L.boiler_lb === undefined ? undefined : L.boiler_lb * 0.45359237 });
     var sv = SV.create({ sources: L.sources, switches: L.switches, sea_c: sea }), s;
     for (i = 0; i < 50; i++) s = SV.step(sv, 0.1, { steam_mpa: P.read(core).header_mpa, sea_c: sea });
     var R = P.read(core), letdown = N.data.aux.NODE.letdown;

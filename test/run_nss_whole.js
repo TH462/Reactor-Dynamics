@@ -60,6 +60,7 @@ function suite(N, say, groups) {
     st = fresh('cold'); r0 = H.read(st); r = ride(st, 600, 0.5);
     ck('A9', 'cold: 150 F, 125 psig, 46 in, two pumps a loop at half, no feed [spec 8]', Math.abs(F(r0.core.T_avg_c) - 150) < 1 && Math.abs(PSIG(r0.core.P_mpa) - 125) < 5 && Math.abs(r0.core.level_in - 46) < 1 && st.core.orders.pumps.join() === 'half,half,half,half' && r.steam.feed.kgs[0] === 0, f(F(r0.core.T_avg_c)) + ' F, ' + f(PSIG(r0.core.P_mpa)) + ' psig, ' + f(r0.core.level_in) + ' in');
     ck('A10', 'and stands: within 3 F and 5 psi in 10 min [estimate]', !r.held && Math.abs(r.core.T_avg_c - r0.core.T_avg_c) * 1.8 < 3 && Math.abs(r.core.P_mpa - r0.core.P_mpa) / PSI < 5, f((r.core.T_avg_c - r0.core.T_avg_c) * 1.8) + ' F'); books('A11', 'cold', st, r);
+    x = ['in_port', 'hot_shutdown', 'cold'].map(function (n) { return H.read(fresh(n)).core.boilers.map(function (b) { return b.gauge_in; }); }); ck('A12', 'boiler level starts on the ship\'s program, -9.5 in, clear of the -11.5 in alarm [record 15.1]', x.every(function (p) { return p.every(function (v) { return Math.abs(v + 9.5) < 0.5; }); }), x.map(function (p) { return f(p[0]); }).join(', ') + ' in');
   }
 
   if (on('E')) {
@@ -125,6 +126,7 @@ function suite(N, say, groups) {
 
 /* what, file, text, new text, groups to replay */
 var FAULTS = [
+  ['boilers filled by one weight, not by level', 'whole', 'L.boiler_lb === undefined ? undefined : L.boiler_lb * 0.45359237', 'undefined', ['A']],
   ['heats not handed to the cooling water', 'whole', ' }, a0.heat_kW), calls', ' }), calls', ['E']],
   ['calls of the auxiliaries not heard', 'whole', 'calls: a0.calls, ', '', ['E', 'S']],
   ['isolation not told to the cooling water', 'whole', 'isolate: a0.isolate, ', '', ['E']],
