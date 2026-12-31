@@ -78,9 +78,15 @@ function saveAt(step) {
     r = await reason([[A, '(?:—|:) $/.test(base)', '— $/.test(base)']]); ck('INJECTED the reason is left out -> goes red', !told(r), r);
     r = await hand(null, 60); ck('LOAD: 60x pressed by the player is back after the rods and a load, and no other speed is offered', r.set === 60 && r.out === 10 && r.back === 60 && !r.offer && /60×/.test(r.badge), r);
     /* a slow machine, every time: the step budget is spent at once, so a broadcast ends before the walkthrough is graded inside it (1.12.3 lost the 60x there) */
-    var ask = ['layers/instructor_layer.js', '    if (this.checklist) this._shortWhen();', ''], own = [A, 'if (want < cur && !moved && cklAuto.over) { cklAuto.look = cur; cklAuto.was = want; }', ''], kept = function (o) { return o.set === 60 && o.out === 10 && o.back === 60 && !o.offer; };
+    var ask = ['layers/instructor_layer.js', '    if (this.checklist) this._shortWhen();', ''], own = [A, 'if (want === RD.CklShort.SLOW_MOST && want < cur && !moved && cklAuto.over && RD.CklShort.most10(a.st, a.ck)) { cklAuto.look = cur; cklAuto.was = want; }', ''], kept = function (o) { return o.set === 60 && o.out === 10 && o.back === 60 && !o.offer; };
     r = await hand(null, 60, true); ck('LOAD: ...on a slow machine too', kept(r) && !p.errs.length, r);
     r = await hand([ask], 60, true); ck('LOAD: ...and when the page takes the clock down itself', kept(r), r);
+    /* 60x pressed, a wrong Load typed (1x), the right one again: no jump from 1x to 60x without the warning */
+    async function jump(breaks) { await open(breaks); await start(); await load(S7); await p.waitForTimeout(600); var o = {}, put = function (n) { return p.evaluate(function (n) { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: n }); }, n); }; await p.click('[data-speed="60"]'); await p.waitForTimeout(500); o.set = await rate();
+      await put(90); await until(async function () { return await rate() === 1; }, 9000 * SLOW); o.wrong = await rate(); await p.waitForTimeout(700); await put(100); await p.waitForTimeout(1200); o.right = await rate(); return o; }
+    var calm = function (o) { return o.set === 60 && o.wrong === 1 && o.right === 1; }, wide = [A, 'want === RD.CklShort.SLOW_MOST && want < cur && !moved && cklAuto.over && RD.CklShort.most10(a.st, a.ck)', 'want < cur && !moved && cklAuto.over'];
+    r = await jump(); ck('LOAD: a wrong number put right: no jump from 1x to 60x without the warning', calm(r) && !p.errs.length, r);
+    r = await jump([wide]); ck('INJECTED every drop is put back -> goes red', !calm(r) && r.wrong === 1, r);
     r = await hand([ask, own], 60, true); ck('INJECTED neither keeps the speed -> goes red', !kept(r), r);
     r = await hand([[A, 'cklAuto.look = pc.look || 0;', '']], 60); ck('INJECTED the save does not say which speed to go back to -> goes red', r.back !== 60 || !!r.offer, r);
   }

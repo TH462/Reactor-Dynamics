@@ -5894,8 +5894,8 @@
     if (cur === want) return;
     try { service.handleCommand({ action: 'set_speed', value: want }); }
     catch (e) { return; }                                 // a refusal is not a crash (#505/#506)
-    /* the page takes the clock down itself before the service has: a save loaded into a game that runs at 10×. The player's own speed is kept to go back to, as at the service's drop */
-    if (want < cur && !moved && cklAuto.over) { cklAuto.look = cur; cklAuto.was = want; }
+    /* the page takes the clock down itself before the service has: a save loaded into a game that runs at 10×. The player's own speed is kept to go back to, as at the service's drop. Only for the drop to 10× while a rule waits for the hand: from 1× (a wrong number put right) no raise comes without its warning */
+    if (want === RD.CklShort.SLOW_MOST && want < cur && !moved && cklAuto.over && RD.CklShort.most10(a.st, a.ck)) { cklAuto.look = cur; cklAuto.was = want; }
     if (want > cur) autoSpeedNote = { rate: want, step: cklNoteStepKey(s) };   // announce it in #warpInfo (#818)
     else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) {
       autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
