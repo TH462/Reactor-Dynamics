@@ -11,4 +11,6 @@ The contracts for commands and readings are at the end of `COMPONENTS.md`. Still
 4. **Panel spec 4 names no command** for the channel tests; they are covered.
 5. **Not tested:** Safari, Firefox, a real phone, a screen reader, the horn.
 
+The review of 2026-12-31 (12 points) is fixed, but for this: three gauges are narrower than what the engine can show, so they can pin: charge pressure (2,000 psig), seal difference (100 psi), containment temperatures (200 F). They are the ship's scales.
+
 Frames are green unless the owner says blue.

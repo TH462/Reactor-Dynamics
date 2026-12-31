@@ -9,14 +9,20 @@
   /* ---------------------------------------------------------------- why not, in words */
   var WHY = {
     'not built': 'Not simulated yet. Nothing moved.', 'outside man': 'This is done by hand, away from the console. Send the Outside Man.', 'busy': 'The Outside Man is still on another job.',
-    'throttle not reset': 'The throttle is held shut after a scram or fast insertion. Press THROTTLE VALVE RESET first.', 'fast close is on': 'FAST CLOSE holds this throttle shut. Turn it to NORMAL first.', 'other throttle open': 'The other throttle is open. Shut it first.',
+    'throttle not reset': 'The throttle is held shut after a scram or fast insertion. Press THROTTLE VALVE RESET first.', 'fast close is on': 'FAST CLOSE holds this throttle shut. Turn it to NORMAL first.', 'other throttle open': 'The other throttle is open. Shut it first.', 'turning gear in': 'The turning gear holds the shaft. Send the Outside Man to take it off: Beside the console, the phone.',
     'not in RUN': 'In RUN the console does not move a single rod. Move the group, or send the Outside Man.', 'counts': 'Rods cannot be pulled: no counting channel shows enough neutrons.', 'scram': 'Rods cannot be pulled while the scram stands. Clear its cause, then press SCRAM RESET.',
     'pressure': 'Rods cannot be pulled below 600 psig in the primary.', 'fast insertion': 'Rods cannot be pulled during a fast insertion.', 'scram not reset': 'Reset the scram first.', 'signal': 'The cause of the isolation is still there.', 'a generator is on the bus': 'A generator is on the bus. Shore power and the ship\'s own cannot run together.', 'shore power is on': 'Shore power is on the bus. Open its breaker first.',
     'diesel not running': 'That diesel is not running.', 'not running': 'It is not running.', 'not up to speed': 'It is not up to speed yet.', 'no power': 'There is no power for it.', 'bus fault': 'That bus has a fault.', 'on the take-home motor': 'That diesel feeds the take-home motor.', 'stop the shaft first': 'Stop the shaft first.',
-    'not the order': 'That is not the order the bridge gave.', 'no rod': 'No rod is picked. Turn the ROD DIAL SELECTOR to one.', 'cold_valve_open': 'The cold leg valve of that loop is not open.', 'hot_valve': 'The hot leg valve of that loop is not right for this.', 'loop_temperature': 'That loop is too cold beside the reactor.', 'isolated': 'That loop is isolated.', 'not_at_half': 'A primary pump must run at half speed first.',
+    'not the order': 'That is not the order the bridge gave.', 'no rod': 'No rod is picked. Turn the ROD DIAL SELECTOR to one.', 'cold_valve_open': 'The cold leg valve of that loop is not open.', 'hot_valve': 'The hot leg valve of that loop is not right for this.', 'loop_temperature': 'That loop is too cold beside the reactor.', 'isolated': 'That loop is isolated.', 'alike': 'Here the handle always moves one group. Nothing changes.', 'not_at_half': 'A primary pump must run at half speed first.',
     'a main section is dead or low': 'A main bus is dead or low.', 'by hand only': 'This is worked by hand, on the spot. Send the Outside Man.', 'position': 'It has no such place.'
   };
-  function why(w) { if (!w) return; if (WHY[w]) return WHY[w]; if (/^still in: /.test(w)) return 'The cause is still there: ' + w.slice(10) + '.'; return 'Refused: ' + w.replace(/_/g, ' ') + '.'; }
+  /* what can scram her, in words: the trips of nss_data_protection.js and the ones nss_protection.js adds */
+  var TRIP = {
+    power_run: 'reactor power is too high', power_start: 'reactor power is above 16 MW with START-RUN at START', rate: 'power is rising too fast', rate_source: 'power is rising too fast at low power', pressure_low: 'primary pressure is too low', pressure_high: 'primary pressure is too high',
+    outlet_temp: 'the water leaving the reactor is too hot', flow_low: 'too little primary flow', oil_low: 'rod drive oil pressure is too low', pump_monitor: 'too few primary pumps run: RUN needs one at FULL, START needs one at all', rod_power: 'the rod drives have no power', rod_scrammed: 'a rod has dropped', manual: 'the SCRAM button is pressed'
+  };
+  function trips(ids) { return ids.map(function (i) { return TRIP[i] || i.replace(/_/g, ' '); }).join('; '); }
+  function why(w) { if (!w) return; if (WHY[w]) return WHY[w]; if (/^still in: /.test(w)) return 'The cause is still there: ' + trips(w.slice(10).split(/, */)) + '.'; return 'Refused: ' + w.replace(/_/g, ' ') + '.'; }
 
   /* ---------------------------------------------------------------- the console's words into the engine's */
   function low(w) { return w === undefined ? undefined : w.toLowerCase(); }
@@ -33,12 +39,17 @@
     pressure_select: last, reactor_pressure_select: last, pzr_level_select: last, spray_select: function (w) { return low(w).replace('-', ''); }, safety_select: function (w) { return low(w).replace('-', ''); }, rod_mode: function (w) { return w === 'MAN' ? 'manual' : 'auto'; },
     shed_load: function (w) { return w === 'TRIP' ? 'shed' : 'restore'; }, throttle_emergency: function (w) { return w === 'NORMAL' ? 'normal' : 'fast_close'; }, exhaust_fan: function (w) { return /^BOTH/.test(w) ? 'both' : low(w.slice(0, 2)); }, rod_dial_select: function (w) { return w === 'OFF' ? 'off' : w; }
   };
+  /* handles that the engine remembers and that change nothing it shows: said when they are turned */
+  var ALIKE = {
+    pressure_select: 'Both transmitters read alike here. Nothing else changes.', safety_select: 'Only the lamps show this choice. Both safety valves stay in service.', tavg_select: 'This picks what automatic rod control follows. That is not simulated yet, so only the lamp changes.'
+  };
+  ALIKE.reactor_pressure_select = ALIKE.pzr_level_select = ALIKE.drum_level_select = ALIKE.pressure_select;
   function bell(w) { var m = /^(FULL|HALF|SLOW) (AHEAD|ASTERN)$/.exec(w); return m ? { id: low(m[2]), position: low(m[1]) } : { id: 'ahead', position: { STOP: 'stop', 'STAND BY': 'stand_by', 'FINISHED WITH ENGINE': 'finished' }[w] }; }
   /* the few that are not one word for one word */
   var ODD = {
     channel_hv: function (P, t, q) { return ['1', '2'].map(function (c) { return P.ask('channel_hv', { id: c, position: q.position === 'IN' ? 'on' : 'off' }); }).join(''); },
     channel_select: function (P, t, q, id) { return P.ask('channel_select', { id: id.replace(/-b$/, ''), position: q.position === 'HIGHER' ? 'high' : 'CH' + q.position }); },
-    set_rod_group: function (P, t, q, id) { if (id === 'rod-single') return ''; if (id === 'grp-sel') return P.ask('set_rod_group', { id: q.position }); return P.ask('set_rod_group', { id: t, position: low(q.position), down: !q.up }); },
+    set_rod_group: function (P, t, q, id) { if (id === 'rod-single') return 'alike'; if (id === 'grp-sel') return P.ask('set_rod_group', { id: q.position }); return P.ask('set_rod_group', { id: t, position: low(q.position), down: !q.up }); },
     set_rod: function (P, t, q, id) { if (t === 'OFF') return q.up ? '' : 'no rod'; return P.ask('set_rod', { id: t, position: low(q.position), down: !q.up }); },
     telegraph_answer: function (P, t, q) { return P.ask('telegraph_answer', bell(q.position)); },
     station_select: function (P, t, q, id) { return id === 'tel-station' ? P.ask('station_select', { position: q.position === 'LOCAL THROT.' ? 'local' : 'console' }) : q.position === 'DOCKING BRIDGE' ? NOT : ''; },
@@ -101,13 +112,13 @@
   /* ---------------------------------------------------------------- strips and levers, 0 to 100 */
   function aux(tag) { return function (P) { return 100 * pos(P, tag); }; }
   var STRIP = { 'st-spray': function (P) { return 100 * P.s.core.orders.spray; }, 'st-pr3': function (P) { return 100 * P.s.core.orders.relief; }, 'st-pr2': function (P) { return 100 * P.s.core.orders.relief_block; }, 'st-sl6': aux('SL-6V'), 'st-sl121': aux('SL-121V'), 'st-sl9': aux('SL-9V'), 'st-pp6': aux('PP-6V'), 'st-pp7': aux('PP-7V'), 'st-pp8': aux('PP-8V'), 'st-cw39': aux('CW-39V'),
-    'st-cw29': function (P) { var v = P.s.services.cw.valve; return v === 'auto' ? null : 100 * v; }, 'st-freg-port': function (P) { return 100 * P.n.steam.valves.feed[0]; }, 'st-freg-stbd': function (P) { return 100 * P.n.steam.valves.feed[1]; }, 'st-dump': function (P) { return 100 * P.n.steam.valves.dump; } };
+    'st-cw29': function (P) { return 100 * P.r.desk.cw_open; }, 'st-freg-port': function (P) { return 100 * P.n.steam.valves.feed[0]; }, 'st-freg-stbd': function (P) { return 100 * P.n.steam.valves.feed[1]; }, 'st-dump': function (P) { return 100 * P.n.steam.valves.dump; } };
   var SAMPLE = { containment: 'CONTAINMENT', shield: 'SHIELD AREA', manifold: 'WASTE GAS' }, MORE = { relief_line_temp: 'relief_line_f', letdown_temp: 'letdown_f', seal_water_temp: 'seal_tank_f', cooling_water_temp: 'cw_out_f', cont_dome_temp: 'containment_dome_f', cont_lower_temp: 'containment_lower_f' };
 
   /* where the handles stand when the watch takes over: the word engraved there, or 0 to 100 */
   function handles(P) {
     var o = {}, d = P.d, sw = P.s.services.el.sw, up = function (w) { return w.toUpperCase(); }, C = NSS.console;
-    C.ITEMS.forEach(function (it) { if (it.kind === 'set' && it.cmd && it.act === 'sel' && LAMP[it.id]) { var l = LAMP[it.id](P), w = it.parts.map(function (p) { return p.l; }); if (l.length) o[it.id] = w[l[l.length - 1]]; } if (STRIP[it.id]) { var v = STRIP[it.id](P); o[it.id] = v === null ? 'AUTO' : v; } });
+    C.ITEMS.forEach(function (it) { if (it.kind === 'set' && it.cmd && it.act === 'sel' && LAMP[it.id]) { var l = LAMP[it.id](P), w = it.parts.map(function (p) { return p.l; }); if (l.length) o[it.id] = w[l[l.length - 1]]; } if (STRIP[it.id]) o[it.id] = it.id === 'st-cw29' && P.s.services.cw.valve === 'auto' ? 'AUTO' : STRIP[it.id](P); });
     [1, 2, 3].forEach(function (k) { o['charge-' + k] = { half: 'HALF', full: 'FULL' }[sw['SL-P' + k]] || 'OFF'; o['diesel-' + k] = k === 3 ? up(P.s.services.el.edg.mode === 'auto' ? 'auto' : 'stop') : P.s.services.el.dg[k - 1].mode === 'auto' ? 'AUTO' : P.s.services.el.dg[k - 1].on ? 'START' : 'STOP'; });
     [1, 2, 3, 4, 5].forEach(function (k) { var h = P.s.services.el.heaters; var v = k === 5 ? (h['5A'] + h['5B']) / 2 : h[k]; o['heater-' + k] = v > 0.99 ? 'ON' : v > 0 ? 'AUTO' : 'OFF'; }); [1, 2, 3, 4].forEach(function (k) { o['amps-sel-' + k] = up(d.sel['amps_' + k]); });
     o['start-run'] = up(P.s.prot.mode); o['hi-temp-logic'] = up(P.s.prot.logic); o['hv-12'] = P.s.prot.out_of_service.CH1 ? 'OUT' : 'IN'; o['rod-speed'] = '' + d.rods.speed; o['rod-sel'] = d.sel.rod === 'off' ? 'OFF' : d.sel.rod; o['grp-sel'] = d.rods.group; o['tavg-sel'] = up(d.sel.tavg); o['pzr-lvl-sel'] = d.sel.pzr_level; o['press-sel'] = 'NO. ' + d.sel.pressure; o['rx-press-sel'] = 'NO. ' + d.sel.reactor_pressure;
@@ -122,40 +133,45 @@
     ni8: [['Open', 'service_air', , 'open'], ['Shut', 'service_air', , 'close']], emboard: [['Side A first', 'emergency_board', , 'A'], ['Side B first', 'emergency_board', , 'B']], radpoint: [['Containment air', 'sample_point', , 'containment'], ['Shield area', 'sample_point', , 'shield'], ['Waste gas manifold', 'sample_point', , 'manifold']],
     emcool: [['Stop emergency cooling', 'emergency_cooling_stop']].concat([0, 0.25, 0.5, 1].map(function (v) { return ['Cooler valve DK-20V to ' + 100 * v + ' %', 'emergency_cooling_valve', , v]; })), backfl: [['Start', 'backflush', , 'open'], ['Stop', 'backflush', , 'close']],
     jackreg: [].concat.apply([], ['port', 'stbd'].map(function (k) { return [0, 0.25, 0.5, 1].map(function (v) { return [(k === 'port' ? 'Port' : 'Starboard') + ' feed by hand, ' + 100 * v + ' %', 'feed_by_hand', k, v]; }); })),
-    valve: [].concat.apply([], ['SL-60V', 'SL-113V', 'PD-35V', 'DK-25V', 'SP-3V'].map(function (t) { return [['Open ' + t, 'hand_valve', t, 1], ['Shut ' + t, 'hand_valve', t, 0]]; })),
+    valve: [].concat.apply([], [['SL-60V', 'round SL-9V, seal pressure by hand'], ['SL-113V', 'flushing water to the primary pumps'], ['PD-35V', 'makeup from the waste tanks'], ['DK-25V', 'emergency cooling water to the pressurizer spray'], ['SP-3V', 'boric acid tank to emergency cooling']].map(function (q) { var t = q[0]; return [['Open ' + t + ', ' + q[1], 'hand_valve', t, 1], ['Shut ' + t + ', ' + q[1], 'hand_valve', t, 0]]; })),
+    boron: [['Mix the 175 lb kept there into its tank. Then have SP-3V opened (Set a hand valve)', 'boric_acid', , 175]],
     tg: [].concat.apply([], ['1', '2'].map(function (k) { return [['Start number ' + k, 'generator', k, 'start'], ['Stop number ' + k, 'generator', k, 'stop']]; })), rodrun: [['The rod on the dial selector, 1 in out', 'single_rod', 'DIAL', 1], ['The rod on the dial selector, 1 in in', 'single_rod', 'DIAL', -1]],
     purge: [['With air', 'purge', , 'air'], ['With nitrogen', 'purge', , 'nitrogen'], ['Stop it', 'purge', , 'off']]
   };
 
   NSS.Plant = function (opts) {
     var K = NSS.desk, P = this, BY = {}, STEP = 0.25; opts = opts || {}; NSS.console.ITEMS.forEach(function (i) { BY[i.id] = i; });
-    function look(r) { P.r = r; P.n = P.d.now; P.s = P.d.ship; }
+    function look(r) { P.r = r; P.n = P.d.now; P.s = P.d.ship; if (P.s.prot.scram) P.bridge = false; }
     P.order = function (b) { return { stop: 'STOP', stand_by: 'STAND BY', finished: 'FINISHED WITH ENGINE' }[b.order] || (b.order === 'sea' ? 'FULL' : b.order.toUpperCase()) + ' ' + b.direction.toUpperCase(); };
     P.ask = function (name, a) { var w = K.command(P.d, name, a); return w; };
-    P.load = function (d) { P.d = d; P.bridge = false; P.told = d.report; look(K.read(d)); };
+    P.load = function (d) { P.d = d; P.bridge = false; P.told = d.report; P.sent = ''; look(K.read(d)); P.why = P.s.prot.scram ? P.s.prot.scram.t : null; };
     P.jobs = function (id) { return (JOBS[id.slice(4)] || []).map(function (j) { return j[0]; }); };
+    /* how long he takes: the engine's own times, the shortest and the longest of what the job can be */
+    P.minutes = function (id) { var t = (JOBS[id.slice(4)] || []).map(function (j) { return NSS.data.desk.JOBS[j[1]]; }); if (!t.length) return ''; var a = Math.min.apply(null, t), b = Math.max.apply(null, t); return a === b ? '' + a : a + ' to ' + b; };
     P.job = function (id, i) {
       var j = JOBS[id.slice(4)][i], a = { id: j[1], target: j[2] === 'DIAL' ? P.d.sel.rod : j[2] }, w; if (j[2] === 'DIAL' && a.target === 'off') return WHY['no rod']; if (typeof j[3] === 'number') a.demand = j[3]; else a.position = j[3];
-      w = P.ask('outside_man', a); look(K.read(P.d)); return why(w) || 'He is on his way. About ' + Math.round(P.d.man.left_s / 60) + ' minutes.';
+      w = P.ask('outside_man', a); if (!w) P.sent = j[0]; look(K.read(P.d)); return why(w) || 'He is on his way: ' + j[0] + '. About ' + Math.round(P.d.man.left_s / 60) + ' minutes.';
     };
     /* said once: the Outside Man's report, or that the engine has stopped */
     P.news = function () {
       var h = P.r.held ? 'The simulation has stopped: ' + P.r.held_why + '. Start over from the Demo menu.' : ''; if (h) { if (P.dead) return; P.dead = true; return h; } P.dead = false;
-      var r = P.d.report; if (!r || r === P.told) return; P.told = r; return 'The Outside Man reports: ' + (r.why ? 'could not do it. ' + why(r.why) : 'done.');
+      var r = P.d.report; if (!r || r === P.told) return; P.told = r; return 'The Outside Man reports: ' + (P.sent || 'the job') + (r.why ? '. Could not do it. ' + why(r.why) : ': done.');
     };
+    /* why she scrammed, once for each scram; '' for a scram by hand */
+    P.cause = function () { var s = P.s.prot.scram; if (!s) { P.why = null; return; } if (P.why === s.t) return; P.why = s.t; return s.first === 'manual' ? '' : 'The reactor scrammed: ' + trips([s.first]) + '.'; };
     P.reset = function () { P.load(K.restore(P.zero)); }; P.askScram = function () { P.bridge = true; };
     P.callOrder = function (i) { P.ask('telegraph_order', bell(BY.telegraph.pos[i])); look(K.read(P.d)); };
     P.send = function (id, command, q) {
       var up = q.up, w; if (up && !/^rod-ctl/.test(id)) return;      /* a push button acts when it goes down */
       if (command === 'alarm_silence' || command === 'alarm_ack' || command === 'alarm_reset') w = P.ask(command, {});
       else if (ODD[command]) w = ODD[command](P, q.target, q, id);
-      else { var a = { id: ID[command] ? ID[command](q.target) : q.target }; if (q.demand !== undefined) a.demand = q.demand / 100; else if (q.position !== undefined) a.position = WORD[command] ? WORD[command](q.position) : low(q.position); w = P.ask(command, a); }
+      else { var a = { id: ID[command] ? ID[command](q.target) : q.target }; if (q.demand !== undefined) a.demand = q.demand / 100; else if (q.position !== undefined) a.position = WORD[command] ? WORD[command](q.position) : low(q.position); w = P.ask(command, a) || ALIKE[command]; if (w && w === ALIKE[command]) { look(K.read(P.d)); return w; } }
       look(K.read(P.d)); return why(w);
     };
     P.read = function (id) {
       var it = BY[id], g = P.r.gauges, m; if (id === 'display_power') return P.s.ins.live; if (id === 'bridge_order') return P.order(P.d.bell); if (id === 'rm-point') return SAMPLE[P.n.radiation.sample]; if (id === 'shaft_revs') return P.n.ship.turns; if (id === 'ship_clock') return (8 * 3600 + P.s.t) % 86400;
       if (Object.prototype.hasOwnProperty.call(g, id)) return g[id]; if (MORE[id]) return P.n.instruments.gauges[MORE[id]];
-      if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
+      if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'st-cw29') return STRIP[id](P); if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
       if (it && (it.kind === 'set' || it.kind === 'heaters')) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */
     };
     P.alarms = function () { return P.n.instruments.lit.map(Number); };
@@ -164,5 +180,5 @@
     P.rods = function () { return P.r.truth.rods; };
     P.load(opts.desk || K.create({ lineup: opts.lineup || 'in_port' })); P.zero = K.save(P.d);
   };
-  NSS.Plant.WHY = WHY;
+  NSS.Plant.WHY = WHY; NSS.Plant.TRIP = TRIP; NSS.Plant.ALIKE = ALIKE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

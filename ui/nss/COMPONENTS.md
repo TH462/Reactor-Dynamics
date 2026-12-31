@@ -159,10 +159,10 @@ A plant is one object. `NSS.page.connect(plant)` puts it behind the board and st
 - `detail.target`: what it acts on, always there: `P3`, `PP-33V`, `AHEAD`, `D`. A pad that works a pair sends one call for each valve.
 - then one of: `position`, the word engraved at that place (`HALF`, `AUTO`, `OPEN`; `HIGHER` when a channel button is let out), or `demand`, 0 to 100. Station HAND and AUTO are positions, never a demand.
 - `down: true` when a push button or a spring handle is pressed, `up: true` when it is let go. A spring handle goes back to `HOLD` with `up`.
-- Return nothing when the order is taken, or a sentence that says why not: the page shows it. The switch stays where the hand put it; a lever goes back.
+- Return nothing when the order is taken, or a sentence that says why not: the page shows it. The switch stays where the hand put it, but goes back when the sentence begins "Not simulated"; a lever goes back. A handle that is taken and changes nothing else says so the same way.
 - Voltmeter and shore ammeter selectors, lamp test and data display send nothing: they only choose what the board shows. Silence, acknowledge and reset work on the page and are sent as well.
 
-**Readings in: `plant.read(id)`.** Asked for everything on each step of the page (0.12 s; 1 s with reduced motion). Answer from stored values; do not compute here.
+**Readings in: `plant.read(id)`.** Asked for everything on each step of the page (about every 0.12 s; 1 s with reduced motion). `step(seconds)` gets the wall time gone by, so a busy page or a hidden tab is caught up, 90 s at most in one go. Answer from stored values; do not compute here.
 
 | id | answer |
 |---|---|
@@ -180,4 +180,4 @@ A pump current is given in amperes of the winding its selector picks; on LOW the
 
 **Optional:** `alarms()` gives the numbers of the windows whose condition is true now (the page does new, acknowledged, cleared and reset); `step(seconds)`; `reset()`, `raise(n, seconds)`, `callOrder(position)` and `askScram()` for the Demo menu, whose lines hide without them.
 
-**Also optional:** `handles()`: where each handle stands when the watch takes over, the engraved word or 0 to 100 by item id (without it, the places in the data). `jobs(id)`: what the Outside Man can do of a job, as button texts; `job(id, i)` sends him and returns what he says. `news()`: a sentence to show once, or nothing.
+**Also optional:** `handles()`: where each handle stands when the watch takes over, the engraved word or 0 to 100 by item id (without it, the places in the data). `jobs(id)`: what the Outside Man can do of a job, as button texts; `job(id, i)` sends him and returns what he says. `news()`: a sentence to show once, or nothing. `cause()`: once for each scram she makes herself, why; it is shown and goes into the alarm log. `minutes(id)`: how long a job takes.

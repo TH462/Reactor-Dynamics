@@ -23,9 +23,18 @@ async function look(b, fault) {
     N.console.ITEMS.forEach(function (i) { var w = h[i.id]; if (w == null || i.act === 'tog' || i.spring) return; n++; if (typeof w === 'number') { if (Math.abs(S.dem[i.id] - w) > 1) bad.push([i.id, w, S.dem[i.id]]); return; } var L = i.pos || (i.parts || []).map(function (q) { return q.l; }), got = i.kind === 'station' ? (S.sw[i.id] ? 'AUTO' : 'HAND') : L[S.sw[i.id]]; if (got !== w) bad.push([i.id, w, got]); });
     return { n: n, bad: bad }; });
   ck('V2', 'every handle stands where the plant is at takeover', r.n > 75 && !r.bad.length, r);
+  /* a place that is not simulated: the handle goes back. The clock: a page that was held up three seconds has them in the plant */
+  r = await p.evaluate(async function () { var N = RD.nss, S = N.page.S, el, a = [], t; N.page.go(3); await new Promise(function (f) { setTimeout(f, 400); }); el = N.page.live.filter(function (o) { return o.it.id === 'heater-2' && o.own !== 'pic'; })[0].el; el.focus(); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); a.push(S.sw['heater-2']); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); a.push(S.sw['heater-2'], document.getElementById('said').textContent); return a; });
+  ck('V8', 'a place that is not simulated: said, also to the ear, and the handle is back where it was', r[1] === r[0] && /^Not simulated/.test(r[2]), r);
+  r = await p.evaluate(async function () { var L = RD.nss.live, w = function (ms) { return new Promise(function (f) { setTimeout(f, ms); }); }, t0 = performance.now(), a = L.s.t, e; await w(1100); e = performance.now() + 3000; while (performance.now() < e); await w(2200); return [L.s.t - a, (performance.now() - t0) / 1000]; });
+  ck('V9', 'plant time keeps up with the wall, also over three seconds of a busy page', Math.abs(r[0] - r[1]) < 1.3, r);
+  r = await p.evaluate(function () { var N = RD.nss, n = N.page.live.filter(function (o) { return o.own !== 'pic' && o.el.getAttribute('tabindex') === '0' && o.it.p !== 3; }).length, order = document.getElementById('bar').compareDocumentPosition(document.querySelector('main')) & 4; return [n, order, document.getElementById('bar').getBoundingClientRect().top > document.querySelector('main').getBoundingClientRect().top]; });
+  ck('V10', 'Tab: Scram comes before the board, and only the chosen panel is in the way', r[0] === 0 && r[1] === 4 && r[2], r);
   await p.click('#scram'); await p.waitForTimeout(100);
   r = await p.evaluate(function () { var N = RD.nss; N.live.step(20); N.link.pull(N.live, N.page.S); return { scram: !!N.live.s.prot.scram, mw: N.page.S.g.power_nuclear }; }); await p.waitForTimeout(1300);
   r.win = await p.evaluate(function () { return RD.nss.page.S.win[68]; });
+  r.bar = await p.textContent('#horn'); await p.click('#bar [data-do=ack]'); r.desk = await p.evaluate(function () { var d = RD.nss.live.d; return [d.horn, Object.keys(d.win).filter(function (n) { return d.win[n] === 'new'; }).length]; });
+  ck('V11', 'the bar names SCRAM first, and Acknowledge there reaches the desk of the engine', /SCRAM/.test(r.bar) && r.desk[0] === false && r.desk[1] === 0, [r.bar, r.desk]);
   ck('V3', 'Scram on the page scrams the reactor, power falls and window 68 lights', r.scram && r.mw < 3 && r.win === 'new', r);
   await p.evaluate(function () { RD.nss.page.go('cab'); }); await p.waitForTimeout(100); r = {};
   try {
@@ -34,8 +43,10 @@ async function look(b, fault) {
   await p.evaluate(function () { RD.nss.live.step(250); }); await p.waitForTimeout(1300); r.back = await p.textContent('#sheet');
   await p.click('[data-job="job-tech"]'); r.none = await p.textContent('#sheet');
   } catch (e) { r.stopped = e.message.split('\n')[0]; }
-  ck('V4', 'the Outside Man goes, is busy meanwhile, reports back; a job without a model says so', r.man === 'start_main_feed' && /on his way. About 4/.test(r.went) && /still on another job/.test(r.busy) && /reports: done/.test(r.back) && /Not simulated/.test(r.none), r);
+  ck('V4', 'the Outside Man goes, is busy meanwhile, reports back; a job without a model says so', r.man === 'start_main_feed' && /on his way. Start pump 1. About 4/.test(r.went) && /still on another job/.test(r.busy) && /reports: Start pump 1: done/.test(r.back) && /Not simulated/.test(r.none), r);
   r = await p.evaluate(function () { document.querySelector('#demo [data-do=again]').click(); var N = RD.nss, a = [!!N.live.s.prot.scram, N.live.s.t, N.page.S.win[68] || '']; document.querySelector('#demo [data-do=order]').click(); a.push(N.live.d.bell.order, N.console.ITEMS.filter(function (i) { return i.kind === 'telegraph'; })[0].pos[N.page.S.order]); return a; });
+  var why = await p.evaluate(async function () { document.querySelector('#demo [data-do=again]').click(); RD.nss.live.send('start-run', 'mode_switch', { target: '', position: 'RUN' }); await new Promise(function (f) { setTimeout(f, 2300); }); var a = document.getElementById('sheet').textContent; document.querySelector('#demo [data-do=log]').click(); return [a, document.getElementById('sheet').textContent]; });
+  ck('V12', 'a scram she makes herself: the cause is shown, and is in the alarm log', /scrammed: too few primary pumps/.test(why[0]) && /scrammed: too few primary pumps/.test(why[1]), why);
   ck('V5', 'Start over gives the ship back as she was; a bridge order reaches her and shows on the telegraph', r[0] === false && r[1] < 5 && r[2] === '' && r[3] !== 'stop' && r[4] !== 'STOP' && r[4].toLowerCase().indexOf(r[3].replace('_', ' ')) >= 0, r);
   await p.context().close();
   if (!fault || fault[4] === 'V6') { p = await open('?demo#panel=3'); await p.waitForTimeout(fault ? 4000 : 1500); r = await p.evaluate(function () { return [!!RD.nss.live, document.getElementById('notice').textContent]; }); ck('V6', '?demo keeps the made up readings, and the page says they are', !r[0] && /made up/.test(r[1]), r); await p.context().close(); }
@@ -45,7 +56,9 @@ var FAULTS = [
   ['never connected', LIVE, 'NSS.page.connect(NSS.live = new NSS.Plant())', 'NSS.live = new NSS.Plant()', 'V1'], ['handles from the drawing', PAGE, 'plant.handles && plant.handles()', 'null', 'V2'], ['levers not set', LINK, "S.dem[i.id] = h; if", 'if', 'V2'], ['stations on AUTO forgotten', LINK, "S.sw[i.id] = h === 'AUTO' ? 1 : 0", 'S.sw[i.id] = 0', 'V2'],
   ['alarms not told', PLANT, 'return P.n.instruments.lit.map(Number)', 'return []', 'V3'], ['Scram stays on the page', PLANT, 'P.send = function (id, command, q) {', "P.send = function (id, command, q) { if (command === 'scram') return;", 'V3'],
   ['nobody answers the phone', PAGE, 'plant.jobs ? plant.jobs(id) : []', '[]', 'V4'], ['no report', PAGE, 'plant.news && plant.news()', '0', 'V4'], ['wrong pump asked for', PLANT, "'start_main_feed', '1'", "'stop_main_feed', '1'", 'V4'],
-  ['start over does nothing', PLANT, 'P.load(K.restore(P.zero));', '', 'V5'], ['order lost', PLANT, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V5'], ['demo not kept', LIVE, 'test(location.search)) return', 'test(location.search)) 0', 'V6']
+  ['start over does nothing', PLANT, 'P.load(K.restore(P.zero));', '', 'V5'], ['order lost', PLANT, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V5'], ['refused handle stays', PAGE, "if (/^Not simulated/.test(no) && !it.spring) S.sw[it.id] = was;", '', 'V8'], ['clock of fixed steps', PAGE, 'dt = then ? (now - then) / 1000 : 0.12', 'dt = still.matches ? 1 : 0.12', 'V9'], ['every panel in the tab order', PAGE, "o.it.p === panel ? '0' : '-1'", "'0'", 'V10'],
+  ['bar stays on the page', PAGE, "send('bar', 'alarm_' + f, { target: 'ALL', down: true });", '', 'V11'], ['cause not said', PLANT, "'The reactor scrammed: ' + trips([s.first]) + '.'", "''", 'V12'],
+  ['demo not kept', LIVE, 'test(location.search)) return', 'test(location.search)) 0', 'V6']
 ];
 (async function () {
   var b; try { b = await pw.chromium.launch(); } catch (e) { b = await pw.chromium.launch({ channel: 'chrome' }); }

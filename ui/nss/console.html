@@ -20,15 +20,16 @@
     <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button><button data-do="again">Start over</button></div></details>
   </div></details>
 </header>
-<main>
-  <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Drag to move, wheel to zoom." role="group"></svg>
-  <div id="cards" hidden></div>
-</main>
 <div id="bar" role="group" aria-label="Always at hand">
   <button id="scram"><b>SCRAM</b><span>all rods in</span></button>
   <button data-do="silence">Silence</button><button data-do="ack">Ack&shy;nowledge</button><button data-do="reset">Reset</button>
   <p id="horn" aria-live="polite"></p>
 </div>
+<main>
+  <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Drag to move, wheel to zoom." role="group"></svg>
+  <div id="cards" hidden></div>
+</main>
+<p id="said" class="ear" role="status" aria-live="polite"></p>
 <div id="tip" aria-hidden="true"></div>
 <aside id="sheet" hidden aria-label="Details"></aside>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>

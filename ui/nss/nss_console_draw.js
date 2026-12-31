@@ -24,7 +24,7 @@
     var a = D.convert(sc.min, sc), b = D.convert(sc.max, sc); if (sc.log) return { min: a, max: b, log: true, unit: sc.unit, print: 1 };
     var k = Math.max(2, Math.min(7, Math.round((sc.max - sc.min) / sc.step))), s = nice((b - a) / k), q = { min: Math.floor(a / s + 1e-6) * s, max: Math.ceil(b / s - 1e-6) * s, step: s, minor: s / (/^2/.test(String(s / Math.pow(10, Math.floor(Math.log(s) / Math.LN10 + 1e-9)))) ? 4 : 5), unit: sc.unit, print: 1, log: false }; return q; };
   D.value = function (v, sc, si) { return si ? D.convert(v, sc) : v; };
-  function num(v) { var a = Math.abs(v); if (a === 0) return '0'; if (a < 0.01 || a >= 1e6) { var e = Math.floor(Math.log(a) / Math.LN10 + 1e-9); return (v / Math.pow(10, e)).toFixed(1) + ' × 10^' + e; } return String(+v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2)); }
+  function num(v) { var a = Math.abs(v); if (a === 0) return '0'; if (a < 1e-12) return '0'; if (a < 0.01 || a >= 1e6) { var e = Math.floor(Math.log(a) / Math.LN10 + 1e-9); return (v / Math.pow(10, e)).toFixed(1) + ' × 10^' + e; } return String(+v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2)); }
   D.num = num;
   /* the scale in force: a pump current dial has a black one and, for the low speed winding, a red one. S is the state of the board */
   D.inUse = function (q, S) { var m = q.red && /^pump_amps_(\d)$/.exec(q.id); return m && S && S.sw && S.sw['amps-sel-' + m[1]] === 1 ? q.red : q.sc; };
