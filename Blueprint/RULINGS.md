@@ -134,8 +134,9 @@ and a quote.
   2026-12-29: "they look good.")* Asked: accept all seven, or change any?
 - **NS Savannah: build in three steps, not eleven stages** (`NSS_ENGINE_SPEC.md` section 12). *(OWNER RULING, 2026-12-30:
   "Three steps sounds more reasonable. Make the changes then have a fable agent review the plans for a second opinion.")*
-- **NS Savannah: engine step 1 may be built before the current plant is finished,** in its own work tree, out of `develop` until the owner has seen
-  the results; steps 2 and 3 still wait. *(OWNER RULING, 2026-12-30: "Start step 1", to that proposal.)*
+- **NS Savannah no longer waits for the current plant.** All three engine steps may be built now, in her own work tree. *(OWNER RULING,
+  2026-12-30: "Savannah doesn't need to wait for sls100. I have extra tokens to spend on Savannah right now.")* Supersedes 2026-12-24's "after we
+  finish the current plant" and the same day's "Start step 1". Step 1 stays out of `develop` until the owner has seen its results.
 - **NS Savannah: code that has to change is copied, not shared.** No file of the PWR engine is edited for her (`NSS_ENGINE_SPEC.md`
   3.4). *(OWNER RULING, 2026-12-30: "If we need to change code Savannah should probably have its own version.")*
 - **NS Savannah: the cutaway spec is approved**, C1 to C6, the layout and the rod groups (`NSS_CUTAWAY_SPEC.md`). Playable,

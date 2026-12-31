@@ -159,10 +159,10 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
   with the hollow plant). Manual-mode acceptance first; the auto row asserts the controller holds
   what manual proved.
 - **RBMK AND BWR ARE ON HOLD.** Do not implement, tune, refactor or fix-while-you're-here their
-  engines, controls, scenarios, UI or tests; leave their known reds alone. PWR only until the
+  engines, controls, scenarios, UI or tests; leave their known reds alone. PWR and Savannah only until the
   owner reopens them — no end date, and they may never be built (owner, 2026-10-18). Shared code
-  may change for a PWR need. **The NS Savannah is the next plant, only after this one is finished**
-  (owner, 2026-12-24; #975, `Blueprint/NS_SAVANNAH.md`), except engine step 1 (owner, 2026-12-30).
+  may change for a PWR need. **The NS Savannah is being built now, beside this plant**
+  (owner, 2026-12-30; #975, `Blueprint/NSS_HANDOFF.md`): her own files, no edit of `engines/pwr2`.
 - **Verify a claim before you act on it.** Issue comments, file headers, specs and this file age
   fast here (#326: correct when written, wrong hours later). Re-measure on the tree you stand in.
 

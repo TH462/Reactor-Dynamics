@@ -1,6 +1,6 @@
 # NS Savannah: source data for the next plant
 
-**Status: RECORD of sources (issue #975). Nothing is built, and work starts only after the current PWR is finished.**
+**Status: RECORD of sources (issue #975). The engine is being built since 2026-12-30, from `NSS_ENGINE_SPEC.md`.**
 
 **What is still missing is listed just below, under "Wanted". All source links follow, under "All links". Inside views of components: section 22. Control panel map and alarm set points: section 23. The ship, crew and real events for scenarios: section 24. Room panoramas, deck plans and the telegraph: section 25. Engine room drawings, control room floor plan, meter ranges, pressurizer and rod drive behavior: section 26. Rod group map, McCready's console drawing and notebook: section 27. Bridge speed table, pump cooling limits, official colors, wall cutaways: section 28. Core bypass flow, McCready's reactor sketch read in full, boiler tube bundle photos: section 29. Radiation monitors and set points, containment cooling and entry rules, system code letters: section 30. Numbers checked by calculation, and the engine spec: section 31.**
 
