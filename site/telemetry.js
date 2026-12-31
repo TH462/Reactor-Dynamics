@@ -522,7 +522,8 @@
       // The switch on privacy.html. Off deletes the counters and keeps the one word.
       setOff: function (off) {
         try {
-          if (off) { store('localStorage').setItem(PLAY_KEY, 'off'); forget(); }
+          // Full storage refuses even the short word: the count goes first, which makes room for it.
+          if (off) { forget(); store('localStorage').setItem(PLAY_KEY, 'off'); }
           else if (raw() === 'off') store('localStorage').removeItem(PLAY_KEY);
         } catch (e) { /* storage refused: nothing is counted anyway */ }
       },

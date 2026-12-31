@@ -57,6 +57,7 @@
   <div class="doc-head">
     <h1>Privacy</h1>
     <p>There are no accounts and no ads, and I do not track you across other sites. The simulator runs in your browser. It sends me counts of how it is used. There is no name in them, but I can often tell which visits come from the same browser.</p>
+    <p>I use this data for one thing: to make the simulator better. It shows me where people get stuck, what they use and what kind of players come back. You can help even more by telling me what you think. Press <strong>Feedback</strong> in the simulator, or email me at <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
@@ -156,7 +157,7 @@
 <script>(function () {
   var b = document.getElementById('playCountBtn'), t = document.getElementById('playCountState');
   var p = window.RD && RD.Telemetry && RD.Telemetry.play;
-  if (!p || !b) return;
+  if (!p || !b) { if (t) t.textContent = 'Your browser blocks the script that counts, perhaps with an ad blocker. So your days and minutes are not counted, and there is no button to show.'; return; }
   function show() {
     var s = p.state();
     b.hidden = s !== 'on' && s !== 'off';
@@ -165,7 +166,7 @@
       : s === 'browser' ? 'Global Privacy Control is on in your browser, so your days and minutes are not counted.'
         : s === 'none' ? 'Your browser does not allow storage, so your days and minutes are not counted.' : '';
   }
-  b.addEventListener('click', function () { p.setOff(p.state() !== 'off'); show(); });
+  b.addEventListener('click', function () { var stop = p.state() !== 'off'; p.setOff(stop); show(); if (stop && p.state() === 'on') t.textContent = 'Your browser refused to save this, perhaps because its storage is full. While it does, your days and minutes are not counted.'; });
   show();
 }());</script>
 <script src="site/nav.js"></script>

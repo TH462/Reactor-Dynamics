@@ -116,6 +116,12 @@ var INJECTIONS = {
   'privacy-opening-silent': [H, 'but I can often tell which visits come from the same browser', 'so nobody can be told apart'],
   'privacy-progress-not-sent': [H, 'Saved plants are not uploaded', 'They are not uploaded'],
   'site-anonymous-again': [T, 'numbers about use, never a code. They', 'anonymous. They'],
+  'privacy-no-reason': [H, 'I use this data for one thing: to make the simulator better.', ''],
+  'about-no-reason': ['about.html', 'I use them to make it better', 'I read them'],
+  'about-no-address': ['about.html', 'or you have an idea for the simulator, press <strong>Feedback</strong> in the simulator or email me at', 'or you have an idea, tell me:'],
+  'privacy-blocked-silent': [H, "if (t) t.textContent = 'Your browser blocks", "if (0) t.textContent = 'Your browser blocks"],
+  'privacy-refused-silent': [H, "if (stop && p.state() === 'on')", 'if (0)'],
+  'stop-needs-room': [T, "if (off) { forget(); store('localStorage').setItem(PLAY_KEY, 'off'); }", "if (off) { store('localStorage').setItem(PLAY_KEY, 'off'); forget(); }"],
   'privacy-minutes-undisclosed': [H, ' session_start.minutes_played', ''],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -268,6 +274,9 @@ function browserPart() {
   ck('stopped on the privacy page: the count is deleted, only the word "off" stays, later visits send none', b.local.getItem('rd_play') === 'off' && p && !('days_played' in p) && t.play.state() === 'off', JSON.stringify([p, b.local.all]));
   t.play.setOff(false); t.gone = true;
   ck('switched on again: starts at day 1', b.tab().open().days_played === 1);
+  b = Browser(); t = b.tab(); t.open(); b.run(MIN, [t]);
+  var put = b.local.setItem; b.local.setItem = function (k, v) { if (b.local.getItem('rd_play') !== null) throw new Error('QuotaExceededError'); put(k, v); }; t.play.setOff(true);
+  ck('stopped with the storage full: the count goes first and makes room for the word "off"', b.local.getItem('rd_play') === 'off' && t.play.state() === 'off', b.local.getItem('rd_play'));
   b = Browser(); t = b.tab(); t.open(); t.g.RD.Telemetry.setConsent('denied');
   ck('usage data declined: the count is deleted', b.local.getItem('rd_play') === null, b.local.getItem('rd_play'));
   b = Browser({ endpoint: '' }); t = b.tab(); t.open(); b.run(MIN, [t]);
@@ -535,6 +544,11 @@ function privacyPart() {
   vm.runInNewContext(js ? js[1] : '', g);
   var a = el.textContent; if (el.press) el.press();
   ck('the button stops the count, says so, and starts it again', !el.hidden && a === 'Stop counting my days and minutes' && st === 'off' && /^Stopped\. The count in this browser is deleted\. The other usage data is still sent\.$/.test(note.textContent) && (el.press(), st === 'on'), st + ' ' + note.textContent);
+  g.RD.Telemetry.play.setOff = function () {}; st = 'on'; el.press(); var refused = note.textContent;
+  delete g.RD.Telemetry; note.textContent = ''; vm.runInNewContext(js ? js[1] : '', g);
+  ck('... and says so when the browser refuses to save it, or blocks the script that counts', /^Your browser refused to save this/.test(refused) && /^Your browser blocks the script that counts/.test(note.textContent), refused + ' | ' + note.textContent);
+  var why = /to make the simulator better\. It shows me where people get stuck/.test(text), ab = src('about.html').replace(/\s+/g, ' '), help = (/<h2 id="help">[\s\S]*?<\/section>/.exec(ab) || [''])[0];
+  ck('Privacy, at the top, and About say why the numbers are kept, and ask for feedback with the address (owner, 2026-12-31)', why && text.indexOf('to make the simulator better. It shows') < text.indexOf('What stays on your machine') && /I use them to make it better/.test(help) && /href="privacy\.html"/.test(help) && /<strong>Feedback<\/strong> in the simulator or email me at <a href="mailto:reactordynamics@gmail\.com">/.test(help));
   ck('nothing opens by itself: no dialog, banner or alert for it', !/<dialog|role="(alert)?dialog"|alert\(|confirm\(/.test(html));
 }
 
