@@ -32,6 +32,8 @@
     });
     if ((sec = num(plant.read('shaft_revs'))) != null) S.revs = sec; if ((sec = num(plant.read('ship_clock'))) != null) S.clock = sec;
     S.power = plant.read('display_power') ? 1 : 0;
+    /* gauges to look at: those behind an alarm that stands now. A plant that cannot say has none */
+    S.care = {}; if (plant.explain) (plant.alarms() || []).forEach(function (n) { plant.explain(n).forEach(function (g) { (S.care[g] = S.care[g] || []).push(+n); }); });
     /* the data display takes a new figure once a second, so that it can be read */
     var k = [Math.floor(S.clock), S.disp.i, S.disp.held.join(), S.power].join('|'); if (S.xk !== k) { S.xk = k; S.x = {}; [S.disp.i].concat(S.disp.held).forEach(function (i) { if (i != null) S.x[C.DATA[i].id] = num(plant.read(C.DATA[i].id)); }); } };
 

@@ -607,6 +607,22 @@ Test the drawn panel against these before any lesson is written.
 5. **Scram recovery:** 21 pairs of lamps change over 4 minutes, and the player can see which rod is late.
 6. **Answer a bell:** telegraph, throttle, shaft speed and reactor power without leaving panel 4. **Reactor power must repeat there** in the top strip.
 
+### 7.1 Getting about the console
+
+*(OWNER, 2026-12-31: "You couldn't read the gauges and see the whole thing at once." "I'm thinking you see the whole console and you click a panel section to "walk up to it". Viewing the whole board you can see lights and alarms and maybe some of the more prominent gauges.")*
+
+| | What | Ruling |
+|---|---|---|
+| Whole board | the page opens on it: six sections, alarms by name, the main readings of each below | quote above |
+| Walk up | click a section, upright or desk; arrows go to the next; Escape goes back | quote above |
+| Glow | a gauge behind an alarm that stands has a cyan ring, dashed and steady, near and far, until the alarm is gone. The simulator's own sign for "watch this"; a dark line under it for the green paint | *(OWNER, 2026-12-31: "We could highlight gauges that need attention with the cyan glow.")* |
+| Alarm to gauge | click the alarm; the gauge opens large and names the alarm | approved with the next two *(OWNER, 2026-12-31: "I like the thighs you said you'd add.")* |
+| Pins | P on a gauge keeps it in a row below, six at most | same |
+| Helps off | one switch puts away the glow, the readings in the bar and the pins: the ship had none of them | same |
+| Second window | the cutaway alone, or another console, on the same ship; controls work in both | *(OWNER, 2026-12-31: "Is it possible to split it into two browser windows? One could show the console and the other the cutaway or another console?")* |
+
+A phone has none of the last three. The horn sounds in the first window only, unless switched on in the other. Not tried: Safari, Firefox, a second screen, a window hidden for minutes.
+
 ---
 
 ## 8. Build order and checks

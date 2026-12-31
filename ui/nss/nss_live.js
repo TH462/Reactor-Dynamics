@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var NSS = globalThis.RD.nss, note = document.getElementById('notice');
+  if (NSS.twin && NSS.twin.on) return;      /* a second window has no plant of its own */
   if (/[?&]demo\b/.test(location.search)) return;
   function say(a, b) { note.innerHTML = '<b></b> <span></span>'; note.firstChild.textContent = a; note.lastChild.textContent = b; }
   say('Starting the plant.', 'A few seconds. The readings are not hers yet.');

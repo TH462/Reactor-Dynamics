@@ -116,6 +116,14 @@
     'st-cw29': function (P) { return 100 * P.r.desk.cw_open; }, 'st-freg-port': function (P) { return 100 * P.n.steam.valves.feed[0]; }, 'st-freg-stbd': function (P) { return 100 * P.n.steam.valves.feed[1]; }, 'st-dump': function (P) { return 100 * P.n.steam.valves.dump; } };
   var SAMPLE = { containment: 'CONTAINMENT', shield: 'SHIELD AREA', manifold: 'WASTE GAS' }, MORE = { relief_line_temp: 'relief_line_f', letdown_temp: 'letdown_f', seal_water_temp: 'seal_tank_f', cooling_water_temp: 'cw_out_f', cont_dome_temp: 'containment_dome_f', cont_lower_temp: 'containment_lower_f' };
 
+  /* alarms that hear a state, not a channel [estimate] */
+  var EXPLAIN = { 32: ['surge_level'], 59: ['pump_amps_1', 'pump_amps_2', 'pump_amps_3', 'pump_amps_4'] };
+  function explain(n) {
+    var I = NSS.data.instruments, G = NSS.data.desk.GAUGES, root = function (c) { while (I.CHANNELS[c] && I.CHANNELS[c].sees) c = I.CHANNELS[c].sees; return c; }, o = [];
+    I.WINDOWS.forEach(function (w) { if (w.n !== +n) return; [w.ch, w.or].forEach(function (c) { if (!c) return; var amp = /^amps_p(\d)$/.exec(c); if (amp) o.push('pump_amps_' + amp[1]); Object.keys(G).forEach(function (g) { if (root(G[g]) === root(c)) o.push(g); }); }); });
+    return o;
+  }
+
   /* where the handles stand when the watch takes over: the word engraved there, or 0 to 100 */
   function handles(P) {
     var o = {}, d = P.d, sw = P.s.services.el.sw, up = function (w) { return w.toUpperCase(); }, C = NSS.console;
@@ -176,6 +184,8 @@
       if (it && (it.kind === 'set' || it.kind === 'heaters')) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */
     };
     P.alarms = function () { return P.n.instruments.lit.map(Number); };
+    /* the gauges that explain an alarm: those on the channel its switch hears, or on what that channel sees */
+    P.explain = function (n) { return EXPLAIN[n] || (EXPLAIN[n] = explain(n)); };
     P.step = function (sec) { var n = Math.max(1, Math.ceil(sec / STEP - 1e-9)), r; for (var i = 0; i < n; i++) r = K.step(P.d, sec / n); look(r); };
     P.handles = function () { return handles(P); };
     /* the reactor as it is, not as the gauges say: for the drawing beside the board (nss_reactor_pane.js) */

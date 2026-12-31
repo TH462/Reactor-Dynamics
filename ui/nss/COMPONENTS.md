@@ -182,4 +182,8 @@ A pump current is given in amperes of the winding its selector picks; on LOW the
 
 **Optional:** `alarms()` gives the numbers of the windows whose condition is true now (the page does new, acknowledged, cleared and reset); `step(seconds)`; `reset()`, `raise(n, seconds)`, `callOrder(position)` and `askScram()` for the Demo menu, whose lines hide without them.
 
+**Which gauge explains an alarm: `explain(n)`** (optional). List of gauge ids for window `n`: those on the channel its switch hears. The page draws the cyan glow around them while the alarm stands (`S.care`, filled in `NSS.link.pull`), and a click on the alarm goes there. Without it nothing glows.
+
+**A second browser window** (`nss_twin.js`, menu "Second window"): `console.html?second#panel=all` or `#reactor`, opened by the first. It has no plant. The first sends its state `S` after every step and after every order; the second sends orders, which the first carries out as if by hand (`ACT` in `nss_console.js`), so there is one ship and one set of handles. What a window holds down is let go when it closes or is silent for 4 s. Words and units are each window's own. Messages only (`postMessage`), so it also works from plain files; both sides take messages only from the window they belong to.
+
 **Also optional:** `handles()`: where each handle stands when the watch takes over, the engraved word or 0 to 100 by item id (without it, the places in the data). `jobs(id)`: what the Outside Man can do of a job, as button texts; `job(id, i)` sends him and returns what he says. `news()`: a sentence to show once, or nothing. `cause()`: once for each scram she makes herself, why; it is shown and goes into the alarm log. `minutes(id)`: how long a job takes.
