@@ -88,9 +88,10 @@ function suite(Z, say) {
   /* ---- T7 [fit]. Gauge read to 1 % of its wide scale, 1,400 to 2,400 psi */
   function idle(dt) { var s = Z.create({ P_mpa: g2(1720) }), r; for (var i = 0; i < 14400 / dt; i++) r = Z.step(s, dt, { surge_kgs: 0 }); return r; }
   var h496 = W.h_l(C(496), g2(1735)), h521 = W.h_l(C(521), 1750 * PSI);
-  function spray(dt, frac) {                                     /* the rigid loop gives the spray and takes it back by the surge line */
-    var s = Z.create({ P_mpa: g2(1700) }), r, sp = 0;
-    for (var i = 0; i < 300 / dt; i++) { r = Z.step(s, dt, { surge_kgs: -sp, heaters: ALL, spray: 1, flow_frac: frac, h_cold: h496 }); sp = r.spray_kgs; }
+  var LOOP_KG = 28300;                                          /* water of the primary outside the pressurizer, from the whole ship */
+  function spray(dt, frac) {                                     /* the loop gives the spray and takes it back by the surge line; its own water swells as pressure falls */
+    var s = Z.create({ P_mpa: g2(1700) }), r, sp = 0, P0 = g2(1700), P1 = P0, V = LOOP_KG / W.rho_l(C(508), P0), h508 = W.h_l(C(508), P0);
+    for (var i = 0; i < 300 / dt; i++) { r = Z.step(s, dt, { surge_kgs: -sp + V * (W.rho_from_h(h508, P0) - W.rho_from_h(h508, P1)) / dt, h_hot: W.h_l(C(521), P0), heaters: ALL, spray: 1, flow_frac: frac, h_cold: h496 }); sp = r.spray_kgs; P0 = P1; P1 = r.P; }
     return r;
   }
   var a = idle(0.5), b = spray(0.1, 1), rho = W.rho_l(C(496), g2(1535));
@@ -389,7 +390,7 @@ var FAULTS = [
   ['all banks smooth', 'engine', "(i === 0 ? p : p >= 0.5 ? 1 : 0)", "p"],
   ['cutout at 9 in', 'data', "cutout:    N(6,", "cutout:    N(9,"],
   ['heat loss doubled', 'data', "N(8.15, 'kW'", "N(16.3, 'kW'"],
-  ['spray 20 gpm', 'data', "N(29, 'gpm'", "N(20, 'gpm'"],
+  ['spray 20 gpm', 'data', "N(31, 'gpm'", "N(20, 'gpm'"],
   ['spray does not condense', 'engine', "Math.min(or0(ms * (hf - s[1])) / Math.max(pz.h_stm - hf, 1), pz.m_stm)", "0"],
   ['spray blind to flow', 'engine', "or0(drv.flow_frac) * D.SPRAY", "D.SPRAY"],
   ['no aux spray', 'engine', "aux = or0(drv.spray_aux_kgs)", "aux = 0"],

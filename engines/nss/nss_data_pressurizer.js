@@ -53,7 +53,7 @@
     air:       N(120, 'F', E, '5.11 keeps containment under 140 F above and 115 F below')
   };
   var SPRAY = {
-    full:      N(29, 'gpm', D, '5.5: 27 to 35, all pumps at full speed. 29 meets T7 with 496 F water; 508 F water would need 31')
+    full:      N(31, 'gpm', D, '5.5: 27 to 35, all pumps at full speed. 31 meets T7 in the rig of the vessel alone and on the whole ship at sea (run_nss_voyage): as pressure falls the loop water swells into the pressurizer and holds it up. 29 met it only against a rigid loop')
   };
 
   var SURGE_LINE = {

@@ -511,7 +511,7 @@ Boiling heat transfer does improve with load, so the truth is likely both. Build
 
 **Level.** Program: -9.5 in at 20 % power and below, straight line to +2.0 in at 80 % and above. Zero is midway between the level nozzles. Alarms at +14 and -11.5 in.
 - The program was written to hold boiler water **mass** constant from 20 to 80 % (1260). So the 11.5 in rise **is the swell**: about **0.19 in per % power** at steady state [derived]. That is the only swell figure in hand, and it is a good one.
-- Level = mass term + swell term. **Timing: start with 12 s** [estimate], read off a figure of Lawson and Turso's 2012 model (§31, end), where swell is 63 % done about 12 s after a load step. Swell follows steam bubbles in the risers: up when steam flow rises or pressure falls, down when cold feed enters.
+- Level = mass term + swell term. **Timing: 10 s** [estimate], fitted to Figure 6 of Lawson and Turso's 2012 model (§31, end): their load goes from 30 to 70 MW at 4 MW/s, so a 10 s ramp, not a step; with the ramp taken out a lag of 9.9 s fits within 0.5 %. It was 12 s until the full text came (2026-12-31). Swell follows steam bubbles in the risers: up when steam flow rises or pressure falls, down when cold feed enters.
 - **Drum size, from the builder's drawing** (SA1 Figure 23, scans 161 to 164): outside diameter **about 55.7 in (1.41 m)**, straight part **144 in (3.66 m)**, rounded ends about 15 in deep. [derived], scaled from the drawing's printed dimensions; two views agree within 0.5 in. **Wall: 1.85 in** [derived], scaled from HAER sheet 15; the builder's drawing does not give it. Inside volume then about 198 ft³.
 - **Level zero is 2.8 in below the drum centerline** [derived]. The end view has three pairs of small nozzles, 12.5 in above and 18.1 in below center. They are unlabeled; level connections is the likely reading, since +14 and -11.5 in both fall inside their 30.6 in span.
 - **Surface: 56 ft² (5.2 m²) on average, about 240 lb per inch** [derived]; 59 at +2.0 in, 52 at -9.5. Use the drum's shape, not one number. **This is the most it can be:** baffles and cyclones take some of it, how much is not known. Range 40 to 60.
@@ -885,6 +885,15 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 **Why T4 is suspect.** The page was read 2026-12-29 (SA4 Table I, p 19, scan 30): **472 is clearly printed, in both the lowest and the final column.** It is not a misread. It still does not fit the study's own table: in the other three runs steam ends 80 to 85 °F under the average, here only 74, though the power is the same as in T3. **482 would give 84.** With rods still, half the coefficient can also at most about double the 12 °F drop of T3, to near 484. CHECK gives 482, and 485 with the study's own inputs, whose steam temperature matches exactly, 398 °F. So a misprint of 482 is likely, but that is an inference. T4 passes or fails nothing.
 
+**On the whole ship, 2026-12-31** (`test/run_nss_voyage.js`). Met: T6 (drum peaks at 784 psig; the reactor scrams on outlet temperature), T7 (157 psi, spray 31 gpm; 29 had been fitted against a loop that could not swell), T10 (22.7 °F to the first rod out at 36 min 30 s, with emergency cooling on by itself). Missed, with cause:
+
+- **T8: 26.6 °F per hour, against 20.** The cooler takes its rated 4 million Btu/hr; the rate is the heat capacity, 139,000 Btu/°F from her drawings against the 200,000 K divides by (4.5, open).
+- **T9: drum peaks at 783 psig, 12 under the safety valves, so power ends at 13 MW and not 20.** About 7 of the study's 20 MW is steam through valves that do not open here. The boiler's steel takes the difference.
+- **T13: 18.2 °F against 15 ±3.** The record gives no times for the pumps and the generator; ours are estimates.
+- **T14: pressure peaks at 1,750 psig and no valve lifts, against 2,025 at 45 min.** Hottest average 515 °F, study 519. The study squeezes the pressurizer's steam without loss; here it condenses over the half hour.
+
+Not run: V5, and R5, which needs a steam line break.
+
 ### 11.4 Ship
 
 | # | Kind | Test | Limit |
@@ -954,7 +963,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Turbine efficiency at part load | full power value | turbine drawings; a steam rate curve |
 | Fuel rise, or Doppler | 5.0 °F per MW, the same in both passes, with Doppler times 1.41, to reach -1.2 cents per MW (1.46 until 2026-12-30: the check model had an unsupported 0.87 on the pass 2 rise). **The other way:** 7.3 °F per MW with nominal Doppler. T1 comes out nearly the same (within 0.7 MW), but 7.3 stores 46 % more heat in the fuel, which matters for R3, T10 and T13 | a model of the fuel gap. Run R3, T10 and T13 both ways |
 | Feed enthalpy in T1 | **285 Btu/lb,** ruled 2026-12-30. Before that 326, a balancing number that left out 0.6 MW of pump heat (with it, 314). Evidence: run 4D (Figure 84) has the ship at 42.5 MW on about 160,000 lb/hr, which gives about 285, and the report's model at 45 MW on about 169,500, about 298. All steady points of the ship together, with pump heat counted as she counted it (PDF p 158), support about **285, good to 15**, near 45 MW: single points run from 240 to 316, and a 3 % error in steam flow moves one by 27. It helps T1's power, which is why Tim was asked and why scores with 326 and 314 stay printed beside it | the ship's feed temperature during run 3D |
-| Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
+| Swell time constant | 10 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
 | Steel conduction | layers of the real thickness (4.5); pumps, valves and boiler heads taken as 3 in walls | their drawings |
 | Electric plant, cooling water, air (step 2) | all in `nss_data_services.js`, each marked. The ones that matter to a player: overcurrent signal at 125 % for 2 s; board transfer 0.3 s; second diesel 5 s after the first; a full speed primary pump stays off after a power loss until its switch is worked again; compressors fail after 10 min hot; gauges fade from 20 to 3 psig of air | relay settings and the electric plant's test record |
 | One generator, no diesels, two pumps stopped | the engine gives 1,423 kW, the ship's paper 1,373 (limit 27): **declared miss**. The paper counts 230 kW a pump, this spec 200 | a pump power reading |
