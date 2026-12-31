@@ -297,15 +297,21 @@
     }
     q.T = T; q.P = s.P; return s;
   }
+  function ventFlow(h, P) { return P > QT.open ? clip((P - QT.open) / (QT.full - QT.open), 0, 1) * areas().quench * criticalFlux(h, P) : 0; }
+  function pushedTo(h, P, kgs) {              /* the pressure at which its relief passes kgs of water */
+    var lo = Math.max(P, QT.open), hi = Math.max(lo, QT.full), i;
+    for (i = 0; i < 8 && ventFlow(h, hi) < kgs; i++) { lo = hi; hi *= 1.5; }
+    for (i = 0; i < 24; i++) { var m = (lo + hi) / 2; if (ventFlow(h, m) < kgs) lo = m; else hi = m; }
+    return hi;
+  }
   function stepQuench(q, dt, mdot, h) {
     var out = { kgs: 0, air_kgs: 0, h: 0 };
     if (!(mdot > 0) && q.P <= QT.open) return out;
     var n = Math.max(1, Math.ceil(dt / NUM.quench_h - 1e-9)), d = dt / n, H_out = 0;
     for (var i = 0; i < n; i++) {
       q.m += mdot * d; q.U += mdot * h * d;
-      var s = settle(q), wet = s.Vg <= 1.05 * QT.gas_min * QT.V, lift = clip((q.P - QT.open) / (QT.full - QT.open), 0, 1);
-      var w = lift > 0 ? lift * areas().quench * criticalFlux(wet ? W.h_l_sat(q.T) : W.h_g(W.P_sat(q.T)), q.P) * d : 0;
-      /* a full tank cannot hold more: what comes in pushes as much water out, and that needs little over the opening pressure */
+      var s = settle(q), wet = s.Vg <= 1.05 * QT.gas_min * QT.V, w = ventFlow(wet ? W.h_l_sat(q.T) : W.h_g(W.P_sat(q.T)), q.P) * d;
+      /* a full tank cannot hold more: what comes in pushes as much water out, at the pressure that takes */
       var over = wet ? s.ml - (1 - QT.gas_min) * QT.V * W.rho_l_sat(q.T) : 0, push = over > w;
       if (push) w = over;
       if (w > 0) {                            /* gas leaves as it is mixed; with no gas space left, water does */
@@ -313,7 +319,7 @@
         var hW = wet ? W.h_l_sat(q.T) : W.h_g(ps), dH = mW * hW + mA * (QT.cp_air * q.T + 0.287 * 273.15);
         q.m -= mW; q.air -= mA; q.U -= dH;
         out.kgs += mW / dt; out.air_kgs += mA / dt; H_out += mW * hW;
-        s = settle(q); if (push) q.P = Math.max(q.P, QT.open);
+        s = settle(q); if (push && i === n - 1) q.P = pushedTo(W.h_l_sat(q.T), q.P, w / d);
       }
     }
     if (out.kgs > 0) out.h = H_out / (out.kgs * dt);
@@ -461,7 +467,6 @@
       P: P, beyond_model: beyond, m_pzr: pz.m_pzr,
       surge_kgs: surge, surge_kW: H_line / dt,                     /* + into the vessel; the heat it carried at the loop end */
       surge_misfit_kJ: booked - H_line,                            /* owed to the loop; not 0 only when a step empties the surge line */
-      surge_misfit_kW: (booked - H_line) / dt,                     /* the same as a rate: nss_plant.js reads it */
       surge_h: pz.h_line, T_surge_c: TFH(pz.h_line, P),
       external_kg: (loopSpray + aux - gone) * dt,                  /* the core's M_total is owed this, once */
       spray_kg: loopSpray * dt, spray_aux_kg: aux * dt,            /* what the loop owes for this step, kg */
