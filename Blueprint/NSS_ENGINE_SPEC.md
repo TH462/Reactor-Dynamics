@@ -572,21 +572,22 @@ Fit to the ahead-to-astern run only. **The astern-to-ahead run is kept back as t
 | Source | Rating | Starts when |
 |---|---|---|
 | Turbine generators, 2 | 1,500 kW; 25 % overload for two hours [sourced] press kit PDF p 32 | - |
-| Auxiliary diesels, 2 | 750 kW, on line in 10 s | either generator trips or overloads, **any scram**, low bus voltage |
-| Emergency diesel | 300 kW | main bus below 380 V |
-| Battery | **one hour** of vital load (§39.1; the older paper says about 30 min) | - |
+| Auxiliary diesels, 2 | 750 kW, on line in **10 s when the main bus is dead, about 1 min when it is live** [sourced] Reactor Systems Tests PDF p 66 | either generator trips or overloads, **any scram**, low bus voltage |
+| Emergency diesel | 300 kW, on the emergency switchboard in about 5 s [sourced] same, p 67 | main bus below 380 V |
+| Instrument battery | **one hour** of vital load (§39.1) | - |
+| Ship's emergency battery | 500 A for 30 min, bridges the gap until the emergency diesel runs [sourced] SA1 PDF p 380 | - |
 
 - After a scram the generators run on the boilers' stored steam for several minutes, drawing about 15 % of normal steam.
 - Emergency diesel carries: two primary pumps at half speed, one containment fan, emergency cooling, heater banks 1 and 2.
 - Low speed pump feeds: board D1 has P1 and P3, D2 has P2 and P4. **Losing one board still leaves one pump in each loop.** Each board moves by itself to the emergency switchboard when its main section dies [sourced] §32.2.
 - **Emergency switchboard** [sourced] §43.2: fed from the port or the starboard main switchboard, whichever is chosen (`emergency_board_select`, port at start [estimate]), then the other, then the emergency diesel [derived]. Its 120 V final bus goes to battery below 98 V and back at 114 V.
-- Below 1,500 kW of capacity the rule is shut down and cut load. **Loads that are not vital drop by themselves when a generator is lost** (EOP 2 D; window 143) **on generator overcurrent or reverse power, and on any scram** [sourced] press kit PDF p 24 to 26; `shed_load` drops them by hand (EOP 1 C6). Which loads: 500 kW as one block [estimate].
+- Below 1,500 kW of capacity the rule is shut down and cut load. **Loads that are not vital drop by themselves when a generator is lost** (EOP 2 D; window 143) **on generator overcurrent or reverse power, and on any scram** [sourced] press kit PDF p 24 to 26; `shed_load` drops them by hand (EOP 1 C6). Which loads: 336 kW as one block [derived], the ship's 2,169 less the 1,833 kW one generator was left with.
 - **Throttle motors** are fed from the emergency switchboard: with all power lost the throttle waits for the emergency diesel (EOP 2 A3).
 - Primary pumps have no automatic bus transfer.
 - Full speed pump feeds [sourced] §32.2: main bus section 1 has P1 and P3, section 2 has P2 and P4. **Losing one section also leaves one pump in each loop.**
 - Heater banks 1 to 5: 16.7, 16.7, 33.4, 56 and 100 kW (two halves of 50) [sourced] §32.2.
 - **Pump load** [derived]: 200 kW each at full speed, hot, as an average of four. At half speed a pump takes an eighth of that, 25 kW; its motor is rated 50 hp [sourced]. **Pump current** for the gauge and windows 41 to 44: power over (1.732 x 450 V x 0.80 [estimate]), so about 321 A at full and **40 A at half**. Scale the full speed load with water density. Panel spec 6.3.
-- Bus tie closed in normal running (§14.4).
+- Bus tie closed in normal running (§14.4). **Motor boards A, B and C move by themselves to the other main section when theirs dies** [sourced] SA1 PDF p 383, so one dead section stops two primary pumps but not cooling or air.
 - **Least to keep the reactor on:** one turbine generator with one auxiliary diesel ready, or both auxiliary diesels running [sourced] §39.1. A scoring rule, not a trip.
 
 ### 5.10 Auxiliaries that must work
@@ -953,6 +954,9 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Feed enthalpy in T1 | **285 Btu/lb,** ruled 2026-12-30. Before that 326, a balancing number that left out 0.6 MW of pump heat (with it, 314). Evidence: run 4D (Figure 84) has the ship at 42.5 MW on about 160,000 lb/hr, which gives about 285, and the report's model at 45 MW on about 169,500, about 298. All steady points of the ship together, with pump heat counted as she counted it (PDF p 158), support about **285, good to 15**, near 45 MW: single points run from 240 to 316, and a 3 % error in steam flow moves one by 27. It helps T1's power, which is why Tim was asked and why scores with 326 and 314 stay printed beside it | the ship's feed temperature during run 3D |
 | Swell time constant | 12 s, from a 2012 model, not the ship | no level trace of the ship is in hand. The PWR's first try at swell in the physics came out 4 times too big, and it fell back to a fit on the gauge. **Keep that fallback** |
 | Steel conduction | layers of the real thickness (4.5); pumps, valves and boiler heads taken as 3 in walls | their drawings |
+| Electric plant, cooling water, air (step 2) | all in `nss_data_services.js`, each marked. The ones that matter to a player: overcurrent signal at 125 % for 2 s; board transfer 0.3 s; second diesel 5 s after the first; a full speed primary pump stays off after a power loss until its switch is worked again; compressors fail after 10 min hot; gauges fade from 20 to 3 psig of air | relay settings and the electric plant's test record |
+| One generator, no diesels, two pumps stopped | the engine gives 1,423 kW, the ship's paper 1,373 (limit 27): **declared miss**. The paper counts 230 kW a pump, this spec 200 | a pump power reading |
+| Air loss and the primary pumps | their cooling return valves need air to open (final safety report PDF p 63), so losing air also starts the pumps' 15 min without cooling. EOP 4 does not list those alarms | the drawing of those valves |
 | Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
 | Loop volume beyond the gate valves | 124 of 155 ft³, good to about 3 | a pipe drawing with lengths |
 | Most steam the boiler water can hold | 80 % of the space below the drum, and four times the water's volume. Without a limit the gauge hides a nearly empty boiler when far too much steam is drawn; 70 or 90 % moves the low level alarm by 20 to 30 s | a circulation test |
