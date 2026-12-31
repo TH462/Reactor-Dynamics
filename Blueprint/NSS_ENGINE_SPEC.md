@@ -287,7 +287,7 @@ No ship test of either path is in hand.
 - **Conduct heat into the real thickness,** in layers. The vessel wall is 6 1/2 in: its inner inch answers in seconds, the whole of it in 10 to 15 minutes. A single 120 s lag is wrong for it.
 - **What this does to T1** (paper model, one lag per lump): power at 2, 3 and 4 min becomes 16.1, 11.4 and 10.1 MW against the ship's 18.5, 13.5 and 11.7. **It misses, where 105,000 met.** So the large steel was covering for something else, not proven by T1. Run T1 both ways: this table, and 105,000 as the first version had it (42,400 at 15 s on pass 1, 40,000 at 120 s on the upper plenum, 10,000 a loop at 120 s, 1,300 tubes). Do not pick by which one passes.
 - The per loop lumps go with the loop when it is shut (4.6). **They must not trade heat with water on the reactor side,** or heat would cross a shut valve. The 30 ft of hot leg on the reactor side has its own small steel, about 400 Btu/°F, and the 5 ft³ cold leg end about 65 [estimate, wall 3/4 in]. **Lag 30 s, not 120** [derived]: a 3/4 in wall follows the water in 13 s if carbon steel, 35 s if stainless. The 120 s is for thick parts. Count both out of the loop's own steel.
-- **Pressurizer steel is extra** (about 2,800 Btu/°F, 5.5). It follows the pressurizer, not the loops.
+- **Pressurizer steel is extra** (about 3,160 Btu/°F, 5.5). It follows the pressurizer, not the loops.
 - The CHECK numbers in this spec still use the first version: two lumps, 45,000 and 60,000, both on the reactor side.
 
 **Do not leave this out.** CHECK, 1962 test, power at 2 minutes: 12.6 MW without steel, 19.2 with it; the ship had 18.5.
