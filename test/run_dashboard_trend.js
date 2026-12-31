@@ -423,6 +423,8 @@ function dispatchSql(q) {
   // Returning players (2026-12-15): the bot probe and the session_start read; detail in run_dashboard_players.
   if (s.indexOf('WHERE double11 = 1') !== -1) return [];
   if (s.indexOf('max(double13) AS r FROM') !== -1 && / GROUP BY s, h /.test(s)) return [{ s: 'a', h: '2026-09-17 15:00:00', r: 1 }];
+  // Players who come back (2026-12-31): the four reads of players.js; detail in run_players.js.
+  if (/ORDER BY t LIMIT 20001/.test(s) || /blob10 <> 'internal'/.test(s)) return [];
   if (s.indexOf('AS h, max(timestamp) AS b') !== -1) return SIM_HOURS.slice();
   if (s.indexOf("blob1 IN ('feedback_open'") !== -1) return [];
   if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();

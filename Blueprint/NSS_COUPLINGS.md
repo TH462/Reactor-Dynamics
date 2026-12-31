@@ -16,7 +16,7 @@ One page, written 2026-12-30 before the first code, as `NSS_ENGINE_SPEC.md` 12 a
 | 9 | **The bridge drives the reactor** | a bell order becomes steam, temperature, then power; astern too | step 2 | V1 to V5 |
 | 10 | **Seal water, letdown and makeup hold the level between them** | stop letdown and level climbs, since seal water keeps coming | step 2 | false isolation, EOP 7 |
 | 11 | **Losing air blinds the gauges, not the plant** | needles fall, alarms lie, true level rises | step 2 | EOP 4 |
-| 12 | **Electric power, cooling water and air hold each other up** | one bus lost takes pumps, then cooling, then air | step 2 | EOP 2, 5 |
+| 12 | **Electric power, cooling water and air hold each other up** | one main section lost takes two pumps and nothing more: the motor boards change over. **Both lost, or one lost with a stuck transfer switch,** takes pumps, then cooling, then air | step 2 | EOP 2, 5 |
 | 13 | **Xenon barely matters here** | critical again 23 minutes after a scram at sea | step 1 physics, step 2 trip | R2, V5 |
 
 **Order of the auxiliaries in step 2, from this list:** pressure zones (7); steam, feed, condenser and shaft (5, 9); seal water, letdown, makeup (10); electrical, cooling water, air (12, 11); emergency cooling (8); then containment and radiation, which only report.

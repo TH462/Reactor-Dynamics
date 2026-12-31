@@ -76,3 +76,6 @@ dist-site/
 # wrangler local state/cache (dev sessions, remote-preview bundles) -- never committed
 worker/.wrangler/
 .wrangler/
+
+# a probe test/run_ci_shards.js writes and removes; left behind only if that run is killed
+test/run_zz_env_probe_delete_me.js

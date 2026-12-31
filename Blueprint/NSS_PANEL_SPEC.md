@@ -24,19 +24,20 @@ The control room console: what is on it, what each part shows or does, and which
 | P8 | The two wells on the desk of panel 3 *(OWNER RULING, 2026-12-30: "Add the display")* | **A working data display in both wells** (3.3b). Replaces the empty wells ruled earlier the same day | Record §48: photos in service show it fitted. What it read is our inference |
 | P9 | The 1966 main feed pumps (same ruling) | **A setup option.** At start: the original pumps, started by phone. With the option: the start buttons work, and the two status windows and LIGHT TEST are drawn | §46. Capacity of the new pumps is not known: keep 650 gpm [estimate] |
 
-### 1.1 Three boards, one plant
+### 1.1 Four boards, one plant
 
 *(OWNER RULING, 2026-12-30: "I was thinking the first version is as realistic as we can make it.")* The player picks one and may switch at any time; nothing resets.
 
 | Order | Board | What it is |
 |---|---|---|
+| - | **Cutaway** | the drawing you play on, like the SLS-100 (`NSS_CUTAWAY_SPEC.md`, approved). In the list with the others *(OWNER, 2026-12-30: "the cutaway is on the list of control panels that plays like the sls-100")* |
 | 1 | **Original** | this spec: as real as the sources allow. Built first |
 | 2 | **Condensed** | same style, simpler and smaller. Designed after the original has been played, from what players really use |
 | 3 | **Modern** | a later screen-based control room (HMI) for the same plant, with a few modern features |
 
-- All three send the same commands and read the same instruments, so **no plant logic may live in a board.** That is what makes 2 and 3 cheap.
+- All four send the same commands and read the same instruments, so **no plant logic may live in a board.** That is what makes 2 and 3 cheap.
 - **Proposed for the modern board, not ruled:** features that only show (trends, alarm order, computed margins) come with the board. Features that act (automatic control the ship did not have) are a setup option, "modernized plant", so the 1965 ship stays the 1965 ship.
-- The cutaway (`NSS_CUTAWAY_SPEC.md`) stands beside all three.
+- Which opens first is ruled for two of them: Learning the cutaway, Industry the original (cutaway spec C2).
 
 ---
 
@@ -617,6 +618,8 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **A. Drawing** | any time | all six panels drawn with no plant behind them: fake readings, lamp test, phone layout | Tim has seen it and it reads on a phone |
 | **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel and the phone; port to sea and back; EOP 2, 4 and 8 played through |
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
+
+**Stage A goes part by part.** *(OWNER RULING, 2026-12-30: "When we build the console we should go through the pictures and design each component as accurately as possible.")* List every kind of part on the console; for each, note its shape, colors, scale and lettering from the best photos; draw it once as a reusable part; lay it beside the photo and correct it. Tim sees the comparison sheets before the panels are finished. The sheets hold other people's photos, so they never go into the repository (rule 9). Where today's photos and the 1960s ones differ, 1965 wins (P2).
 
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
 **Low pressures:** the gauges run 0 to 2,000 psig, too coarse for the 110 to 125 psig of a cold start. Use pressurizer temperature, 344 to 353 °F, and a **pressure and temperature chart** (PS-09 Figure II) in the heatup scenario.

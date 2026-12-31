@@ -9,8 +9,8 @@
  *      note they typed, so it is the one path that may contain their words.
  *
  * They are separate because they answer to different rules. Path 1 is passive, so it
- * must be boring: a visitor who never notices it must not be able to be identified by
- * it, which is what invariants c/d/e are for. Path 2 is an act — the user is
+ * must be boring: it never says WHO a visitor is and carries no code of theirs, which is
+ * what invariants c/d/e are for. Path 2 is an act — the user is
  * deliberately sending a bug report — so it may carry much more. Merging them would
  * drag path 2's richness into path 1's silence, which is how analytics turns into
  * surveillance.
@@ -33,8 +33,10 @@
  * So path 1 is now on by default and DISCLOSED on privacy.html, which is the posture
  * every cookieless analytics product takes. What makes that defensible is not the
  * disclosure but invariants c/d/e below: no persistent id, no free text, no cookies,
- * and an IP used only as a rate-limit key and never stored. The Settings toggle is
- * the opt-out, and it is the only thing THIS FILE ever writes to localStorage. The
+ * and an IP used only as a rate-limit key and never stored. There is no switch for it in
+ * the interface since 2026-08-11 (owner); setConsent stays and is honoured. The play counters
+ * have theirs on privacy.html. This file writes two things to localStorage: that choice, and since 1.12.5 the
+ * play counters (`rd_play`, see THE PLAY COUNTERS below). The
  * simulator's other localStorage keys are UI state, not telemetry, and none is ever sent:
  * panel layout, progress, autosave, coach marks, the feedback nudge's once-per-browser flag
  * (`rd_seen_fbnudge`, ui/app.js), and the two device-local visit stamps
@@ -42,8 +44,12 @@
  *
  * NOTE the limit honestly: EU/UK ePrivacy asks for consent before ANY non-essential
  * storage on the device, sessionStorage included. The consent-free reading rests on
- * the data being anonymous and session-scoped. It is the mainstream position, not a
- * settled one — if that call is ever revisited, restore a prompt that a filter list
+ * the data being anonymous and session-scoped, AND SINCE 1.12.5 IT IS NOT QUITE EITHER: the play
+ * counters stay in the browser between visits, and from the second visit on they often show
+ * which visits are one player's. So the argument is weaker than it was. No pop-up is the owner's
+ * ruling (2026-12-31: "I don't want any type of consent pop-up"); what is owed for it is that
+ * privacy.html says all this plainly and the counters have a button to stop them. It was never a
+ * settled position — if that call is ever revisited, restore a prompt that a filter list
  * cannot delete (inline in the page body, neutrally named), not the overlay.
  *
  * -------------------------------------------------------------------- invariants
@@ -62,7 +68,9 @@
  *   d. Property VALUES may only be number | boolean | short enum string. No free
  *      text on path 1 — enforced here, not by convention.
  *   e. The session id lives in sessionStorage and is regenerated per session, so
- *      there is no identifier that follows anyone between visits.
+ *      there is no identifier that follows anyone between visits. The play counters are
+ *      numbers about use, never a code. They can still show which visits belong together,
+ *      from the second visit on, and privacy.html says so.
  *
  * ------------------------------------------------------------------- the endpoint
  * `window.RD_TELEMETRY_ENDPOINT` is GENERATED at deploy, exactly like RD_CHANNEL —
@@ -102,9 +110,13 @@
     session_start: { props: { plant: ['pwr', 'rbmk', 'bwr'], initial_state: 'enum', channel: ['public', 'preview', 'dev'],
                              /* #816 — had this DEVICE been here before, and how many whole days
                               * since (capped at 365). Computed in ui/app.js from two device-local
-                              * timestamps that are never sent; a first visit is false / 0. No
-                              * identifier: two visits still cannot be linked to each other. */
-                             returning: 'bool', days_since_last: 'num' } },
+                              * timestamps that are never sent; a first visit is false / 0. Not
+                              * an identifier. The play counters below are what can link two visits. */
+                             returning: 'bool', days_since_last: 'num',
+                             /* 1.12.5 (owner, 2026-12-31): the play counters, see `play` below. `passed` is the
+                              * list of marks passed since the last report ('new.d2.t10'), or 'none'. */
+                             days_played: 'num', minutes_played: 'num', walkthroughs_done: 'num',
+                             first_kind: ['none', 'walkthrough', 'scenario', 'free_play', 'earlier'], passed: 'enum' } },
     // The single most useful row here: WHERE PEOPLE STOP. `last_panel` and the two
     // durations together answer "did they bounce, or did they get stuck somewhere".
     // `sim_seconds` doubles as "did they ever press play" — the sim clock only advances
@@ -112,7 +124,8 @@
     // redundant and WRONG: play does not route through the command dispatcher, so the
     // first implementation reported false on a session that had plainly run. Measured
     // against the live board before it was cut.
-    session_end:   { props: { seconds: 'num', sim_seconds: 'num', last_panel: 'enum' } },
+    session_end:   { props: { seconds: 'num', sim_seconds: 'num', last_panel: 'enum',
+                             active_minutes: 'num', passed: 'enum' } },
 
     // --- what they touch ----------------------------------------------------
     // Action NAME only. Never the value — "set_rod_position" is a usage fact,
@@ -342,7 +355,7 @@
     // later repeat mutating that now-detached object into nothing instead of starting
     // a fresh, correctly-counted run. Without it the run does not survive the opt-out
     // either (nothing sends it), it just goes silently missing rather than restarting.
-    if (v === 'denied') { queue.length = 0; openRun = null; }
+    if (v === 'denied') { queue.length = 0; openRun = null; play.forget(); }
   }
   // ON BY DEFAULT, off only on an explicit opt-out (see the header for why the launch
   // prompt was removed). `null` means the visitor never touched the Settings toggle, so
@@ -364,6 +377,161 @@
       return v;
     } catch (e) { return null; }
   }
+
+  /* ========================================================= THE PLAY COUNTERS (1.12.5)
+   * How many days and minutes this BROWSER has used the simulator (owner, 2026-12-31: "how many
+   * minutes or hours players rack up while playing"; "not you know exactly who the person"). The
+   * browser adds up its own numbers and sends the totals; there is no player code, and no pop-up
+   * asks about it (owner, same day). Started by ui/app.js only, so the site pages count nothing and
+   * the offline file, which has neither this file nor an endpoint, counts nothing either.
+   *
+   *   rd_play        localStorage: { days, last, ms, at, first, done, rep, rd, rm }, or 'off'
+   *   rd_play_visit  sessionStorage: this visit's own time and what it began with, so that a
+   *                  reload is the same visit
+   *
+   * ACTIVE TIME: the tab is in view and there was a key, pointer, wheel or touch within 5 minutes.
+   * TWO TABS share `at`, the moment up to which time is already counted, so no moment counts twice.
+   * A CLOCK SET BACK leaves `at` or `last` in the future: `at` is moved back, and `last` too when it
+   * is more than a day ahead (one day ahead is a flight west).
+   *
+   * `passed` is what makes a count of PLAYERS possible without linking visits: the browser says once,
+   * at the first report after it, that it passed a mark (d5 = its 5th day, t60 = one hour in all;
+   * 'new' = its first report ever). Adding up the reports is then a count of players. `rep`, `rd` and
+   * `rm` remember what was reported and stay in the browser. */
+  var PLAY_KEY = 'rd_play', PLAY_VISIT = 'rd_play_visit';
+  var DAY_MARKS = [2, 3, 5, 10, 20, 30], MINUTE_MARKS = [10, 30, 60, 180, 600];
+  /* PRESSES THAT ARE NOT PLAYING THE PLANT, so they are not "began with free play". The Worker has the same list
+   * for old rows (worker/src/players.js, NOT_PLAY); test/run_players.js keeps the two equal. */
+  var NOT_PLAY = ['play', 'pause', 'reset', 'set_speed', 'set_attention_stops', 'set_instructor_rules', 'set_windows', 'set_register',
+    'save_state', 'load_state', 'set_retry_mark', 'try_again', 'rewind', 'rewind_to_step', 'begin_start_script', 'remove_start_tag',
+    'start_scenario', 'stop_scenario', 'start_follow', 'stop_follow', 'start_checklist', 'stop_checklist', 'checklist_check',
+    'instructor_continue', 'instructor_interact', 'acknowledge_alarm', 'acknowledge_all_alarms', 'plot_1m_point', 'plot_1m_clear', 'rod_stop'];
+  var DAYS_CAP = 365, MINUTES_CAP = 60000, IDLE_MS = 300000, TICK_MS = 15000, GAP_MS = 30000;
+  var play = (function () {
+    var visit = null, prev = 0, input = -Infinity, seen = true, wired = false;
+    function mono() { return (G.performance && G.performance.now) ? G.performance.now() : Date.now(); }
+    function day(ms) {
+      var d = new Date(ms), z = function (n) { return ('0' + n).slice(-2); };
+      return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+    }
+    function raw() { try { return store('localStorage').getItem(PLAY_KEY); } catch (e) { return null; } }
+    function gpc() { try { return !!(G.navigator && G.navigator.globalPrivacyControl === true); } catch (e) { return false; } }
+    function allowed() { return !!endpoint() && granted() && !gpc() && raw() !== 'off'; }
+    function whole(v, cap) { return (typeof v === 'number' && isFinite(v) && v > 0) ? Math.min(cap, Math.floor(v)) : 0; }
+    function read() {
+      var r = null;
+      try { r = JSON.parse(raw()); } catch (e) { r = null; }
+      if (!r || typeof r !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(r.last)) return null;
+      return { days: whole(r.days, DAYS_CAP), last: r.last, ms: whole(r.ms, MINUTES_CAP * 60000), at: whole(r.at, 8e15),
+        first: EVENTS.session_start.props.first_kind.indexOf(r.first) === -1 ? 'none' : r.first, done: whole(r.done, 999),
+        rep: r.rep === true, rd: whole(r.rd, DAYS_CAP), rm: whole(r.rm, MINUTES_CAP) };
+    }
+    // false: the browser refuses storage, so nothing is counted and nothing is sent.
+    function write(r) { try { store('localStorage').setItem(PLAY_KEY, JSON.stringify(r)); return true; } catch (e) { return false; } }
+    function keepVisit() { try { store('sessionStorage').setItem(PLAY_VISIT, JSON.stringify(visit)); } catch (e) { /* this page still counts */ } }
+    function countDay(r) {
+      var t = day(Date.now());
+      if (!r.last || t > r.last) { r.days = Math.min(DAYS_CAP, r.days + 1); r.last = t; }
+      else if (Date.parse(r.last) - Date.parse(t) > 86400000) r.last = t;
+    }
+    // Adds the active time since the last look. `wasSeen`: the tab was in view until now.
+    function settle(wasSeen) {
+      if (!visit) return;
+      if (!allowed()) { forget(); return; }
+      var m = mono(), add = wasSeen ? Math.min(m, input + IDLE_MS) - prev : 0;
+      prev = m;
+      if (!(add > 0)) return;
+      var r = read(), now = Date.now();
+      if (!r) { visit = null; return; }                       // the player cleared it: this visit stops counting
+      add = Math.min(add, GAP_MS);
+      if (r.at && r.at <= now) add = Math.min(add, now - r.at);
+      countDay(r);
+      r.at = now; r.ms = Math.min(MINUTES_CAP * 60000, r.ms + add);
+      if (write(r)) { visit.ms += add; keepVisit(); }
+    }
+    function minutes(r) { return Math.min(MINUTES_CAP, Math.floor(r.ms / 60000)); }
+    function passed(r) {
+      var out = r.rep ? [] : ['new'];
+      DAY_MARKS.forEach(function (n) { if (r.days >= n && r.rd < n) out.push('d' + n); });
+      MINUTE_MARKS.forEach(function (n) { if (minutes(r) >= n && r.rm < n) out.push('t' + n); });
+      return out.join('.') || 'none';
+    }
+    function change(fn) { if (!visit || !allowed()) return; var r = read(); if (r) { fn(r); write(r); } }
+    function begun(kind) { change(function (r) { if (r.first === 'none') r.first = kind; }); }
+    function forget() {
+      visit = null;
+      try { if (raw() !== 'off') store('localStorage').removeItem(PLAY_KEY); } catch (e) { /* nothing kept */ }
+      try { store('sessionStorage').removeItem(PLAY_VISIT); } catch (e) { /* nothing kept */ }
+    }
+    function wire(win) {
+      var doc = win && win.document;
+      if (wired || !win || !win.addEventListener || !doc) return;
+      wired = true; seen = doc.visibilityState !== 'hidden';
+      var touched = function () {
+        var m = mono();
+        if (m - input > IDLE_MS) { settle(seen); prev = m; }   // back from a pause: the pause is not play
+        input = m;
+      };
+      ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart', 'touchmove'].forEach(function (n) {
+        win.addEventListener(n, touched, { capture: true, passive: true });
+      });
+      doc.addEventListener('visibilitychange', function () {
+        var was = seen; seen = doc.visibilityState !== 'hidden';
+        settle(was); prev = mono();
+      });
+      if (win.setInterval) win.setInterval(function () { settle(seen); }, TICK_MS);
+    }
+    return {
+      // `returning`: this browser was here before (rd_last_seen). With no counters yet, its first days
+      // were never counted, and it says 'earlier' instead of looking new.
+      begin: function (returning, win) {
+        if (visit) return true;
+        if (!allowed()) { if (endpoint()) forget(); return false; }
+        var r = read() || { days: 0, last: '', ms: 0, at: 0, first: returning ? 'earlier' : 'none', done: 0, rep: false, rd: 0, rm: 0 };
+        countDay(r);
+        if (!write(r)) return false;
+        var v = null;
+        try { v = JSON.parse(store('sessionStorage').getItem(PLAY_VISIT)); } catch (e) { v = null; }
+        visit = v && typeof v.ms === 'number' && v.start ? v
+          : { ms: 0, start: { days_played: r.days, minutes_played: minutes(r), walkthroughs_done: r.done, first_kind: r.first } };
+        keepVisit(); prev = mono(); input = -Infinity;
+        wire(win || G);
+        return true;
+      },
+      // What session_start carries: how things stood when the visit began, and the marks not said yet.
+      startProps: function () {
+        if (!visit || !allowed()) return {};
+        var r = read(), o = {}, k;
+        if (!r) return {};
+        for (k in visit.start) o[k] = visit.start[k];
+        o.passed = passed(r);
+        return o;
+      },
+      endProps: function () {
+        settle(seen);
+        var r = visit && allowed() ? read() : null;
+        return r ? { active_minutes: Math.min(MINUTES_CAP, Math.round(visit.ms / 60000)), passed: passed(r) } : {};
+      },
+      // The event was accepted: its marks are not said again.
+      reported: function () { change(function (r) { r.rep = true; r.rd = r.days; r.rm = minutes(r); }); },
+      first: begun,
+      // A control was pressed outside any walkthrough or scenario.
+      pressed: function (action) { if (NOT_PLAY.indexOf(action) === -1) begun('free_play'); },
+      finished: function () { change(function (r) { r.done = Math.min(999, r.done + 1); }); },
+      forget: forget,
+      // The switch on privacy.html. Off deletes the counters and keeps the one word.
+      setOff: function (off) {
+        try {
+          // Full storage refuses even the short word: the count goes first, which makes room for it.
+          if (off) { forget(); store('localStorage').setItem(PLAY_KEY, 'off'); }
+          else if (raw() === 'off') store('localStorage').removeItem(PLAY_KEY);
+        } catch (e) { /* storage refused: nothing is counted anyway */ }
+      },
+      state: function () { return gpc() ? 'browser' : raw() === 'off' ? 'off' : store('localStorage') ? 'on' : 'none'; },
+      DAY_MARKS: DAY_MARKS, MINUTE_MARKS: MINUTE_MARKS, NOT_PLAY: NOT_PLAY,
+      _settle: function () { settle(seen); },
+    };
+  }());
 
   // ================================================================ validation
   // Invariant (d), enforced rather than documented. Returns a cleaned props object,
@@ -551,7 +719,12 @@
       if (useBeacon && G.navigator && G.navigator.sendBeacon) {
         return G.navigator.sendBeacon(url, body);
       }
-      if (G.fetch) { G.fetch(url, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' }); return true; }
+      if (G.fetch) {
+        var sent = G.fetch(url, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' });
+        // Offline or blocked, the promise rejects later, outside this try: a page error for nothing.
+        if (sent && sent.catch) sent.catch(function () { /* lost; privacy and the Visitors page allow for it */ });
+        return true;
+      }
     } catch (e) { /* telemetry must never break the sim */ }
     return false;
   }
@@ -769,6 +942,7 @@
     sendResultMessage: sendResultMessage,
     WIRE_CAP: WIRE_CAP,
     WIRE_BUDGET: WIRE_BUDGET,
+    play: play,
     pageId: pageId,
     widthBucket: widthBucket,
     // Test seams. Not for production callers.

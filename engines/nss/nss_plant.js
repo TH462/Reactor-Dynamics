@@ -65,8 +65,7 @@
 
   /* ---------------------------------------------------------------- what is inside: mass kg, energy kJ */
   function books(st) {
-    var L = LP.read(st.loop), pz = st.pz, o = st.owed, B = BL.read(st.boiler), m = 0;
-    st.loop.sys.nodes.forEach(function (n) { m += n.V * RHO(n.h, L.P); });
+    var L = LP.read(st.loop), pz = st.pz, o = st.owed, B = BL.read(st.boiler), m = L.water_kg;
     var fuel = !st.reactor ? 0 : FUEL_C[0] * st.reactor.fuel_f[0] + FUEL_C[1] * st.reactor.fuel_f[1];
     var boil = sum(st.boiler.boilers.map(function (b, i) { return b.U_kJ + B.boilers[i].steel_kJ; }));
     return {
@@ -76,7 +75,8 @@
     };
   }
   var LEDGER = ['core_kJ', 'pump_kJ', 'feed_kJ', 'steam_kJ', 'drain_kJ', 'heater_kJ', 'loss_kJ', 'relief_kJ', 'other_kJ', 'seam_kJ',
-    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ'];
+    'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ', 'tube_kept_kJ',
+    'break_kg', 'break_kJ', 'vent_kg', 'vent_kJ', 'vent_air_kg'];      /* parts of the above that end in containment; the vent is the quench tank's */
   function newLedger(st) { var l = {}; LEDGER.forEach(function (k) { l[k] = 0; }); l.start = books(st); return l; }
   /* what the books miss: inside now, less inside at the start, less all that crossed the edge. Both should be 0 */
   function closure(st) {
@@ -92,13 +92,15 @@
   /* ---------------------------------------------------------------- one step */
   /* A tube cell may not be carried past the boiler's own temperature within a step. Water never comes near that; a cell with
    * a pound of steam in it does, after a break. shown: the cell
-   * temperatures the boiler was given. Returns the ones to give it instead, or null if all is well. */
+   * temperatures the boiler was given. Returns the ones to give it instead, or null if all is well. A first look only: what the
+   * cells cannot take after all, the loop hands back (tube_kept_kJ). */
   function tooMuch(st, L, B, dt, shown) {
-    var P = L.P, out = null;
+    var out = null;
     B.boilers.forEach(function (b, k) {
-      var Ts = b.T_sat_c, hs = Ts < W.T_sat(P) ? W.h_l(Ts, P) : W.h_v(Ts, P), w = Math.abs(L.loops[k].flow) * dt, hin = L.h[LOOPS[k] + '_hot_loop'];
+      var P = L.loops[k].P, Ts = b.T_sat_c, hs = Ts < W.T_sat(P) ? W.h_l(Ts, P) : W.h_v(Ts, P), w = Math.abs(L.loops[k].flow) * dt, hin = L.h[LOOPS[k] + '_hot_loop'];
       for (var i = 0; i < NT; i++) {
-        var n = st.loop.sys.nodes[NODE[LOOPS[k] + '_tube_' + (i + 1)]], can = n.V * RHO(n.h, P) * Math.abs(n.h - hs) + w * Math.abs(hin - hs), q = Math.abs(b.Q_cells_kW[i]) * dt;
+        var n = st.loop.sys.nodes[NODE[LOOPS[k] + '_tube_' + (i + 1)]], s = b.Q_cells_kW[i] > 0 ? 1 : -1,
+          can = Math.max(0, s * (n.V * RHO(n.h, P) * (n.h - hs) + w * (hin - hs))), q = Math.abs(b.Q_cells_kW[i]) * dt;     /* signed: an inlet past the boiler is no room */
         if (q > can) { out = out || clone(shown); out[k][i] = Ts + (shown[k][i] - Ts) * 0.9 * can / q; }
         hin = n.h;
       }
@@ -168,7 +170,7 @@
       prim = [0, 1].map(function (i) { return { flow_kgs: L0.loops[i].flow, cells_c: cells[i] }; });
       return BL.step(st.boiler, dt, { primary: prim, feed_kgs: o.feed_kgs, feed_h: o.feed_h, steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open: o.stop_open, blowdown: o.blowdown });
     }
-    var kept = L0.vessel_flow > 0.2 * LP.RATED_KGS && !(W.quality(L0.h.port_tube_1, P0) > 0 || W.quality(L0.h.stbd_tube_1, P0) > 0) ? null : clone(st.boiler);
+    var kept = L0.vessel_flow > 0.2 * LP.RATED_KGS && !(W.quality(L0.h.port_tube_1, L0.loops[0].P) > 0 || W.quality(L0.h.stbd_tube_1, L0.loops[1].P) > 0) ? null : clone(st.boiler);
     var shown = [tubeCells(L0, 0), tubeCells(L0, 1)], B = boil(shown);
     for (k = 0; kept && k < 6; k++) {
       var eased = tooMuch(st, L0, B, dt, shown);
@@ -181,10 +183,16 @@
     if (ow.spray_kg) flows.push({ node: PZ.SPRAY_NODE, mdot: -ow.spray_kg / dt });
     if (ow.aux_kg) flows.push({ node: PZ.AUX_NODE, mdot: -ow.aux_kg / dt });
     st.loop.sys.extraMass = PZ.seat(st.pz);
-    var R = LP.step(st.loop, dt, { pumps: o.pumps, gates: o.gates, Q_core_pass2_kW: heat[0], Q_core_pass3_kW: heat[1],
-      Q_boiler_kW: B.boilers.map(function (b) { return b.Q_cells_kW; }), flows: flows, breaks: o.breaks, surge_h: st.pz.h_line, surge_owed_kJ: ow.surge_kJ, vessel_kg: ow.vessel_kg });
+    var R = LP.step(st.loop, dt, { pumps: o.pumps, gates: o.gates, Q_core_pass2_kW: heat[0], Q_core_pass3_kW: heat[1], T_fuel_c: imposed === undefined ? st.reactor.fuel_f.map(DL.F2C) : undefined,
+      Q_boiler_kW: B.boilers.map(function (b) { return b.Q_cells_kW; }), T_boiler_c: B.boilers.map(function (b) { return b.T_sat_c; }), flows: flows, breaks: o.breaks, surge_h: st.pz.h_line, surge_owed_kJ: ow.surge_kJ, vessel_kg: ow.vessel_kg });
     st.loop.sys.extraMass = null;
     if (R.held) { st.held = true; st.held_why = R.held_why; finish(); return; }
+    var stay = R.tube_kept_kJ.map(sum);
+    if (stay[0] || stay[1]) {
+      BL.giveBack(st.boiler, stay);
+      B.boilers.forEach(function (b, i) { b.Q_cells_kW = b.Q_cells_kW.map(function (x, j) { return x + R.tube_kept_kJ[i][j] / dt; }); b.Q_kW += stay[i] / dt; });
+      l.tube_kept_kJ += Math.abs(stay[0]) + Math.abs(stay[1]);
+    }
     var back = [R.pass2.kept_kJ, R.pass3.kept_kJ];
     if (imposed === undefined) for (k = 0; k < 2; k++) st.reactor.fuel_f[k] += back[k] / FUEL_C[k];
 
@@ -195,8 +203,8 @@
     var rest = st.loop.ledger.energy_kJ - e0 + R.surge_kJ - (sum(heat) * dt - sum(back) + R.pump_kJ - Qb - ow.spray_kJ + ow.surge_kJ - R.break_kJ + inKJ);
     var restM = st.loop.ledger.mass_kg - m0 + ow.spray_kg + ow.aux_kg - inKg;
     l.other_kJ += inKJ - R.break_kJ; l.seam_kJ += rest;
-    /* the loop does not tell the kg that left by a break, so while one stands the water nobody ordered cannot be told from it */
-    l.other_kg += inKg; if (o.breaks.length) l.other_kg += restM; else l.seam_kg += restM;
+    l.other_kg += inKg - R.break_kg; l.seam_kg += restM + R.break_kg;
+    l.break_kg += R.break_kg; l.break_kJ += R.break_kJ;
     l.pump_kJ += R.pump_kJ; l.boiler_kJ += Qb; l.kept_kJ += sum(back);
 
     /* 4 */
@@ -205,6 +213,7 @@
     /* emergency cooling: its cooler takes the difference between the leg and spray_aux_h, outside this plant's edge */
     var haux = R.h[PZ.AUX_NODE], cooler = Z.spray_aux_kg > 0 ? Z.spray_aux_kg * (haux - o.spray_aux_h) : 0;
     st.owed = { spray_kg: Z.spray_kg, aux_kg: Z.spray_aux_kg, spray_kJ: Z.spray_kg * hc + Z.spray_aux_kg * haux, vessel_kg: Z.external_kg, surge_kJ: Z.surge_misfit_kJ };
+    var vt = Z.to_containment; l.vent_kg += vt.kgs * dt; l.vent_kJ += vt.kgs * vt.h * dt; l.vent_air_kg += vt.air_kgs * dt;
     l.surge_owed_kJ += Math.abs(st.owed.surge_kJ);
     l.heater_kJ += Z.heater_kW * dt; l.loss_kJ += Z.loss_kW * dt + cooler; l.relief_kJ += Z.relief_kgs * Z.relief_h * dt; l.relief_kg += Z.relief_kgs * dt;
     for (k = 0; k < 2; k++) {

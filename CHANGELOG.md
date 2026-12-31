@@ -30,6 +30,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.5-rc1] — 2026-12-31
+
+### Days and minutes played (2026-12-31)
+
+- **The browser counts the days and active minutes it has used the simulator, and `session_start` / `session_end` send the totals** (owner, 2026-12-31). No player code and no pop-up. New properties: `days_played`, `minutes_played`, `walkthroughs_done`, `first_kind`, `passed`, and `active_minutes` at the end. A minute counts while the tab is in view and was used within 5 minutes; two tabs count once; a clock set back does not break it. Kept in `localStorage` as `rd_play`. Global Privacy Control and a button on `privacy.html` stop it and delete it.
+- **Marks.** A browser says once that it passed a mark (`d5`, `t60`), so adding the reports up counts players without linking visits.
+- **Worker:** doubles 18 and 19, blobs 16 to 18 (one double and two blobs are left of Analytics Engine's 20 each), the D1 table `players_daily` (daily totals only, two years), and the section "Players who come back" on the Visitors page. **Deploy the Worker before the site**: `worker/README.md`.
+- **Privacy page:** "two visits cannot be linked together" is gone. It now says that no code follows you, that from the second visit on the numbers often show which visits are one player's, that the owner's page makes that guess, that a feedback message can be matched to a visit by its time, and that numbers already sent stay for three months. "Anonymous" is gone.
+- **Sampling.** Analytics Engine keeps only some rows at busy moments, so marks and visits are sums of `_sample_interval`; with any above 1 the page says how much of the count comes from such reports ("10 of them come from one report that stands for 10"), players and visits apart, and the nightly run notes it. A visit that says no mark no longer makes the player count an estimate.
+- **An offline or blocked browser raises no page error** when a report cannot be sent (`flush` in `site/telemetry.js`).
+- **A mark is sent at once,** and the nightly job makes up for days it missed while the rows are kept.
+- **Settings, alarm buttons, rewind and stop are not "free play".** One list in `site/telemetry.js` and `worker/src/players.js`, held equal by a test.
+- **Tests:** `run_players.js`, new, 97 checks, 102 injections, all red. Five runners load the Worker's modules through `test/esm_dir.js`: the nested `data:` addresses no longer fitted in a string.
+
+## [1.12.4] — 2026-12-30
+
+### The clock on a slow machine (2026-12-30)
+
+- **When a walkthrough asks for the rods, the clock comes down to 10× with its reason, and goes back to the player's own speed, on a slow machine too.** There the step budget ends a broadcast before the walkthrough is graded inside it, so the rule fell due after the service had taken its drops. The page then slowed the clock itself: no "Slowed to 10×" line, and a 60× pressed by the player stayed at 10×. Measured with the budget spent: 6 of 6 wrong, now 0 of 6. `consumeWatchDrop` asks the rules again first. The drop also says which speed it came from (`speed_snap.from`, a new field, absent on other reasons), and the page keeps the player's speed when it slows the clock itself: both for a save loaded just before the rods are needed. This was the red of `verify_grid_day_ui` on `main` (runs 52796689783 and 52846061999). `run_grid_day` checks it, with an injection.
+
 ## [1.12.3] — 2026-12-30
 
 ### The accident lists, after a playtest (2026-12-29)

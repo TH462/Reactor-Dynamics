@@ -188,6 +188,23 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *                                   blob5, which survives the rollup; these need a
  *                                   since-guard (older rows read 0) if ever queried.
  *
+ *   --- 1.12.5 (owner, 2026-12-31): the play counters, session_start and session_end ------
+ *   doubles[17] days_played         session_start: days this browser used the simulator, this one
+ *                                   included, capped at 365. -1 elsewhere and not reported.
+ *   doubles[18] minutes             session_start: active minutes in all BEFORE this visit, capped at
+ *                                   60000. session_end: active minutes OF this visit. -1 not reported.
+ *   blobs[15]   first_kind          session_start: what this browser began with, ever: none |
+ *                                   walkthrough | scenario | free_play | earlier (it was here before
+ *                                   the counters were, so its first days are not in them).
+ *   blobs[16]   walkthroughs_done   session_start: walkthroughs finished so far, as digits.
+ *   blobs[17]   passed              both: the marks passed since this browser's last report, joined
+ *                                   with '.': new | dN (its Nth day) | tN (N minutes in all), or
+ *                                   'none'. Said once per browser, so adding them up counts PLAYERS.
+ *                                   '' = not reported, which is also what an older row reads: no
+ *                                   since-guard is needed. players.js reads all five.
+ *   AE HOLDS 20 DOUBLES AND 20 BLOBS A ROW: one double and two blobs are left. The count of finished
+ *   walkthroughs is a blob for that reason.
+ *
  *   --- 2026-09-20: coarse DEVICE / BROWSER / OS, derived at this Worker ---------------
  *   blobs[12]   device              OUR classification, from the User-Agent, by
  *                                   deviceClass() below: mobile | tablet | desktop |
@@ -383,6 +400,10 @@ async function readCapped(request, max) {
  * -1 — which is exactly when a query that treats -1 as 0 tells its worst lie.
  */
 function num(v) { return typeof v === 'number' && isFinite(v) ? v : -1; }
+// A counted number: whole, 0 to `cap`; anything else is not reported.
+function capped(v, cap) { return num(v) < 0 ? -1 : Math.min(cap, Math.floor(v)); }
+// Text or nothing: a pattern alone also accepts the array ['new'].
+function text(v) { return typeof v === 'string' ? v : ''; }
 function bool(v) { return v === true ? 1 : v === false ? 0 : -1; }
 
 /* HOST ONLY, ENFORCED HERE (2026-09-20). site/telemetry.js already cuts
@@ -708,6 +729,10 @@ async function handleEvents(request, env, origin) {
         deviceKind,
         browserKind,
         osKind,
+        /* THE PLAY COUNTERS (1.12.5), from a closed list or a fixed shape: this endpoint is open. */
+        /^(none|walkthrough|scenario|free_play|earlier)$/.test(text(p.first_kind)) ? p.first_kind : '',
+        num(p.walkthroughs_done) < 0 ? '' : String(capped(p.walkthroughs_done, 999)),
+        /^(none|new|[dt]\d{1,3})(\.[dt]\d{1,3}){0,11}$/.test(text(p.passed)) ? p.passed : '',
       ],
       doubles: [
         Number(p.seconds || 0),
@@ -748,7 +773,10 @@ async function handleEvents(request, env, origin) {
         bool(p.attached),
         bool(p.ok),
         bool(p.sent),
-
+        // The play counters (1.12.5): see the column map. `minutes` holds the total so far on a
+        // session_start and this visit's own on a session_end.
+        capped(p.days_played, 365),
+        capped(name === 'session_end' ? p.active_minutes : p.minutes_played, 60000),
       ],
     });
     written++;

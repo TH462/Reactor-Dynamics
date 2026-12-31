@@ -147,11 +147,15 @@ const STALE_HOURS = 30;
  *                            sets; same table, same reasoning.
  *   'own:N'                 a bare row count, pushed unconditionally every run — never a
  *                            failure signal by itself.
+ *   'players-sampled:N'     the store kept only some of that day's reports, one of them for N; the
+ *                            Visitors page says how much of its counts comes from such reports.
+ *   'players-refilled:N'    N earlier days of players_daily were made up for: the repair, not
+ *                            the failure, which had its own note on its own night.
  *
  * A token that matches NEITHER list warns, by default: a note this classifier has never
  * seen is exactly the silent-failure shape #797 exists to catch, and a health line that
  * stays quiet on an unrecognised note would be that bug recurring one layer up. */
-const QUIET_NOTE = /^(coarse:\d+|own-columns-absent|own-predating:\d+|own:\d+)$/;
+const QUIET_NOTE = /^(coarse:\d+|own-columns-absent|own-predating:\d+|own:\d+|players-sampled:\d+|players-refilled:\d+)$/;
 function classifyNote(note) {
   const tokens = String(note || '').split(';').map((t) => t.trim()).filter(Boolean);
   return { tokens, warn: tokens.filter((t) => !QUIET_NOTE.test(t)) };

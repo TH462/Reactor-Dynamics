@@ -56,7 +56,8 @@
 <main class="doc has-toc">
   <div class="doc-head">
     <h1>Privacy</h1>
-    <p>There are no accounts and no ads, and I do not track you across other sites. The simulator runs in your browser.</p>
+    <p>There are no accounts and no ads, and I do not track you across other sites. The simulator runs in your browser. It sends me counts of how it is used. There is no name in them, but I can often tell which visits come from the same browser.</p>
+    <p style="margin-top: 12px">I use this data for one thing: to make the simulator better. It shows me where people get stuck, what they use and what kind of players come back. You can help even more by telling me what you think. Press <strong>Feedback</strong> in the simulator, or email me at <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
@@ -65,6 +66,7 @@
         <a href="#what-stays-on-your-machine">What stays on your machine</a>
         <a href="#page-views">Page views</a>
         <a href="#usage-data">Usage data</a>
+        <a href="#days-and-minutes">Your days and minutes</a>
         <a href="#feedback-you-send">Feedback you send</a>
         <a href="#the-offline-download">The offline download</a>
         <a href="#contact">Contact</a>
@@ -73,17 +75,18 @@
   </div>
   <div class="body">
   <h2 id="what-stays-on-your-machine">What stays on your machine</h2>
-  <p>Your saved plants and your progress are kept in your browser. They are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment.</p>
+  <p>Your saved plants and your progress are kept in your browser. Saved plants are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment. What is sent about your progress is listed under <a href="#usage-data">Usage data</a>.</p>
 
   <h2 id="page-views">Page views</h2>
   <p><strong>Cloudflare</strong>, who host this site, count page views. The count records the page, the link you came from, your country, and your device type, browser and operating system. It sets <strong>no cookies</strong> and does not follow you to other sites. If your browser blocks it, the site works the same.</p>
   <p>Cloudflare keeps the detail for a week. Once a day I save that day&rsquo;s <strong>totals</strong> and keep them for <strong>two years</strong>. They are only counts, and nothing in them is about any one person.</p>
 
   <h2 id="usage-data">Usage data</h2>
-  <p>The simulator and the pages of this site send anonymous usage data, so I can see which parts are confusing and where people stop. It sends:</p>
+  <p>The simulator and the pages of this site send usage data, so I can see which parts are confusing and where people stop. It sends:</p>
 
   <ul>
-    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago. The dates behind that stay in your browser</li>
+    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago</li>
+    <li data-collects="session_start.days_played session_start.minutes_played session_start.walkthroughs_done session_start.first_kind session_start.passed session_end.active_minutes session_end.passed">how many days and minutes this browser has used the simulator, and what it began with. <a href="#days-and-minutes">More on that below</a></li>
     <li data-collects="command.action command.blocked command.count">the <em>names</em> of the controls you use, how many presses a run of repeats took, and whether the plant refused. The values you set are not sent</li>
     <li data-collects="panel_open.panel session_end.last_panel">the panels you open, and the last one you were on</li>
     <li data-collects="plant_mode.mode plant_mode.sim_seconds milestone.name milestone.sim_seconds">the plant modes you reach, and whether the plant went on the grid, tripped or was damaged</li>
@@ -98,13 +101,26 @@
   </ul>
 
   <p>Each item carries the time since you opened the page and since your visit began. I also store the site that linked you here, your country, and your device type, browser and operating system, as short labels. Your IP address is used to limit floods of requests and is not stored.</p>
-  <p>A random code groups what happens in one visit. It is dropped when you close the tab, so <strong>two visits cannot be linked together</strong>. This detail is kept for three months, and daily totals for two years.</p>
+  <p>A random code groups what happens in one visit. It is dropped when you close the tab, and the next visit gets a new one, so <strong>no code follows you from one visit to the next</strong>. The numbers in the next section can still show which visits belong together. This detail is kept for three months, and daily totals for two years.</p>
   <p>The full list is in <code>site/telemetry.js</code> in the <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>.</p>
+
+  <h2 id="days-and-minutes">Your days and minutes</h2>
+  <p>I want to know what kind of people come back, so I can make the simulator better for them. I do not need to know who they are.</p>
+  <p>So your browser keeps a small count: the days you used the simulator, the minutes you were active in it, whether you began with a walkthrough, a scenario or free play, and how many walkthroughs you finished. A minute counts only while the simulator is in view and you have used the mouse, keyboard or screen in the last five minutes.</p>
+  <p>When you open the simulator it sends those numbers, and when you leave it sends the minutes of that visit. It also says once when you pass a mark, such as your fifth day or your first hour. The date of your last visit, which your browser keeps to count the days, is not sent.</p>
+  <p>There is no name in this, and no code that stays the same between visits. But from your second visit on, these numbers, together with your country, device and browser, <strong>often show which visits belong to the same player</strong>. The page I use to read them makes that guess and lists the players with the most time, so I can see how long people keep playing.</p>
+  <p>I do not know who you are unless you tell me, for example in a feedback message. A message arrives at almost the same time as the usage record that says you pressed Send, so I could match it to your visit, and from there to your other visits.</p>
+  <p>Clearing this site&rsquo;s data in your browser deletes the count there. Some browsers have a setting called Global Privacy Control, which asks sites not to track you. If yours is on, your days and minutes are not counted or sent.</p>
+  <p>You can also stop the count in this browser with the button below. The other usage data above is still sent. To play without sending any of it, use the <a href="#the-offline-download">offline download</a>.</p>
+  <p>Numbers already sent stay for up to three months. The daily totals made from them stay for two years; those are only counts.</p>
+  <p><button type="button" class="btn" id="playCountBtn" hidden></button></p>
+  <p id="playCountState" role="status"></p>
+  <noscript><p>The button needs JavaScript. So does the simulator, so nothing is counted without it.</p></noscript>
 
   <h2 id="feedback-you-send">Feedback you send</h2>
   <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step or a scenario row, it adds which one, unless you untick that line.</p>
   <p>A <strong>recording of the session</strong> is attached unless you untick it. It holds plant readings, alarms, the commands you issued, and the state of the plant. It also holds technical details of your computer, used to trace slow or flickering screens: the browser&rsquo;s identification text, screen and window size, number of processor cores, approximate memory, the name of the graphics chip, and drawing speed.</p>
-  <p>Every report carries the build and which site it came from. Your IP address is not stored with it.</p>
+  <p>Every report carries the build and which site it came from. Your IP address is not stored with it. The time it arrives can show which visit it came from: <a href="#days-and-minutes">see above</a>.</p>
   <p>You can write to <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a> instead. I use your address only to reply. I do not sell it or share it for advertising.</p>
 
   <h2 id="the-offline-download">The offline download</h2>
@@ -137,6 +153,22 @@
      nothing. See privacy.html and the header of site/telemetry.js. -->
 <script src="site/telemetry_endpoint.js"></script>
 <script src="site/telemetry.js"></script>
+<!-- The switch for the days and minutes. It answers only when pressed; nothing here opens by itself. -->
+<script>(function () {
+  var b = document.getElementById('playCountBtn'), t = document.getElementById('playCountState');
+  var p = window.RD && RD.Telemetry && RD.Telemetry.play;
+  if (!p || !b) { if (t) t.textContent = 'The script that counts did not load, perhaps because of an ad blocker. If it is blocked in the simulator too, your days and minutes are not counted.'; return; }
+  function show() {
+    var s = p.state();
+    b.hidden = s !== 'on' && s !== 'off';
+    b.textContent = s === 'off' ? 'Count my days and minutes again' : 'Stop counting my days and minutes';
+    t.textContent = s === 'off' ? 'Stopped. The count in this browser is deleted. The other usage data is still sent.'
+      : s === 'browser' ? 'Global Privacy Control is on in your browser, so your days and minutes are not counted.'
+        : s === 'none' ? 'Your browser does not allow storage, so your days and minutes are not counted.' : '';
+  }
+  b.addEventListener('click', function () { var stop = p.state() !== 'off'; p.setOff(stop); show(); if (stop && p.state() === 'on') t.textContent = 'Your browser refused to save this, perhaps because its storage is full. While it does, your days and minutes are not counted. Press the button again when there is room.'; });
+  show();
+}());</script>
 <script src="site/nav.js"></script>
 </body>
 </html>
