@@ -38,7 +38,8 @@
   function dirOf(a) { return a.down === false || a.position === 'off' || a.position === 'hold' ? 0 : a.position === 'in' ? -1 : a.position === 'out' ? 1 : NaN; }
   function whyNot(d, dir) { return dir > 0 ? d.ship.prot.out.no_withdrawal : ''; }
 
-  function feed(d) { return sh(d, 'steam', 'feed_valve', d.feed.map(function (v, k) { return d.stop[k] ? v : 0; })); }
+  /* regulator and stop in one line act as one, unless the line is torn between them: then the regulator still lets the pumps' water out */
+  function feed(d) { var t = d.ship.feed_torn; d.ship.feed_stop = d.stop.slice(); return sh(d, 'steam', 'feed_valve', d.feed.map(function (v, k) { var z = t[k ? 'stbd' : 'port']; return d.stop[k] || (z.in2 > 0 && !z.inside) ? v : 0; })); }
   function spray(d) { return sh(d, 'core', 'spray', d.spray_stop ? 0 : d.spray); }
   function setPair(d, id, k, v) { var now = d.pair[id]; now[k] = v; return sh(d, id === 'stop_open' ? 'core' : 'steam', id, now.slice()); }
 
@@ -192,5 +193,5 @@
       desk: { sel: Object.assign({}, d.sel), cw_open: cwOpen(d), feed: d.feed.slice(), group: d.rods.group, locked: d.rods.lock.map(outName), speed: d.rods.speed, fast_insert: d.rods.fast, turning_gear: d.ship.brake > 0, mode: mode(d), logic: d.ship.prot.logic, throttle: Object.assign({ shut: d.ship.prot.throttle }, d.lever), scram: !!d.ship.prot.scram, first: d.now.protection.first, standing: d.now.protection.standing, no_withdrawal: d.now.protection.no_withdrawal },
       truth: { rods: truthRods(d), ship: d.now } };
   }
-  RD.nss.desk = { create: create, step: step, read: read, command: command, fault: function (d, part, id, v) { return WH.fault(d.ship, part, id, v); }, save: WH.save, restore: WH.restore, clone: WH.clone, COMMANDS: Object.keys(CMD), JOBS: Object.keys(JOB) };
+  RD.nss.desk = { create: create, step: step, read: read, command: command, fault: function (d, part, id, v) { var w = WH.fault(d.ship, part, id, v); if (!w && part === 'feed_line') feed(d); return w; }, save: WH.save, restore: WH.restore, clone: WH.clone, COMMANDS: Object.keys(CMD), JOBS: Object.keys(JOB) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

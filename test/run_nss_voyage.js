@@ -90,6 +90,18 @@ function suite(N, say, groups) {
       ck('K10', '[test] EOP 3: the shut stop saves the steam if the break is past it; "if one drum still falls, the break is there"', q.r.core.now.boilers[0].torn_kgs === 0 && z.r.core.now.boilers[0].torn_kgs > 5 && q.r.core.boilers[0].pressure_mpa > 1.5 * z.r.core.boilers[0].pressure_mpa, f(psig(q.r.core.boilers[0].pressure_mpa)) + ' and ' + f(psig(z.r.core.boilers[0].pressure_mpa)) + ' psig 30 s after the stops');
       z = [V, q, y].map(function (x) { return Math.max(Math.abs(x.c.boilers_kg), Math.abs(x.c.steam_given_kg), Math.abs(x.c.contain_kg)); }); ck('K6', 'the books of boilers, steam plant and containment close, kg', Math.max.apply(null, z) < 0.01, z.map(function (x) { return x.toExponential(1); }).join(', '));
       note('K: energy books of the primary ' + f(V.c.core_kJ) + ', ' + f(q.c.core_kJ) + ', ' + f(y.c.core_kJ) + ' kJ'); },
+    /* a boiler's feed line torn at sea, 69 MW, no hand on anything (EOP 3, record 17.7) */
+    M: function () { var s = sea(1, 70, 109, 22), r = ride(s, [], 60, 0.1, null, true), g0 = r.instruments.gauges, q, z, y, x; g0 = { feed: g0.feed_port_klb, steam: g0.steam_port_klb, da: r.steam.deaerator.level_in, was: r.instruments.lit.slice() };
+      function torn(in2, inside, t) { var x = H.restore(H.save(s)), q = { lit: {}, scram: 0 }, w = H.fault(x, 'feed_line', 'port', { in2: in2, inside: inside }); if (w) throw new Error(w);
+        q.r = ride(x, [], t, 0.1, function (t, y) { y.instruments.lit.forEach(function (n) { if (g0.was.indexOf(n) < 0) q.lit[n] = q.lit[n] || t; }); if (Math.abs(t - 10) < 0.01) q.at = { feed: y.instruments.gauges.feed_port_klb, steam: y.instruments.gauges.steam_port_klb, lvl: y.core.boilers[0].level_in }; }); q.c = H.closure(x); return q; }
+      q = torn(11.5, true, 60); z = torn(11.5, false, 60); y = torn(1, true, 45);
+      ck('M1', '[test] EOP 3: high feed flow, steam flow steady, the drum level falls', q.at.feed > g0.feed + 15 && Math.abs(q.at.steam / g0.steam - 1) < 0.05 && q.at.lvl < -5, 'feed ' + f(g0.feed) + ' to ' + f(q.at.feed) + ', steam ' + f(g0.steam) + ' to ' + f(q.at.steam) + ' thousand lb/hr, level ' + f(q.at.lvl) + ' in at 10 s');
+      ck('M2', '[test] inside: the containment alarm at once, then low drum level to port alone', q.lit[22] < 3 && q.lit[66] > 5 && q.lit[66] < 25 && !q.lit[46], 'windows 22 at ' + f(q.lit[22]) + ' s, 66 at ' + f(q.lit[66]) + ' s');
+      ck('M3', '[test] outside: the same at the boiler, containment never stirs', !z.lit[22] && Math.abs(z.lit[66] - q.lit[66]) < 1 && Math.abs(z.at.feed - q.at.feed) < 3, 'window 66 at ' + f(z.lit[66]) + ' s');
+      ck('M4', '[test] the deaerator pays for the water', q.r.steam.deaerator.level_in < g0.da - 2, f(g0.da) + ' to ' + f(q.r.steam.deaerator.level_in) + ' in');
+      ck('M5', 'a hole of 1 in2: the feed meter does not tell, the level does, and slower', Math.abs(y.r.instruments.gauges.feed_port_klb - g0.feed) < 3 && y.at.lvl > q.at.lvl + 5 && y.lit[66] > q.lit[66] + 15, 'feed ' + f(y.r.instruments.gauges.feed_port_klb) + ', window 66 at ' + f(y.lit[66]) + ' s');
+      ck('M7', 'steam asked for the feed pumps goes by the hole as well: none owed, kg', Math.abs(q.r.steam.owed_kg) < 0.05, f(q.r.steam.owed_kg));
+      x = [q, z, y].map(function (v) { return Math.max.apply(null, ['boilers_kg', 'feed_given_kg', 'steam_kg', 'contain_kg'].map(function (k) { return Math.abs(v.c[k]); })); }); ck('M6', 'the books of boilers, feed, steam plant and containment close, kg', Math.max.apply(null, x) < 0.01, x.map(function (v) { return v.toExponential(1); }).join(', ')); },
     /* BAW-1260 6.3, the 10 in line both boilers share broken at 69 MW, no scram, rods still (PDF pp 72-74): core and boilers alone. A third of the
      * opening against time (Figures 44, 45), read off the curves +-7 MW and +-5 F; then highest power and lowest temperature by size (Figures 48, 49) */
     L: function () { var P = N.plant, q = [1 / 3, 0.5, 1].map(function (part, j) { var s = P.create({ power_mw: 69, pumps: ['full', 'full', 'full', 'full'], tavg_f: 508, demand: 'valve' }), i, out = { top: 0, low: 999, first: 0 }, x; function steam() { var n = s.now; return (n.header_torn_kgs) * (N_W.h_g(P.read(s).header_mpa) - s.orders.feed_h) / 1000; }
@@ -117,6 +129,13 @@ var F = [
   ['spray at 20 gpm', 'data_pressurizer', "N(31, 'gpm'", "N(20, 'gpm'", ['J']],
   ['heaters twice as strong', 'data_pressurizer', "N(222, 'kW'", "N(444, 'kW'", ['J']],
   ['a broken line passes half', 'data_boiler', 'break_flow: 0.667', 'break_flow: 0.333', ['K', 'L']],
+  ['feed meter reads the drum side', 'instruments', 'r.feed_line ? r.feed_line[i].metered_kgs : u[i].feed_kgs', 'u[i].feed_kgs', ['M']],
+  ['feed spill inside goes to the sea', 'whole', 'st.feed_torn[k].inside ? spilt[j]', 'false ? spilt[j]', ['M']],
+  ['feed spill outside goes to containment', 'whole', 'st.feed_torn[k].inside ? spilt[j]', 'true ? spilt[j]', ['M']],
+  ['feed valves see the drum, not the hole', 'whole', 'holes[k] ? holes[k].P : b.pressure_mpa', 'b.pressure_mpa', ['M']],
+  ['every feed hole is a full one', 'whole', 'area = t.in2 * IN2', 'area = F.in2 * IN2', ['M']],
+  ['the demand sees the drum, not the hole', 'whole', 'if (z) drums[k] = z.P;', '', ['M']],
+  ['spilt feed not counted at sea', 'whole', 'st.feed_spilt_kg += f;', '', ['M']],
   ['the break inside goes to the sea', 'whole', 'x = st.torn[k].inside ? dt : 0;', 'x = 0;', ['K']],
   ['containment gets half the steam', 'whole', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x }', 'return { kg: b.torn_kgs * x / 2, kJ: b.torn_kW * x }', ['K']],
   ['containment gets half the heat', 'whole', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x }', 'return { kg: b.torn_kgs * x, kJ: b.torn_kW * x / 2 }', ['K']],
@@ -133,4 +152,4 @@ var F = [
   ['boiler steam booked 1 % short', 'plant', 'l.steam_kg += b.steam_kgs * dt;', 'l.steam_kg += 0.99 * b.steam_kgs * dt;', ['L']],
   ['moderator four times as strong', 'reactor', 'return -(isoArea(T) - ISO_508) - DOP_SUM', 'return -4 * (isoArea(T) - ISO_508) - DOP_SUM', ['L']]
 ];
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_voyage', title: 'NS SAVANNAH UNDER WAY: the acceptance tests of spec 11 on the whole ship', groups: ['A', 'B', 'C', 'D', 'E', 'I', 'J', 'K', 'L'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_voyage', title: 'NS SAVANNAH UNDER WAY: the acceptance tests of spec 11 on the whole ship', groups: ['A', 'B', 'C', 'D', 'E', 'I', 'J', 'K', 'L', 'M'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });

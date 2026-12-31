@@ -357,6 +357,8 @@ function suite(B, say) {
     ck('X4', '...20 in2: the level swells though water is lost', l1 - l0 > 2, f(l0) + ' to ' + f(l1) + ' in in 2 s');
     s = B.create({ pressure_mpa: P0, level_in: -3, stop_open: 0 }); var o = B.step(s, 1, { header_break: 26 * A, stop_open: [0, 0], steam_valve: 1 });
     ck('X5', 'shared line open to the room, both stops shut: it stands at the pressure of the room', Math.abs(s.header_mpa - 0.101325) < 1e-6 && o.header_torn_kgs === 0, f(PSIG(s.header_mpa)) + ' psig');
+    var hw = W.h_f(P0), hs = W.h_g(P0), e = [null, hw, hs].map(function (h) { var x = B.create({ pressure_mpa: P0, level_in: -3 }), m = x.boilers[0].M_kg, U = x.boilers[0].U_kJ, o = B.step(x, 0.1, h ? { feed_back_kgs: [50, 0], feed_back_h: [h, 0] } : {}).boilers[0]; return [m - x.boilers[0].M_kg, U - x.boilers[0].U_kJ, o.back_kW]; });
+    ck('X6', 'what runs back through a torn feed line leaves with its own mass and heat, water or steam', Math.abs(e[1][0] - e[0][0] - 5) < 0.01 && Math.abs((e[1][1] - e[0][1]) / (5 * hw) - 1) < 0.02 && Math.abs((e[2][1] - e[0][1]) / (5 * hs) - 1) < 0.02 && Math.abs(e[1][2] / (50 * hw) - 1) < 0.001, e.map(function (v) { return v.map(f).join('/'); }).join(', '));
   })();
 
   /* ------------------------------------------------------------ step size, stiff cases */
@@ -418,7 +420,8 @@ var FAULTS = [
   ['safeties reseat at 790', 'data', 'reseat_psig: 760', 'reseat_psig: 790'],
   ['a safety passes a quarter', 'data', 'pair_lbhr: 108000', 'pair_lbhr: 27000'],
   ['safety steam not taken from the mass', 'engine', 'r.M -= h * r.safe; ', ''],
-  ['blowdown heat not taken', 'engine', '- r.blow * hb);', ');'],
+  ['blowdown heat not taken', 'engine', '- r.blow * hb - r.back', '- r.back'],
+  ['heat of water run back not taken', 'engine', '- r.back * r.h_back);', ');'],
   ['feed heat 1 % high', 'engine', 'r.steel + r.feed * r.h_feed', 'r.steel + 1.01 * r.feed * r.h_feed'],
   ['void anchored at 490 psia again', 'data', 'psia: 526, ft3: 83', 'psia: 490, ft3: 84'],
   ['no reverse heat', 'engine', 'q[i] = g * (Tc[i] - Ts); sum', 'q[i] = Math.max(0, g * (Tc[i] - Ts)); sum'],

@@ -123,6 +123,34 @@ function suite(N, say, groups) {
   }
 
   /* what the review of 2026-12-31 found: things that vanished, or ran on nothing, between the parts */
+  /* a boiler's feed line torn (EOP 3; SA1 p 102, Figure 23). Seen first, then written, but for the signs, which are the procedure's */
+  if (on('F')) {
+    var KLB = 3600 / 453.59237, V = N.data.whole.FEED_LINE;
+    st = fresh('in_port'); x = H.save(st); y = [{ in2: 12 }, { in2: -1 }, { in2: NaN }, { in2: '5' }, null].map(function (v) { return H.fault(st, 'feed_line', 'port', v); }).concat(H.fault(st, 'feed_line', 'header', { in2: 1 }), H.fault(st, 'feed_line', 'port', { in2: 1, inside: 'no' }), H.order(st, 'core', 'feed_back_kgs', [9, 0]));
+    ck('F1', 'no hole wider than the pipe (4 in, 11.5 in2), of no size, or in no place; none by an order', y.every(function (w) { return w !== ''; }) && H.save(st) === x && H.fault(st, 'feed_line', 'stbd', { in2: 11.5 }) === '', y.join('|'));
+    var runs = [0.1, 0.5].map(function (dt) { var s = fresh('in_port'), b0 = H.read(s), o = { out: 0, met: 0, at: {} }, i0 = null; ride(s, 5, dt); i0 = H.read(s).instruments.channels || {}; o.c0 = s.contain.in.water; H.fault(s, 'feed_line', 'port', { in2: 11.5, inside: true }); o.m0 = H.read(s).core.boilers.map(function (b) { return b.water_kg + b.steam_kg; }); o.st = 0; o.ground = H.read(s).core.now.boilers[0].steam_kgs;
+      o.r = ride(s, 30, dt, function (r, t) { var u = r.core.now.boilers[0]; if (!o.first) o.first = r.feed_line[0].spilt_kgs; o.out += r.feed_line[0].spilt_kgs * dt; o.met += r.feed_line[0].metered_kgs * dt; o.st += (u.steam_kgs + u.blowdown_kgs + u.safety_kgs) * dt; if (Math.abs(t - 10) < 1e-6) o.at = { met: r.feed_line[0].metered_kgs, steam: u.steam_kgs, lvl: r.core.boilers[0].level_in }; }); o.m = o.r.core.boilers.map(function (b) { return b.water_kg + b.steam_kg; }); o.s = s; o.cl = H.closure(s); return o; }), q = runs[0];
+    ck('F2', 'torn inside: the port drum empties backward through it, starboard keeps its water, kg in 30 s', q.m0[0] - q.m[0] > 1300 && q.m0[0] - q.m[0] < 1900 && Math.abs(q.m0[1] - q.m[1]) < 100, f(q.m0[0] - q.m[0]) + ' and ' + f(q.m0[1] - q.m[1]));
+    ck('F3', '...nothing lost on the way: out of the hole = pumped + drum\'s loss - steam, kg', Math.abs(q.out - (q.met + q.m0[0] - q.m[0] - q.st)) < 0.02 * q.out, f(q.out) + ' out');
+    ck('F4', '...it all goes into containment, and the books close', q.r.containment.pressure_mpa / PSI - 14.696 > 18 && q.r.containment.pressure_mpa / PSI - 14.696 < 28 && ['boilers_kg', 'feed_given_kg', 'feed_given_kJ', 'steam_kg', 'steam_kJ', 'contain_kg', 'contain_kJ'].every(function (k) { return Math.abs(q.cl[k]) < 0.01; }) && Math.abs(q.cl.core_kJ) < 500, f(q.cl.core_kJ) + ' kJ, ' + f(q.r.containment.pressure_mpa / PSI - 14.696) + ' psig');
+    st = fresh('in_port'); r = H.read(st); x = [r.core.boilers[0].level_in]; r = ride(st, 1, 0.1); x.push(r.core.now.boilers[0].steam_kgs); H.fault(st, 'feed_line', 'port', { in2: 0.3, inside: true }); r = ride(st, 60, 0.1); y = r.core.now.boilers[0].steam_kgs; z = r.feed_line[0].metered_kgs;
+    ck('F5', '[EOP 3 C.1.b] a small hole: steam flow little changed, feed still as much as steam, and the level falls; a full one: the feed meter goes up', Math.abs(y / x[1] - 1) < 0.15 && z >= y && r.core.boilers[0].level_in < x[0] - 2.5 && q.at.met > 1.35 * z, f(z) + ' fed, ' + f(y) + ' steam (was ' + f(x[1]) + '), level ' + f(x[0]) + ' to ' + f(r.core.boilers[0].level_in) + ' in; full: ' + f(q.at.met) + ' kg/s');
+    ck('F6', 'the hole passes boiling water at its critical flow, kg/s per m2 [estimate, seen]', q.first / (V.in2 * IN * IN) > 14000 && q.first / (V.in2 * IN * IN) < 19000, f(q.first / (V.in2 * IN * IN)));
+    ck('F7', 'steps of 0.1 and 0.5 s agree on the water left', Math.abs(runs[1].m[0] / q.m[0] - 1) < 0.01, f(q.m[0]) + ' and ' + f(runs[1].m[0]));
+    st = H.clone(q.s); r = ride(st, 90, 0.25); y = r.core.now.boilers[0]; ck('F8', 'then the drum\'s pipe comes dry: steam follows, slower than water did', y.back_kgs > 3 && y.back_kgs < 20 && y.back_kW / y.back_kgs > 2500, f(y.back_kgs) + ' kg/s at ' + f(y.back_kW / y.back_kgs) + ' kJ/kg');
+    z = [true, false].map(function (inside) { var s = fresh('in_port'); H.fault(s, 'feed_line', 'port', { in2: 11.5, inside: inside }); ride(s, 10, 0.1); s.feed_stop = [false, true]; if (inside) H.order(s, 'steam', 'feed_valve', [0, s.steam.orders.feed_valve[1]]); var c = s.contain.in.water; r = ride(s, 20, 0.1); return { back: r.core.now.boilers[0].back_kgs, met: r.feed_line[0].metered_kgs, kg: r.core.boilers[0].water_kg, c: s.contain.in.water - c }; });
+    ck('F9', '[EOP 3 C.3] stop shut: a hole behind it goes on emptying the drum, one before it no longer, and there the pumps go on', z[0].back > 20 && z[0].met < 0.01 && z[1].back === 0 && z[1].met > 3 && z[1].kg > z[0].kg + 500 && Math.abs(z[1].c) < 1, JSON.stringify(z));
+    st = fresh('in_port'); H.fault(st, 'feed_line', 'port', { in2: 0.02 }); r = ride(st, 20, 0.1); ck('F10', 'a small hole takes part of the feed, and the rest still reaches the drum', r.core.now.boilers[0].back_kgs === 0 && r.core.now.boilers[0].feed_kgs > 0.3 && r.feed_line[0].spilt_kgs > 0.3, f(r.feed_line[0].spilt_kgs) + ' lost, ' + f(r.core.now.boilers[0].feed_kgs) + ' fed');
+    st = fresh('in_port'); H.fault(st, 'feed_line', 'port', { in2: 5, inside: true }); ride(st, 5, 0.1); y = H.restore(H.save(st)); ride(st, 5, 0.1); ride(y, 5, 0.1); x = H.save(st) === H.save(y); H.fault(st, 'feed_line', 'port', { in2: 0 }); r = ride(st, 1, 0.1);
+    z = JSON.parse(H.save(fresh('in_port'))); ['feed_torn', 'feed_stop', 'feed_line', 'feed_spilt_kg', 'feed_spilt_kJ'].forEach(function (k) { delete z[k]; }); try { z = H.restore(JSON.stringify(z)); ride(z, 1, 0.1); z = H.fault(z, 'feed_line', 'port', { in2: 1 }) === '' && !ride(z, 1, 0.1).held; } catch (e) { z = e.message; }
+    ck('F11', 'saved with the hole open: the same ride; mended: nothing more is lost; a save from before runs on and can break', x && r.core.now.boilers[0].back_kgs === 0 && r.feed_line[0].spilt_kgs === 0 && z === true, [x, r.feed_line[0].spilt_kgs, z].join('|'));
+    y = [[true, 0], [false, 0], [true, 1], [false, 1]].map(function (v) { var s = fresh('cold'), b, low = 0; ride(s, 1, 0.1); s.feed_stop = [!v[1], true]; b = H.read(s).core.boilers[0]; b = b.water_kg + b.steam_kg; H.fault(s, 'feed_line', 'port', { in2: 5, inside: v[0] }); var q = ride(s, 30, 0.1, function (r) { low = Math.min(low, r.feed_line[0].spilt_kgs); }), e = q.core.boilers[0]; return [e.water_kg + e.steam_kg - b, low, s.steam.drum[0] - (v[0] ? s.contain.P : 0.101325)]; });
+    ck('F12', 'cold, the drum under the pressure outside, no pump: the hole gives the boiler nothing, and stands at the pressure of its own room', y.every(function (v) { return v[0] < 0.5 && v[1] > -1e-9 && Math.abs(v[2]) < 1e-3; }), JSON.stringify(y));
+    st = fresh('in_port'); ride(st, 1, 0.1); y = st.contain.in.water; z = st.contain.in.kJ; H.fault(st, 'feed_line', 'stbd', { in2: 2, inside: true }); x = [0, 0, 0]; r = ride(st, 60, 0.1, function (r) { var u = r.core.now.boilers[1], m = r.feed_line[1].metered_kgs; x[0] += r.feed_line[1].spilt_kgs * 0.1; x[1] += (m * r.steam.feed.h + u.back_kW) * 0.1; x[2] += r.feed_line[0].spilt_kgs; }); y = st.contain.in.water - y; z = st.contain.in.kJ - z;
+    ck('F13', 'to starboard: that drum empties, port keeps its water, and containment gets what was spilt, kg and kJ', x[0] > 500 && x[2] === 0 && Math.abs(y / x[0] - 1) < 0.01 && Math.abs(z / x[1] - 1) < 0.015 && r.core.boilers[1].level_in < r.core.boilers[0].level_in - 3, f(x[0]) + ' and ' + f(y) + ' kg, ' + f(x[1] / 1000) + ' and ' + f(z / 1000) + ' MJ');
+    st = fresh('in_port'); ride(st, 1, 0.1); st.feed_stop = [false, true]; H.fault(st, 'feed_line', 'port', { in2: 0.3 }); r = ride(st, 20, 0.1); y = 0.3 * IN * IN * globalThis.RD.pwr2.break_.chokedFlux(r.steam.feed.h, st.steam.drum[0], 0.101325, false);
+    ck('F14', 'the stop shut before the line tore: the pumps still feed the hole, at the critical flow for its size and the pressure their valve sees', r.feed_line[0].metered_kgs > 3 && Math.abs(r.feed_line[0].metered_kgs / y - 1) < 0.03, f(r.feed_line[0].metered_kgs) + ' and ' + f(y) + ' kg/s');
+  }
   if (on('N')) {
     if (say) console.log('\nN  nothing for nothing');
     var bus = function (r) { return r.services.electric.tg.reduce(function (a, g) { return a + g.kW; }, 0); }, made2 = function (r) { return r.steam.tg.kW[0] + r.steam.tg.kW[1]; };
@@ -199,12 +227,35 @@ var FAULTS = [
   ['gates move without power', 'whole', 'el.valves.gate ? st.gates : shut()', 'st.gates', ['E']],
   ['gate orders lost', 'whole', 'gates: el.valves.gate ? st.gates : shut()', 'gates: shut()', ['S']],
   ['boilers do not see the steam valves', 'whole', 'steam_valve: ask.steam_valve,', 'steam_valve: 0.02,', ['A', 'S']],
-  ['feed given twice', 'whole', 'feed_kgs: way.feed_kg.map(function (x) { return x / dt; })', 'feed_kgs: way.feed_kg.map(function (x) { return 2 * x / dt; })', ['S', 'G']],
+  ['feed given twice', 'whole', 'holes[k].into : x / dt; })', 'holes[k].into : 2 * x / dt; })', ['S', 'G']],
   ['feed 5 kJ/kg off', 'whole', 'way.feed_h = w.feed.h;', 'way.feed_h = w.feed.h + 5;', ['S', 'G']],
   ['feed handed over as a rate', 'whole', 'way.feed_kg = w.feed.kgs.map(function (x) { return x * dt; })', 'way.feed_kg = w.feed.kgs.map(function (x) { return x * 0.5; })', ['S', 'G']],
   ['auxiliary water lost on the way', 'whole', 'mdot: f.kg / dt, h: f.h }; })', 'mdot: 0.9 * f.kg / dt, h: f.h }; })', ['A', 'E']],
   ['emergency spray lost', 'whole', 'way.spray_kg = a.spray_aux.kgs * dt', 'way.spray_kg = 0', ['S']],
   ['price of leaving water not followed', 'whole', '/ 2 - f.paid)', '/ 2 - f.paid + 5)', ['S']],
+  ['any size of hole taken', 'whole', '!(v.in2 >= 0 && v.in2 <= D.FEED_LINE.in2)', 'false', ['F']],
+  ['nothing runs back out of the drum', 'whole', 'P < Pd ? kOut * Math.sqrt(Pd - P)', 'P < Pd ? 0', ['F']],
+  ['hole passes too much', 'whole', 'area * flux(', '1.3 * area * flux(', ['F']],
+  ['spilt feed not counted', 'whole', 'st.feed_spilt_kg += f;', '', ['F']],
+  ['spill never reaches containment', 'whole', 'st.feed_torn[k].inside ? spilt[j]', 'false ? spilt[j]', ['F']],
+  ['every spill is in containment', 'whole', 'st.feed_torn[k].inside ? spilt[j]', 'true ? spilt[j]', ['F']],
+  ['drum loses twice', 'boiler', '- r.blow - r.back);', '- r.blow - 2 * r.back);', ['F']],
+  ['always water at the hole', 'whole', 'hb = hf + (1 - wet) *', 'hb = hf + 0 *', ['F']],
+  ['pumps blind to the hole', 'whole', 'holes[k] ? holes[k].P : b.pressure_mpa', 'b.pressure_mpa', ['F']],
+  ['stop holds no hole', 'whole', "open = t.inside || !st.feed_stop || st.feed_stop[k]", 'open = true', ['F']],
+  ['stop holds every hole', 'whole', "open = t.inside || !st.feed_stop", 'open = !st.feed_stop', ['F']],
+  ['the drum drinks from an empty line', 'whole', '-Math.min(w, kIn * Math.sqrt(P - Pd))', '-kIn * Math.sqrt(P - Pd)', ['F']],
+  ['an empty line locks the pumps out', 'whole', 'if (out(P, w) >= w + back(P, w)) hi', 'if (out(P, w) > w + back(P, w)) hi', ['F']],
+  ['hole passes 12 % more', 'whole', 'area = t.in2 * IN2', 'area = 1.12 * t.in2 * IN2', ['F']],
+  ['starboard uses the port hole', 'whole', 'var t = st.feed_torn[LOOPS[k]], F', 'var t = st.feed_torn.port, F', ['F']],
+  ['starboard spill never reaches containment', 'whole', 'st.feed_torn[k].inside ? spilt[j]', "k === 'port' && st.feed_torn[k].inside ? spilt[j]", ['F']],
+  ['the hole does not feel containment', 'whole', 'st.feed_torn[l].inside ? st.contain.P : 0.101325', '0.101325', ['F']],
+  ['heat of what runs back lost', 'boiler', '- r.back * r.h_back);', ');', ['F']],
+  ['any word for inside', 'whole', " || !(v.inside === undefined || typeof v.inside === 'boolean')", '', ['F']],
+  ['a small hole takes all the feed', 'whole', 'holes[k] ? holes[k].into :', 'holes[k] ? 0 :', ['F']],
+  ['what runs back depends on the step', 'whole', 'feed_back_kgs: holes.map(function (z) { return z ? z.back : 0; })', 'feed_back_kgs: holes.map(function (z) { return z ? z.back * (1 + dt) : 0; })', ['F']],
+  ['a mended feed line still spills', 'whole', 'st.feed_torn[id] = { in2: v.in2,', 'st.feed_torn[id] = { in2: v.in2 || st.feed_torn[id].in2,', ['F']],
+  ['old saves have no feed line', 'whole', 'if (!st.feed_torn) {', 'if (false) {', ['F']],
   ['any size of break taken', 'whole', '!(v.in2 >= 0 && v.in2 <= D.LINE_IN2[id])', 'false', ['N']],
   ['a mended line still blows', 'whole', "st.torn[id] = { in2: v.in2,", "st.torn[id] = { in2: v.in2 || st.torn[id].in2,", ['N']],
   ['old saves have no lines', 'whole', 'if (!st.torn) { st.torn = mended(); st.torn_kg = 0; }', '', ['N']],
@@ -235,4 +286,4 @@ var FAULTS = [
   ['scram lost', 'whole', 'st.hand.core = {};', 'if (o.rods && o.rods.drop) o.rods = {}; st.hand.core = {};', ['S']]
 ];
 
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_whole', title: 'NS Savannah in one piece, engine step 2', groups: ['A', 'E', 'S', 'G', 'N'], faults: FAULTS, chosen: MUT.select, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_whole', title: 'NS Savannah in one piece, engine step 2', groups: ['A', 'E', 'S', 'G', 'N', 'F'], faults: FAULTS, chosen: MUT.select, src: SRC, load: load, suite: suite });

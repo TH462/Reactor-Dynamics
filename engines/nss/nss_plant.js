@@ -168,7 +168,7 @@
     /* 2 */
     function boil(cells) {
       prim = [0, 1].map(function (i) { return { flow_kgs: L0.loops[i].flow, cells_c: cells[i] }; });
-      return BL.step(st.boiler, dt, { primary: prim, feed_kgs: o.feed_kgs, feed_h: o.feed_h, steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open: o.stop_open, blowdown: o.blowdown, line_break: o.line_break, line_back_mpa: o.line_back_mpa, line_after: o.line_after, header_break: o.header_break }); 
+      return BL.step(st.boiler, dt, { primary: prim, feed_kgs: o.feed_kgs, feed_h: o.feed_h, steam_kgs: o.steam_kgs, steam_valve: o.steam_valve, stop_open: o.stop_open, blowdown: o.blowdown, line_break: o.line_break, line_back_mpa: o.line_back_mpa, line_after: o.line_after, header_break: o.header_break, feed_back_kgs: o.feed_back_kgs, feed_back_h: o.feed_back_h }); 
     }
     var kept = L0.vessel_flow > 0.2 * LP.RATED_KGS && !(W.quality(L0.h.port_tube_1, L0.loops[0].P) > 0 || W.quality(L0.h.stbd_tube_1, L0.loops[1].P) > 0) ? null : clone(st.boiler);
     var shown = [tubeCells(L0, 0), tubeCells(L0, 1)], B = boil(shown);
@@ -219,7 +219,7 @@
     for (k = 0; k < 2; k++) {
       var b = B.boilers[k], hf = Array.isArray(o.feed_h) ? o.feed_h[k] : o.feed_h;
       l.feed_kg += b.feed_kgs * dt; l.feed_kJ += b.feed_kgs * hf * dt; l.steam_kg += b.steam_kgs * dt; l.steam_kJ += b.steam_kW * dt;
-      l.drain_kg += (b.blowdown_kgs + b.safety_kgs + b.torn_kgs) * dt; l.drain_kJ += b.other_loss_kW * dt;
+      l.drain_kg += (b.blowdown_kgs + b.safety_kgs + b.torn_kgs + b.back_kgs) * dt; l.drain_kJ += b.other_loss_kW * dt;
     }
     finish();
 
@@ -234,7 +234,7 @@
       st.now = {                                     /* rates of this step, for read() */
         fission_mw: core ? core.fission_mw : 0, thermal_mw: core ? core.thermal_mw : 0, peak_mw: core ? core.peak_mw : 0, core_kW: heat,
         rho_cents: core ? core.rho_cents : null, startup_rate_dpm: core ? core.startup_rate_dpm : 0,
-        boilers: B.boilers.map(function (b) { return { Q_kW: b.Q_kW, cells_kW: b.Q_cells_kW, steam_kgs: b.steam_kgs, feed_kgs: b.feed_kgs, blowdown_kgs: b.blowdown_kgs, safety_kgs: b.safety_kgs, torn_kgs: b.torn_kgs, torn_kW: b.torn_kW, dryness: b.steam_dryness }; }),
+        boilers: B.boilers.map(function (b) { return { Q_kW: b.Q_kW, cells_kW: b.Q_cells_kW, steam_kgs: b.steam_kgs, feed_kgs: b.feed_kgs, blowdown_kgs: b.blowdown_kgs, safety_kgs: b.safety_kgs, torn_kgs: b.torn_kgs, torn_kW: b.torn_kW, back_kgs: b.back_kgs, back_kW: b.back_kW, dryness: b.steam_dryness }; }),
         surge_kgs: R.surge_kgs, heater_kW: Z ? Z.heater_kW : 0, heater_wetted: Z ? Z.heater_wetted : 0, loss_kW: Z ? Z.loss_kW : 0, spray_kgs: Z ? Z.spray_kgs : 0,
         relief_kgs: Z ? Z.relief_kgs : 0, break_kgs: R.break_kgs, header_torn_kgs: B.header_torn_kgs || 0, up_max_mpa: R.up_max_mpa, down_max_mpa: R.down_max_mpa, subSteps: R.subSteps,
         vessel_gap_kg: R.vessel_gap_kg, debt_max: R.debt_max, level_in: Z ? Z.level_in : 0, level_gauge_in: Z ? Z.level_gauge_in : 0, water_solid: Z ? Z.water_solid : false
@@ -252,7 +252,7 @@
     relief: 0, relief_block: 1,    /* PR-3V position; PR-2V open */
     steam_kgs: 0, steam_valve: 0,  /* imposed flow, and a valve opening: both may act (5.7) */
     stop_open: [1, 1], feed_kgs: [0, 0], feed_h: 700, blowdown: 0,
-    line_break: [0, 0], line_back_mpa: [0.101325, 0.101325], line_after: [false, false], header_break: 0,      /* m2: a steam line torn before a boiler's stop or right after it, or the shared one */
+    line_break: [0, 0], line_back_mpa: [0.101325, 0.101325], line_after: [false, false], header_break: 0, feed_back_kgs: [0, 0], feed_back_h: [0, 0],      /* m2: a steam line torn before a boiler's stop or right after it, or the shared one */
     breaks: [], flows: []          /* as nss_loop.js takes them */
   };
 
