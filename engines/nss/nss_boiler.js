@@ -5,6 +5,7 @@
  * steam are at that pressure's saturation, so M and U are all the thermodynamics there is, and both are booked flow by flow.
  * SWELL is a separate state: how much of the steam sits below the surface (void_kg). It moves the level and nothing else,
  * so it cannot make or lose mass, and swell: 'held' freezes it.
+ * The shell and drum steel (4.5) is a wall in layers that trades heat with the drum; its energy is kept beside U.
  * The header has no volume: every sub-step finds the header pressure at which the two boilers give what is asked. */
 (function (root) {
   'use strict';
@@ -74,7 +75,7 @@
   function phases(b) {
     var P = b.P, h = (b.U_kJ + 1000 * P * V) / b.M_kg, hf = W.h_f(P), hg = W.h_g(P), x = (h - hf) / (hg - hf);
     var rg = W.rho_v_sat(P), Ts = W.T_sat(P), rl = W.rho_l(Ts, P), ms, Vl;
-    if (x <= 0) { ms = 0; Vl = V; Ts = TFH(h, P); } else if (x >= 1) { ms = b.M_kg; Vl = 0; } else { ms = x * b.M_kg; Vl = (b.M_kg - ms) / rl; }
+    if (x <= 0) { ms = 0; Vl = V; Ts = TFH(h, P); } else if (x >= 1) { ms = b.M_kg; Vl = 0; Ts = TFH(h, P); } else { ms = x * b.M_kg; Vl = (b.M_kg - ms) / rl; }
     return { h: h, hf: hf, hg: hg, x: x, rg: rg, rl: rl, T: Ts, steam: ms, water: b.M_kg - ms, Vl: Vl };
   }
   function voidVolume(b, p) { return Math.max(0, Math.min(b.void_kg / p.rg, 0.95 * (V - p.Vl))); }
@@ -138,6 +139,23 @@
   }
   function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
 
+  /* ---------------------------------------------------------------- shell and drum steel, 4.5 */
+  var S = D.STEEL, NL = S.layers, SC = S.btuF * C.btuF / NL;                       /* kJ/K per layer */
+  var SA = SC * NL / (S.rho_kg_m3 * S.cp_btu * C.btulb * 1.8 * S.wall_in * C.inch);  /* m2: that steel at that thickness */
+  var SK = S.k_W_mK * SA / (S.wall_in * C.inch / NL) / 1000;                       /* kW/K between layer centers */
+  /* One implicit step, layer 0 at the inside, against the drum at Td. Returns heat given to the drum, kW. */
+  function stepSteel(T, Td, wet, h) {
+    var film = S.film_dry_W_m2K + (S.film_wet_W_m2K - S.film_dry_W_m2K) * wet;
+    var g0 = 1 / (1 / (2 * SK) + 1000 / (film * SA)), r = h / SC, cc = [], dd = [], i, m, lo, up, was = 0, now = 0;
+    for (i = 0; i < NL; i++) {
+      was += T[i]; lo = i ? SK : g0; up = i < NL - 1 ? SK : 0;
+      m = 1 + r * (lo + up) - (i ? r * SK * cc[i - 1] : 0);
+      cc[i] = r * up / m; dd[i] = (T[i] + (i ? r * SK * dd[i - 1] : r * g0 * Td)) / m;
+    }
+    for (i = NL - 1; i >= 0; i--) { T[i] = dd[i] + (i < NL - 1 ? cc[i] * T[i + 1] : 0); now += T[i]; }
+    return (was - now) * SC / h;
+  }
+
   /* ---------------------------------------------------------------- steam */
   var KLINE = W_RATED / Math.sqrt(D.STEAM.line_loss_psi * C.psi * W.rho_v_sat(D.psig(D.BLOWDOWN.ref_psig)));
   var KVALVE = (function () { var P = D.psig(D.STEAM.valve_ref_psig); return 2 * W_RATED / Math.sqrt(P * W.rho_v_sat(P)); })();
@@ -155,6 +173,23 @@
     if (!(L.c2 > 0) || L.P0 <= Ph) return 0;
     var w = 2 * (L.P0 - Ph) / (L.a + Math.sqrt(L.a * L.a + 4 * (L.P0 - Ph) / L.c2));
     return Math.min(w, L.max, Math.sqrt(L.c2 * D.STEAM.choke_share * L.P0));
+  }
+  /* Safeties open during this sub-step: the flow that fits the pressure it leaves. M, U: with everything else booked.
+   * In a boiler solid with water a few kg move the pressure from set point to reseat, so the valve opens and shuts inside
+   * the step: then it passes just what brings the drum to reseat, and is shut at the end. */
+  function safetyFlow(b, M, U, Pe, h, o, can) {
+    var n = 0, k, i, set = D.psig(D.SAFETY.reseat_psig);
+    for (k = 0; k < 2; k++) { if (Math.max(Pe, b.P) >= D.psig(D.SAFETY.open_psig[k])) b.safety[k] = true; if (b.safety[k]) n++; }
+    if (!n) return 0;
+    function P(w) { return solveP(M - h * w, U - h * w * o.h, b.P); }
+    function full(p) { return n * KSAFE * Math.sqrt(p * o.rho); }
+    function root(f, hi) { var lo = 0, m; for (i = 0; i < 40 && hi - lo > 1e-7 * hi; i++) { m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2; }
+    var hi = Math.min(can, full(Math.max(Pe, b.P)));
+    if (P(0) <= set) { b.safety = [false, false]; return 0; }
+    var w = root(function (x) { return full(P(x)) - x; }, hi);
+    if (P(w) > set) return w;
+    b.safety = [false, false];
+    return root(function (x) { return P(x) - set; }, w);
   }
   function solveHeader(L, ask, opening, Pold) {
     var top = 0, i, lo = P_BACK, hi, P, f, flo, fhi, side = 0;
@@ -178,7 +213,7 @@
   /* create(options): each a number for both boilers or [port, stbd].
    *   pressure_mpa            drum pressure; or power_kW with primary [{flow_kgs, in_c | cells_c}, ..]: the pressure that heat needs
    *   level_in (-3.1) or water_kg;  steam_kgs: the steady steam flow the swell starts from (with power_kW: worked out, h_feed)
-   *   stop_open (1)   swell: 'physical' | 'held' */
+   *   stop_open (1)   swell: 'physical' | 'held'   steel_c (as the drum); steel: false leaves the steel out */
   function create(o) {
     o = o || {};
     var st = { t: 0, header_mpa: 0, swell: o.swell || 'physical', boilers: [] };
@@ -194,6 +229,7 @@
       var b = { M_kg: ml + mg, U_kJ: ml * W.h_f(P) + mg * W.h_g(P) - 1000 * P * V, P: P, void_kg: vv * rg,
         stop: pick(o.stop_open, i, 1), safety: [false, false], ua: 1000, w: ws };
       b.P = solveP(b.M_kg, b.U_kJ, P);
+      b.steel_c = S.on && o.steel !== false ? new Array(NL).fill(pick(o.steel_c, i, W.T_sat(P))) : null;
       st.boilers.push(b); st.header_mpa = Math.max(st.header_mpa, b.P);
     }
     return st;
@@ -218,18 +254,16 @@
       var can = 0.2 * b.M_kg / h;                    /* never take more than a fifth of what is there in one sub-step */
       r.blow = p.water > 0 && b.P > P_ATM ? Math.min(can, pick(dr.blowdown, i, 0) * D.BLOWDOWN.share_of_steam * W_RATED *
         Math.sqrt((b.P - P_ATM) / (D.psig(D.BLOWDOWN.ref_psig) - P_ATM))) : 0;
-      r.safe = 0;
-      for (k = 0; k < 2; k++) {                      /* spring valves act by themselves (HR2) */
-        if (b.P >= D.psig(D.SAFETY.open_psig[k])) b.safety[k] = true; else if (b.P <= D.psig(D.SAFETY.reseat_psig)) b.safety[k] = false;
-        if (b.safety[k]) r.safe += KSAFE * Math.sqrt(b.P * r.out.rho);
-      }
-      r.safe = Math.min(r.safe, can);
       var hb = p.x <= 0 || p.x >= 1 ? p.h : p.hf;
-      r.M = b.M_kg + h * (r.feed - r.blow - r.safe);
-      r.U = b.U_kJ + h * (r.heat.total + r.feed * r.h_feed - r.blow * hb - r.safe * r.out.h);
-      r.E = { heat: r.heat.total, feed: r.feed * r.h_feed, blow: r.blow * hb, safe: r.safe * r.out.h };
-      var P0 = solveP(r.M, r.U, b.P), w = Math.min(can, Math.max(b.w, 0.05 * W_RATED));
-      var a = b.stop > 0 ? (P0 - solveP(r.M - h * w, r.U - h * w * r.out.h, P0)) / w : 0;
+      r.steel = b.steel_c ? stepSteel(b.steel_c, p.T, Math.min(1, p.water / (0.1 * DRY_KG)), h) : 0;
+      r.M = b.M_kg + h * (r.feed - r.blow);
+      r.U = b.U_kJ + h * (r.heat.total + r.steel + r.feed * r.h_feed - r.blow * hb);
+      var P0 = solveP(r.M, r.U, b.P), w = Math.min(can, Math.max(b.w, 0.05 * W_RATED)), a = 0, wl = b.stop > 0 ? b.w : 0;
+      function slope() { a = b.stop > 0 ? (P0 - solveP(r.M - h * w, r.U - h * w * r.out.h, P0)) / w : 0; }
+      slope();
+      r.safe = safetyFlow(b, r.M - h * wl, r.U - h * wl * r.out.h, P0 - a * wl, h, r.out, can);   /* spring valves act by themselves (HR2) */
+      if (r.safe > 0) { r.M -= h * r.safe; r.U -= h * r.safe * r.out.h; P0 = solveP(r.M, r.U, b.P); slope(); }
+      r.E = { blow: r.blow * hb, safe: r.safe * r.out.h };
       L.push({ P0: P0, a: Math.max(0, a), c2: Math.pow(b.stop * KLINE, 2) * r.out.rho, max: can });
       B.push(r);
     }
@@ -258,7 +292,7 @@
       var A = acc[i];
       for (k = 0; k < N; k++) A.cells[k] += r.heat.cells[k] * h;
       A.steam += w * h; A.steamE += w * h * r.out.h; A.safe += r.safe * h; A.blow += r.blow * h; A.feed += r.feed * h;
-      A.lost += (r.E.blow + r.E.safe) * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
+      A.lost += (r.E.blow + r.E.safe) * h; A.steel += r.steel * h; A.out_c = r.heat.out_c; A.dry = r.out.dry;
     }
     st.t += h;
   }
@@ -269,7 +303,7 @@
    *   stop_open 0..1: where each stop is sent   blowdown 0..1: valve opening
    * Returns read(state) with heat and flows averaged over dt. */
   function step(st, dt, dr) {
-    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0 }; });
+    var acc = [0, 1].map(function () { return { cells: new Array(N).fill(0), steam: 0, steamE: 0, safe: 0, blow: 0, feed: 0, lost: 0, steel: 0 }; });
     var n = Math.max(1, Math.ceil(dt / H_MAX - 1e-9));
     for (var i = 0; i < n; i++) sub(st, dt / n, dr || {}, acc);
     var out = read(st);
@@ -278,7 +312,7 @@
       o.Q_cells_kW = A.cells.map(function (x) { return x / dt; });
       o.Q_kW = o.Q_cells_kW.reduce(function (a, x) { return a + x; }, 0);
       o.primary_out_c = A.out_c; o.steam_kgs = A.steam / dt; o.steam_kW = A.steamE / dt; o.safety_kgs = A.safe / dt;
-      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry;
+      o.blowdown_kgs = A.blow / dt; o.feed_kgs = A.feed / dt; o.other_loss_kW = A.lost / dt; o.steam_dryness = A.dry; o.steel_kW = A.steel / dt;
     });
     out.steam_kgs = out.boilers[0].steam_kgs + out.boilers[1].steam_kgs;
     return out;
@@ -293,7 +327,8 @@
           pressure_mpa: b.P, T_sat_c: p.T, water_kg: p.water, steam_kg: p.steam, void_m3: vv,
           level_in: lv,                                                  /* true surface */
           gauge_in: Math.max(-s, Math.min(s, lv)),                       /* what the gauge can show; cup and air faults are the instrument's */
-          ua_kW_K: b.ua, stop_open: b.stop, safety_open: b.safety.slice()
+          ua_kW_K: b.ua, stop_open: b.stop, safety_open: b.safety.slice(),
+          steel_c: b.steel_c ? b.steel_c.slice() : null, steel_kJ: b.steel_c ? SC * b.steel_c.reduce(function (x, y) { return x + y; }, 0) : 0
         };
       })
     };
@@ -301,7 +336,7 @@
 
   RD.nss.boiler = {
     create: create, step: step, read: read, conductance: conductance, heatFromPrimary: heatFromPrimary, pressureForHeat: pressureForHeat,
-    levelOf: levelOf, volumeAt: volumeAt, steadyVoid: steadyVoid,
+    levelOf: levelOf, volumeAt: volumeAt, steadyVoid: steadyVoid, stepSteel: stepSteel,
     SI: { V: V, V_drum: V_DRUM, W_rated: W_RATED, primary_rated: PRIM_RATED }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

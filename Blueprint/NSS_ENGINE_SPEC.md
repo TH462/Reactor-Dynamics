@@ -952,6 +952,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 | Steel conduction | layers of the real thickness (4.5); pumps, valves and boiler heads taken as 3 in walls | their drawings |
 | Dead volume | 200 ft³; 125 of it seen on SA1 Figure 24 | the rest of the vessel's corners |
 | Loop volume beyond the gate valves | 124 of 155 ft³, good to about 3 | a pipe drawing with lengths |
+| Boiler steel, inside film | 5,000 W/m²K wet, 50 dry; all of it taken as 1.85 in drum wall | shell drawing |
 | Shrink from extra feed | almost none: 30 % more feed at normal temperature lowers level by 0.2 in at most by any physical share. Lawson and Turso's model has about ten times more, with no derivation shown. The share of flashed steam that lifts the level sets the dip for cold feed (100 °F, 30 % more): 0 gives -0.96 in, 0.3 -0.55, 0.6 -0.18, 1.0 none | a level trace of the ship |
 | Steam condensing on the water surface in a surge | 20 s time constant, set so that the design surge peaks midway between the sources' 1,825 and 1,930 psia. So that test is a **fit**. How fast the 21 ft³ arrives matters too: 1,880 psia in 90 s, 2,136 in 3 s | a recorded pressure trace of a load cut |
 | Pressurizer module, chosen while building | surge line 2 ft³; bottom water mixing 600 s; hot part of the heater rods starts 10 in up; heat loss 7.8 kW, fitted; quench tank water 100 °F, its relief 36,000 lb/hr; air 120 °F; safety reseat 1,890 psig is [sourced] §12.6 | vessel drawing; quench tank data |

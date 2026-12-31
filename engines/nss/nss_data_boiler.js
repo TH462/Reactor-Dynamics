@@ -7,6 +7,7 @@
   var CONV = {
     ft: 0.3048, ft3: 0.028316847, inch: 0.0254, lb: 0.45359237, lbhr: 0.45359237 / 3600,
     btulb: 2.326,                /* kJ/kg per Btu/lb */
+    btuF: 1.899101,              /* kJ/K per Btu/F */
     psi: 6.894757e-3, atm_psi: 14.696,
     ua: 1055.056 * 1.8 / 3.6     /* kW/K per million Btu/hr-F (527.5) */
   };
@@ -23,7 +24,9 @@
    * fitted to the five fit points on paper. NOT to be tuned to 55 MW, 38 MW or run 3D: those are the tests. */
   var UA = {
     base: 0.198, flow: 0.013, flow_exp: -0.8, load: 0.096, load_ref_mw: 38, load_exp: -0.7,
-    flow_min: 0.02,              /* [estimate] 5.6: flow share never taken below this */
+    /* [estimate] 5.6: flow share never taken below this. With the three term rule it has almost no effect: by the time a
+     * loop is this slow, its load is so small that the floor below decides. */
+    flow_min: 0.02,
     /* [estimate] 5.6, 4.6: a still loop keeps 11 % of full UA. In the older flow-only rule 0.02 gave the 11 %;
      * the three term rule has no such floor (it goes to zero with load), so the 11 % is written out. */
     floor_share: 0.11
@@ -42,14 +45,23 @@
     tap_span_in: 30.6            /* [derived] 5.6: the gauge cannot read past its taps */
   };
 
-  /* Steam below the surface. Two points [derived] 5.6, 8,500 lb and 1.85 in wall. Between and beyond them the void goes as
+  /* Steam below the surface. Two points [derived] 5.6: what 8,500 lb leaves under the program level, 1.85 in wall, at the
+   * pressures this drum has at 16 and 64 MW. (5.6's 84 ft3 was worked at 490 psia, the drum near 76 MW.) Between and beyond them the void goes as
    * a power of the steam volume made per second [estimate]: the two points give the power. */
   var VOID = {
-    points: [{ load: 0.2, psia: 655, ft3: 25 }, { load: 0.8, psia: 490, ft3: 84 }],
+    points: [{ load: 0.2, psia: 646, ft3: 25 }, { load: 0.8, psia: 526, ft3: 83 }],
     tau_s: 12,                   /* [estimate] 5.6 */
     /* [estimate]: share of the steam flashed by falling pressure that forms in the exchanger and risers and so lifts the
      * level; the rest forms in the drum and leaves at once. 0.6 is the share of the water below the drum at mid-range. */
     flash_share: 0.6
+  };
+
+  /* 4.5: boiler shell and drum, on the steam side at drum temperature. Weight [sourced], split [estimate]. One wall as
+   * thick as the drum's, dry side insulated, in equal layers; k and density of carbon steel at 500 F, cp as 4.5 counts it. */
+  var STEEL = {
+    on: true,                    /* false: no steel, for comparison */
+    btuF: 3500, wall_in: 1.85, layers: 12, k_W_mK: 45, rho_kg_m3: 7850, cp_btu: 0.13,
+    film_wet_W_m2K: 5000, film_dry_W_m2K: 50     /* [estimate]: boiling or condensing on it; still steam once the water is gone */
   };
 
   var SAFETY = {
@@ -78,7 +90,7 @@
   root.RD.nss = root.RD.nss || {};
   root.RD.nss.data = root.RD.nss.data || {};
   root.RD.nss.data.boiler = {
-    CONV: CONV, RATED: RATED, UA: UA, CELLS: CELLS, WATER: WATER, VOLUME: VOLUME, VOID: VOID, SAFETY: SAFETY,
+    CONV: CONV, RATED: RATED, UA: UA, CELLS: CELLS, WATER: WATER, VOLUME: VOLUME, VOID: VOID, STEEL: STEEL, SAFETY: SAFETY,
     STEAM: STEAM, BLOWDOWN: BLOWDOWN,
     psig: function (p) { return (p + CONV.atm_psi) * CONV.psi; },   /* psig -> MPa */
     toPsig: function (P) { return P / CONV.psi - CONV.atm_psi; }

@@ -53,9 +53,9 @@ function suite(B, say) {
   function steady(mw, tavgF, fr, o) {
     o = o || {};
     var on = fr.map(function (x) { return x > 0 ? 1 : 0; }), nOn = on[0] + on[1], hf = feedH(mw), w0 = mw * 1000 / 1900 / nOn;
-    var st = B.create({ pressure_mpa: 3.8, steam_kgs: on.map(function (x) { return x * w0; }), stop_open: on,
+    var st = B.create({ pressure_mpa: 3.8, steam_kgs: on.map(function (x) { return x * w0; }), stop_open: on, steel: o.steel,
       level_in: o.level_in, water_kg: o.water_lb && o.water_lb * LB });
-    var m0 = st.boilers.map(function (b) { return b.M_kg; }), out = null, dt = 0.1, dr = null, lead = on[0] ? 0 : 1;
+    var m0 = st.boilers.map(function (b) { return b.M_kg; }), out = null, dt = 0.25, dr = null, lead = on[0] ? 0 : 1;
     var wcp = (fr[0] + fr[1]) * FULL * CP(C(tavgF));
     for (var i = 0; i < (o.T || 300) / dt; i++) {
       var q = out ? out.boilers[0].Q_kW + out.boilers[1].Q_kW : mw * 1000, hot = C(tavgF) + q / 2 / wcp;
@@ -93,15 +93,15 @@ function suite(B, say) {
   fit('S3c', 'FIT  40 MW, one pump per loop, 507.5 F', steady(40, 507.5, share(GPM.one_each, GPM.one_each)), [553, 560]);
   /* DECLARED MISS of a fit point. 5.6: this point reads 11 psi off any smooth curve through the ship's others. */
   var r69 = steady(69.5, 508, [1, 1]);
-  miss('F1', 'FIT  69.5 MW, sea trial, against 510, psi', off(r69, [510]), 10, 10.9, 0.5, 'psi');
+  miss('F1', 'FIT  69.5 MW, sea trial, against 510, psi', off(r69, [510]), 10, 10.8, 0.5, 'psi');
   fit('F2', 'FIT  75.7 MW, sea trial', steady(75.7, 508, [1, 1]), [482]);
   fit('F3', 'FIT  42.5 MW, end of run 4D', steady(42.5, 508, [1, 1]), [558]);
   if (say) console.log('  -- test points (kept back, never fitted)');
   /* DECLARED MISSES S3b, T12a, T1.0, one cause (5.6): no smooth rule of load and flow passes through the ship's own points;
    * the rule was fitted to the five above and may not be moved for these. 5.6 declares steam pressure good to 14 psi. */
   var r55 = steady(55, 508, share(GPM.pair, GPM.alone)), r38 = steady(38, 508.5, share(GPM.same_loop, 0)), r45 = steady(45, 508, [1, 1]);
-  miss('S3b', '55 MW, 3 pumps, worst drum against 538 / 545, psi', off(r55, [538, 545]), 10, 15.3, 0.5, 'psi');
-  miss('T12a', '38 MW, 2 pumps in one loop, 508.5 F, steaming drum against 500, psi', off(r38, [500]), 10, 11.1, 0.5, 'psi');
+  miss('S3b', '55 MW, 3 pumps, worst drum against 538 / 545, psi', off(r55, [538, 545]), 10, 15.2, 0.5, 'psi');
+  miss('T12a', '38 MW, 2 pumps in one loop, 508.5 F, steaming drum against 500, psi', off(r38, [500]), 10, 11.0, 0.5, 'psi');
   near('T12b', 'TEST ...its steam flow, thousand lb/hr', KLBH(r38.out.boilers[0].steam_kgs), 140, 4.2, 'klb/hr');
   miss('T1.0', 'run 3D start, 45 MW, 4 pumps, against 540, psi', off(r45, [540]), 10, 14.4, 0.5, 'psi');
   /* 11.1 S5 is a test of the whole plant; here with imposed flows. The ship: 113 against 93 thousand lb/hr. */
@@ -125,6 +125,20 @@ function suite(B, say) {
     near('U6', 'heat with the loop\'s mixed cells over heat along the tube', q.total / a.total, 1, 0.005, '');
   })();
 
+  (function () {
+    var w = FULL, dr = { primary: [{ flow_kgs: w, cells_c: [200, 200, 200, 200, 200, 200, 200, 200] }, { flow_kgs: w, in_c: 200 }] };
+    var st = B.create({ pressure_mpa: 4, level_in: -3, steel: false }), u0 = st.boilers.map(function (b) { return b.U_kJ; }), o = ride(st, dr, 1, 0.1);
+    var ok = o.boilers.every(function (b, i) { return b.Q_cells_kW.every(function (q) { return q < 0; }) && b.pressure_mpa < 4 && st.boilers[i].U_kJ < u0[i]; });
+    ck('U7', 'hot boiler warms a cold loop: every cell takes heat, the drum loses it', ok && o.boilers[1].primary_out_c > 201, f(o.boilers[0].Q_kW) + ' / ' + f(o.boilers[1].Q_kW) + ' kW, loop leaves at ' + f(o.boilers[1].primary_out_c) + ' C');
+    var b = r76.out.boilers[0], tin = r76.dr.primary[0].in_c, p = MPA(1735);
+    near('U8', 'loop outlet: heat by its temperatures over heat taken', w * (W.h_l(tin, p) - W.h_l(b.primary_out_c, p)) / b.Q_kW, 1, 0.005, '');
+    function ua(share) {   /* still loop, a degree of difference: the floor, so UA goes as the water */
+      var Ts = W.T_sat(4), c = []; for (var i = 0; i < 8; i++) c.push(Ts + 1);
+      return B.step(B.create({ pressure_mpa: 4, water_kg: share * 8500 * LB }), 0.02, { primary: { flow_kgs: 0, cells_c: c } }).boilers[0].ua_kW_K;
+    }
+    ck('U9', 'UA whole at 55 % of the water, half at 25 %', Math.abs(ua(0.55) / ua(0.95) - 1) < 1e-6 && Math.abs(ua(0.25) / ua(0.95) - 0.5) < 0.01, f(ua(0.55) / ua(0.95)) + ', ' + f(ua(0.25) / ua(0.95)));
+  })();
+
   /* ------------------------------------------------------------ level, 5.6 */
   near('L1', 'drum inside volume, ft3', B.SI.V_drum / FT3, 198, 1, 'ft3');
   near('L2', 'gauge where 227 of the 355 ft3 is filled, in', B.levelOf(227 * FT3), -3.1, 0.1, 'in');
@@ -140,9 +154,7 @@ function suite(B, say) {
     ck('L4', '8,500 lb rides the level program 20 to 80 %, worst in lb of water', worst <= 300, f(worst) + ' (300 at most)');
     note('level at 8,500 lb, in: ' + text.join(', ') + ' (program -9.5 to +2.0)');
     within('L5', 'steam below the surface at 20 %', ends[0], 21, 32, 'ft3');
-    /* DECLARED MISS. 5.6 gives 81 to 90 at 490 psia, which is this drum near 76 MW. At 80 % (64 MW) it stands at 526 psia:
-     * the same steam takes less room. */
-    ck('L6', 'DECLARED MISS, limit 81 to 90: steam below the surface at 80 %', Math.abs(ends[4] - 78.1) <= 0.5, f(ends[4]) + ' (declared 78.1 +-0.5 ft3)');
+    within('L6', 'steam below the surface at 80 %', ends[4], 81, 90, 'ft3');
   })();
 
   /* 80 MW at +2.0 in, feed lost, void frozen; steam flow stays. Limit: 5.6's range over the wall sizes. */
@@ -166,14 +178,16 @@ function suite(B, say) {
   }
   function at(p, t) { return p.reduce(function (a, x) { return Math.abs(x[0] - t) < Math.abs(a[0] - t) ? x : a; }); }
   var up = trace({ steam_valve: thr.steam_valve * 1.2 }), upHeld = trace({ steam_valve: thr.steam_valve * 1.2 }, 'held');
+  /* Signs only: no size of swell on this ship is on record. Sizes are notes. */
   var peak = up.reduce(function (a, x) { return x[1] > a[1] ? x : a; });
-  ck('W1', 'throttle opened 20 % at 50 MW: level goes up first, then falls', at(up, 5)[1] > 0.2 && peak[0] < 90 && at(up, 120)[1] < peak[1] - 0.3,
-    '+' + f(at(up, 5)[1]) + ' in at 5 s, peak +' + f(peak[1]) + ' at ' + f(peak[0]) + ' s, ' + f(at(up, 120)[1]) + ' at 120 s');
-  ck('W2', '...and without swell it only falls', at(upHeld, 20)[1] < 0 && at(upHeld, 120)[1] < at(upHeld, 20)[1], f(at(upHeld, 20)[1]) + ' in at 20 s, ' + f(at(upHeld, 120)[1]) + ' at 120 s');
+  ck('W1', 'throttle opened 20 % at 50 MW: level is up at 5 s; with swell held it is down', at(up, 5)[1] > 0 && at(upHeld, 5)[1] < 0, f(at(up, 5)[1]) + ' in against ' + f(at(upHeld, 5)[1]));
+  ck('W2', '...and falls in the end, held or not', peak[0] < 119 && at(up, 120)[1] < peak[1] && at(upHeld, 120)[1] < at(upHeld, 5)[1], f(at(up, 120)[1]) + ' in at 120 s, held ' + f(at(upHeld, 120)[1]));
+  note('its peak: +' + f(peak[1]) + ' in at ' + f(peak[0]) + ' s');
   ck('W3', 'swell changes neither pressure nor water', up.every(function (x, i) { return Math.abs(x[2] - upHeld[i][2]) < 1e-9 && Math.abs(x[3] - upHeld[i][3]) < 1e-6; }), 'both rides alike to 1e-9');
-  var cold = trace({ feed_kgs: thr.feed_kgs.map(function (x) { return x * 1.3; }), feed_h: W.h_l(C(100), 6) });
+  var coldFeed = { feed_kgs: thr.feed_kgs.map(function (x) { return x * 1.3; }), feed_h: W.h_l(C(100), 6) }, cold = trace(coldFeed), coldHeld = trace(coldFeed, 'held');
   var low = cold.reduce(function (a, x) { return x[1] < a[1] ? x : a; });
-  ck('W4', 'cold feed (100 F, 30 % more): level goes down first, then up', low[1] < -0.1 && low[0] < 15 && at(cold, 60)[1] > 0.5, f(low[1]) + ' in at ' + f(low[0]) + ' s, +' + f(at(cold, 60)[1]) + ' at 60 s');
+  ck('W4', 'cold feed (100 F, 30 % more): level is down at 5 s; with swell held it is up', at(cold, 5)[1] < 0 && at(coldHeld, 5)[1] > 0 && at(cold, 60)[1] > 0, f(at(cold, 5)[1]) + ' in against ' + f(at(coldHeld, 5)[1]) + ', ' + f(at(cold, 60)[1]) + ' at 60 s');
+  note('its lowest: ' + f(low[1]) + ' in at ' + f(low[0]) + ' s');
   var warm = trace({ feed_kgs: thr.feed_kgs.map(function (x) { return x * 1.3; }) }), warmLow = Math.min.apply(null, warm.map(function (x) { return x[1]; }));
   note('30 % more feed at its normal temperature: lowest ' + f(warmLow) + ' in, no shrink to see');
   (function () {     /* 63 % of a step in steam made, at a fixed pressure: 5.6's 12 s, read off a figure (3 % of scale, 5 s) */
@@ -204,24 +218,80 @@ function suite(B, say) {
     near('H6', 'blowdown open at 76 MW, % of steam', 100 * o.blowdown_kgs / o.steam_kgs, 1, 0.15, '%');
   })();
 
+  (function () {
+    var lo = 3, hi = 4, P, o, i;
+    for (i = 0; i < 40; i++) { P = (lo + hi) / 2; o = B.step(B.create({ pressure_mpa: P, level_in: -3 }), 1e-3, { steam_valve: 1 }); if (PSIG(o.header_mpa) > 460) hi = P; else lo = P; }
+    near('H7', 'throttle opening 1 with the header at 460 psig, thousand lb/hr', KLBH(o.steam_kgs), 307.4, 1, 'klb/hr');
+    near('H8', '...and the drums stand over it by', PSIG(o.boilers[0].pressure_mpa) - 460, 15, 0.75, 'psi');
+    var st = B.create({ pressure_mpa: 4, level_in: -3, stop_open: 0 }), t1 = 0;
+    ride(st, { stop_open: 1 }, 2, 0.02, function (t, x) { if (!t1 && x.boilers[0].stop_open === 1) t1 = t; });
+    near('H9', 'steam stop opens in', t1, 0.5, 0.03, 's');
+    function dry(space) {
+      var T = W.T_sat(4), rl = W.rho_l(T, 4);
+      return B.step(B.create({ pressure_mpa: 4, water_kg: (B.SI.V - space * B.SI.V_drum) * rl }), 1e-3, {}).boilers[0].steam_dryness;
+    }
+    ck('H10', 'water goes over once steam space is under 5 % of the drum', dry(0.055) === 1 && Math.abs(dry(0.04) - 0.8) < 0.01, 'dryness ' + f(dry(0.055)) + ' at 5.5 %, ' + f(dry(0.04)) + ' at 4 %');
+    /* far more asked than the line can pass: 0.45 of drum pressure drives it, by the same law that loses 15 psi at rated flow */
+    o = B.step(B.create({ pressure_mpa: 4, level_in: -3 }), 1e-4, { steam_kgs: 1e5 });
+    near('H11', 'most one line passes, over the law at 45 % of drum pressure', o.boilers[0].steam_kgs / (153700 * LB / 3600 * Math.sqrt(0.45 * 4 / (15 * PSI) * W.rho_v_sat(4) / W.rho_v_sat(MPA(480)))), 1, 0.01, '');
+  })();
+
   /* ------------------------------------------------------------ safeties */
   (function () {
-    var st = copy(base.st), dr = copy(thr), first = 0, re = 0, max = 0, was = false, both = 0;
+    function opens(psig) { return B.step(B.create({ pressure_mpa: MPA(psig), level_in: -3 }), 1e-3, {}).boilers[0].safety_open.join(); }
+    ck('V1', 'first safety opens at 795, second at 805 psig', opens(794) === 'false,false' && opens(796) === 'true,false' && opens(804) === 'true,false' && opens(806) === 'true,true', '794 ' + opens(794) + '; 796 ' + opens(796) + '; 804 ' + opens(804) + '; 806 ' + opens(806));
+    var st = copy(base.st), dr = copy(thr), re = 0, max = 0, was = false;
     dr.stop_open = [0, 1]; dr.feed_kgs = [0, 25]; dr.primary[0].in_c = 285; dr.primary[1] = { flow_kgs: 0, in_c: 264 };
-    ride(st, dr, 300, 0.02, function (t, o) { var b = o.boilers[0]; if (b.safety_open[0] && !first) first = PSIG(b.pressure_mpa); max = Math.max(max, PSIG(b.pressure_mpa)); });
+    ride(st, dr, 300, 0.02, function (t, o) { max = Math.max(max, PSIG(o.boilers[0].pressure_mpa)); });
+    ride(st, dr, 100, 0.02, function (t, o) { was = o.boilers[0].safety_open[0]; return !was; });      /* on to a moment with one open */
     dr.primary[0].in_c = 260;
     ride(st, dr, 300, 0.02, function (t, o) { var b = o.boilers[0], open = b.safety_open[0] || b.safety_open[1]; if (was && !open) { re = PSIG(b.pressure_mpa); return false; } was = open; });
-    within('V1', 'shut in with a hot loop: first safety opens', first, 795, 806, 'psig');
     ck('V2', '...pressure is held by the safeties', max < 810 && max > 794, 'highest ' + f(max) + ' psig (under 810)');
-    near('V3', 'loop cooled: the last one reseats', re, 760, 1, 'psig');
+    near('V3', 'loop cooled while one is open: it reseats at', re, 760, 1, 'psig');
     var s2 = B.create({ pressure_mpa: MPA(806), level_in: -3 }), o = B.step(s2, 0.02, {}).boilers[0];
     near('V4', 'both open at 806 psig pass, thousand lb/hr', KLBH(o.safety_kgs), 108 * (806 + 14.7) / 814.7, 2, 'klb/hr');
+  })();
+
+  (function () {     /* solid with water, stop shut, still fed: a few kg move it from set point to reseat */
+    var lo = 1e9, hi = 0, sum = 0, st = B.create({ pressure_mpa: 4, level_in: 20, stop_open: 0 });
+    ride(st, { stop_open: 0, feed_kgs: 5, feed_h: 650, primary: [0, 1].map(function () { return { flow_kgs: FULL, in_c: 264 }; }) }, 400, 0.5, function (t, o) {
+      if (t > 100) { var b = o.boilers[0], p = PSIG(b.pressure_mpa); lo = Math.min(lo, p); hi = Math.max(hi, p); sum += b.safety_kgs / 600; }
+    });
+    ck('V5', 'solid boiler still fed, 0.5 s steps: safeties hold it between reseat and set point and pass the feed', lo > 759 && hi < 806 && Math.abs(sum - 5) < 0.25, f(lo) + ' to ' + f(hi) + ' psig, ' + f(sum) + ' kg/s for 5');
+    lo = 1e9; hi = 0; st = B.create({ pressure_mpa: 4, level_in: 28 });
+    ride(st, { feed_kgs: 5, feed_h: 650, steam_kgs: 9 }, 200, 0.5, function (t, o) { if (t > 100) { var p = PSIG(o.boilers[0].pressure_mpa); lo = Math.min(lo, p); hi = Math.max(hi, p); } });
+    note('two full boilers fed 10 and asked for 9 kg/s: ' + f(lo) + ' to ' + f(hi) + ' psig');
+  })();
+
+  /* ------------------------------------------------------------ shell and drum steel, 4.5 */
+  (function () {
+    /* Against a wall of 200 thin slices worked here: 3,500 Btu/F of steel 1.85 in thick, cp 0.13, one side in water. */
+    var L = 1.85 * 0.0254, rc = 7850 * 0.13 * 4.1868, CW = 3500 * 1.899101, A = CW / rc / L, n = 200, dx = L / n, k = 0.045, T = [], i, t, dt = 0.0015, q = [], u, was = 0, worst = 0;
+    for (i = 0; i < n; i++) T.push(0);
+    var g0 = 1 / (dx / 2 / k + 1 / 5), a = k / dx, E = 0, eng = (base.st.boilers[0].steel_c || [0]).map(function () { return 0; }), got = 0, text = [], next = [5, 30, 120];
+    for (t = 0; next.length; t += dt) {
+      if (t >= next[0] - 1e-9) {
+        while (was < next[0] - 1e-9) { got -= B.stepSteel(eng, 1, 1, 0.25) * 0.25; was += 0.25; }
+        worst = Math.max(worst, Math.abs(got / E - 1)); text.push(next[0] + ' s ' + f(got) + ' / ' + f(E)); next.shift();
+      }
+      var flux = g0 * (1 - T[0]); E += flux * A * dt;
+      for (i = 0; i < n; i++) { u = i < n - 1 ? a * (T[i] - T[i + 1]) : 0; T[i] += dt * (flux - u) / (rc * dx); flux = u; }
+    }
+    ck('K1', 'heat soaked up after 1 C, kJ, engine / fine wall', worst < 0.05, text.join(', ') + ' (5 %)');
+    for (i = 0; i < 20000; i++) got -= B.stepSteel(eng, 1, 1, 0.25) * 0.25;
+    near('K2', 'in the end it holds, Btu/F', got / 1.899101, 3500, 5, 'Btu/F');
+    var bare = steady(76, 508, [1, 1], { steel: false, T: 600 }), clad = steady(76, 508, [1, 1], { T: 600 });
+    near('K3', 'steel does not move the steady drum, 76 MW, psi', gauge(clad) - gauge(bare), 0, 0.1, 'psi');
+    var s0 = copy(base.st); s0.boilers.forEach(function (b) { b.steel_c = null; });
+    var dr = Object.assign({}, thr, { steam_valve: thr.steam_valve * 1.2 }), a1 = [], a2 = [], pt = function (to) { return function (t, o) { [5, 15, 30, 60].forEach(function (x) { if (Math.abs(t - x) < 1e-6) to.push(PSIG(o.boilers[0].pressure_mpa) - gauge(base)); }); }; };
+    ride(copy(base.st), dr, 60, 0.1, pt(a1)); ride(s0, dr, 60, 0.1, pt(a2));
+    ck('K4', 'throttle opened 20 %: steel gives heat back, the drum falls slower', a1.every(function (x, i) { return x > a2[i]; }), 'psi at 5, 15, 30, 60 s: ' + a1.map(f).join(', ') + '; without steel ' + a2.map(f).join(', '));
   })();
 
   /* ------------------------------------------------------------ books */
   /* A rough ride with everything moving, M and U of the boilers against the flows reported. */
   function books(dt) {
-    var r = steady(60, 508, [1, 1], { T: 60 }), st = r.st, sum = function (k) { return st.boilers[0][k] + st.boilers[1][k]; }, m0 = sum('M_kg'), u0 = sum('U_kJ'), dm = 0, du = 0, seen = 0;
+    var r = steady(60, 508, [1, 1], { T: 60 }), st = r.st, steel = function () { return st.boilers.reduce(function (a, b) { return a + (b.steel_c || []).reduce(function (x, y) { return x + y / b.steel_c.length; }, 0) * 3500 * 1.899101; }, 0); }, sum = function (k) { return st.boilers[0][k] + st.boilers[1][k]; }, m0 = sum('M_kg'), u0 = sum('U_kJ') + steel(), dm = 0, du = 0, seen = 0;
     var hf = feedH(60), n = Math.round(400 / dt), i, o, dr, t;
     for (i = 0; i < n; i++) {
       t = i * dt;
@@ -230,11 +300,11 @@ function suite(B, say) {
       o = B.step(st, dt, dr);
       o.boilers.forEach(function (b) { dm += dt * (b.feed_kgs - b.steam_kgs - b.safety_kgs - b.blowdown_kgs); du += dt * (b.Q_kW + b.feed_kgs * hf - b.steam_kW - b.other_loss_kW); seen += dt * b.safety_kgs; });
     }
-    return { m: (sum('M_kg') - m0 - dm) / m0, u: (sum('U_kJ') - u0 - du) / u0, seen: seen };
+    return { m: (sum('M_kg') - m0 - dm) / m0, u: (sum('U_kJ') + steel() - u0 - du) / u0, seen: seen };
   }
   var bk = books(0.1);
   ck('B1', 'mass closes over a rough 400 s ride, share', Math.abs(bk.m) < 1e-9 && bk.seen > 1, f(bk.m) + ' (1e-9), safeties passed ' + f(bk.seen) + ' kg');
-  ck('B2', 'energy closes, share', Math.abs(bk.u) < 1e-9, f(bk.u) + ' (1e-9)');
+  ck('B2', 'energy closes, steel counted, share', Math.abs(bk.u) < 1e-9, f(bk.u) + ' (1e-9)');
   (function () {     /* mass and energy fill the volume at the pressure given: worked here from water properties */
     var b = up.length && r76.st.boilers[0], P = b.P, T = W.T_sat(P), rl = W.rho_l(T, P), rg = W.rho_v_sat(P), V = 355 * FT3;
     var x = (b.M_kg / V - rl) / (rg - rl), ml = V * (1 - x) * rl, mg = V * x * rg, u = ml * W.h_f(P) + mg * W.h_g(P) - 1000 * P * V;
@@ -276,8 +346,8 @@ var FAULTS = [
   ['level zero at the drum center', 'data', 'zero_below_center_in: 2.8', 'zero_below_center_in: 0'],
   ['drum shorter', 'data', 'drum_straight_in: 144', 'drum_straight_in: 120'],
   ['gauge without ends', 'data', 'tap_span_in: 30.6', 'tap_span_in: 90'],
-  ['void at 80 % is 70', 'data', 'psia: 490, ft3: 84', 'psia: 490, ft3: 70'],
-  ['void at 20 % is 10', 'data', 'psia: 655, ft3: 25', 'psia: 655, ft3: 10'],
+  ['void at 80 % is 70', 'data', 'psia: 526, ft3: 83', 'psia: 526, ft3: 70'],
+  ['void at 20 % is 10', 'data', 'psia: 646, ft3: 25', 'psia: 646, ft3: 10'],
   ['swell in 2 s', 'data', 'tau_s: 12', 'tau_s: 2'],
   ['swell in 40 s', 'data', 'tau_s: 12', 'tau_s: 40'],
   ['swell backward', 'engine', 'b.void_kg = to + (b.void_kg - to)', 'b.void_kg = 2 * b.void_kg - to - (b.void_kg - to)'],
@@ -294,14 +364,37 @@ var FAULTS = [
   ['safeties set at 830', 'data', 'open_psig: [795, 805]', 'open_psig: [830, 840]'],
   ['safeties reseat at 790', 'data', 'reseat_psig: 760', 'reseat_psig: 790'],
   ['a safety passes a quarter', 'data', 'pair_lbhr: 108000', 'pair_lbhr: 27000'],
-  ['safety steam not taken from the mass', 'engine', 'h * (r.feed - r.blow - r.safe)', 'h * (r.feed - r.blow)'],
-  ['blowdown heat not taken', 'engine', '- r.blow * hb - r.safe * r.out.h);', '- r.safe * r.out.h);'],
-  ['feed heat 1 % high', 'engine', 'r.feed * r.h_feed - r.blow', '1.01 * r.feed * r.h_feed - r.blow'],
+  ['safety steam not taken from the mass', 'engine', 'r.M -= h * r.safe; ', ''],
+  ['blowdown heat not taken', 'engine', '- r.blow * hb);', ');'],
+  ['feed heat 1 % high', 'engine', 'r.steel + r.feed * r.h_feed', 'r.steel + 1.01 * r.feed * r.h_feed'],
+  ['void anchored at 490 psia again', 'data', 'psia: 526, ft3: 83', 'psia: 490, ft3: 84'],
+  ['no reverse heat', 'engine', 'q[i] = g * (Tc[i] - Ts); sum', 'q[i] = Math.max(0, g * (Tc[i] - Ts)); sum'],
+  ['loop outlet is its inlet', 'engine', '(wcp > 0 ? T : prim.in_c)', 'prim.in_c'],
+  ['saturation heat capacity, 2 % high', 'engine', 'CPT.push((W.h_l(tc + 2, pp) - W.h_l(tc - 2, pp)) / 4)', 'CPT.push(W.cp_l(tc))'],
+  ['dry share 0.2', 'data', 'dry_share: 0.5', 'dry_share: 0.2'],
+  ['dry share 0.9', 'data', 'dry_share: 0.5', 'dry_share: 0.9'],
+  ['throttle 20 % bigger', 'data', 'valve_ref_psig: 460', 'valve_ref_psig: 380'],
+  ['line loss 5', 'data', 'line_loss_psi: 15', 'line_loss_psi: 5'],
+  ['stop opens in 5 s', 'data', 'stop_open_s: 0.5', 'stop_open_s: 5'],
+  ['water over at 30 % steam space', 'data', 'wet_share: 0.05', 'wet_share: 0.3'],
+  ['line not choked', 'data', 'choke_share: 0.45', 'choke_share: 45'],
+  ['line choked at a tenth', 'data', 'choke_share: 0.45', 'choke_share: 0.1'],
+  ['second safety never opens', 'data', 'open_psig: [795, 805]', 'open_psig: [795, 900]'],
+  ['safety does not cycle inside a step', 'engine', 'if (P(w) > set) return w;', 'return w;'],
+  ['steel 105 Btu/F short', 'data', 'btuF: 3500', 'btuF: 3395'],
+  ['steel as one thin lump', 'engine', 'var g0 = 1 / (1 / (2 * SK)', 'var g0 = 1 / (0 / (2 * SK)'],
+  ['steel does not conduct inward', 'data', 'k_W_mK: 45', 'k_W_mK: 4.5'],
+  ['steel in two layers', 'data', 'layers: 12', 'layers: 2'],
+  ['steel left out', 'data', 'on: true', 'on: false'],
+  ['steel heat not given to the drum', 'engine', 'r.heat.total + r.steel + ', 'r.heat.total + '],
+  ['steel heat given the wrong way', 'engine', '(was - now) * SC / h', '(now - was) * SC / h'],
+  ['a steady leak through the shell', 'engine', 'return (was - now) * SC / h;', 'return (was - now) * SC / h - 300;'],
   ['volume 340 ft3', 'data', 'full_ft3: 355', 'full_ft3: 340'],
   ['pressure forgets P x V', 'engine', 'RHO((U + 1000 * p * V) / M, p)', 'RHO(U / M, p)'],
   ['boiling 3 C hotter than the drum', 'engine', 'heatFromPrimary(r.prim, p.T,', 'heatFromPrimary(r.prim, p.T + 3,'],
   ['steam flow reported 5 % low', 'engine', 'A.steam / dt', '0.95 * A.steam / dt'],
-  ['line flow not solved with the pressure', 'engine', 'a: Math.max(0, a)', 'a: 0'],
+  ['line flow not solved with the pressure', 'engine', '(L.a + Math.sqrt(L.a * L.a + 4', '(0 + Math.sqrt(0 + 4'],
+  ['level does not follow the water', 'engine', 'levelOf(p.Vl + vv)', 'levelOf(5 + vv)'],
   ['no water carried over', 'engine', 'var y = Math.max(0,', 'var y = 1 || Math.max(0,']
 ];
 
