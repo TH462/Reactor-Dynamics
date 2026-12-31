@@ -934,6 +934,7 @@ It is one engine, built in three steps. **Inside a step: build all of it, run ev
 
 | Item | Now | What would settle it |
 |---|---|---|
+| Interface, `nss_desk.js` (built 2026-12-31) | every command of the console comes in here and every gauge goes out. **Refused as not built:** automatic positions, `rod_sequence`, exhaust fan P2, valves with no model. **Without a reading:** the gauges in `NO_GAUGE` of `nss_data_desk.js`, each with its reason. The Outside Man's times, the turning gear's interlock and which containment thermometer is which are [estimate] | step 3 for the controllers; models for the rest as failures need them |
 | Elevations | table in 4.2, good to 0.5 ft. Core to boiler is only 1 ft, and natural circulation in the loops hangs on it: at 2 MW, a boiler 0.5 ft higher gives 0.40 % of full flow, 1.5 ft higher 1.56 % (measured on the engine 2026-12-30) | a dimensioned side view of the loops. SA1 Figures 15 to 18 were read 2026-12-30: **no heights in them** |
 | Stopped pump and check valve | pump resists as when running; valve opens on any forward head | pump and valve drawings |
 | Vessel paths: loss shared 56 to 44 between passes 2 and 3; rod channel volume 3.3 ft³ | from the flow split | core pressure drops; orifice sizes |
