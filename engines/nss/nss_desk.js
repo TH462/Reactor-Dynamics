@@ -75,7 +75,7 @@
 
     pump: motor({ 1: 'PS-P1', 2: 'PS-P2', 3: 'PS-P3', 4: 'PS-P4' }, ['off', 'half', 'full']), charge_pump: motor({ 1: 'SL-P1', 2: 'SL-P2', 3: 'SL-P3' }, ['off', 'half', 'full']), booster_pump: motor({ 4: 'SL-P4', 5: 'SL-P5' }, ['off', 'on', 'stop', 'start', 'auto']),
     cw_pump: motor({ 1: 'CW-P1', 2: 'CW-P2', 3: 'CW-P3', 4: 'CW-P4' }, ['off', 'on', 'stop', 'start', 'auto']), circ_pump: function (d, a) { return motor({ 1: 'MCP' }, ['stop', 'start'])(d, { id: 1, position: a.position }); }, condensate_pump: motor({ 1: 'COND-1', 2: 'COND-2' }, ['stop', 'start', 'auto']),
-    containment_fan: motor({ 1: 'CC-P1', 2: 'CC-P2' }, ['stop', 'start']), service_pump: motor({ lo1: 'LO-1', lo2: 'LO-2', sw1: 'SW-1', sw2: 'SW-2' }, ['stop', 'start', 'auto']), air_compressor: motor({ 1: 'NI-P1', 2: 'NI-P2' }, ['stop', 'start', 'auto']),
+    containment_fan: motor({ 1: 'CC-P1', 2: 'CC-P2' }, ['stop', 'start']), service_pump: motor({ lo1: 'LO-1', lo2: 'LO-2', sw1: 'SW-1', sw2: 'SW-2' }, ['stop', 'start', 'auto']), air_compressor: motor({ 1: 'NI-P1', 2: 'NI-P2', start1: 'SA-P1', start2: 'SA-P2' }, ['stop', 'start', 'auto']),
     exhaust_fan: function (d, a) { return a.position === 'p1' ? sh(d, 'services', 'RS-P1', 'on') : a.position === 'p2' || a.position === 'both' ? NOT : POS; },
     gate_valve: function (d, a) { var g = D.GATES[a.id], o = {}; if (!g) return 'no such valve'; var p = { open: 'open', close: 'shut', stop: 'stop' }[a.position]; if (!p) return POS; o[g[0]] = {}; o[g[0]][g[1]] = p; return sh(d, 'core', 'gates', o); },
     heater_bank: function (d, a) { if (!/^[1-5]$/.test(a.id)) return 'no such bank'; if (a.position === 'auto') return NOT; if (a.position !== 'on' && a.position !== 'off') return POS; return (a.id + '' === '5' ? ['5A', '5B'] : [a.id]).map(function (b) { return sh(d, 'services', 'heater_' + b, a.position === 'on' ? 1 : 0); }).join(''); },
@@ -176,7 +176,7 @@
     Object.keys(D.NUCLEAR).forEach(function (k) { var v = meter(d, k, D.NUCLEAR[k], p.reads); o[k] = !live ? 0 : /^pwr/.test(k) ? 100 * v : k === 'cnt_567' ? v * D.AMPS_FULL_POWER : v; });
     Object.keys(D.RATE).forEach(function (k) { o[k] = live ? meter(d, k, D.RATE[k], p.rate) || 0 : 0; }); o.power_nuclear = o.pwr_ch8 * N.data.protection.FULL_MW / 100;
     var rods = i.rods_in; GROUPS.slice(0, 5).forEach(function (q) { var ids = RODS.filter(function (r) { return r[0] === q; }); o['grp_' + q] = ids.reduce(function (a, r) { return a + rods[r]; }, 0) / ids.length; });
-    o.rod_single = d.sel.rod === 'off' ? 0 : rods[rodId(d.sel.rod)]; o.bus_volts = g.bus1_v; var ch = d.now.radiation.channels; for (var n = 1; n <= D.RADIATION; n++) o['rm_' + n] = live ? ch['R' + n].value : 0;
+    o.rod_single = d.sel.rod === 'off' ? 0 : rods[rodId(d.sel.rod)]; o.bus_volts = o.bus_volts_1 = g.bus1_v; o.bus_volts_2 = g.bus2_v; var ch = d.now.radiation.channels; for (var n = 1; n <= D.RADIATION; n++) o['rm_' + n] = live ? ch['R' + n].value : 0;
     RODS.forEach(function (r) { o['rod-' + outName(r)] = rods[r]; }); return o;
   }
   /* the drawing's rods: true heights */
