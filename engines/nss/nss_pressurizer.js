@@ -448,7 +448,7 @@
       });
       safe = gone * A_s / A_n; if (gone > 0) hR = H_gone / (gone * dt);
     }
-    var pilot = gone - safe, vent = stepQuench(pz.quench, dt, gone, hR);
+    var pilot = gone - safe, more = or0(drv.quench_in_kgs), vent = stepQuench(pz.quench, dt, gone + more, more > 0 ? (gone * hR + more * drv.quench_in_h) / (gone + more) : hR);      /* more: letdown's relief */
 
     /* 9. The last steam joins a pool that can carry it without leaving a hole; then level, limits, and the next seat */
     if (pz.m_stm > 0 && pz.m_stm <= NUM.stm_floor_kg && pz.m_sat > 0) {

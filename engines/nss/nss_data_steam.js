@@ -97,7 +97,7 @@
     vent_psig: 10, vent_full_psi: 5, vent_lbhr: 320000
   };
   var CPUMP = { normal_gpm: 285, rated_gpm: 400, aux_gpm: 28, aux_rated_gpm: 60 };   /* [sourced] K. Flow follows hotwell level [estimate] */
-  var MAKEUP = { tank_gal: 7200, gpm: 30, tank_c: 25 };           /* [sourced] ST 118; most by vacuum drag, and temperature, [estimate] */
+  var MAKEUP = { tank_gal: 7200, gpm: 30, tank_c: 25, flush_c: 37.8 /* 100 F, as nss_data_aux.js has the backflush */ };           /* [sourced] ST 118; most by vacuum drag, and temperature, [estimate] */
 
   /* ---- feed heating */
   var LPH = { UA_btuhrF: 0.40e6 };              /* [derived] TABLE: 92.5 to 201 F with the shell at 16.0 psia, 317,000 less drains */

@@ -76,7 +76,7 @@
   }
   var LEDGER = ['core_kJ', 'pump_kJ', 'feed_kJ', 'steam_kJ', 'drain_kJ', 'heater_kJ', 'loss_kJ', 'relief_kJ', 'other_kJ', 'seam_kJ',
     'boiler_kJ', 'feed_kg', 'steam_kg', 'drain_kg', 'relief_kg', 'other_kg', 'seam_kg', 'surge_owed_kJ', 'kept_kJ', 'tube_kept_kJ',
-    'break_kg', 'break_kJ', 'vent_kg', 'vent_kJ', 'vent_air_kg'];      /* parts of the above that end in containment; the vent is the quench tank's */
+    'break_kg', 'break_kJ', 'vent_kg', 'vent_kJ', 'vent_air_kg', 'quench_in_kg'];      /* parts of the above that end in containment; the vent is the quench tank's */
   function newLedger(st) { var l = {}; LEDGER.forEach(function (k) { l[k] = 0; }); l.start = books(st); return l; }
   /* what the books miss: inside now, less inside at the start, less all that crossed the edge. Both should be 0 */
   function closure(st) {
@@ -209,11 +209,11 @@
 
     /* 4 */
     var hc = R.h[PZ.SPRAY_NODE], Z = PZ.step(st.pz, dt, { P: R.P, h_hot: R.h[PZ.SURGE_NODE], h_cold: hc, surge_kJ: R.surge_kJ, flow_frac: R.flow_frac,
-      heaters: o.heaters, spray: o.spray, spray_aux_kgs: o.spray_aux_kgs, spray_aux_h: o.spray_aux_h, relief: o.relief, relief_block: o.relief_block });
+      heaters: o.heaters, spray: o.spray, spray_aux_kgs: o.spray_aux_kgs, spray_aux_h: o.spray_aux_h, relief: o.relief, relief_block: o.relief_block, quench_in_kgs: o.quench_in_kgs, quench_in_h: o.quench_in_h });
     /* emergency cooling: its cooler takes the difference between the leg and spray_aux_h, outside this plant's edge */
     var haux = R.h[PZ.AUX_NODE], cooler = Z.spray_aux_kg > 0 ? Z.spray_aux_kg * (haux - o.spray_aux_h) : 0;
     st.owed = { spray_kg: Z.spray_kg, aux_kg: Z.spray_aux_kg, spray_kJ: Z.spray_kg * hc + Z.spray_aux_kg * haux, vessel_kg: Z.external_kg, surge_kJ: Z.surge_misfit_kJ };
-    var vt = Z.to_containment; l.vent_kg += vt.kgs * dt; l.vent_kJ += vt.kgs * vt.h * dt; l.vent_air_kg += vt.air_kgs * dt;
+    l.quench_in_kg += Math.max(0, o.quench_in_kgs) * dt; var vt = Z.to_containment; l.vent_kg += vt.kgs * dt; l.vent_kJ += vt.kgs * vt.h * dt; l.vent_air_kg += vt.air_kgs * dt;
     l.surge_owed_kJ += Math.abs(st.owed.surge_kJ);
     l.heater_kJ += Z.heater_kW * dt; l.loss_kJ += Z.loss_kW * dt + cooler; l.relief_kJ += Z.relief_kgs * Z.relief_h * dt; l.relief_kg += Z.relief_kgs * dt;
     for (k = 0; k < 2; k++) {
@@ -248,7 +248,7 @@
     gates: {},                     /* { port: { hot, cold }, stbd }: open | shut | stop | 0..1 */
     rods: {},                      /* nss_reactor.js step: group, rod, speed_in_min, drop, fast_insert */
     external_cents: 0,             /* for studies that bring their own coefficient */
-    heaters: [0, 0, 0, 0, 0], spray: 0, spray_aux_kgs: 0, spray_aux_h: 0,
+    heaters: [0, 0, 0, 0, 0], spray: 0, spray_aux_kgs: 0, spray_aux_h: 0, quench_in_kgs: 0, quench_in_h: 0,      /* quench_in: the letdown line's relief, into the quench tank */
     relief: 0, relief_block: 1,    /* PR-3V position; PR-2V open */
     steam_kgs: 0, steam_valve: 0,  /* imposed flow, and a valve opening: both may act (5.7) */
     stop_open: [1, 1], feed_kgs: [0, 0], feed_h: 700, blowdown: 0,
@@ -268,7 +268,8 @@
       fission_mw: n.fission_mw, thermal_mw: n.thermal_mw, now: n,
       steam_kgs: n.boilers ? n.boilers[0].steam_kgs + n.boilers[1].steam_kgs : 0, header_mpa: B.header_mpa, boilers: B.boilers,
       level_in: n.level_in, loop: L,
-      gauges: { hot_c: [g.legs_c[0], g.legs_c[2]], cold_c: [g.legs_c[1], g.legs_c[3]], flow_pct: g.dp.map(function (x) { return 100 * Math.sqrt(x); }) }
+      gauges: { hot_c: [g.legs_c[0], g.legs_c[2]], cold_c: [g.legs_c[1], g.legs_c[3]], flow_pct: g.dp.map(function (x) { return 100 * Math.sqrt(x); }) },
+      flow_pct: heads(L).map(function (x) { return 100 * Math.sqrt(x); })      /* the truth: nss_instruments.js has a lag of its own */
     };
   }
 

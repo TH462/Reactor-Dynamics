@@ -20,13 +20,13 @@
   var TGN = ['tg_1', 'tg_2'], DGN = ['dg_1', 'dg_2'], BUSN = ['bus_1', 'bus_2'], ACDC = ['acdc_1', 'acdc_2'], HN = HIDS.map(function (b) { return 'heater_' + b; });
   var MOVE = BIDS.filter(function (b) { return D.BOARDS[b].feed.length > 1; }), MOVEN = MOVE.map(function (b) { return 'board_' + b; });
   /* the sensors, spec 3.4 item 8: under_ diesel start and load shedding; edg_ start of the emergency diesel; dead_bus_ a diesel's closing
-   * relay; over_, reverse_ of each machine; starter_<pump>, starter_machinery_1, _2 the undervoltage release of the starters that wait for a hand; transfer_<board>_1, _2 its normal and other feed (EM: port A, starboard B, diesel) */
+   * relay; over_, reverse_ of each machine; exhaust_tg_ its back pressure trip; starter_<pump>, starter_machinery_1, _2 the undervoltage release of the starters that wait for a hand; transfer_<board>_1, _2 its normal and other feed (EM: port A, starboard B, diesel) */
   function pair(n) { return [n + '_1', n + '_2']; }
-  var UNDER = pair('under'), EDGV = pair('edg'), DEADV = pair('dead_bus'), OTG = pair('over_tg'), ODG = pair('over_dg'), REV = pair('reverse');
+  var UNDER = pair('under'), EDGV = pair('edg'), DEADV = pair('dead_bus'), OTG = pair('over_tg'), ODG = pair('over_dg'), REV = pair('reverse'), EXH = pair('exhaust_tg');
   var MOVES = MOVE.map(function (b) { return pair('transfer_' + b); }), EMS = pair('transfer_EM').concat('transfer_EM_3'), SCALE = {};
   function scale(kind, list) { list.forEach(function (n) { SCALE[n] = D.SENSORS[kind]; }); }
   scale('volts', UNDER.concat(EDGV, DEADV, EMS)); MOVES.forEach(function (m) { scale('volts', m); }); scale('amps', OTG.concat(ODG, 'over_edg', 'over_shore'));
-  scale('volts', Object.keys(D.NO_RESTART).concat(KIDS.filter(function (b) { return D.BLOCKS[b].restart === false; })).map(function (m) { return 'starter_' + m; })); scale('power', REV); scale('final', ['transfer_final']);
+  scale('volts', Object.keys(D.NO_RESTART).concat(KIDS.filter(function (b) { return D.BLOCKS[b].restart === false; })).map(function (m) { return 'starter_' + m; })); scale('power', REV); scale('exhaust', EXH); scale('final', ['transfer_final']);
   scale('control_air', ['switch_NI-P1', 'switch_NI-P2']); scale('start_air', ['switch_SA-P1', 'switch_SA-P2']); scale('water', ['CW-29V']);
 
   /* what a device sees. undefined: a dead sensor, and the device does nothing */
@@ -154,6 +154,7 @@
   function machinesOn(st) { return st.tg[0].closed || st.tg[1].closed || st.dg[0].closed || st.dg[1].closed; }
   /* faults: bus_1, bus_2, tie (a fault in the tie's own section takes both, EOP 2 D c), tg_1, tg_2, dg_1, dg_2, edg,
    * board_A1 .. (that transfer switch sticks), dcac_1, dcac_2, acdc_1, acdc_2, f_bus, motor ids */
+  function known(id) { return !!D.MOTORS[id] || TGN.concat(DGN, BUSN, ACDC, MOVEN, 'dcac_1', 'dcac_2', 'tie', 'edg', 'f_bus').indexOf(id) >= 0; }
   function faulted(st, k) { return !!(st.faults[BUSN[k]] || st.faults.tie); }
 
   /* where a motor should run now: '' or a speed. auto: runs when called (its pressure switch, or the module that owns it) */
@@ -172,7 +173,8 @@
   }
 
   /* ---------------------------------------------------------------- one tick */
-  /* dr: steam_mpa: pressure at the turbine generators; tg_trip: [reason or '', ..] low oil, vacuum, overspeed; scram: true while in;
+  /* dr: steam_mpa: pressure at the turbine generators; tg_trip: [reason or '', ..] low oil, overspeed;
+   * tg_exhaust_psig: pressure behind each set, for its back pressure trip; tg_can_kW: what steam can make of it now; scram: true while in;
    * emergency_cooling: its actuator also starts the emergency diesel (EOP 4 B6); start_air: true if the bottles can turn a diesel over;
    * calls: {motor: speed or true} for switches on auto; load: {motor or block: share of its normal power}; take_home: 0..1 load */
   function tick(st, dr) {
@@ -201,6 +203,7 @@
     for (k = 0; k < 2; k++) {
       g = st.tg[k];
       var why = st.faults[TGN[k]] ? 'fault' : (dr.tg_trip && dr.tg_trip[k]) || '';
+      if (!why && g.on && dr.tg_exhaust_psig && sense(st, EXH[k], dr.tg_exhaust_psig[k]) > R.exhaust_trip_psig) why = 'back pressure';
       var share = sense(st, OTG[k], amps(g.kW / G.tg.kW, st.V[k])) || 0;
       g.over_s = share > R.over_share + EPS ? g.over_s + H : 0;
       g.over = Math.max(0, g.over + (share - R.trip_share) * H); if (share < 1) g.over = 0;
@@ -209,6 +212,7 @@
       signal(OTG[k], 'tg_overcurrent', g.over_s > R.over_s - EPS);
       if (why && (g.closed || g.on)) { g.tripped = why; g.on = false; g.closed = false; g.rev_s = 0; raise('tg_trip'); }
       g.max_kW = Pg < G.tg.least_psig ? 0 : Math.min(G.tg.most, G.tg.overload * (Pg + C.atm_psi) / (G.tg.full_psig + C.atm_psi)) * G.tg.kW;
+      if (dr.tg_can_kW) g.max_kW = Math.min(g.max_kW, dr.tg_can_kW[k]);
       g.speed = g.on && g.max_kW > 0 ? Math.min(1, g.speed + H / G.tg.runup_s) : g.closed ? g.speed : Math.max(0, g.speed - H / G.tg.coast_s);
     }
     signal('scram', 'scram', !!dr.scram);
@@ -418,5 +422,5 @@
     };
   }
 
-  RD.nss.electric = { create: create, order: order, tick: tick, step: step, read: read, motor: motor, sense: sense, fail: fail, SPEEDS: SPEEDS, vitalCap: vitalCap };
+  RD.nss.electric = { create: create, known: known, order: order, tick: tick, step: step, read: read, motor: motor, sense: sense, fail: fail, SPEEDS: SPEEDS, vitalCap: vitalCap };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

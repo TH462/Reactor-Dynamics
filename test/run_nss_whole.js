@@ -121,16 +121,49 @@ function suite(N, say, groups) {
     st = fresh('in_port'); x = H.save(st);
     ck('G4', 'what one part decides for another cannot be ordered, nor what does not exist', H.order(st, 'core', 'pumps', []) !== '' && H.order(st, 'steam', 'tg_kw', [0, 0]) !== '' && H.order(st, 'core', 'nonsense', 1) !== '' && H.order(st, 'steam', 'toString', 1) !== '' && H.order(st, 'galley', 'x', 1) !== '' && H.order(st, 'ship', 'rudder', 1) !== '' && H.save(st) === x, 'yes');
   }
+
+  /* what the review of 2026-12-31 found: things that vanished, or ran on nothing, between the parts */
+  if (on('N')) {
+    if (say) console.log('\nN  nothing for nothing');
+    var bus = function (r) { return r.services.electric.tg.reduce(function (a, g) { return a + g.kW; }, 0); }, made2 = function (r) { return r.steam.tg.kW[0] + r.steam.tg.kW[1]; };
+    st = fresh('in_port'); sv(st, 'ACP-1', 'off'); x = -15; r = ride(st, 300, 0.25, function (q) { x = Math.max(x, PSIG(q.steam.aux_condensers[0].pressure_mpa)); });
+    ck('N1', 'no sea water to the generators\' condensers: both trip on back pressure, the diesels carry her [SA1 p 378; set point estimate]', r.services.electric.tg.every(function (g) { return g.tripped === 'back pressure' && g.kW === 0; }) && r.services.electric.volts.every(function (v) { return v > 440; }) && x < 0, r.services.electric.tg[0].tripped + ', most ' + f(x) + ' psig');
+    st = fresh('in_port'); sv(st, 'tg_1', 'stop'); ['exhaust_tg_1', 'exhaust_tg_2'].forEach(function (n) { H.fault(st, 'services', 'sense:' + n, 'low'); }); sv(st, 'ACP-1', 'off'); x = y = 0;
+    r = ride(st, 600, 0.25, function (q) { x += bus(q) * 0.25; y += made2(q) * 0.25; }); z = H.closure(st).tg_given_kJ;
+    ck('N2', 'one set on a trip that does not see it: at its limit, and the bus gets what the steam makes and no more, kJ', bus(r) > 100 && Math.abs(bus(r) - r.steam.tg.can_kW[1]) < 5 && bus(r) < 1300 && Math.abs(x - y) < 0.002 * y && Math.abs(z) < 0.002 * y, f(x) + ' and ' + f(y) + '; now ' + f(bus(r)) + ' kW of ' + f(r.steam.tg.can_kW[1]));
+    st = fresh('in_port'); H.fault(st, 'aux', 'bed_plugged', 400); H.order(st, 'aux', 'PP-7V', 'open'); y = st.core.pz.quench.m; x = 0; r = ride(st, 300, 0.25, function (q) { x += q.aux.letdown.to_quench_kgs * 0.25; });
+    ck('N3', 'letdown\'s relief fills the quench tank, kg', x > 100 && Math.abs(st.core.pz.quench.m - y + st.core.ledger.vent_kg - x) < 3 && Math.abs(H.closure(st).quench_given_kg) < 1e-6, f(x) + ' sent, ' + f(st.core.pz.quench.m - y) + ' there');
+    st = fresh('in_port'); H.fault(st, 'aux', 'drive_break', 30); y = st.contain.in.water; x = 0; r = ride(st, 300, 0.25, function (q) { x += q.aux.spill.inside_kgs * 0.25; }); z = r.containment.water_level_m;
+    var rx = r.radiation, air = Object.keys(st.rad.air).reduce(function (a, k) { return a + st.rad.air[k]; }, 0);
+    ck('N4', 'a seal line broken at the rod drives runs into containment, with what the vessel gives, kg', x > 100 && Math.abs(st.contain.in.water - y - x) < 1e-6 && r.aux.spill.primary_kgs > 0 && r.aux.spill.outside_kgs < 1e-6 && z > 0 && air > 0, f(x) + ' kg, ' + f(air) + ' microcurie in its air');
+    st = fresh('in_port'); H.fault(st, 'aux', 'header_break', 30); y = st.contain.in.water; r = ride(st, 60, 0.25);
+    ck('N5', '...the header\'s break runs into the machinery space, and says so', r.aux.spill.outside_kgs > 0.5 && r.aux.spill.inside_kgs === 0 && Math.abs(st.contain.in.water - y) < 1e-6, f(r.aux.spill.outside_kgs) + ' kg/s');
+    st = fresh('in_port'); ride(st, 1, 0.1); H.order(st, 'core', 'relief', 1); H.order(st, 'core', 'spray', 1); H.order(st, 'core', 'blowdown', 1); r = ride(st, 5, 0.1); x = [r.core.now.relief_kgs, r.core.now.spray_kgs, r.core.now.boilers[0].blowdown_kgs]; st.services.air.header = st.services.air.ctl = st.services.air.ship = st.services.air.start = 0; ['NI-P1', 'NI-P2', 'SA-P1', 'SA-P2'].forEach(function (id) { sv(st, id, 'off'); });
+    r = ride(st, 5, 0.1); y = [r.core.now.relief_kgs, r.core.now.spray_kgs, r.core.now.boilers[0].blowdown_kgs]; ck('N6', 'without control air relief, spray and blowdown shut [EOP 4, spec 12]', st.core.orders.relief === 0 && st.core.orders.spray === 0 && st.core.orders.blowdown === 0 && x[2] > 0 && y[2] === 0 && st.core.orders.relief_block > 0, x.map(f) + ' to ' + y.map(f));
+    st = fresh('in_port'); z = H.clone(st); H.order(st, 'aux', 'backflush', 'open'); r = ride(st, 300, 0.25); ride(z, 300, 0.25); x = r.aux.makeup.backflush_kgs; y = z.steam.da.kg - st.steam.da.kg;
+    var c1 = H.closure(st); sv(st, 'COND-1', 'off'); sv(st, 'COND-2', 'off'); r = ride(st, 5, 0.1); ck('N7', 'filter backflush comes out of the condensate, kg, and stops with its pumps', x > 1.5 && Math.abs(y / (300 * x) - 1) < 0.1 && Math.abs(c1.steam_kg) < 1e-3 && r.aux.makeup.backflush_kgs === 0, f(y) + ' of ' + f(300 * x));
+    st = fresh('hot_shutdown'); r = ride(st, 5, 0.1); x = r.steam.flows.aux_boiler_kgs; sv(st, 'dg_1', 'stop'); sv(st, 'dg_2', 'stop'); r = ride(st, 30, 0.1); ck('N8', 'the auxiliary boiler makes no steam without power [estimate]', x > 0 && r.services.electric.volts[0] === 0 && r.steam.flows.aux_boiler_kgs === 0, f(x) + ' to ' + f(r.steam.flows.aux_boiler_kgs) + ' kg/s');
+    st = fresh('in_port'); sv(st, 'CW-P3', 'off'); sv(st, 'CW-P4', 'off'); ride(st, 30, 0.1); st.services.pump_clock['PS-P1'] = 0.99; r = ride(st, 30, 0.1); x = [r.services.electric.motors['PS-P1'].running, r.services.electric.motors['PS-P2'].running, sv(st, 'PS-P1', 'off'), sv(st, 'PS-P1', 'half')]; H.fault(st, 'services', 'PS-P1', false); x.push(sv(st, 'PS-P1', 'half'));
+    ck('N9', 'a primary pump past its time without cooling water seizes: it stops and will not start until mended [spec 4.4]', !x[0] && x[1] && x[2] === '' && x[3] === 'seized' && x[4] === '', x.join('|'));
+    st = fresh('in_port'); ['PS-P1', 'PS-P2', 'PS-P3', 'PS-P4'].forEach(function (p) { sv(st, p, 'off'); }); x = 0; ride(st, 8, 0.1, function (q) { x = Math.max(x, Math.abs(q.instruments.gauges.flow_port_pct - q.core.gauges.flow_pct[0])); }); ck('N10', 'the flow dial lags once, as protection\'s channel does: % apart in a coastdown', x < 1, f(x));
+    st = fresh('in_port'); H.order(st, 'containment', 'purge', 'air'); ride(st, 5, 0.1); x = st.contain.purge; H.fault(st, 'containment', 'see:pressure', 8); ride(st, 5, 0.1); ck('N11', 'containment isolated: the purge is shut, not only refused', x === 'air' && st.contain.purge === 'off', x + ' to ' + st.contain.purge);
+    x = H.save(st); y = [H.fault(st, 'aux', 'nonsense', 1), H.fault(st, 'aux', 'header_break', NaN), H.fault(st, 'aux', 'gas_Z9', 1), H.fault(st, 'services', 'nonsense', true), H.fault(st, 'aux', 'oil_leak', -1)]; ck('N12', 'a fault that does not exist, or has no size, is refused', y.every(Boolean) && H.save(st) === x, y.join('|'));
+  }
   return rec;
 }
 
 /* what, file, text, new text, groups to replay */
 var FAULTS = [
   ['boilers filled by one weight, not by level', 'whole', 'L.boiler_lb === undefined ? undefined : L.boiler_lb * 0.45359237', 'undefined', ['A']],
+  ['no back pressure trip', 'electric', "why = 'back pressure';", '', ['N']], ['the bus takes more than steam gives', 'electric', 'if (dr.tg_can_kW)', 'if (false)', ['N']], ['letdown relief vanishes', 'whole', 'quench_in_kgs: way.quench_kg / dt', 'quench_in_kgs: 0', ['N']],
+  ['seal line break vanishes', 'whole', 'sources: [{ kg: sp.inside_kgs * dt', 'sources: [{ kg: 0', ['N']], ['vessel\'s share of it forgotten', 'aux', "if (brk) add('spill_in', fv, q.h);", '', ['N']], ['header break into containment', 'aux', 'var ins = brk ? hd.lost * f.drive_break / (f.drive_break + (f.header_break || 0)) : 0', 'var ins = hd.lost', ['N']],
+  ['relief without air', 'whole', "(!air && k !== 'relief_block')", 'false', ['N']], ['backflush for nothing', 'whole', 'condensate_out_kgs: a0.makeup.backflush_kgs', 'condensate_out_kgs: 0', ['N']], ['backflush without a pump', 'aux', 'st.backflush && q.condensate', 'st.backflush', ['N']],
+  ['auxiliary boiler without power', 'steam', 'o.aux_boiler && st.supply.aux_boiler ? 1 : 0', 'o.aux_boiler ? 1 : 0', ['N']], ['pumps never seize', 'services', 'st.seized[id] = true; st.el.faults[id] = true;', '', ['N']], ['flow dial lags twice', 'instruments', '= c.flow_pct[i];', '= c.gauges.flow_pct[i];', ['N']],
+  ['purge stays open', 'containment', "if (st.signal) st.purge = 'off';", '', ['N']], ['any fault taken', 'aux', "if (!known(id)) return 'no such fault';", '', ['N']], ['any electric fault taken', 'services', "if (!E.known(id)) return 'no such fault';", '', ['N']],
   ['heats not handed to the cooling water', 'whole', ' }, a0.heat_kW), calls', ' }), calls', ['E']],
   ['calls of the auxiliaries not heard', 'whole', 'calls: a0.calls, ', '', ['E', 'S']],
   ['isolation not told to the cooling water', 'whole', 'isolate: a0.isolate, ', '', ['E']],
-  ['generators always see full steam', 'whole', 'steam_mpa: Ph, heat_kW', 'steam_mpa: 4.6, heat_kW', ['E', 'S']],
+  ['generators always see full steam', 'whole', 'take_home: st.services.el.take_home', 'steam_mpa: 4.6, tg_can_kW: undefined, take_home: st.services.el.take_home', ['E', 'S']],
   ['primary pumps run without power', 'whole', "return !m.running ? 'off'", "return !m.running ? 'half'", ['E']],
   ['pumps at full when at half', 'whole', 'm.speed < 0.75', 'm.speed < 0.25', ['A']],
   ['heaters by the order, not the power', 'whole', 'return el.heaters_kW[x]; })) / RATED[k]', 'return 1; })) || 1', ['A', 'E']],
@@ -174,4 +207,4 @@ var FAULTS = [
   ['scram lost', 'whole', 'st.hand.core = {};', 'if (o.rods && o.rods.drop) o.rods = {}; st.hand.core = {};', ['S']]
 ];
 
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_whole', title: 'NS Savannah in one piece, engine step 2', groups: ['A', 'E', 'S', 'G'], faults: FAULTS, chosen: MUT.select, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_whole', title: 'NS Savannah in one piece, engine step 2', groups: ['A', 'E', 'S', 'G', 'N'], faults: FAULTS, chosen: MUT.select, src: SRC, load: load, suite: suite });
