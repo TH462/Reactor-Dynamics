@@ -80,7 +80,7 @@
     var d = G.drive, x = q.x, back = q.row, z0 = back ? headAt(x) - 2 : G.nozzle.top, lb = 465 + q.row * 9, a = '';
     /* the shaft goes on down into the head, as long as it can be pulled: it must never end in the air */
     a += '<g class="lift">' + box(x - 0.7, x + 0.7, d.platform - G.stroke - 4, d.carriage - 5, 'shaft') + '</g>' + box(x - 1.5, x + 1.5, z0, d.platform, 'dr') + [-1.15, 1.15].map(function (k) { return box(x + k - 0.22, x + k + 0.22, d.platform, d.plate, 'screw'); }).join('');
-    a += '<g class="lift">' + box(x - 0.95, x + 0.95, d.carriage - 6, d.carriage - 1.4, 'couple') + '<path class="bar" d="M' + n(x - 2.3) + ' ' + y(d.carriage - 5.6) + 'L' + n(x + 2.3) + ' ' + y(d.carriage - 1.8) + '"/></g>';
+    a += '<g class="lift">' + box(x - 0.95, x + 0.95, d.carriage - 6, d.carriage - 1.4, 'couple') + '<path class="bar case" d="M' + n(x - 2.3) + ' ' + y(d.carriage - 5.6) + 'L' + n(x + 2.3) + ' ' + y(d.carriage - 1.8) + '"/><path class="bar" d="M' + n(x - 2.3) + ' ' + y(d.carriage - 5.6) + 'L' + n(x + 2.3) + ' ' + y(d.carriage - 1.8) + '"/></g>';
     a += '<g class="car">' + box(x - 1.6, x + 1.6, d.carriage - 1.2, d.carriage + 2.2, 'carriage') + '</g>';
     a += box(x - 1.6, x + 1.6, d.plate, d.plate + 2, 'dr') + box(x - 1.1, x + 1.1, d.plate + 2, d.cylinder, 'dr') + box(x - 1.6, x + 1.6, d.cylinder, d.flange, 'dr') + box(x - 1.3, x + 1.3, d.flange, d.motor, 'dr motor');
     a += '<path class="lead" d="M' + n(x) + ' ' + y(d.motor) + 'V' + y(lb - 0.8) + '"/><text class="gl" x="' + n(x) + '" y="' + n(y(lb)) + '">' + group(q.id) + '</text>';
@@ -106,13 +106,13 @@
     s += '<svg x="' + left + '" y="' + t + '" width="' + n(w * k) + '" height="' + n(h * k) + '" viewBox="' + n(x0) + ' ' + top + ' ' + n(w) + ' ' + h + '">' + far() + near() + '</svg>';
     SEEN.forEach(function (q) { var x = n(left + (q.x - x0) * k); s += '<g data-rod="' + q.id + '" data-g="' + group(q.id) + '"' + (q.row ? ' class="back"' : '') + '><text class="gl" x="' + x + '" y="' + (t - 5) + '">' + group(q.id) + '</text><path class="under" d="M' + (x - 3.6) + ' ' + (t - 2.6) + 'h7.2"/></g>'; });
     /* named once, on the center rod, which stands in at the start and so has room above it */
-    return s + (learn ? ['Inches pulled out, by the box.', 'Box: carriage. Below it: the rod.'] : ['INCHES OUT, BY THE BOX.', 'BOX: NUT CARRIAGE. BELOW: ROD.']).map(function (q, i) { return '<text class="cap" x="' + left + '" y="' + n(t + h * k + 11 + 10.5 * i) + '">' + q + '</text>'; }).join('') + '</g>';
+    return s + [[at(1), learn ? 'Carriage' : 'NUT CARRIAGE'], [at(-3.4), learn ? 'Rod' : 'COUPLING']].map(function (q) { return '<text class="cap who" x="' + n(left + w * k + 18) + '" y="' + n(+q[0] + 3) + '">' + q[1] + '</text>'; }).join('') + '<text class="cap" x="' + left + '" y="' + n(t + h * k + 11) + '">' + (learn ? 'Inches pulled out' : 'INCHES OUT') + '</text></g>';
   }
   /* names: side, height, reach to the part, Industry, Learning */
   var NAMES = [[-1, 455, 20.8, 'ROD DRIVES', 'Rod motors'], [-1, 321, 45, 'DRIVE MOUNTING', 'Drive support'], [-1, 298, 40, 'CLOSURE HEAD', 'Head'], [-1, 256, 59, 'HEAD STUDS', 'Head bolts'], [-1, 232, 37, 'UPPER FLOW BAFFLE', 'Flow basket'], [-1, 206, 66, 'OUTLET', 'Hot water out'], [-1, 140, 28, 'FUEL ELEMENTS', 'Fuel'], [-1, 112, 46, 'THERMAL SHIELDS', 'Heat shields'], [-1, 70, 20, 'ROD FOLLOWERS', 'Rod extensions'], [-1, 34.5, 66, 'INLET', 'Cooler water in']];
   function names(learn) { return NAMES.map(function (q) { var x = q[0] * 78; return '<g class="nm"><path class="lead" d="M' + x + ' ' + y(q[1]) + 'H' + q[0] * q[2] + '"/><circle cx="' + q[0] * q[2] + '" cy="' + y(q[1]) + '" r="1"/><text x="' + (x + q[0] * 2) + '" y="' + n(y(q[1]) + 3) + '" text-anchor="' + (q[0] < 0 ? 'end' : 'start') + '">' + q[learn ? 4 : 3] + '</text></g>'; }).join(''); }
   function svg(o) {
-    o = o || {}; var v = vessel(), named = o.names !== false, x0 = named ? -196 : -W, w = (named ? 264 : W) - x0, cut = SEEN.filter(function (q) { return !q.row; }), h = y(-3), id = 'rx' + ++MADE + '-';      /* two on one page must not share their masks */
+    o = o || {}; var v = vessel(), named = o.names !== false, x0 = named ? -196 : -W, w = (named ? 332 : W) - x0, cut = SEEN.filter(function (q) { return !q.row; }), h = y(-3), id = 'rx' + ++MADE + '-';      /* two on one page must not share their masks */
     return '<svg class="nss-rx" viewBox="' + x0 + ' 0 ' + w + ' ' + h + '" role="img" aria-label="The reactor cut open"><defs><clipPath id="' + id + 'in"><path d="' + v.inside + '"/></clipPath><clipPath id="' + id + 'wet"><rect class="wet" x="' + -W + '" width="' + 2 * W + '" y="0" height="' + h + '"/></clipPath><clipPath id="' + id + 'gap"><path clip-rule="evenodd" d="' + gaps() + '"/></clipPath><filter id="' + id + 'blur" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
       far() + v.back + '<path class="edge" d="' + v.edge + '"/><g clip-path="url(#' + id + 'in)">' + water() + inside() + '</g>' + v.torn +
       '<g clip-path="url(#' + id + 'in)">' + fuel() + '</g><g clip-path="url(#' + id + 'wet)">' + glow(id) + '</g><g class="rods" clip-path="url(#' + id + 'gap)">' + cut.map(rod).join('') + '</g><g clip-path="url(#' + id + 'wet)"><g class="flow">' + flow() + '</g></g>' +
@@ -139,7 +139,7 @@
     var s = '<svg class="nss-map" viewBox="-36 -36 72 72" role="img" aria-label="The 21 rods from above"><circle class="mv" r="34.5"/>', k = G.pitch;
     [4, 6, 6, 6, 6, 4].forEach(function (c, r) { for (var i = 0; i < c; i++) s += '<rect class="mf" x="' + n((i - c / 2) * k + 0.6) + '" y="' + n((r - 3) * k + 0.6) + '" width="' + n(k - 1.2) + '" height="' + n(k - 1.2) + '"/>'; });
     s += '<path class="cutline" d="M-34 0H-25M25 0H34"/>';
-    G.MAP.forEach(function (r, j) { r.forEach(function (id, i) { if (id) s += '<g class="mr" data-rod="' + id + '" transform="translate(' + n((i - 2) * k) + ' ' + n((j - 2) * k) + ')"><rect x="-3.4" y="-3.4" width="6.8" height="6.8" rx="0.6"/><path class="bar" d="M-3.4 3.4L3.4 -3.4"/><text y="1.8">' + group(id) + '</text></g>'; }); });
+    G.MAP.forEach(function (r, j) { r.forEach(function (id, i) { if (id) s += '<g class="mr" data-rod="' + id + '" transform="translate(' + n((i - 2) * k) + ' ' + n((j - 2) * k) + ')"><rect x="-3.4" y="-3.4" width="6.8" height="6.8" rx="0.6"/><path class="bar" d="M-5 5L5 -5"/><text y="1.8">' + group(id) + '</text></g>'; }); });
     return s + '</svg>';
   }
   function bindMap(el) { return { set: function (s) { el.querySelectorAll('[data-rod]').forEach(function (g) { var id = g.getAttribute('data-rod'); g.classList.toggle('lit', group(id) === s.pick); g.classList.toggle('off', !!s.rods[id].stuck); }); } }; }
