@@ -1,6 +1,6 @@
-/* run_savannah_page.js — the NS Savannah's page of the ops dashboard (worker/src/savannah.js), and that her visits stay off the Playing page.
- *   node test/run_savannah_page.js            the page, then every line of BREAKS broken once, each seen red by its own check
- *   node test/run_savannah_page.js --html=F   also writes the page with the made-up visits to F
+/* run_nss_dashboard.js — the NS Savannah's page of the ops dashboard (worker/src/savannah.js), and that her visits stay off the Playing page.
+ *   node test/run_nss_dashboard.js            the page, then every line of BREAKS broken once, each seen red by its own check
+ *   node test/run_nss_dashboard.js --html=F   also writes the page with the made-up visits to F
  * No network: cfapi.js is replaced by a small store of made-up rows, and a fake sql() that answers each query from its text. What Cloudflare's SQL
  * accepts was tried on the live store on 2027-01-01 (ORDER BY an alias, LIKE, NOT (...)). */
 'use strict';

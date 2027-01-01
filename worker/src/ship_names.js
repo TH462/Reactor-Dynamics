@@ -1,5 +1,5 @@
 /* ship_names.js — the plain names of the NS Savannah's controls, failures and starting conditions, from the ids the simulator sends ('nss:' in
- * front: ui/app.js, tag()). An id that is not here still prints, with its underscores as spaces. test/run_savannah_page.js holds the lists to
+ * front: ui/app.js, tag()). An id that is not here still prints, with its underscores as spaces. test/run_nss_dashboard.js holds the lists to
  * the ship's own: a handle, a failure or a starting condition without a name is red there. */
 const SIDE = { port: 'port', stbd: 'starboard', ahead: 'ahead', astern: 'astern', both: 'both' };
 const GATES = { 'PS-3V': 'hot, port', 'PS-4V': 'cold, port', 'PS-5V': 'hot, starboard', 'PS-6V': 'cold, starboard' };
