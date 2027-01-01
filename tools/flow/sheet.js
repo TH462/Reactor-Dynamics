@@ -87,7 +87,7 @@ P('HP','turb',410,232,64,50,'HIGH/PRESS.',{at:'in',z:6,flip:1});P('MSR','tank',3
 L(2.6,'HP.t-20~3 y150 MSR.r >',{id:'HP'});L(2.6,'MSR.l x236 LP.t-16~12 >',{id:'LP'});L(2.2,'HP.l LP.r');L(2.2,'LP.l i:N^:RPM GEN.r'.replace('i:N^:RPM ','x172 i:N^:RPM '));
 L(2.2,'GEN.t y170 k:GENERATOR_BREAKER y120 i:MW<:MW y96 >>"TO THE GRID"');
 /* condenser */
-P('COND','cond',252,360,100,100,'CONDENSER',{at:'r',z:7,dy:-44,dx:-6});L(3.6,'LP.b~7 COND.t >');P('HOTWELL','open',252,428,84,24,'HOTWELL',{z:6.2,level:.85,at:'in',dy:3});g('V','VACUUM','COND.r+14~2');g('L','HOTWELL L','HOTWELL.r');
+P('COND','cond',252,360,100,100,'CONDENSER',{at:'r',z:7,dy:-44,dx:-6});L(3.6,'LP.b~7 COND.t >');P('HOTWELL','open',252,428,84,24,'HOTWELL',{z:6.2,level:.5,at:'in',dy:6});g('V','VACUUM','COND.r+14~2');g('L','HOTWELL L','HOTWELL.r');
 L(2.6,'620,90 y140 d:STEAM_DUMP y200 i:Z>:DUMP_Z y356 "28 % OF FULL STEAM" > COND.r-4 >',{says:{'STEAM DUMP':'STEAM DUMP/VALVES'}});
 P('AEJ','eject',396,392,32,16,'AIR/EJECTOR',{z:6,at:'b'});L(1.1,'COND.r+32~12 AEJ.l >',{id:'AEJ'});
 P('CW-1','pump',130,360,28,28,'CIRC. WATER/PUMP 1',{z:6,at:'t'});P('CW-2','pump',130,420,28,28,'CIRC. WATER/PUMP 2',{z:6,at:'b'});P('RIVER','sea',52,470,28,24,'INTAKE',{z:6.2,at:'b',dy:5});
