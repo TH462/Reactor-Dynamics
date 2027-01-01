@@ -720,6 +720,8 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 | `full_80` | 80 MW | 4 at full | steady at 80 MW |
 | `one_loop` | port loop isolated, makeup on SL-6V, 35 MW, trip on SINGLE | starboard 2 at full | steady at 35 MW |
 
+**`at_sea` as built** (2026-12-31): the ahead throttle wide open, so the steam it draws settles her at 68.7 MW, 109.5 rpm and 22.0 knots [derived]; the ship's own figures are 22,000 shp at 110 rpm and 22 knots (`NS_SAVANNAH.md` 11). Hands off for 30 min no window lights. Port feed pump stopped, bridge order full ahead.
+
 **Build `cold`, `hot_shutdown` and `in_port` in step 2,** because panel stage B plays from them; the rest in step 3. **Starting water solid (SOP 1101 Part I) is not in version 1.** Lineups and histories are [estimate]. Feed: `in_port` on the port pump (about 100 of its 125 gpm), `sailing` on one main pump, `at_sea`, `full_80` on both main pumps, `one_loop` on one, `hot_shutdown` on the port pump, `cold` none. "Steady" means xenon and decay heat in balance. A test that needs another history (T10, T13, T14) states its own.
 
 ---

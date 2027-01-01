@@ -149,7 +149,7 @@
     var s = WH.create(o), f = s.steam.orders;
     var d = { ship: s, now: null, rods: { group: 'A', one: '', dir: 0, speed: N.data.reactor.rods.speed_default.value, fast: false, lock: [] }, trim: null, feed: f.feed_valve.slice(), stop: [true, true], spray: 0, spray_stop: false, evap: [f.evaporator, f.evaporator], sync: [false, false],
       pair: { stop_open: s.core.orders.stop_open.slice(), main_feed: f.main_feed.slice(), feed_local: f.feed_local.slice() }, lever: { ahead: f.throttle_ahead, astern: f.throttle_astern }, fast: { ahead: false, astern: false },
-      sel: { tavg: 'plant', pzr_level: '1', pressure: '1', reactor_pressure: '1', safety: 'pr1v', spray: 'pe1v', rod: 'off', drum_port: 'sea', drum_stbd: 'sea' }, bell: { direction: 'ahead', order: 'stop', answered: true }, answer: { direction: 'ahead', order: 'stop' }, win: {}, on: {}, horn: false, log: [], man: null, report: null };
+      sel: { tavg: 'plant', pzr_level: '1', pressure: '1', reactor_pressure: '1', safety: 'pr1v', spray: 'pe1v', rod: 'off', drum_port: 'sea', drum_stbd: 'sea' }, bell: { direction: s.ship.bell.direction, order: s.ship.bell.order, answered: true }, answer: { direction: s.ship.bell.direction, order: s.ship.bell.order }, win: {}, on: {}, horn: false, log: [], man: null, report: null };
     [1, 2, 3, 4].forEach(function (k) { d.sel['amps_' + k] = 'high'; }); Object.keys(D.NUCLEAR).concat(Object.keys(D.RATE)).forEach(function (k) { d.sel[k] = 'high'; });
     d.now = WH.step(s, 0.1); [1, 2, 3, 4].forEach(function (k) { if (d.now.services.electric.motors['PS-P' + k].sw === 'half') d.sel['amps_' + k] = 'low'; });
     /* what is already in when the watch takes over has been seen by the last one */

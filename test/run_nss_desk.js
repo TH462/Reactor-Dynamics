@@ -99,6 +99,7 @@ function suite(N, say, groups) {
       x = K.create({ lineup: 'in_port' }); K.step(x, 0.1); port(x, 'valve', 'close'); fed(x, 1); y = K.clone(x); hole(x); a = [fed(x, 5)]; port(x, 'feed_valve', 0); a.push(fed(x, 5)); port(x, 'feed_valve', 0.5); a.push(fed(x, 10)); port(x, 'feed_pump', 'stop'); a.push(fed(x, 15)); port(x, 'feed_pump', 'start'); a.push(fed(x, 20));
       w = JSON.parse(K.save(y)); ['feed_torn', 'feed_stop', 'feed_line', 'feed_spilt_kg', 'feed_spilt_kJ'].forEach(function (k) { delete w.ship[k]; }); w = K.restore(JSON.stringify(w));
       ck('S21', 'stop shut first, then the line tears before it: the pumps feed the hole; not with the valve shut or the pump stopped, and again after; an old save keeps its shut stop', a[0] > 1 && a[1] < 0.01 && a[2] > 1 && a[3] < 0.01 && a[4] > 1 && w.ship.feed_stop[0] === false && w.ship.feed_stop[1] === true, [a, w.ship.feed_stop]);
+      d = K.create({ lineup: 'at_sea' }); go(1); r = K.read(d); ck('S22', 'at sea the telegraph stands at the order the lever carries out: full ahead, answered, the right way; no alarm', r.bell.order === 'full' && r.bell.direction === 'ahead' && r.bell.answered && !r.bell.wrong_way && d.answer.order === 'full' && d.lever.ahead === 1 && !r.horn && !Object.keys(r.windows).length, [r.bell, d.answer, d.lever, r.windows]);
     },
     /* the nuclear meters, instruments against truth, and saving */
     N: function () {
@@ -116,6 +117,7 @@ function suite(N, say, groups) {
 }
 var F = [
   ['a gauge wired to its neighbour', 'data_desk', "pzr_temp: 'pzr_f', outlet_press: 'outlet_psig', surge_line_temp: 'surge_f', t_avg_plant: 'tavg_plant_f'", "pzr_temp: 'pzr_f', outlet_press: 'outlet_psig', surge_line_temp: 'surge_f', t_avg_plant: 'surge_f'", 'RN'],
+  ['telegraph at stop under way', 'desk', 'order: s.ship.bell.order, answered: true', "order: 'stop', answered: true", 'S'], ['answer at stop under way', 'desk', 'answer: { direction: s.ship.bell.direction, order: s.ship.bell.order }', "answer: { direction: 'ahead', order: 'stop' }", 'S'],
   ['rods run the wrong way', 'desk', "a.position === 'in' ? -1", "a.position === 'in' ? 1", 'R'], ['a let go handle stays', 'desk', "a.down === false || a.position === 'off'", "a.position === 'off'", 'R'], ['speed not sent', 'desk', 'speed_in_min: r.speed, fast', 'fast', 'R'],
   ['lockout forgotten', 'desk', 'o.rod = o.rod || {}; o.rod[id] = 0;', '', 'R'], ['X not known', 'desk', "return x === 'X' ? 'X1' : x;", 'return x;', 'R'], ['pulling allowed in a scram', 'desk', 'return dir > 0 ? d.ship.prot.out.no_withdrawal', "return dir > 9 ? d.ship.prot.out.no_withdrawal", 'R'], ['speed without limit', 'desk', 'v <= D.ROD_SPEED[1]', 'v <= 99', 'R'],
   ['fast insertion cannot be stopped', 'desk', "d.rods.fast = false; return sendRods(d);", "return '';", 'R'], ['throttle not held shut', 'desk', "if (v > 0 && d.ship.prot.throttle) return 'throttle not reset';", '', 'R'], ['carriage drawn at the rod', 'desk', 'carriage_in: r[i].carriage_in', 'carriage_in: r[i].height_in', 'R'],

@@ -61,6 +61,9 @@ function suite(N, say, groups) {
     ck('A9', 'cold: 150 F, 125 psig, 46 in, two pumps a loop at half, no feed [spec 8]', Math.abs(F(r0.core.T_avg_c) - 150) < 1 && Math.abs(PSIG(r0.core.P_mpa) - 125) < 5 && Math.abs(r0.core.level_in - 46) < 1 && st.core.orders.pumps.join() === 'half,half,half,half' && r.steam.feed.kgs[0] === 0, f(F(r0.core.T_avg_c)) + ' F, ' + f(PSIG(r0.core.P_mpa)) + ' psig, ' + f(r0.core.level_in) + ' in');
     ck('A10', 'and stands: within 3 F and 5 psi in 10 min [estimate]', !r.held && Math.abs(r.core.T_avg_c - r0.core.T_avg_c) * 1.8 < 3 && Math.abs(r.core.P_mpa - r0.core.P_mpa) / PSI < 5, f((r.core.T_avg_c - r0.core.T_avg_c) * 1.8) + ' F'); books('A11', 'cold', st, r);
     x = ['in_port', 'hot_shutdown', 'cold'].map(function (n) { return H.read(fresh(n)).core.boilers.map(function (b) { return b.gauge_in; }); }); ck('A12', 'boiler level starts on the ship\'s program, -9.5 in, clear of the -11.5 in alarm [record 15.1]', x.every(function (p) { return p.every(function (v) { return Math.abs(v + 9.5) < 0.5; }); }), x.map(function (p) { return f(p[0]); }).join(', ') + ' in');
+    st = fresh('at_sea'); r0 = H.read(st);
+    ck('A13', 'at sea: 110 rpm and 22 knots [NS_SAVANNAH 11] near 70 MW, in RUN, pumps at full, both main feed pumps, bridge order full ahead', Math.abs(r0.ship.rpm - 110) < 2 && Math.abs(r0.ship.knots - 22) < 0.5 && Math.abs(r0.core.thermal_mw - 70) < 3 && Math.abs(F(r0.core.T_avg_c) - 508) < 1 && st.prot.mode === 'run' && st.core.orders.pumps.join() === 'full,full,full,full' && st.steam.orders.main_feed.join() === 'true,true' && r0.ship.bell.order === 'full' && r0.ship.bell.direction === 'ahead', f(r0.ship.rpm) + ' rpm, ' + f(r0.ship.knots) + ' knots, ' + f(r0.core.thermal_mw) + ' MW, ' + r0.ship.bell.order);
+    r = ride(st, 600, 0.5); ck('A14', 'and she runs on with nobody at the board: 1 MW, 1 F, 0.5 rpm, half an inch of boiler water, no window lit in 10 min [estimate]', !r.held && Math.abs(r.core.thermal_mw - r0.core.thermal_mw) < 1 && Math.abs(r.core.T_avg_c - r0.core.T_avg_c) * 1.8 < 1 && Math.abs(r.ship.rpm - r0.ship.rpm) < 0.5 && r.core.boilers.every(function (b, k) { return Math.abs(b.gauge_in - r0.core.boilers[k].gauge_in) < 0.5; }) && r.instruments.lit.length === 0, f(r.core.thermal_mw) + ' MW, ' + f(r.ship.rpm) + ' rpm, ' + f(r.core.boilers[0].gauge_in - r0.core.boilers[0].gauge_in) + ' in, windows ' + r.instruments.lit.join()); books('A15', 'at sea', st, r);
   }
 
   if (on('E')) {
@@ -289,6 +292,7 @@ var FAULTS = [
   ['reactor critical in hot shutdown', 'whole', 'on = L.power_mw > 0;', 'on = true;', ['A']],
   ['cold starts at 1,735 psig', 'data_whole', 'P_psig: 125, ', '', ['A']],
   ['heaters left on after settling', 'whole', '    st.settled_mw = kW / 1000;', "    Object.keys(N.data.services.HEATERS).forEach(function (b) { SV.order(sv, 'heater_' + b, 1); });\n    st.settled_mw = kW / 1000;", ['A']],
+  ['at sea with the bridge at stop', 'whole', 'knots: L.knots, bell: L.bell })', 'knots: L.knots })', ['A']], ['at sea on half pumps', 'data_whole', "'PS-P4': 'full' };", "'PS-P4': 'half' };", ['A']], ['at sea with the throttle half open', 'data_whole', 'evaporator: 1, throttle_ahead: 1 }', 'evaporator: 1, throttle_ahead: 0.15 }', ['A']],
   ['cold starts at 27 in', 'data_whole', 'level_in: 46, ', '', ['A']],
   ['hot shutdown on no source', 'data_whole', "tavg_f: 508, sources: 'dg'", "tavg_f: 508, sources: 'none'", ['A']],
   ['diesels off in hot shutdown and cold', 'data_whole', "aux_boiler: true }, aux: {} }", "aux_boiler: false, dump: 0.05 }, aux: {} }", ['A']],
