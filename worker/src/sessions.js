@@ -243,7 +243,7 @@ export function tell(rows) {
   });
   const aboard = rows.filter((r) => isShip(r.key) || (r.event === 'session_start' && isShipStart(r.key))).sort((x, y) => before(at(x), at(y)))[0];
   if (aboard) parts.push({ at: at(aboard), text: 'Opened the NS Savannah' });
-  const f = of('failure_inject'), bare = of('command').find((r) => r.key === 'inject_failure' || r.key === 'set_instrument_failure');
+  const f = of('failure_inject'), bare = of('command').find((r) => /^(nss:)?inject_failure$/.test(r.key) || r.key === 'set_instrument_failure');
   if (f.length) parts.push({ at: at(f.slice().sort((x, y) => before(at(x), at(y)))[0]), text: 'Injected ' + f.slice(0, 2).map((r) => failureOf(r.key)).join(' and ') + (f.length > 2 ? ' and ' + plural(f.length - 2, 'more', 'more') : '') });
   else if (bare) parts.push({ at: at(bare), text: 'Injected a failure. Which one was not recorded' });
   parts.sort((x, y) => before(x.at, y.at));
