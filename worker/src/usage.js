@@ -21,7 +21,7 @@
 import { esc, html, PAGE_HEAD, nav, table, dur, etDay } from './render.js';
 import { readRange, rangeBar, rangeFields, attempt, failed, shortDate, keptNote } from './range.js';
 import { windowClause } from './returning.js';
-import { SIM_ROWS, botFilter, botNote } from './filters.js';
+import { SIM_ROWS, botFilter, botNote, notSavannah, HER_ROWS } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE } from './cfapi.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readPlayDays } from './daily.js';
@@ -359,13 +359,14 @@ export async function usagePage(env, url) {
   const since = windowClause(range.from, range.to), asked = url.searchParams.get('version') || 'all', cut = asked.lastIndexOf('|');
   const picked = asked === 'all' ? null : { release: cut < 0 ? asked : asked.slice(0, cut), channel: cut < 0 ? 'public' : asked.slice(cut + 1) };
   const botRead = await attempt(() => botFilter(t, since)), bots = botRead.v || { where: '', err: botRead.err };
-  const everyone = `blob2 <> 'dev' AND ${since}${SIM_ROWS}${bots.where}`;
+  const sim = `blob2 <> 'dev' AND ${since}${SIM_ROWS}${bots.where}`, shipRead = await attempt(() => notSavannah(t, sim)), ship = shipRead.v || { where: ` AND NOT ${HER_ROWS}` };
+  const everyone = sim + ship.where;
   const mine = picked ? ` AND blob3 = ${sqlStr(picked.release)} AND blob2 = ${sqlStr(picked.channel)}` : '';
   const where = everyone + mine, ask = (fn) => attempt(fn);
 
   const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, states, refused, firsts, named, saves, news] = await Promise.all([
     ask(() => releaseOptions(t, everyone)), ask(() => readLengths(t, where)),
-    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + mine)), ask(() => fetchReleaseMarkers(t)),
+    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + ship.where + mine)), ask(() => fetchReleaseMarkers(t)),
     ask(() => byKey(t, where, 'session_start', 'blob5', (k) => (Object.prototype.hasOwnProperty.call(GUIDED_STARTS, k) ? GUIDED_STARTS[k].title + ' (scenario)' : startName(k)))),
     ask(() => readFirstMinute(t, where)),
     ask(() => readControls(t, where)),
@@ -388,7 +389,9 @@ export async function usagePage(env, url) {
     + '<label>Version <select name="version" onchange="this.form.submit()">' + opt('all', 'All versions') + (known ? '' : opt(optKey(picked), label))
     + releases.v.map((r) => opt(optKey(r), (r.release || '(none)').replace(/^Alpha /, '') + (r.channel === 'public' ? '' : ' ' + r.channel) + ' (' + visits(r.n) + ')')).join('')
     + '</select></label> <button type="submit">Show</button></form>';
-  const top0 = rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc);
+  const top0 = rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc)
+    + (shipRead.err ? failed('Which visits opened only the NS Savannah', shipRead) : ship.capped ? '<p class="warn">More than ' + ship.n + ' visits opened only the NS Savannah; the rest of them are counted here.</p>' : '')
+    + sub('The NS Savannah is not in these numbers. She has <a href="?view=savannah' + range.qs + '">a page of her own</a>.');
   if (total === 0) return page(top0 + '<p>No visits to the simulator in ' + esc(range.label) + (picked ? ' on version ' + esc(label) : '') + '.</p>');
 
   const say = (d) => shortDate(d, today), gap = (r) => (d) => (r.err ? 'could not be read' : 'no data');

@@ -6,6 +6,7 @@
  * say: isolate_feedwater is sent only by the RESTORE button, set_auto_setpoint only by the boron box,
  * set_auto_channel only by the boron card's STOP (its ON button went on 2026-12-14; the feedwater AUTO sends it only on a
  * plant that does not report feed_coupled, which this one does), and disconnect_grid is the turbine card's UNLOAD. */
+import { shipControl } from './ship_names.js';
 const CONTROLS = {
   set_speed: 'Simulation speed', rod_start: 'Rods: hold to move', rod_stop: 'Rods: let go', rod_nudge: 'Rods: one step', rod_speed: 'Rods: speed',
   set_rcp: 'Coolant pumps', set_heater: 'Pressurizer heaters', set_spray: 'Pressurizer spray', set_load_target: 'Turbine load target',
@@ -46,8 +47,10 @@ const plain = (map) => (id) => {
   const k = String(id == null ? '' : id);
   return own(map, k) ? map[k] : k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') : '(none)';
 };
-export const controlName = plain(CONTROLS);
-export const panelName = plain(PANELS);
+const sls = plain(CONTROLS), tabs = plain(PANELS), bare = (id) => String(id == null ? '' : id).replace(/^nss:/, '');
+/* 'nss:' is the NS Savannah (ship_names.js) */
+export const controlName = (id) => shipControl(id) || sls(bare(id));
+export const panelName = (id) => tabs(bare(id));
 export const newsName = plain(NEWS);
 export const saveName = plain(SAVES);
 export const startName = plain(STARTS);

@@ -80,6 +80,7 @@ import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readRange, rangeBar, attempt, failed, shortDate, back, KEPT_DAYS } from './range.js';
 import { dayRange } from './stats.js';
 import { usagePage } from './usage.js';
+import { savannahPage } from './savannah.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
 import { homePage } from './home.js';
@@ -447,6 +448,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'analytics') return analyticsPage(env, url);
   if (view === 'health') return healthPage(env, url);
   if (view === 'usage') return usagePage(env, url);
+  if (view === 'savannah') return savannahPage(env, url);
   if (view === 'walkthroughs') return walkthroughsPage(env, url);
   if (view === 'sessions') return sessionList(env, url);
   if (view === 'features') return featuresPage(env, url);

@@ -51,6 +51,7 @@ import { sql, DATASET, COLUMNS_SINCE, COLUMNS_SINCE_TS } from './cfapi.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { dayRange } from './stats.js';
 import { GUIDED_STARTS, OPENER_BEATS, failureName } from './usage.js';
+import { isShip, isShipStart, shipStart, shipFailure } from './ship_names.js';
 import { cameWith, jumps, USED, REAL_TRIP, CLOCK_COLUMNS, clockSpan } from './states.js';
 import { controlName, panelName, startName, modeName, saveName } from './controls.js';
 import { walkthroughName, LESSONS } from './names.js';
@@ -126,6 +127,10 @@ const CAP = 20000, PAGE = 50;
 const SORTS = { start_desc: 'Newest first', start_asc: 'Oldest first', dur_desc: 'Longest first', dur_asc: 'Shortest first' };
 const DID = { walkthrough: 'Started a walkthrough', scenario: 'Started a scenario', lesson: 'Started a lesson', free: 'Free play only', none: 'No press recorded' };
 
+/* The NS Savannah's rows have 'nss:' in front (ship_names.js). A scram is a scram on either plant; a failure is named from its own plant's list. */
+const keyOf = (r) => (r.event === 'milestone' ? String(r.key || '').replace(/^nss:/, '') : String(r.key || ''));
+const failureOf = (key) => (isShip(key) ? shipFailure(key.split(':')[1] || '') : failureName(key.split(':')[0]));
+
 /* What kind of visit it was, from its own counts. A visit can be in more than one of the first three. */
 export function kindsOf(v) {
   const k = [];
@@ -191,7 +196,7 @@ async function readDid(t, where, ids) {
     FROM ${DATASET} WHERE ${where} AND timestamp >= ${COLUMNS_SINCE} AND blob4 IN (${ok.map((s) => "'" + s + "'").join(', ')})
     GROUP BY session, event, key LIMIT ${CAP}`);
   const by = new Map();
-  rows.forEach((r) => { const s = String(r.session); if (!by.has(s)) by.set(s, []); by.get(s).push({ ...r, key: String(r.key || '') }); });
+  rows.forEach((r) => { const s = String(r.session); if (!by.has(s)) by.set(s, []); by.get(s).push({ ...r, key: keyOf(r) }); });
   return by;
 }
 
@@ -236,8 +241,10 @@ export function tell(rows) {
     const n = far('opener_beat', r.id);
     parts.push({ at: r.at, text: 'Lesson “' + lessonName(r.id) + '”: ' + (has('mission_complete', r.id) ? 'finished it' : n ? 'reached part ' + n : 'did not finish it') });
   });
+  const aboard = rows.filter((r) => isShip(r.key) || (r.event === 'session_start' && isShipStart(r.key))).sort((x, y) => before(at(x), at(y)))[0];
+  if (aboard) parts.push({ at: at(aboard), text: 'Opened the NS Savannah' });
   const f = of('failure_inject'), bare = of('command').find((r) => r.key === 'inject_failure' || r.key === 'set_instrument_failure');
-  if (f.length) parts.push({ at: at(f.slice().sort((x, y) => before(at(x), at(y)))[0]), text: 'Injected ' + f.slice(0, 2).map((r) => failureName(r.key.split(':')[0])).join(' and ') + (f.length > 2 ? ' and ' + plural(f.length - 2, 'more', 'more') : '') });
+  if (f.length) parts.push({ at: at(f.slice().sort((x, y) => before(at(x), at(y)))[0]), text: 'Injected ' + f.slice(0, 2).map((r) => failureOf(r.key)).join(' and ') + (f.length > 2 ? ' and ' + plural(f.length - 2, 'more', 'more') : '') });
   else if (bare) parts.push({ at: at(bare), text: 'Injected a failure. Which one was not recorded' });
   parts.sort((x, y) => before(x.at, y.at));
   /* The speed bar, the hand-back of a held rod button and the housekeeping of a walkthrough are not "what they pressed". */
@@ -366,7 +373,7 @@ const RUN_S = 60;       // presses closer together than this are one entry
 function sayEvent(r) {
   const p = String(r.key || '').split(':'), n = num(p[1]) + 1, q = (s) => '“' + s + '”';
   switch (r.event) {
-    case 'session_start': return 'Started: ' + (own(GUIDED_STARTS, r.key) ? 'scenario ' + q(scenarioName(r.key)) : startName(r.key));
+    case 'session_start': return 'Started: ' + (own(GUIDED_STARTS, r.key) ? 'scenario ' + q(scenarioName(r.key)) : isShipStart(r.key) ? 'NS Savannah, ' + shipStart(r.key).toLowerCase() : startName(r.key));
     case 'session_end': return 'Closed, reloaded or left the page' + (r.key && r.key !== 'none' ? ', last on the ' + panelName(r.key) + ' tab' : '');
     case 'panel_open': return 'Opened the ' + panelName(r.key) + ' tab';
     case 'milestone': if (r.came) return (r.came === 'rewind' ? 'Rewound to: ' : 'Loaded: ') + ({ scram: 'a plant that had already tripped', core_damage: 'a plant with a damaged core', on_grid: 'the generator on the grid' }[r.key] || r.key);
@@ -383,7 +390,7 @@ function sayEvent(r) {
     case 'mission_complete': return 'Finished the lesson ' + q(lessonName(r.key));
     case 'mission_abandon': return 'Ended the lesson ' + q(lessonName(r.key)) + ' early';
     case 'opener_beat': return 'Lesson: part ' + n;
-    case 'failure_inject': return 'Injected a failure: ' + failureName(p[0]);
+    case 'failure_inject': return 'Injected a failure: ' + failureOf(String(r.key || ''));
     case 'save_use': return saveName(p[0]);
     case 'feedback_open': return 'Opened the feedback form';
     case 'feedback_send': return p[1] === 'true' ? 'Sent feedback' : 'Tried to send feedback; it did not arrive';
@@ -473,7 +480,7 @@ export async function sessionDetail(env, url, sid) {
     FROM ${DATASET} WHERE blob4 = '${sid}' AND blob2 <> 'dev' AND blob1 NOT IN ('page_view', 'cta_click')
     ORDER BY timestamp ASC, t_sess ASC, t_page ASC LIMIT ${ROWS}`));
   if (read.err) return page('<h1>One visit</h1>' + failed('This visit', read));
-  const rows = read.v;
+  const rows = read.v.map((r) => ({ ...r, key: keyOf(r) }));
   if (!rows.length) return page('<h1>One visit</h1><p>Nothing is kept for this visit. Rows are deleted after three months.</p>');
 
   const first = rows[0], zero = firstClock(rows), secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) && reported(r.t_sess) ? num(r.t_sess) - zero : 0)));

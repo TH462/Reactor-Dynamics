@@ -28,7 +28,7 @@ export function cameWith(r, near) {
   return t >= 0 && t <= OPEN_S && sim > t + AHEAD_S ? 'load' : '';
 }
 /* The same for a trip, inside a query that counts per visit. */
-export const REAL_TRIP = `blob1 = 'milestone' AND blob5 = 'scram' AND NOT (double6 >= 0 AND double6 <= ${OPEN_S} AND double2 > double6 + ${AHEAD_S})`;
+export const REAL_TRIP = `blob1 = 'milestone' AND blob5 IN ('scram', 'nss:scram') AND NOT (double6 >= 0 AND double6 <= ${OPEN_S} AND double2 > double6 + ${AHEAD_S})`;
 
 /* The rows that say a visit used a part. guided_start and failure_inject exist only since 1.11.0 (2026-12-15); the commands
  * behind them are older. A start row can be lost to sampling, so a step, a row or a lesson part counts too. */

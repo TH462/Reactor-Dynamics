@@ -616,7 +616,7 @@ async function visits(c) {
   c('time before the first row is not in a visit’s length', oc.indexOf('<span>40.0s</span>') > 0 || oc.indexOf('<span>40s</span>') > 0, (/<\/b><span>([^<]*)/.exec(oc) || [])[1]);
   c('a scenario from before its own event is a scenario, by name', oc.indexOf('Scenario “Three Mile Island”: started it. How far they got was not recorded') > 0 && /'begin_start_script'\)\), 1, 0\)\) AS g/.test(seen[1]));
   c('a walkthrough and a lesson without a start row are found from their steps', oc.indexOf('Walkthrough “Heat up the plant”: got past step 6 of 16') > 0 && /and 1 more/.test(oc) && /'walkthrough_step'\), 1, 0\)\) AS w/.test(seen[1]) && /'opener_beat'\), 1, 0\)\) AS m/.test(seen[1]));
-  c('a trip that came with a saved plant is not counted in the list', /blob5 = 'scram' AND NOT \(double6 >= 0 AND double6 <= 5 AND double2 > double6 \+ 15\), 1, 0\)\) AS trip/.test(seen[1]));
+  c('a trip that came with a saved plant is not counted in the list', /blob5 IN \('scram', 'nss:scram'\) AND NOT \(double6 >= 0 AND double6 <= 5 AND double2 > double6 \+ 15\), 1, 0\)\) AS trip/.test(seen[1]));
   var lo = (await visitPage(Object.assign({}, d, { one: d.loaded }), 'view=session&sid=' + VID(1))).text, tl = lo.split('Every row (')[0];
   c('a loaded state is said as loaded, not as an act', /<time>0:05<\/time><div>Loaded: the generator on the grid/.test(tl) && /Loaded: Mode 5, Cold Shutdown/.test(tl) && !/Connected the generator/.test(tl));
   c('a trip right after the load is a trip', /<time>0:10<\/time><div>The reactor tripped/.test(tl) && /The plant went into Mode 3/.test(tl));

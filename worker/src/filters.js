@@ -39,7 +39,18 @@ export async function botFilter(apiToken, since) {
   }
 }
 
-// The one line a page prints about it.
+/* 3. THE NS SAVANNAH HAS HER OWN PAGE (savannah.js), so the Playing page leaves her out: her rows, and every visit that opened only her.
+ * A visit that opened both plants stays, without her rows. A list of visits, excluded by id, as for the bots. */
+export const HER_ROWS = "(blob6 = 'nss' OR blob5 LIKE 'nss:%')";
+const SHIP_CAP = 500;
+export async function notSavannah(apiToken, where) {
+  const rows = await sql(apiToken, `SELECT blob4 AS s, max(if(blob6 = 'nss', 1, 0)) AS ship, max(if(blob6 <> 'nss', 1, 0)) AS other FROM ${DATASET}
+      WHERE blob1 = 'session_start' AND ${where} GROUP BY s ORDER BY ship DESC, other ASC LIMIT ${SHIP_CAP + 1}`);
+  const ids = rows.filter((r) => Number(r.ship) && !Number(r.other)).map((r) => String(r.s || '')).filter(Boolean), use = ids.slice(0, SHIP_CAP);
+  return { where: ` AND NOT ${HER_ROWS}` + (use.length ? ' AND blob4 NOT IN (' + use.map(q).join(', ') + ')' : ''), n: use.length, capped: ids.length > SHIP_CAP };
+}
+
+// The one line a page prints about the bots.
 export function botNote(b, esc) {
   if (b.err) return '<p class="warn">The bot filter could not be read, so headless/bot sessions may be counted: '
     + '<span class="mono">' + esc(b.err) + '</span></p>';

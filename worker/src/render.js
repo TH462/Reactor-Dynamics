@@ -489,7 +489,7 @@ export function nav(current, range) {
    * Two different things with confusingly close names, and the flags view had the good
    * name first — renaming it would break every bookmark the owner holds. */
   /* ONE ENTRY PER QUESTION (OWNER, 2026-12-23): who comes, what they do, how far they get, what they say. */
-  return '<nav>' + link('', 'Overview') + link('analytics', 'Visitors') + link('usage', 'Playing') + link('walkthroughs', 'Walkthroughs')
+  return '<nav>' + link('', 'Overview') + link('analytics', 'Visitors') + link('usage', 'Playing') + link('savannah', 'Savannah') + link('walkthroughs', 'Walkthroughs')
     + link('reports', 'Feedback') + link('health', 'Health') + link('sessions', 'Visits one by one') + link('pending', 'Pending') + link('features', 'Features')
     + '<form method="post" action="/dashboard"><input type="hidden" name="action" value="logout">'
     + '<button type="submit" class="signout">Sign out</button></form></nav>';
