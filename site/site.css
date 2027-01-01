@@ -179,6 +179,7 @@ html[data-channel="dev"] .brand-test {
 .notice strong { color: #F0C469; }
 .fig { margin: 16px 0 0; border: 1px solid var(--border); background: var(--bg-deep); max-width: 860px; }
 .fig img { width: 100%; }
+.body > .fig { margin-bottom: 16px; }
 .fig figcaption, .figcap { padding: 8px 12px 10px; font: 500 11px/1.5 var(--mono); color: var(--muted); letter-spacing: .6px; }
 .fig figcaption { border-top: 1px solid var(--border); }
 @media (min-width: 1000px) {
