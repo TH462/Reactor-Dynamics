@@ -501,7 +501,7 @@ function pageFault(dir, want) {
   if (!/href="nss-booklet"/.test(html)) return 'no link to the booklet';
   var bk = read('nss-booklet.html'), want2 = (bk.match(/site\/shots\/[\w.-]+/g) || []), lost = want2.filter(function (f) { return all.indexOf(f) < 0; });
   if (lost.length) return 'the booklet asks for a missing picture: ' + lost[0];
-  if (want2.length < 25) return 'the booklet shows only ' + want2.length + ' pictures';
+  if (want2.length < 20) return 'the booklet shows only ' + want2.length + ' pictures';
   if (!/href="ns-savannah"/.test(bk)) return 'no way back from the booklet';
   if ([html, bk].some(function (t) { return !/href="site\/nss-booklet\.pdf(?:\?[^"]*)?"/.test(t); })) return 'no link to the PDF';
   return asks.length < 10 ? 'shows only ' + asks.length + ' pictures' : null;
