@@ -17,7 +17,7 @@ async function play(b, fault, out) {
   async function open(q) {
     var x = await b.newContext({ viewport: { width: 1366, height: 800 }, reducedMotion: 'reduce' }), p = await x.newPage(); p.on('pageerror', function (e) { errs.push(e.message); });
     if (fault) await p.route('**/ui/nss/' + fault[1] + '*', function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: /html$/.test(fault[1]) ? 'text/html' : 'text/javascript', body: t }); });
-    p.setDefaultTimeout(5000); p.setDefaultNavigationTimeout(45000); /* GitHub's machines */ await p.goto(URL + q); return p;
+    p.setDefaultTimeout(process.env.CI ? 20000 : 5000); p.setDefaultNavigationTimeout(45000); /* GitHub's machines */ await p.goto(URL + q); return p;
   }
   var p = await open('#panel=3'), r;
   await p.waitForFunction(function () { return /Simulated plant|did not start/.test(document.getElementById('notice').textContent); }, null, { timeout: 60000 }).catch(function () {});

@@ -12,7 +12,7 @@ async function look(b, fault) {
   var x = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   if (fault) await x.route('**/ui/nss/' + fault[1], function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: /css$/.test(fault[1]) ? 'text/css' : 'text/javascript', body: t }); });
   var LATE = 0; await x.route('**/nss_reactor_pane.js', async function (q) { if (LATE) await new Promise(function (f) { setTimeout(f, LATE); }); return q.fallback(); });
-  x.on('page', function (w) { w.setDefaultTimeout(6000); w.setDefaultNavigationTimeout(45000); /* GitHub's machines */ w.on('pageerror', function (e) { errs.push(process.env.STACK ? e.stack : e.message); }); });
+  x.on('page', function (w) { w.setDefaultTimeout(process.env.CI ? 20000 : 6000); w.setDefaultNavigationTimeout(45000); /* GitHub's machines */ w.on('pageerror', function (e) { errs.push(process.env.STACK ? e.stack : e.message); }); });
   var p = await x.newPage(); await p.goto(URL); await p.waitForFunction(function () { return /Simulated plant|did not start/.test(document.getElementById('notice').textContent); }, null, { timeout: 60000 });
   function wait(w, f, a) { return w.waitForFunction(f, a, { timeout: 5000 }).then(function () { return true; }, function () { return false; }); }
   function spot(w, id) { return w.evaluate(function (id) { var o = RD.nss.page.live.filter(function (o) { return o.it.id === id && o.own !== 'pic' && o.own !== 'pin'; })[0].el.getBoundingClientRect(); return [o.x + o.width / 2, o.y + o.height / 2]; }, id); }
