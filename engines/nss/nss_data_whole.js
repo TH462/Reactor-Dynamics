@@ -25,9 +25,9 @@
      * generators' boilers would be drained by it. It does not stand still: decay heat is less than letdown takes */
     hot_shutdown: { boiler_lb: 9545, power_mw: 0, tavg_f: 508, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', PFP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN,
       history: { power_mw: 12.5, hours: 100, down_h: 24 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: {} },
-    /* 150 F and 125 psig, the 1961 start condition (13.1); two pumps a loop at half (SOP 1101 II 2f); deaerator cold, no feed; the pressurizer
+    /* 150 F and 125 psig, the 1961 start condition (13.1); two pumps a loop at half (SOP 1101 II 2f); no feed; the pressurizer
      * reads 30 in, 46 true [spec 8]; shut down 30 days. No seal water needed: SOP 1101 keeps it on */
-    cold: { boiler_lb: 11400, scram: true /* low pressure stands in [spec 6] */, power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 40, contain: { o2: 0.21 } /* nitrogen goes in before 400 F [sourced] record 30.2 */,
+    cold: { boiler_lb: 12060, scram: true /* low pressure stands in [spec 6] */, power_mw: 0, tavg_f: 150, P_psig: 125, level_in: 46, sources: 'dg', switches: sw(Object.assign({ MCP: 'on', 'COND-1': 'on' }, HALF)), rpm: 0, knots: 0, rods: IN, feed: 'none', da_c: 66 /* as warm as the boilers on its line: colder, it drew steam from them and their level sank 3 in in half an hour [derived] */, contain: { o2: 0.21 } /* nitrogen goes in before 400 F [sourced] record 30.2 */,
       history: { power_mw: 12.5, hours: 100, down_h: 720 }, steam: { feed_valve: [0, 0], main_feed: [false, false], evaporator: 0, aux_boiler: true }, aux: { tanks: { 'PD-T2': 1500, 'PD-T3': 200 } } },
     /* under way, ahead throttle wide open, RUN, pumps at full, both main feed pumps [spec 8: 70 MW, 108 rpm, 21 knots]. The steam the open throttle
      * draws decides where she settles: 68.7 MW, 109.5 rpm, 22.0 knots [derived]. Boiler level is left to the program's rise with load */
