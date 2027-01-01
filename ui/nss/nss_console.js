@@ -238,6 +238,8 @@
   $('from').addEventListener('click', function (e) { var b = e.target.closest('[data-from]'); if (!b) return; fold(); $('from').querySelector('summary').focus(); if (twin.on) twin.ask('begin', [b.dataset.from]); else begin(b.dataset.from); });
   $('break').addEventListener('click', function (e) { var b = e.target.closest('[data-cas]'); if (!b) return; var want = b.getAttribute('aria-pressed') !== 'true'; if (twin.on) twin.ask('casualty', [b.dataset.cas, want]); else ACT.casualty(b.dataset.cas, want); });
   function inside() { var d = $('break').querySelector('div'); d.style.left = ''; if ($('break').open && !narrow.matches) d.style.left = Math.min(0, innerWidth - 8 - d.getBoundingClientRect().right) + 'px'; } $('break').addEventListener('toggle', inside); addEventListener('resize', inside);
+  /* a list longer than the window scrolls in itself; the page stays where it is */
+  function within() { doc.querySelectorAll('.menu[open] > div').forEach(function (d) { d.style.maxHeight = narrow.matches ? '' : Math.max(200, innerHeight - 8 - d.getBoundingClientRect().top) + 'px'; }); } doc.querySelectorAll('.menu').forEach(function (m) { m.addEventListener('toggle', within); }); addEventListener('resize', within);
   function fold(but) { doc.querySelectorAll('.menu').forEach(function (m) { if (m !== but) m.open = false; }); }
   doc.addEventListener('pointerdown', function (e) { fold(e.target.closest && e.target.closest('.menu')); });
   NSS.page.boards = function () { BOARDS.forEach(function (b) { if (!built[b[0]]) build(b); built[b[0]].style.display = ''; }); marks(); refresh(); };

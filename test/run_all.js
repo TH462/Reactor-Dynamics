@@ -1481,9 +1481,9 @@ var BASELINES = {
   'run_nss_console_live_c.js': { code: 0, score: '22checks 0failed', secs: 520 },   // part 3
   'run_nss_reactor_page.js': { code: 0, score: '20checks 0failed', secs: 3 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah reactor drawing in the browser, 38 faults
   'run_nss_console_plant.js': { code: 0, score: '41checks 0failed', secs: 110, lanes: 2 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the engine behind the console, 83 faults; 24 s at 8 jobs
-  'run_nss_console_walk.js': { code: 0, score: '29checks 0failed', secs: 640 },   // SPLIT, MEASURED 2027-01-01 (lane/nss-panel), two pages at a time, 0.9 of a processor: NS Savannah, getting about the console; part 1 of 3 of its faults
-  'run_nss_console_walk_b.js': { code: 0, score: '29checks 0failed', secs: 640 },   // part 2
-  'run_nss_console_walk_c.js': { code: 0, score: '29checks 0failed', secs: 620 },   // part 3
+  'run_nss_console_walk.js': { code: 0, score: '30checks 0failed', secs: 640 },   // SPLIT, MEASURED 2027-01-01 (lane/nss-panel), two pages at a time, 0.9 of a processor: NS Savannah, getting about the console; part 1 of 3 of its faults
+  'run_nss_console_walk_b.js': { code: 0, score: '30checks 0failed', secs: 640 },   // part 2
+  'run_nss_console_walk_c.js': { code: 0, score: '30checks 0failed', secs: 620 },   // part 3
   'run_nss_room.js': { code: 0, score: '23checks 0failed', secs: 260, lanes: 2 },   // SPLIT, MEASURED 2027-01-01 (lane/nss-panel): NS Savannah, the control room; part 1 of 2 of its faults
   'run_nss_room_b.js': { code: 0, score: '23checks 0failed', secs: 260, lanes: 2 },   // part 2
   'run_nss_console_page.js': { code: 0, score: '29checks 0failed', secs: 130 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the same console by finger, mouse and keys, 30 faults.
