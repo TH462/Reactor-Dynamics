@@ -779,10 +779,24 @@
                  /* 4.6: its own pressure while split; what the bypass and, once opening, the cold gate let out to the reactor side */
                  split: !!z, P: z ? z.P : P, to_reactor_kgs: z ? st.q[e] - st.q[EI[L + '_hot_gate']] : 0 };
       }),
-      pump_speed: st.speed.slice(), spray_drive: Math.max(0, vesselFlow(st) / RATED_KGS),
+      vessel: vesselWater(st), pump_speed: st.speed.slice(), spray_drive: Math.max(0, vesselFlow(st) / RATED_KGS),
       debt_max: debt,                                  /* largest mass still owed by a node, share of its own */
       mass_kg: sys.M_total + (zoneOf(st, 0) ? st.zone[0].M : 0) + (zoneOf(st, 1) ? st.zone[1].M : 0), water_kg: water, owed_kJ: st.owed_kJ, energy_kJ: waterEnergy(st) + steelEnergy(st) + st.owed_kJ + st.unmixed.reduce(function (a, x) { return a + x; }, 0)
     };
+  }
+
+  /* 4.8: the nodes are mixed steam and water, so there is no surface in them. This is where the water would stand if it all settled */
+  var LV = (function () {
+    var v = D.VOL_FT3, L = D.VESSEL_LEVEL, a = L.in, p = v.pass1 / (L.pass1_top - a[0]);
+    return { ids: ['pass2', 'pass3', 'lower_plenum', 'upper_plenum', 'rod_channels', 'dead'].concat(NODES.map(function (n) { return n.id; }).filter(function (i) { return /^shield_/.test(i); })),
+      room: [v.lower_plenum + p * (a[1] - a[0]), v.pass2 + v.pass3 + v.rod_channels + p * (a[2] - a[1]), v.upper_plenum + v.dead + p * (L.pass1_top - a[2])] };
+  })();
+  function vesselWater(st) {
+    var all = 0, water = 0, left, k, a = D.VESSEL_LEVEL.in;
+    LV.ids.forEach(function (id) { var i = NI[id], x = W.voidFraction(st.sys.nodes[i].h, st.sys.P); all += NODES[i].V; water += NODES[i].V * (1 - x); });
+    left = water / all * (LV.room[0] + LV.room[1] + LV.room[2]);
+    for (k = 0; k < 2 && left > LV.room[k]; k++) left -= LV.room[k];
+    return { water: water / all, level_in: a[k] + (a[k + 1] - a[k]) * left / LV.room[k] };
   }
 
   RD.nss.loop = {

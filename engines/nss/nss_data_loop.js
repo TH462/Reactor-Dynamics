@@ -23,6 +23,9 @@
     dead: 200 - 3.3,                                /* 4.2 [estimate] */
     hot_reactor: 26, hot_loop: 41.2 - 26, tubes: 43.5, outlet_head: 37.7, pump_leg: 32.8 - 5, cold_reactor: 5
   };
+  /* 4.8 where the vessel's water would stand if the steam in it all rose: room from bottom to top in three parts, by the cutaway's heights in inches over the
+   * outside bottom (bottom head, core, rest, inside of the top head). Pass 1 is spread evenly up to the shields' top, 187 in; dead volume over the core [estimate] */
+  var VESSEL_LEVEL = { in: [6, 104.5, 171, 310], pass1_top: 187 };
   /* 4.2 asks for at least 4 and 8. The last shield cell is also the turnaround on top of pass 2 (a manifold of its own
    * was tried: 10 ft3, flat; natural circulation took the same two forms). */
   var CELLS = { pass1: 4, tubes: 8 };
@@ -141,7 +144,7 @@
   root.RD.nss = root.RD.nss || {};
   root.RD.nss.data = root.RD.nss.data || {};
   root.RD.nss.data.loop = {
-    CONV: CONV, RATED: RATED, VOL_FT3: VOL_FT3, CELLS: CELLS, DEAD_EXCHANGE_GPM: DEAD_EXCHANGE_GPM, Z_FT: Z_FT,
+    CONV: CONV, RATED: RATED, VESSEL_LEVEL: VESSEL_LEVEL, VOL_FT3: VOL_FT3, CELLS: CELLS, DEAD_EXCHANGE_GPM: DEAD_EXCHANGE_GPM, Z_FT: Z_FT,
     SPLIT: SPLIT, VESSEL_LOSS_SHARE: VESSEL_LOSS_SHARE, PUMP: PUMP, LOOP: LOOP, VESSEL_INERTIA: VESSEL_INERTIA,
     GATE: GATE, ZONE: ZONE, STEEL: STEEL, MATERIAL: MATERIAL, TUBES: TUBES, FILM: FILM, FILM_AT: FILM_AT, QUENCH: QUENCH, DRY_F: DRY_F, BREAK: BREAK,
     F2C: F2C, C2F: C2F,
