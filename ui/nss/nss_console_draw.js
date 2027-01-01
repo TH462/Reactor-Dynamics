@@ -32,7 +32,7 @@
   D.point = function (q, S) { var sc = q.sc, v = S.g[q.id], use = D.inUse(q, S); if (v == null) return D.value(q.air !== 'P' && sc.min < 0 ? 0 : sc.min, sc, S.si); return D.value(use === sc ? v : v * sc.max / use.max, sc, S.si); };
   D.pinned = function (sc, v) { var e = sc.log ? sc.min * 1e-6 : (sc.max - sc.min) * 1e-6; return v > sc.max + (sc.log ? sc.max * 1e-6 : e) ? 1 : v < sc.min - e ? -1 : 0; };
   /* a pointer resting at either end of a scale that does not start at zero may stand for anything beyond: 1650 psig on the narrow pressure gauge is "1650 or less" */
-  D.atEnd = function (sc, v) { var e = (sc.max - sc.min) * 1e-6; return sc.log || v == null || sc.min === 0 ? 0 : v >= sc.max - e ? 1 : v <= sc.min + e ? -1 : 0; };
+  D.atEnd = function (sc, v) { var e = (sc.max - sc.min) * 1e-6; return sc.log && v != null ? (v >= sc.max * (1 - 1e-6) ? 1 : 0) : v == null || sc.min === 0 ? 0 : v >= sc.max - e ? 1 : v <= sc.min + e ? -1 : 0; };
   /* the reading in words: US with SI beside it, or the other way around. Past the end of its scale a gauge gives no number (spec rule 5) */
   D.say = function (q, v, si, S) { if (!q.sc) return 'no reading: the scale is not known'; if (v == null) return 'no reading'; var use = D.inUse(q, S), pin = D.pinned(use, v); if (pin) return 'pinned at the ' + (pin > 0 ? 'top' : 'bottom') + ' of the scale'; return words(q, v, si) + (use === q.sc ? '' : ', on the red scale') + (D.atEnd(use, v) ? ', the ' + (D.atEnd(use, v) > 0 ? 'top' : 'bottom') + ' end of the scale' : ''); };
   function words(q, v, si) { var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
@@ -68,7 +68,7 @@
     if (it.kind === 'bigdial') { f.fn = P.big; f.half = 135; f.o = { unit: [up(t), pu] }; }
     else if (it.kind === 'meter' && /^sur/.test(id)) { f.fn = P.wh; f.half = 74; f.sc = { min: -0.4, max: 4, step: 1, minor: 0.1, at: [-0.4, 0, 1, 2, 3, 4], unit: 'dpm' }; f.o = { top: 'START UP RATE', unit: ['DECADES PER MINUTE'] }; }
     else if (it.kind === 'meter' && !/^rm-/.test(id)) { f.fn = P.half; f.half = 44; f.o = { ends: ['CLOSED', 'OPEN'], top: ['VALVE', 'POSITION'] }; }
-    else if (it.kind === 'meter') { f.half = 120; f.o = { powers: 1, title: ['RADIATION'], unit: [pu, 'POWERS OF TEN'], num: 0.13 }; }
+    else if (it.kind === 'meter') { f.half = 120; f.o = { powers: 1, title: ['RADIATION'], unit: [pu, 'POWERS OF TEN'], num: 0.18, limit: D.value(it.limit, q.sc, S.si) }; }
     else if (it.face === 'rod') { f.half = 160; f.o = { hub: 'dark', title: ['ROD TRAVEL'], unit: [S.si ? 'CENTIMETERS' : 'INCHES', 'IN      OUT'], num: 0.125 }; }
     else if (it.face === 'amps') { f.o = { omit: [100], num: 0.12, red: { min: 0, max: 150, step: 30 }, unit: ['A-C', 'AMPERES'], tag: ['2', '10'] }; f.sc = { min: 0, max: 600, step: 100, minor: 10, curve: P.AMPS, unit: 'A' }; }
     else if (it.face === 'power') { f.fn = P.wh; f.half = 124; f.o = { top: 'POWER RANGE', unit: ['%', 'FULL POWER'], arc: [118, 150], skip0: 1 }; }
@@ -96,7 +96,7 @@
   function core(it, S, w, h, ph) {
     var m, i = S.sw[it.id], q = it.g, t = D.steel(it, S), A, o, f, d = S.dem[it.id] || 0, dn = S.down[it.id] != null, nm = !(it.pa || it.pb) && !ph;
     switch (it.kind) {
-      case 'dial': case 'meter': case 'bigdial': f = D.face(it, S); o = f.o; o.v = D.point(q[0], S); if (ph && o.title && it.kind === 'dial' && !/rod/.test(it.face || '')) o.title = []; if (f.fn === P.ge && Math.abs(w - h) > 2) { m = Math.min(w, h); return g(P.ge(m, m, o), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')'); } return f.fn(w, h, o);
+      case 'dial': case 'meter': case 'bigdial': f = D.face(it, S); o = f.o; o.v = D.point(q[0], S); if (ph && o.title && it.kind === 'dial' && !/rod/.test(it.face || '')) o.title = []; if (f.fn === P.ge && Math.abs(w - h) > 2) { m = Math.min(w, h); return g(P.ge(m, m, o), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')') + (it.limit ? '<g class="al">' + g(P.button(20, 20, { c: 'r', k: 'dome', lamp: 1, on: !!(S.lit[it.id] || []).length }), 'translate(' + n(w - 21) + ' 1)') + '</g>' : ''); } return f.fn(w, h, o);
       case 'strip': return P.strip(w, h, { g: q.map(function (x) { var u = UNIT[x.sc ? code(x.sc) : 'none'], sc = x.sc ? D.scale(x.sc, S.si) : { min: 0, max: 100, step: 100, minor: 25, print: 1 }; return { sc: sc, name: ph || !x.sc ? '' : up(T(x, S)).slice(0, 20), unit: S.si ? u[5] : u[4], mul: x.sc && x.sc.unit === 'klb' && !S.si ? 1000 : 0, v: x.sc ? D.point(x, S) : 0, redp: false }; }) });
       case 'set': return it.pads ? P.pads(w, h, { on: dn, t: S.learn ? 'SHUT' : 'CLOSE' }) : set(it, S, w, h);
       case 'mush': return g(P.mush(30, 38), 'translate(' + n(w / 2 - 15) + ' 1)');

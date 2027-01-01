@@ -365,7 +365,8 @@ exports.SOURCES = {
   'estimate | 4.2': 'iso-bypass',
   'estimate | 3': 'ch-test',
   'sourced | §20.4': 'rec-boiler; rec-boiler#1; rec-boiler#2',
-  'sourced | §30.1': 'rm-1; rm-1#1; rm-2; rm-2#1; rm-3; rm-3#1; rm-4; rm-4#1; rm-5; rm-5#1; rm-6; rm-6#1; rm-7; rm-7#1; rm-8; rm-8#1; rm-9; rm-9#1; rm-10; rm-10#1; rm-11; rm-11#1; rm-12; rm-12#1; rm-13; rm-13#1; rm-point',
+  'sourced | §30.1': 'rm-1#1; rm-2#1; rm-3#1; rm-4#1; rm-5#1; rm-6#1; rm-7#1; rm-8#1; rm-9#1; rm-10#1; rm-11#1; rm-12#1; rm-13#1; rm-point',
+  'sourced | the ship\u2019s radiation monitoring paper, RM-83': 'rm-1; rm-2; rm-3; rm-4; rm-5; rm-6; rm-7; rm-8; rm-9; rm-10; rm-11; rm-12; rm-13',
   'sourced | §41.3': 'g-cavity',
   'estimate | scale; reading §41.3': 'g-cavity#1; g-cavity#2; g-cavity#3; g-cavity#4',
   'sourced | §26.1': 'vent-panel'

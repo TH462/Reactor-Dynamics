@@ -594,6 +594,8 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 
 13 channels, ranges and highest allowed alarms in §30.1. All 13 light window 75. One panel: 13 meters, one lamp each, a selector for the sampled point of 10 and 11 that shows **where the Outside Man last set it**. Use the RM-83 channel numbers. Step 2 for channels 5 to 11, step 3 for the rest.
 
+**Built:** a click on the radiation cabinets in the room opens the 13 meters. Red line = highest alarm setting allowed [sourced] §30.1, where our alarm stands; lamp, line and layout [estimate]. A click on the instrument and safety cabinets opens the nine neutron gauges of panel 3, shown again, with the scram reset and isolation bypass. Strip chart recorders, channel tests and the doors that scrammed the reactor: not built.
+
 ---
 
 ## 7. What makes it a good trainer
@@ -641,7 +643,7 @@ A phone has none of the last three. The horn sounds in the first window only, un
 
 - **Room** is for looking: drag or arrow keys turn the eye, a click on a panel walks up to it on the flat console. The boards in it are the live ones. The wall in front of the console is left away.
 - **Manual** (button, or the binder on the table): our two chapters of `nss_manual/` and the test board. Built by `tools/make_nss_binder.js`, which refuses references to our own files. One plain paragraph at the start of each chapter says what it is (owner: "Why did you include my own file paths in the procedure?" "Actually keep that paragraph at the beginning."). The ship's own papers stay out until the rights are settled.
-- No separate maintenance schedule was found, so none is drawn. Cabinets are scenery and say so.
+- No separate maintenance schedule was found, so none is drawn. The cabinets open (§6.4); television and auxiliary panels are scenery and say so.
 - The keyboard never lands on a control when walking up (critic, round 2).
 
 ---

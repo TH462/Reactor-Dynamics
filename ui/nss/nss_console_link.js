@@ -24,7 +24,7 @@
     C.ITEMS.forEach(function (it) {
       (it.g || []).forEach(function (g) { if (g.sc) S.g[g.id] = num(plant.read(g.pick ? g.pick[1][S.sw[g.pick[0]] || 0] : g.id)); });
       if (it.cover) return;
-      if (it.kind === 'set' || it.kind === 'heaters') { var l = plant.read(it.id); if (Array.isArray(l)) S.lit[it.id] = l; else delete S.lit[it.id]; }
+      if (it.kind === 'set' || it.kind === 'heaters' || it.limit) { var l = plant.read(it.id); if (Array.isArray(l)) S.lit[it.id] = l; else delete S.lit[it.id]; }
       /* a lever or a knob that the plant moves by itself: a throttle after a scram, a station on AUTO */
       if (SLIDE[it.kind]) { var v = num(plant.read(it.id)); if (v != null) S.dem[it.id] = Math.max(0, Math.min(100, v)); }
       if (it.lockAll) { var p = it.pos.indexOf(plant.read(it.id)); if (p >= 0) S.sw[it.id] = p; }

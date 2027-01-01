@@ -106,6 +106,7 @@
     var m, id = it.id, v; if (LAMP[id]) return LAMP[id](P);
     if ((m = /^rod-(\w+)-l$/.exec(id))) { v = P.r.gauges['rod-' + m[1]]; var r = P.r.truth.rods[m[1]]; return (v < 0.5 ? [0] : v > 57.5 ? [1] : []).concat(r.carriage_in - r.height_in > 1 ? [2] : []); }
     if ((m = /^vl-(.+)$/.exec(id))) return ends(pos(P, m[1])); if ((m = /^dk-DK-(\d+V)$/.exec(id))) return lit(pos(P, 'DK-' + m[1]) > 0.5); if ((m = /^dk-(DK-P\d)$/.exec(id))) return lit(mot(P, m[1]).running);
+    if ((m = /^rm-(\d+)$/.exec(id))) return lit(P.n.radiation.channels['R' + m[1]].alarm);
     if (/^iso-..-/.test(id)) return [P.n.aux.isolation.shut ? 0 : 1]; if (/^brl-[a-l]$/.test(id)) return it.on || [];      /* feeder breakers: the engine never opens one */
     return [];
   }
@@ -184,7 +185,7 @@
       var it = BY[id], g = P.r.gauges, m; if (id === 'display_power') return P.s.ins.live; if (id === 'bridge_order') return P.order(P.d.bell); if (id === 'rm-point') return SAMPLE[P.n.radiation.sample]; if (id === 'shaft_revs') return P.n.ship.turns; if (id === 'ship_clock') return (8 * 3600 + P.s.t) % 86400;
       if (Object.prototype.hasOwnProperty.call(g, id)) return g[id]; if (MORE[id]) return P.n.instruments.gauges[MORE[id]];
       if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'st-cw29') return STRIP[id](P); if (id === 'st-freg-port' || id === 'st-freg-stbd') return 100 * P.r.desk.feed[id === 'st-freg-port' ? 0 : 1]; if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
-      if (it && (it.kind === 'set' || it.kind === 'heaters')) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */
+      if (it && (it.kind === 'set' || it.kind === 'heaters' || it.limit)) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */
     };
     P.alarms = function () { return P.n.instruments.lit.map(Number); };
     /* the gauges that explain an alarm: those on the channel its switch hears, or on what that channel sees */
