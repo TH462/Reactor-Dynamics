@@ -559,7 +559,11 @@
 
   /* what an instructor can break, and mend: [name, industry words, plain words, the engine's part, which, how]. No control on the ship's board: the page keeps them in a menu.
    * Sizes: a boiler's line whole is 50.3 in2 (8 in pipe); 26 in2 is a third of the 10 in steam main, the case of EOP 3; a feed line whole is 11.5 in2 (4 in pipe). {26} is written in the units on show */
-  var CASUALTIES = [['sl-in', 'Port steam line rupture, inside containment', 'Port boiler: steam pipe bursts inside the containment', 'steam_line', 'port', { in2: 50.3, inside: true }],
+  /* the reactor's own pipe, cold leg, where no valve shuts it off: 123.9 in2 is the whole 12.56 in pipe. {d3} is a hole 3 in across, in the units on show */
+  var CASUALTIES = [['pl-q', 'Port cold leg leak, {d0.25} hole', 'Reactor water pipe: a small leak, {d0.25} across. Added water slows the loss but cannot stop it. The pressurizer empties first, the reactor much later', 'primary_line', 'port', { in2: 0.049, inside: true }],
+    ['pl-3', 'Port cold leg break, {d3} hole', 'Reactor water pipe: a hole {d3} across', 'primary_line', 'port', { in2: 7.07, inside: true }],
+    ['pl-all', 'Port cold leg rupture, whole pipe', 'Reactor water pipe: the largest pipe bursts', 'primary_line', 'port', { in2: 123.9, inside: true }],
+    ['sl-in', 'Port steam line rupture, inside containment', 'Port boiler: steam pipe bursts inside the containment', 'steam_line', 'port', { in2: 50.3, inside: true }],
     ['sl-out', 'Port steam line rupture, downstream of the steam stop', 'Port boiler: steam pipe bursts past its steam stop valve', 'steam_line', 'port', { in2: 50.3, metered: true }],
     ['main-26', 'Steam main break, {26}', 'Shared steam pipe: a third of it tears open', 'steam_line', 'header', { in2: 26 }],
     ['main-2', 'Steam main leak, {2}', 'Shared steam pipe: a small leak', 'steam_line', 'header', { in2: 2 }],

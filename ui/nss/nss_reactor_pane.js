@@ -16,7 +16,8 @@
     var s = plant.cut(), L = learn(), t; if (key !== L + '|' + (big && !narrow.matches) + '|' + narrow.matches) draw();
     views.forEach(function (v) { v.set(s); }); map.set(s);
     G.ORDER.forEach(function (g) { var h = Object.keys(s.rods).filter(function (i) { return i.charAt(0) === g; }).map(function (i) { return s.rods[i].height_in; }), lo = Math.min.apply(null, h), hi = Math.max.apply(null, h), r = el('tr[data-g="' + g + '"]'), w = hi - lo > 0.5 ? lo.toFixed(1) + ' to ' + hi.toFixed(1) : ((lo + hi) / 2).toFixed(1); if (r.lastChild.textContent !== w) r.lastChild.textContent = w; r.classList.toggle('lit', g === s.pick); });
-    t = s.scram ? (L ? 'Scrammed. The rods are in; their carriages follow in 4 minutes.' : 'SCRAMMED. CARRIAGES RUN IN, 4 MIN.') : s.boils ? (L ? 'Water boils in the core.' : 'BOILING IN CORE') : ''; if (el('.say').textContent !== t) el('.say').textContent = t;
+    t = [s.scram && (L ? 'Scrammed. The rods are in; their carriages follow in 4 minutes.' : 'SCRAMMED. CARRIAGES RUN IN, 4 MIN.'), s.boils && (L ? 'Water boils in the core.' : 'BOILING IN CORE.'),
+      s.level_in != null && (L ? 'The reactor is not full of water: part of it is steam. The drawing shows the water as if it had settled; in truth the two are mixed.' : 'VESSEL NOT FULL. LEVEL DRAWN AS IF SETTLED.')].filter(Boolean).join(' '); if (el('.say').textContent !== t) el('.say').textContent = t;
     return s;
   }
   function frame(now) { if (pane.hidden) return; var dt = Math.min(0.1, (now - (last || now)) / 1000), s; last = now; s = show(); if (!still.matches) { roll += dt * 14 * Math.abs(s.flow); if (views[0]) views[0].roll(s.flow < 0 ? -roll : roll); } if (still.matches) setTimeout(function () { requestAnimationFrame(frame); }, 1000); else requestAnimationFrame(frame); }

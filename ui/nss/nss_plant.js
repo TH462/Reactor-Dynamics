@@ -170,7 +170,7 @@
     /* why she scrammed, once for each scram; '' for a scram by hand */
     P.cause = function () { var s = P.s.prot.scram; if (!s) { P.why = null; return; } if (P.why === s.t) return; P.why = s.t; return s.first === 'manual' ? '' : 'The reactor scrammed: ' + trips([s.first]) + '.'; };
     /* the instructor: break a thing, or mend it (want false); without a wish, the other of the two. What is broken is read from the ship, so that Start over mends it too */
-    P.broken = function () { var s = P.d.ship, t = { steam_line: s.torn, feed_line: s.feed_torn }; return NSS.console.CASUALTIES.filter(function (c) { var n = t[c[3]][c[4]]; return n.in2 === c[5].in2 && n.inside === !!c[5].inside && !!n.metered === !!c[5].metered; }).map(function (c) { return c[0]; }); };
+    P.broken = function () { var s = P.d.ship, hole = function (l) { var b = s.breaks.filter(function (q) { return q.node === l + '_cold_reactor'; })[0]; return { in2: b ? b.in2 : 0, inside: true }; }, t = { primary_line: { port: hole('port'), stbd: hole('stbd') }, steam_line: s.torn, feed_line: s.feed_torn }; return NSS.console.CASUALTIES.filter(function (c) { var n = t[c[3]][c[4]]; return n.in2 === c[5].in2 && n.inside === !!c[5].inside && !!n.metered === !!c[5].metered; }).map(function (c) { return c[0]; }); };
     P.casualty = function (id, want) { var c = NSS.console.CASUALTIES.filter(function (q) { return q[0] === id; })[0]; if (!c) return; var on = want === undefined ? P.broken().indexOf(id) >= 0 : !want, w = K.fault(P.d, c[3], c[4], on ? { in2: 0 } : c[5]); return w ? why(w) : on ? 'mended' : 'broken'; };
     P.reset = function () { P.load(K.restore(P.zero)); }; P.askScram = function () { P.bridge = true; };
     P.callOrder = function (i) { P.ask('telegraph_order', bell(BY.telegraph.pos[i])); look(K.read(P.d)); };
@@ -193,7 +193,7 @@
     P.step = function (sec) { var n = Math.max(1, Math.ceil(sec / STEP - 1e-9)), r; for (var i = 0; i < n; i++) r = K.step(P.d, sec / n); look(r); };
     P.handles = function () { return handles(P); };
     /* the reactor as it is, not as the gauges say: for the drawing beside the board (nss_reactor_pane.js) */
-    P.cut = function () { var c = P.n.core, L = c.loop; return { rods: P.r.truth.rods, pick: P.d.rods.group, power: c.thermal_mw / NSS.data.protection.FULL_MW, water: { in: c.T_in_c, mid: L.T.lower_plenum, out: c.T_out_c }, level_in: null, flow: Math.abs(L.flow_frac) < 0.002 ? 0 : L.flow_frac, scram: !!P.s.prot.scram, boils: L.pass2.void_pct > 0.5 || L.pass3.void_pct > 0.5 }; };
+    P.cut = function () { var c = P.n.core, L = c.loop, v = Math.max.apply(null, [L.pass2, L.pass3].map(function (q) { return root.RD.pwr2.water.voidFraction(q.h_out, L.P); })); return { rods: P.r.truth.rods, pick: P.d.rods.group, power: c.thermal_mw / NSS.data.protection.FULL_MW, water: { in: c.T_in_c, mid: L.T.lower_plenum, out: c.T_out_c }, level_in: L.vessel.water < 0.999 ? L.vessel.level_in : null, flow: Math.abs(L.flow_frac) < 0.002 ? 0 : L.flow_frac, scram: !!P.s.prot.scram, boils: v > 0.005 && v < 0.99 }; };
     P.load(opts.desk || K.create({ lineup: opts.lineup || 'in_port' })); P.zero = K.save(P.d);
   };
   NSS.Plant.WHY = WHY; NSS.Plant.TRIP = TRIP; NSS.Plant.ALIKE = ALIKE;
