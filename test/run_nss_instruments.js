@@ -58,6 +58,18 @@ function suite(N, say, groups) {
     s = I.create(); run(s, copy()); I.fault(s, 'drum_level_port_in', 'stuck'); r = copy(); r.core.boilers[0].gauge_in = 3; x = run(s, r).gauges.drum_level_port_in; I.fault(s, 'drum_level_port_in', 'high'); y = run(s, r).gauges.drum_level_port_in; I.fault(s, 'drum_level_port_in', 'low'); t = run(s, r).gauges.drum_level_port_in; I.fault(s, 'drum_level_port_in', { add: 2 }); st = run(s, r).gauges.drum_level_port_in;
     I.fault(s, 'drum_level_port_in', { drift: 6 }); r0 = run(s, r, null, 30).gauges.drum_level_port_in; I.fault(s, 'drum_level_port_in', false); ck('U12', 'faults: stuck, high, low, off by 2, drifting 6 in a minute, mended', Math.abs(x + 9.5) < 0.1 && y === 15 && t === -15 && Math.abs(st - 5) < 1e-6 && Math.abs(r0 - 6) < 0.05 && Math.abs(run(s, r).gauges.drum_level_port_in - 3) < 1e-6, [x, y, t, st, r0].map(f).join(', '));
     ck('U13', 'unknown channels and faults refused', I.fault(s, 'x', 1) !== '' && I.fault(s, 'pzr_f', 'odd') !== '' && I.fault(s, 'pzr_f', {}) !== '', 'yes');
+    /* gauges of condensate, feed, sea and shore; the pump's two points retyped from SA5 Part 1 p 221 */
+    x = function (m) { var r = copy(); r.sea_c = 20; r.steam.condenser.hotwell_kg = 1150; r.steam.condenser.pressure_mpa = 0.00689476; r.steam.turbine.crossover_mpa = 45.9 * 6.894757e-3; m(r); return run(I.create(), r).gauges; };
+    y = [x(function () {}), x(function (r) { r.steam.condenser.hotwell_kg = 1150 * 400 / 285; }), x(function (r) { r.steam.condenser.hotwell_kg = 2200; }), x(function (r) { r.services.electric.motors['COND-1'].running = r.services.electric.motors['COND-2'].running = false; }), x(function (r) { r.services.electric.motors.PFP.running = false; }), x(function (r) { r.steam.condenser.hotwell_kg = 0; r.services.electric.motors['COND-1'].running = false; r.services.electric.motors['COND-2'].running = true; })];
+    ck('U14', 'condensate pump pressure on her two points, 88 psi at 285 gpm and 106 at 400, over the vacuum; no more flow than 400; either pump will do; 69.4 psi at no flow, by squares; nothing with both stopped', Math.abs(y[0].condensate_psig - (88 - 13.696)) < 0.1 && Math.abs(y[1].condensate_psig - (106 - 13.696)) < 0.1 && Math.abs(y[2].condensate_psig - y[1].condensate_psig) < 0.01 && y[3].condensate_psig === 0 && Math.abs(y[5].condensate_psig - (69.44 - 13.696)) < 0.1, y.map(function (g) { return f(g.condensate_psig); }).join(', ') + ' psig');
+    ck('U15', 'hotwell level half up its scale at normal level, 28 in at 400 gpm; sea water in F; high pressure exhaust in psig, 45.9 psia on the power runs', Math.abs(y[0].hotwell_in - 20) < 0.01 && Math.abs(y[1].hotwell_in - 28.07) < 0.01 && Math.abs(y[0].sea_f - 68) < 0.01 && Math.abs(y[0].hp_exhaust_psig - 31.2) < 0.05, [y[0].hotwell_in, y[1].hotwell_in, y[0].sea_f, y[0].hp_exhaust_psig].map(f).join(', '));
+    ck('U16', 'port feed pump pressure: that of the feed line while it runs, nothing when it stands', Math.abs(y[0].port_feed_psig - (base.steam.feed.discharge_mpa / 6.894757e-3 - 14.696)) < 0.5 && y[0].port_feed_psig > 700 && y[4].port_feed_psig === 0, f(y[0].port_feed_psig) + ', ' + f(y[4].port_feed_psig));
+    y = [x(function (r) { r.aux.makeup.waste_pump_kgs = 41 * 3.785411784 / 60 * 0.9922; r.aux.letdown.filter_kgs = 33 * 3.785411784 / 60 * 0.9922; r.aux.letdown.temp_c = 40; }), x(function (r) { r.services.electric.shore.closed = true; r.services.electric.shore.kW = 300; r.services.electric.volts = [430, 300]; }), x(function (r) { r.services.electric.shore.kW = 300; })];
+    ck('U17', 'makeup pump 41 gpm, filters 33; shore current 504 A for 300 kW at 430 V and 0.8, none with the breaker open', Math.abs(y[0].makeup_pump_gpm - 41) < 0.2 && Math.abs(y[0].filter_gpm - 33) < 0.1 && Math.abs(y[1].shore_a - 503.5) < 0.5 && y[2].shore_a === 0, [y[0].makeup_pump_gpm, y[0].filter_gpm, y[1].shore_a, y[2].shore_a].map(f).join(', '));
+    y = { hotwell_in: [40, 1], condensate_psig: [200, 1], port_feed_psig: [1500, 1], hp_exhaust_psig: [100, 1], sea_f: [160, 1, 20], makeup_pump_gpm: [50, 1], filter_gpm: [60, 1], shore_a: [1000, 0] }; x = Object.keys(y).filter(function (c) { var d = D.CHANNELS[c]; return d.low !== 0 || d.high !== y[c][0] || !!d.air !== !!y[c][1] || d.lag_s !== y[c][2]; });
+    ck('U18', 'their scales as printed on the console [record 34.1, 44.2, 45], which hang on control air, and the lag of the sea water thermometer', !x.length, x.join() || 'eight');
+    st = fresh('in_port'); H.order(st, 'aux', 'makeup_pump', 'start'); r = ride(st, 60, 0.25); x = r.instruments.gauges; t = r.aux.letdown.flow_kgs + r.aux.makeup.waste_pump_kgs + r.aux.makeup.fresh_kgs - r.aux.letdown.to_quench_kgs - r.aux.letdown.low_relief_kgs; ck('U19', 'on the ship, with the makeup pump on: the filters pass its water too, and the gauge says so', x.makeup_pump_gpm > 5 && x.filter_gpm > x.letdown_gpm + 5 && Math.abs(r.aux.letdown.filter_kgs - t) < 0.01, [x.letdown_gpm, x.makeup_pump_gpm, x.filter_gpm].map(f).join(', ') + ' gpm');
+    x = JSON.parse(H.save(fresh('in_port'))); ['sea_f', 'hotwell_in', 'shore_a'].forEach(function (c) { delete x.ins.gauge[c]; delete x.saw.instruments.gauges[c]; }); y = H.read(H.restore(JSON.stringify(x))).instruments.gauges; ck('U20', 'a save from before these gauges shows numbers at once', isFinite(y.sea_f) && isFinite(y.hotwell_in) && isFinite(y.shore_a), [y.sea_f, y.hotwell_in, y.shore_a].join());
   }
 
   if (on('J')) {
@@ -83,6 +95,25 @@ function suite(N, say, groups) {
   return rec;
 }
 var FAULTS = [
+  ['condensate pump keeps its head', 'instruments', '(Q * Q - C.gpm[0] * C.gpm[0])', '0', ['U']],
+  ['condensate pressure without the vacuum', 'instruments', 'psig(w.condenser.pressure_mpa) + C.psi[0]', 'C.psi[0]', ['U']],
+  ['condensate flow past its rating', 'instruments', 'Q = Math.min(C.gpm[1], ', 'Q = Math.max(0, ', ['U']],
+  ['stopped condensate pumps hold pressure', 'instruments', ": 0;\n    t.port_feed_psig", ": 100;\n    t.port_feed_psig", ['U']],
+  ['hotwell level in kilograms', 'instruments', 'C.normal_in * w.condenser.hotwell_kg / C.hot_kg;', 'w.condenser.hotwell_kg / 50;', ['U']],
+  ['port feed pump pressure while it stands', 'instruments', 'e.motors.PFP.running ? psig', 'true ? psig', ['U']],
+  ['exhaust read before the turbine', 'instruments', 'psig(w.turbine.crossover_mpa)', 'psig(w.turbine.throttle_mpa)', ['U']],
+  ['sea water in C', 'instruments', 't.sea_f = f(r.sea_c)', 't.sea_f = r.sea_c', ['U']],
+  ['makeup gauge on the wrong line', 'instruments', 'gpm(a.makeup.waste_pump_kgs)', 'gpm(a.makeup.main_kgs)', ['U']],
+  ['filter gauge reads the letdown', 'instruments', 't.filter_gpm = gpm(a.letdown.filter_kgs,', 't.filter_gpm = gpm(a.letdown.flow_kgs,', ['U']],
+  ['filters without what the reliefs let out', 'aux', '(n.on || 0) - (n.low || 0)', '(n.letdown || 1)', ['U']],
+  ['heads of the sheet crossed', 'data_instruments', 'psi: [88, 106]', 'psi: [106, 88]', ['U']],
+  ['only condensate pump 1 counts', 'instruments', "['COND-1', 'COND-2'].some", "['COND-1'].some", ['U']],
+  ['line loss by the flow, not its square', 'instruments', 'kq * (Q * Q - C.gpm[0] * C.gpm[0])', '(C.psi[1] - C.psi[0]) * (Q - C.gpm[0]) / (C.gpm[1] - C.gpm[0])', ['U']],
+  ['shore current at 450 V', 'instruments', 'Math.sqrt(3) * e.volts[0]', 'Math.sqrt(3) * 450', ['U']],
+  ['shore current off bus 2', 'instruments', 'Math.sqrt(3) * e.volts[0]', 'Math.sqrt(3) * e.volts[1]', ['U']],
+  ['hotwell gauge not on air', 'data_instruments', 'hotwell_in: { low: 0, high: 40, air: true }', 'hotwell_in: { low: 0, high: 40 }', ['U']],
+  ['old saves have no such gauge', 'whole', 'if (g[c] === undefined) g[c] =', 'if (false) g[c] =', ['U']],
+  ['shore current with the breaker open', 'instruments', 'e.shore.closed && e.volts[0] > 1', 'e.volts[0] > 1', ['U']],
   ['gauges ignore air', 'instruments', 'd.air ? d.low + (z - d.low) * air : z', 'z', ['J']],
   ['recorder on air', 'data_instruments', "pzr_level_recorder_in: { sees: 'pzr_level_in', low: 0, high: 75 }", "pzr_level_recorder_in: { sees: 'pzr_level_in', low: 0, high: 75, air: true }", ['J']],
   ['another low alarm on air', 'data_instruments', "{ n: 62, ch: 'outlet_switch_psig', dir: -1, set: 1585, back: 5 }", "{ n: 62, ch: 'outlet_psig', dir: -1, set: 1585, back: 5 }", ['U', 'J']],

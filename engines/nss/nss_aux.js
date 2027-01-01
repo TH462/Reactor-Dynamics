@@ -409,7 +409,7 @@
       t: st.t, flows: flows, spray_aux: { kgs: r('dk_spray'), h: R.dk_spray ? R.dk_spray.h : 0 },      /* DK-25: for the pressurizer's spray_aux orders */
       heat_kW: { letdown: Math.max(0, kw('Q_letdown')), seal: kw('Q_seal') }, calls: calls, load: load, cut: cut, isolate: !!n.shut,
       letdown: { flow_kgs: r('letdown'), temp_c: n.letdown_c === undefined ? null : n.letdown_c, pressure_mpa: n.P_pur, cooler_kW: kw('Q_cooler'), boiling: !!n.boiling, shell_c: Math.max.apply(null, st.shell_c), to_quench_kgs: r('quench'), to_quench_h: R.quench ? R.quench.h : 0,
-        filter_dp_mpa: n.k && n.k.filter > 0 ? Math.pow((n.on - n.low) / n.k.filter, 2) : 0, bed_dp_mpa: n.k && n.k.bed > 0 ? Math.pow(n.on / n.k.bed, 2) : 0, low_relief_kgs: n.low || 0 },
+        filter_dp_mpa: n.k && n.k.filter > 0 ? Math.pow((n.on - n.low) / n.k.filter, 2) : 0, bed_dp_mpa: n.k && n.k.bed > 0 ? Math.pow(n.on / n.k.bed, 2) : 0, low_relief_kgs: n.low || 0, filter_kgs: Math.max(0, (n.on || 0) - (n.low || 0)) },      /* filter_kgs: on into SL-T1, where the flow nozzle is */
       seals: { header_mpa: n.P_seal, dp_mpa: n.seal_dp, in_kgs: r('seal_in'), back_kgs: r('seal_back'), from_vessel_kgs: r('from_vessel'), spill_kgs: r('spill'), relief_kgs: r('charge_relief'), supply_c: n.seal_c, after_cooler_c: n.back_c,
         booster_mpa: n.booster, on: !!n.sealed, off_s: st.seal_off_s, rod_wait_s: st.seal_wait_s, return_tripped: st.sl8 },
       makeup: { main_kgs: r('makeup'), alt_kgs: r('alt'), flush_kgs: [r('flush_port'), r('flush_stbd')], fresh_kgs: r('fresh'), waste_pump_kgs: r('waste_pump'), backflush_kgs: r('backflush') },

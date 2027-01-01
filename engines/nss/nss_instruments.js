@@ -37,6 +37,12 @@
     t.oil_psig = psig(a.rod_oil.pressure_mpa); t.oil_tank_in = inch(a.rod_oil.tank_m); t.accumulator_psig = psig(Math.min.apply(null, Object.keys(a.rod_oil.rods).map(function (n) { return a.rod_oil.rods[n].gas_mpa; })));
     t.control_air_psig = psig(s.air.control_mpa); t.start_air_psig = psig(s.air.start_mpa);
     t.containment_psig = psig(k.pressure_mpa); t.containment_upper_f = f(k.upper_c); t.containment_lower_f = f(k.lower_c); t.containment_dome_f = f(k.dome_c); t.containment_o2_pct = k.oxygen_pct; t.containment_water_in = inch(k.water_level_m);
+    /* condensate: what the line takes at a pump's flow; without a pump it stands at nothing [estimate] */
+    var C = D.CONDENSATE, on = ['COND-1', 'COND-2'].some(function (p) { return e.motors[p].running; }), Q = Math.min(C.gpm[1], C.gpm[0] * w.condenser.hotwell_kg / C.hot_kg), kq = (C.psi[1] - C.psi[0]) / (C.gpm[1] * C.gpm[1] - C.gpm[0] * C.gpm[0]);
+    t.hotwell_in = C.normal_in * w.condenser.hotwell_kg / C.hot_kg; t.condensate_psig = on ? psig(w.condenser.pressure_mpa) + C.psi[0] + kq * (Q * Q - C.gpm[0] * C.gpm[0]) : 0;
+    t.port_feed_psig = e.motors.PFP.running ? psig(w.feed.discharge_mpa) : 0; t.hp_exhaust_psig = psig(w.turbine.crossover_mpa); t.sea_f = f(r.sea_c);
+    t.makeup_pump_gpm = gpm(a.makeup.waste_pump_kgs); t.filter_gpm = gpm(a.letdown.filter_kgs, a.letdown.temp_c || undefined);
+    t.shore_a = e.shore.closed && e.volts[0] > 1 ? e.shore.kW * 1000 / (Math.sqrt(3) * e.volts[0] * D.SHORE_PF) : 0;
     t.waste_2_in = inch(a.waste['PD-T2'].level_m); t.waste_3_in = inch(a.waste['PD-T3'].level_m);
     return t;
   }

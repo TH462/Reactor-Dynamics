@@ -25,6 +25,8 @@
     da_level_in: { low: 0, high: 120, air: true }, da_psig: { low: 0, high: 60, air: true }, da_out_f: { low: 0, high: 500, air: true, lag_s: T }, feed_f: { low: 0, high: 500, air: true, lag_s: T }, feed_psig: { low: 0, high: 1000, air: true },
     vacuum_inhg: { low: 0, high: 30, air: true }, turbine_exhaust_psig: { low: -15, high: 15 }, tg1_vacuum_inhg: { low: 0, high: 30 }, tg2_vacuum_inhg: { low: 0, high: 30 }, tg1_exhaust_psig: { low: -15, high: 15 }, tg2_exhaust_psig: { low: -15, high: 15 },
     shaft_rpm: { low: -120, high: 120 }, ship_knots: { low: -12, high: 25 }, throttle_ahead_pct: { low: 0, high: 100 }, throttle_astern_pct: { low: 0, high: 100 }, dump_pct: { low: 0, high: 100 },
+    hotwell_in: { low: 0, high: 40, air: true }, condensate_psig: { low: 0, high: 200, air: true }, port_feed_psig: { low: 0, high: 1500, air: true }, hp_exhaust_psig: { low: 0, high: 100, air: true }, sea_f: { low: 0, high: 160, air: true, lag_s: T },
+    makeup_pump_gpm: { low: 0, high: 50, air: true }, filter_gpm: { low: 0, high: 60, air: true }, shore_a: { low: 0, high: 1000 },
     /* electrical */
     tg1_kw: { low: 0, high: 3000 }, tg2_kw: { low: 0, high: 3000 }, dg1_kw: { low: 0, high: 1500 }, dg2_kw: { low: 0, high: 1500 }, bus1_v: { low: 0, high: 600 }, bus2_v: { low: 0, high: 600 },
     /* letdown, seals, cooling water */
@@ -75,5 +77,9 @@
   /* step 2 windows with nothing behind them yet: main turbine, generator, feed pump and diesel oil, diesel water and day tank, shield tank, waste tank
    * pressure, rod motors, seal strainer, void fans, power supply bypass, scram connector */
   var DARK = [35, 57, 58, 69, 79, 85, 86, 87, 88, 93, 94, 95, 96, 103, 104, 105, 106, 107, 119, 124, 126, 140, 151];
-  root.RD.nss.data.instruments = { CHANNELS: CH, WINDOWS: WINDOWS, STATUS: STATUS, DARK: DARK, EOP4: [8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84] };
+  /* main condensate pump: 88 psi at 285 gpm (normal), 106 at 400 (rated) [sourced] SA5 Part 1 p 221 (V-4). A head that rises with the flow is what the line takes, not the
+   * pump's own curve [derived]: lift and the deaerator's pressure, and friction by the square of the flow. hot_kg as in nss_data_steam.js.
+   * The level gauge stands at half its scale at normal level [estimate] */
+  var CONDENSATE = { gpm: [285, 400], psi: [88, 106], hot_kg: 1150, normal_in: 20 }, SHORE_PF = 0.8 /* [estimate], the generators' rating */;
+  root.RD.nss.data.instruments = { CONDENSATE: CONDENSATE, SHORE_PF: SHORE_PF, CHANNELS: CH, WINDOWS: WINDOWS, STATUS: STATUS, DARK: DARK, EOP4: [8, 12, 14, 20, 37, 46, 52, 54, 56, 60, 66, 82, 84] };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
