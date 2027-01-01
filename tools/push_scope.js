@@ -41,7 +41,8 @@ var WEB = /^(?:(?:index|about|physics|roadmap|download|changelog|changelog-archi
 var WEB_PIC = /^site\/shots\//;   /* only a picture may be new: a new page or stylesheet needs the build script too */
 var WEB_RUN = ['run_channel.js', 'run_flags.js', 'run_known_issues.js', 'run_news.js', 'run_players.js', 'run_portable.js', 'run_release.js', 'run_released_frozen.js', 'run_site_build.js',
   'run_site_meta.js', 'run_style.js', 'run_telemetry.js', 'run_usage_page.js', 'verify_deploy_check.js', 'verify_late_load.js', 'verify_site_layout.js'];   /* always, besides the runners that load a changed file */
-var STORE = /localStorage|sessionStorage|indexedDB|serviceWorker|\bcaches\b|\.cookie\b/;   /* what a page and the simulator share in the browser */
+var STORE = /\bRD\b|\bsrc\s*=|localStorage|sessionStorage|indexedDB|serviceWorker|\bcaches\b|\.cookie\b/;   /* what a page and the simulator share in the browser; RD.Flags and RD.Telemetry write it too, and so can a script file the page loads */
+var OPENS = /[?&](?:amp;)?(?:channel|flags|dev|board)=[^"'&#\s]*/g;   /* in a link: what the simulator opens with */
 /* what every runner stands on: a change here says nothing about which runner it breaks */
 var HARNESS = ['tools/push_scope.js', 'tools/record_loads.js', 'tools/record_loads_hook.js', 'tools/heavy_lock.js', 'test/run_ci_shards.js',
   '.github/workflows/gates.yml', '.github/workflows/nightly.yml', 'test/mut_flags.js', 'test/load_pwr2.js', 'test/ops_harness.js', 'test/procedures_harness.js'];
@@ -290,8 +291,9 @@ function siteScope(base, head, root) {
       x.web = true;
       if (sim[f]) return no('the simulator loads ' + f);
       if (/\.(?:html|js)$/.test(f)) {
-        var s0 = scriptsOf(f, show(base, f, root) || ''), s1 = scriptsOf(f, show(head, f, root) || '');
-        if (s0 !== s1 && STORE.test(s0 + s1)) return no('a script of ' + f + ' changed that uses the browser storage the simulator uses');
+        var t0 = show(base, f, root) || '', t1 = show(head, f, root) || '', s0 = scriptsOf(f, t0), s1 = scriptsOf(f, t1);
+        if (s0 !== s1 && STORE.test(s0 + s1)) return no('a script of ' + f + ' changed that can reach the browser storage the simulator uses');
+        if (String(t0.match(OPENS)) !== String(t1.match(OPENS))) return no('a link of ' + f + ' changed that says how the simulator opens');
       }
       /* the in-app Disclaimer, License and Changelog are made from two pages: fine only while ui/site_docs.js, unchanged here, still is what they give */
       if (packs[f] && (packs[f].join() !== 'pack_site_docs.js' || cp.spawnSync(process.execPath, [path.join(root, 'tools', 'pack_site_docs.js'), '--check'], { cwd: root }).status !== 0)) return no('the simulator shows a copy of this text of ' + f);
