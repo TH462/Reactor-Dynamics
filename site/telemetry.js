@@ -98,7 +98,9 @@
    * skip it (see the auto-init at the foot of this file); no page_view is ever sent for it.
    * The shell's arrival is `session_start`, which it already sends and which carries more. */
   var PAGES = ['home', 'about', 'physics', 'roadmap', 'changelog', 'download',
-               'privacy', 'legal', 'notfound', 'shell', 'other'];
+               'privacy', 'legal', 'notfound', 'shell', 'other', 'changelog-archive', 'known-issues',
+               // the four pages for people who come from a search (named by their file)
+               'how-to-start-up-a-nuclear-reactor', 'pwr-simulator-for-students', 'three-mile-island-simulator', 'xenon-and-decay-heat'];
 
   // ============================================================ the event registry
   // Every automatic event, declared. `props` lists the keys it may carry and the

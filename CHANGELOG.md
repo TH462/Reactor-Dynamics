@@ -30,6 +30,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Website: the front page and the roadmap (2026-12-31)
+
+- **The Atomic Sandbox link is off the front page** (owner), with the `lab` flag; `/lab/` is still served.
+- **"Coming soon: the NS Savannah"** on the front page and the roadmap, with the owner's picture of its control room. The roadmap is brought up to date: what 1.13 holds, walkthroughs built from the procedures in 1.14, the Instructor in 1.15.
+
+### Website: search engines and shared links (2026-12-31)
+
+- **The released site no longer carries the "TEST BUILD" text in its html.** It was hidden by the stylesheet only, so search engines still read it. `site/build_site.js` deletes it from the public build; the test site keeps the banner.
+- **The simulator page has a description, a canonical address and a link preview.** The offline copy leaves the address and the preview out.
+- **Four new pages for people who arrive from a search:** the Three Mile Island simulator, how to start up a nuclear reactor, xenon and decay heat, and a page for students and teachers with a 45-minute lesson. The home, About and Physics pages link to them.
+- **The manual's chapters have search titles and descriptions on the website** (`WEB` in `site/build_manuals.js`). The manual in the simulator keeps its chapter names.
+- **The statistics name the four new pages, the known issues page and the older versions**; all six counted as "other" (`site/telemetry.js` PAGES; names in `worker/src/names.js`).
+
+### Website changes without the full suite (2026-12-31)
+
+- **A change of website pages alone is tested with the website's own tests, pull request into `main` included** (`tools/push_scope.js` mode `site`,
+  `gates.yml`; owner, 2026-12-31). About 3 minutes on one GitHub machine for an inner page, 8 to 10 for the front page or the shared stylesheet, instead of 19
+  machines. Only when nothing else differs from the last version of `main` that passed everything. New runner `run_site_route.js`: no website file
+  on that list is loaded by the simulator. Nothing changes for players.
+
 ## [1.12.5] — 2026-12-31
 
 ### The step lists of the scenarios are short (2026-12-31)

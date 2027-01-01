@@ -107,7 +107,7 @@ function shadowRoot() {
     return { rows: Array.prototype.map.call(document.querySelectorAll('#wip .row:not([hidden])'), function (r) { return r.getAttribute('data-flag'); }).join(','),
       links: document.querySelectorAll('a[href*="pwr_simple"]').length };
   });
-  ck('1a. the test site lists the Arcade PWR and the Atomic Sandbox, and no page link opens the Simplified PWR', /^pwr_arcade(,lab)?$/.test(home.rows) && home.links === 0, JSON.stringify(home));
+  ck('1a. the test site lists the Arcade PWR alone, and no page link opens the Simplified PWR', /^pwr_arcade$/.test(home.rows) && home.links === 0, JSON.stringify(home));
   await lp.close();
 
   var p = await ctx.newPage();

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three Mile Island simulator: play the 1979 accident</title>
+    <meta name="description" content="Play through the 1979 Three Mile Island accident in your browser. Make the choices the crew made, or try to keep the core covered. Free, nothing to install.">
+    <link rel="canonical" href="https://reactordynamics.com/three-mile-island-simulator.html">
+    <meta property="og:site_name" content="Reactor Dynamics">
+    <meta property="og:url" content="https://reactordynamics.com/three-mile-island-simulator.html">
+    <meta property="og:title" content="Three Mile Island simulator: play the 1979 accident">
+    <meta property="og:description" content="Play through the 1979 Three Mile Island accident in your browser. Make the choices the crew made, or try to keep the core covered. Free, nothing to install.">
+    <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
+    <meta property="og:image:width" content="1915">
+    <meta property="og:image:height" content="1045">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Three Mile Island simulator: play the 1979 accident">
+    <meta name="twitter:description" content="Play through the 1979 Three Mile Island accident in your browser. Make the choices the crew made, or try to keep the core covered. Free, nothing to install.">
+    <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="site/site.css">
+    <script src="site/channel.js"></script>
+    <!-- TEST-BUILD markers (site.css). Reads the channel site/stamp_version.js stamped
+         at deploy: 'public' on the released site, 'preview' on the test site,
+         'dev' on a local checkout. Inline and in <head> so the banner is present in the
+         first paint rather than appearing after it and shoving the page down. -->
+    <script>(function (c) {
+      document.documentElement.setAttribute('data-channel', c);
+      if (c !== 'public') document.title = '[TEST] ' + document.title;
+    }(window.RD_CHANNEL || 'dev'));</script>
+</head>
+<body>
+
+<div class="dev-bar" role="status">
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+</div>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
+      <a href="physics.html">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
+  </div>
+</header>
+
+<main class="doc parts">
+  <!-- A page for people who arrive from a search (2026-12-31). Its plant numbers are the manual's: change them there first. -->
+  <div class="doc-head">
+    <h1>Three Mile Island simulator</h1>
+    <p>You can play through the 1979 accident right in your browser. Do what the crew did and see how the core was damaged, or try something different and see if you can keep it covered.</p>
+  </div>
+  <div class="body">
+  <section class="part">
+    <h2 id="play">Play the accident</h2>
+    <div>
+      <p>The button below opens the list of accidents. Press Start beside Three Mile Island. You start at 97 % power with nothing wrong, so you can look around first. When you&rsquo;re ready, press <strong>Start the accident</strong> and follow the list of what happened and when. The steps the crew took are yours to do.</p>
+      <p>The whole accident took most of a day, but you can speed up time and get through it in about 15 minutes. The clock goes back to 1× at each important alarm, so you&rsquo;ll need to press <strong>60×</strong> again a few times. It&rsquo;s free, there&rsquo;s nothing to install and you don&rsquo;t need an account.</p>
+      <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2&amp;mmode=accidents"><i></i>Play the accident</a></p>
+      <figure class="fig tall">
+        <img loading="lazy" src="site/shots/tmi.webp" width="780" height="1272" alt="The reactor with a badly damaged core: the fuel rods have bent and broken and glow, pieces of fuel lie under them, and water boils around the lower part of the core.">
+        <figcaption>FIG. 1. THE CORE AT 2 H 18 MIN, JUST BEFORE THE CREW CLOSED THE LEAK</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="what-happened">What happened in 1979</h2>
+    <div>
+      <p>At 4 a.m. on March 28, 1979, the pumps feeding water to the steam generators stopped at the second reactor at Three Mile Island in Pennsylvania. The coolant heated up, and a relief valve on top of the pressurizer, the tank that sets the coolant&rsquo;s pressure, opened to let off pressure. The reactor shut itself down (tripped) 8 seconds into the accident, as it should. The valve was then told to close, but it stuck open.</p>
+      <p>The lamp on the control board only showed the signal sent to the valve, so the crew thought it was closed. Water kept leaving through it. The pressurizer level went up anyway, because steam was forming in the coolant loop and pushing water into the pressurizer. It looked like there was too much water, so at about 4½ minutes the crew cut back the emergency pumps that were replacing it.</p>
+      <p>The coolant pumps began to shake as they moved a mixture of water and steam, and the crew had stopped all of them by 1 h 41 min. The water in the reactor then boiled down below the top of the fuel. A supervisor who had just come on shift had the leak closed off at 2 h 18 min, but by then the main damage had begun.</p>
+      <p>The <a href="manuals/ch7-three-mile-island.html">Three Mile Island chapter</a> of the manual has the full timeline and the reason for each step.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="what-you-see">What you see on the board</h2>
+    <div>
+      <p>In the simulator you stop the emergency water at 8 minutes, a little later than the crew cut it back. By then the pressurizer level is 43 % and rising while the pressure is falling. By 14½ minutes the level reads 100 %. After an hour the loop has lost a quarter of its water, and the level still reads 100 %.</p>
+      <p>The reading that gives it away is the subcooling margin, which is how far the water is from boiling. When it&rsquo;s at 0 the coolant is boiling, and the pressurizer level can&rsquo;t tell you how much water is left.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="save-the-core">Can you keep the core covered?</h2>
+    <div>
+      <p>You can, and there&rsquo;s more than one way to save the fuel. This is what happens in the simulator when you change one thing:</p>
+      <table class="facts">
+        <tr><th scope="col">What you change</th><th scope="col">What happens</th></tr>
+        <tr><td>Leave the emergency water running, and take the other steps up to the pump stop</td><td>The core is still covered at 4 hours, with the relief valve still open</td></tr>
+        <tr><td>Leave the emergency water running and close the block valve at 20 minutes</td><td>The core stays covered</td></tr>
+        <tr><td>Follow the crew, but close the block valve and start the emergency water at 1 h 40 min</td><td>Almost half the core is uncovered by then, but it&rsquo;s covered again and the fuel isn&rsquo;t damaged</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="differences">How it differs from the real plant</h2>
+    <div>
+      <p>The plant in the simulator is my own design, and it isn&rsquo;t a copy of Three Mile Island. The real reactor made about nine times the heat and had two steam generators and four coolant pumps, where mine has one of each. Some things happen later here, the emergency water is either on or off, and the recovery ends after about 12 hours when the real one took 16. The simulator doesn&rsquo;t work out radiation doses, and the hydrogen never burns.</p>
+      <p>There are four more accidents to try, including Davis-Besse, where the same kind of valve stuck open in Ohio eighteen months earlier.</p>
+    </div>
+  </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="known-issues.html">Known issues</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
+  </div>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
+</footer>
+
+<script src="site/version.js"></script>
+<script src="site/release.js"></script>
+<!-- Usage data (#764). ENDPOINT FIRST: telemetry.js reads it at load. Both are
+     generated at deploy, so a clone or a local checkout has no endpoint and sends
+     nothing. See privacy.html and the header of site/telemetry.js. -->
+<script src="site/telemetry_endpoint.js"></script>
+<script src="site/telemetry.js"></script>
+<script src="site/nav.js"></script>
+</body>
+</html>

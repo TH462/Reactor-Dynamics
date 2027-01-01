@@ -45,16 +45,31 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const plain = (s) => s.replace(/`([^`]+)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1')
   .replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 
+/* THE WEBSITE'S OWN CHAPTER TITLES AND DESCRIPTIONS (2026-12-31): what people type into a search, where the chapter's name is short because
+ * it stands in the simulator's list ("How it works"). The chapter keeps its number; the in-app manual keeps its names. A chapter that is not
+ * here, or a row for no chapter, fails the build. */
+const WEB = {
+  'ch1_first_ten_minutes.md': ['Run a nuclear reactor: your first ten minutes', 'Three short exercises in a free reactor simulator: look at a running nuclear plant, change its load and shut the reactor down.'],
+  'ch2_board_reactor.md': ['Reactor controls: rods, boron and pressurizer', 'What the reactor controls of a pressurized water reactor do: control rods, boron, the pressurizer, the coolant pump and the emergency systems.'],
+  'ch3_board_steam.md': ['Steam generator, turbine and feedwater controls', 'What the steam side controls of a nuclear plant do: feedwater, steam generator level, steam dump, turbine and condenser, and the simulator clock.'],
+  'ch4_how_it_works.md': ['How a pressurized water reactor works', 'Nine things to try in a reactor simulator that show how a PWR works: load following, rods, boron, pressure, xenon, decay heat, and shrink and swell.'],
+  'ch5_running.md': ['PWR startup and shutdown procedure', 'Take the simulated PWR from cold shutdown to full power and back: heatup, 1/M plot, criticality, grid connection, power changes and cooldown.'],
+  'ch6_when_things_go_wrong.md': ['PWR alarms and failures, and what to do', 'Every alarm and failure in the simulated pressurized water reactor, what each one means and what the operator should do about it.'],
+  'ch7_three_mile_island.md': ['Three Mile Island accident timeline', 'What happened at Three Mile Island in 1979, step by step, why the crew cut back the water, and how to play the accident in the simulator.'],
+  'ch8_reference.md': ['PWR setpoints, limits and glossary', 'Trip setpoints, alarm limits, normal readings and a glossary for the simulated pressurized water reactor.'],
+};
 function titleOf(md, file) {
   const m = /^#\s+(.+)$/m.exec(md);
-  return m ? plain(m[1]) : file.replace(/\.md$/, '');
+  if (file === 'README.md') return m ? plain(m[1]) : 'README';
+  const num = m && /^(\d+)\. /.exec(m[1]);
+  if (!WEB[file] || !num) throw new Error(file + ' has no web title or no chapter number');
+  return num[1] + '. ' + WEB[file][0];
 }
 
 /* First real prose paragraph, <=160 chars. Skips headings, tables, lists, rules and the
  * "**Document:** ..." metadata block every chapter opens with. */
-const DESC_OVERRIDE = {};   // a chapter whose first paragraph is not a summary of it
 function describe(md, file) {
-  if (DESC_OVERRIDE['Manuals/' + file]) return DESC_OVERRIDE['Manuals/' + file];
+  if (WEB[file]) return WEB[file][1];
   const paras = md.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n').split(/\n\s*\n/);
   for (const raw of paras) {
     const t = raw.trim();
@@ -190,6 +205,7 @@ ${links.join('\n')}
 /* Returns the output-relative paths of every page written, index first. */
 function buildManuals(OUT) {
   const slugs = new Set(DOCS.map(slugOf));
+  Object.keys(WEB).forEach((f) => { if (DOCS.indexOf(f) === -1) throw new Error('web title for ' + f + ', which is not a published chapter'); });
   const docs = DOCS.map((file) => {
     const md = fs.readFileSync(path.join(ROOT, 'Manuals', file), 'utf8').replace(/^﻿/, '');
     return { file, md, slug: slugOf(file), rel: relOf(file), title: titleOf(md, file) };
@@ -224,8 +240,8 @@ function buildManuals(OUT) {
       if (x.slug !== 'index' && body.indexOf('href="' + hrefOf(x.slug) + '"') === -1) throw new Error('Manuals/README.md does not link ' + x.slug);
     });
     const pn = (x) => x && { href: hrefOf(x.slug), label: x.slug === 'index' ? 'Manual home' : x.title };
-    const title = (isIndex ? 'PWR Operator Manual' : d.title + ' — PWR Operator Manual') +
-      ' — Reactor Dynamics';
+    const title = (isIndex ? 'PWR Operator Manual' : WEB[d.file][0]) + ' | Reactor Dynamics';
+    if (!isIndex) body = body.replace(/(<h1[^>]*>)[\s\S]*?(<\/h1>)/, (w, a, b) => a + esc(d.title) + b);
     fs.mkdirSync(path.join(OUT, 'manuals'), { recursive: true });
     fs.writeFileSync(path.join(OUT, d.rel), page({
       rel: isIndex ? 'manuals/index.html' : d.rel, title, desc: describe(d.md, d.file),

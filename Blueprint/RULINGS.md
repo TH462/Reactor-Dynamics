@@ -87,6 +87,11 @@ and a quote.
   every night and before every release. `tools/push_scope.js` decides. GitHub starts the night run (`nightly.yml`) only once that file is on
   `main`, so the condition as built (coordinator, 2026-12-31, not the owner's words): a chosen run needs a green full run behind it on `develop` at
   most 24 hours old; without one the push runs everything and checks the record. Light pushes stay light. A change of the chooser or the workflow is now a full push, not a light one.
+- **A change of website pages alone goes to `main` on the website's own tests.** *(OWNER, 2026-12-31: "Do we have a way to update the website without
+  running the full test suite on it?" and, to the proposal, "Yes")* The proposal: only when nothing but website pages changed, with their styles and
+  pictures; only when the live version passed the full suite; only when the version number stays the same, a real release always runs everything; any
+  doubt about any file means the full suite. `tools/push_scope.js`, mode `site`, decides; `test/run_ci_shards.js` holds the attempts to get a
+  simulator change through. Adds one exception to the row above: everything before every release, but not before a website change.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
@@ -629,6 +634,9 @@ and a quote.
   supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
   2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
   can be removed after v1.12.
+- **No link to the Atomic Sandbox on the front page (supersedes the link half of the entry above and of the 2026-11-06 one).**
+  *(OWNER, 2026-12-31: "In the next update I want to take the link to the atomic sandbox off the front page.")* The row and
+  the `lab` flag are gone; `/lab/` is still served.
 - **The shutdown starting conditions carry decay heat (#863).** *(OWNER, 2026-12-26: "863: yes, cold starts should probably
   have some decay heat.")*
 - **After a failed scram with the reactor trip breakers still closed, the safety injection reset is refused (#829).** *(OWNER,

@@ -121,7 +121,7 @@
 <section class="sec sell" data-flag="walkthroughs">
   <div>
     <h2>Start up a reactor, even if you&rsquo;ve never seen one.</h2>
-    <p>The walkthroughs take you from a cold plant all the way to full power. They show you what to press and explain why, and they speed up time so you can do in under an hour what takes a real plant many hours. The first part takes about 15 minutes, and if something goes wrong you can just start over. The readings can be in US or metric units.</p>
+    <p>The walkthroughs take you from a cold plant all the way to full power. They show you what to press and explain why, and they speed up time so you can do in under an hour what takes a real plant many hours. The first part takes about 15 minutes, and if something goes wrong you can just start over. The readings can be in US or metric units. You can also read <a href="how-to-start-up-a-nuclear-reactor.html">how a startup works</a> first.</p>
     <a class="go" href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Try your first startup &rarr;</a>
   </div>
   <figure class="shotbox">
@@ -133,12 +133,12 @@
 <section class="sec sell pic-left">
   <div>
     <h2>Take the controls at Three Mile Island.</h2>
-    <p>In 1979 a relief valve stuck open, the reactor lost its cooling water and part of the core melted. You can play through it minute by minute and do what the operators did, or see if you can keep the core covered. There are four more accidents to try after that.</p>
+    <p>In 1979 a relief valve stuck open, the reactor lost its cooling water and part of the core melted. You can play through it minute by minute and do what the operators did, or see if you can keep the core covered. There are four more accidents to try after that. Here&rsquo;s <a href="three-mile-island-simulator.html">what happened that night</a>.</p>
     <a class="go" href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the accident &rarr;</a>
   </div>
   <figure class="tmi shotbox">
-    <img loading="lazy" src="site/shots/tmi.webp" width="780" height="1272" alt="The reactor with a melted core: the fuel glows orange and melted fuel lies at the bottom of the vessel.">
-    <figcaption class="figcap">FIG. 3. WHAT CAN GO WRONG: AFTER 3 H 3 MIN THE CORE HAS MELTED</figcaption>
+    <img loading="lazy" src="site/shots/tmi.webp" width="780" height="1272" alt="The reactor with a badly damaged core: the fuel rods have bent and broken and glow, pieces of fuel lie under them, and water boils around the lower part of the core.">
+    <figcaption class="figcap">FIG. 3. WHAT CAN GO WRONG: THE DAMAGED CORE AT 2 H 18 MIN</figcaption>
   </figure>
 </section>
 
@@ -149,15 +149,15 @@
     <a class="go" href="ui/shell.html?engine=pwr2">Open free play &rarr;</a>
   </div>
   <figure class="shotbox wide-shot">
-    <img loading="lazy" src="site/shots/loca.webp" width="1400" height="718" alt="The coolant loop two minutes after a small pipe break: the water boils in the reactor, in the pipes and in the steam generator, and the coolant pump shakes.">
-    <figcaption class="figcap">FIG. 4. TWO MINUTES AFTER A SMALL PIPE BREAK: THE COOLANT IS BOILING</figcaption>
+    <img loading="lazy" src="site/shots/loca.webp" width="1400" height="736" alt="The core and the cold pipe just after a pipe broke: water and steam shoot out of a hole in the cold pipe.">
+    <figcaption class="figcap">FIG. 4. TWO SECONDS AFTER A PIPE BREAK, ON THE NEW DIAGRAM COMING IN 1.13</figcaption>
   </figure>
 </section>
 
 <section class="sec sell">
   <div>
     <h2>Learn how a reactor behaves by running one.</h2>
-    <p>Try lowering the turbine load from 100 to 70 MWe without touching the control rods. Reactor power comes down to about 70 % anyway, and there&rsquo;s no automatic system doing it. The turbine takes less steam, so the cooling water gets warmer, and warmer water slows the chain reaction. You pick up things like this as you play, because you can try them and see what the plant does.</p>
+    <p>Try lowering the turbine load from 100 to 70 MWe without touching the control rods. Reactor power comes down to about 70 % anyway, and there&rsquo;s no automatic system doing it. The turbine takes less steam, so the cooling water gets warmer, and warmer water slows the chain reaction. You pick up things like this as you play, because you can try them and see what the plant does. If you teach, there&rsquo;s <a href="pwr-simulator-for-students.html">a lesson you can use</a>.</p>
     <a class="go" href="physics.html">Read how the physics works &rarr;</a>
   </div>
   <!-- Marker positions are % of the whole board and must cover no reading. -->
@@ -171,13 +171,24 @@
   </figure>
 </section>
 
-<!-- The Atomic Sandbox row is public; the Arcade PWR row is a 'preview' flag, so only the test site
-     shows it. The section starts hidden and the script at the foot shows it when a row survives. -->
+<section class="sec sell">
+  <div>
+    <h2>Coming soon</h2>
+    <p>The NS <i>Savannah</i>, the first nuclear-powered merchant ship, is my next plant. You&rsquo;ll run her from her own control room.</p>
+    <a class="go" href="roadmap.html#savannah">See the roadmap &rarr;</a>
+  </div>
+  <figure class="shotbox wide-shot">
+    <img loading="lazy" src="site/shots/savannah.webp" width="1440" height="655" alt="Drawing of the NS Savannah&rsquo;s control room in the simulator, with a colored diagram of the reactor and its two steam generators on the wall panels">
+    <figcaption class="figcap">FIG. 6. THE CONTROL ROOM IN THE SIMULATOR, DRAWN FROM PHOTOS AND PLANS OF THE SHIP. WORK IN PROGRESS. <a href="site/shots/savannah.webp">See it larger</a></figcaption>
+  </figure>
+</section>
+
+<!-- The Arcade PWR row is a 'preview' flag, so only the test site shows it. The section starts hidden
+     and the script at the foot shows it when a row survives: on the public site none does. -->
 <section class="sec" id="wip" hidden>
   <div><h2>Works in progress</h2></div>
   <div class="rows">
     <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>A simpler, faster plant with its own board built for phones as well as desktops. The plant doesn&rsquo;t trip by itself. The trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and see how the heat gets from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
-    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>I&rsquo;m trying out a way to show the neutrons in a block of fuel. It&rsquo;s a very early work in progress, so some of it won&rsquo;t work yet and a lot will change.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 </main>
@@ -213,14 +224,6 @@
 <script src="site/nav.js"></script>
 <script>
   if (window.RD && RD.Flags) RD.Flags.applyDom(document);
-  /* The Atomic Sandbox (lab/) is an ES-module bundle; browsers will not load it from file://, so the link
-     is hidden there whatever the flag says (the offline download is file://). ?dev=1 plus RD.__labProtocol
-     stands in for a served page in test/verify_flags_ui.js. */
-  (function () {
-    var row = document.querySelector('[data-flag="lab"]');
-    var proto = (/[?&]dev=1/.test(location.search) && window.RD && RD.__labProtocol) || location.protocol;
-    if (row && proto === 'file:') row.hidden = true;
-  })();
   (function () {
     var sec = document.getElementById('wip');
     // No RD.Flags (site/flags.js did not load) means nothing hid the preview rows: stay hidden.

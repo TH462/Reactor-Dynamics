@@ -56,13 +56,14 @@
 <main class="doc has-toc">
   <div class="doc-head">
     <h1>Roadmap</h1>
-    <p>I&rsquo;m a solo developer, so there are no release dates, but I&rsquo;m always making progress and I put out regular updates. Here&rsquo;s what I&rsquo;m planning, in the order I expect to get to it.</p>
+    <p>I&rsquo;m a solo developer, so there are no release dates, but I&rsquo;m always making progress and I put out regular updates. Here&rsquo;s what I&rsquo;m planning. The numbered versions are in the order I expect to get to them.</p>
   </div>
   <div class="toc-col">
     <details class="toc">
       <summary>On this page</summary>
       <nav aria-label="On this page">
         <a href="#available-now">Available now</a>
+        <a href="#savannah"><span>Coming soon: the NS <i>Savannah</i></span></a>
         <a href="#v1-13">1.13</a>
         <a href="#v1-14">1.14</a>
         <a href="#v1-15">1.15</a>
@@ -86,15 +87,26 @@
     <li><a href="manuals/index.html">Operator&rsquo;s manual</a> and <a href="download.html">offline download</a></li>
   </ul>
 
-  <h2 id="v1-13">1.13: a new board</h2>
+  <h2 id="savannah">Coming soon: the NS <i>Savannah</i></h2>
+  <figure class="fig">
+    <img loading="lazy" src="site/shots/savannah.webp" width="1440" height="655" alt="Drawing of the NS Savannah&rsquo;s control room in the simulator, with a colored diagram of the reactor and its two steam generators on the wall panels">
+    <figcaption>FIG. 1. THE CONTROL ROOM IN THE SIMULATOR, DRAWN FROM PHOTOS AND PLANS OF THE SHIP. WORK IN PROGRESS. <a href="site/shots/savannah.webp">See it larger</a></figcaption>
+  </figure>
+  <p>My second plant is the NS <i>Savannah</i>, the first nuclear-powered merchant ship. You&rsquo;ll stand in her control room, walk up to the panels and run the reactor and the turbines that turned her propeller. I&rsquo;m copying her from the original reports, manuals and photos as closely as I can. She already runs from the pier to sea speed and back, and there are two guided lessons. Now I&rsquo;m drawing a diagram of the whole plant, so you can also run her the way you run the SLS-100.</p>
+
+  <h2 id="v1-13">1.13: a new diagram and control panel</h2>
   <p>I&rsquo;m testing this one now.</p>
   <ul>
-    <li>A new plant diagram, with all controls in one panel beside it</li>
-    <li>The same board on a phone, arranged to fit</li>
+    <li>A new plant diagram that shows what flows where</li>
+    <li>A new control panel beside it, with all the controls in one place and tabs for the reactor, the primary and secondary sides, and the safety systems</li>
+    <li>The main readings on large curved gauges, with the alarm limits marked on them</li>
+    <li>The same diagram and controls on a phone, arranged to fit</li>
+    <li>&ldquo;Start here&rdquo;, a short first tour of the controls for new players</li>
+    <li>A Procedures tab: the steps for running the plant, beside the diagram in free play</li>
+    <li>Shorter procedures and walkthroughs that use the same wording</li>
     <li>Leaks and breaks drawn where they happen, and drawn larger when they are worse</li>
     <li>The size of a failure as a number you type, from a trickle to a pipe broken in two</li>
-    <li>A Procedures tab: the steps for running the plant, beside the board in free play</li>
-    <li>An Instructor in the walkthroughs that says what went wrong and how to fix it</li>
+    <li>Heat tags that show how much heat each part of the plant makes or carries</li>
   </ul>
 
   <h2 id="v1-14">1.14: a more realistic plant</h2>
@@ -103,11 +115,14 @@
     <li>An estimate, before a startup, of how far the control rods must come out before the chain reaction keeps going on its own</li>
     <li>Cold water without boron as a failure, with a choice of where it enters. Boron absorbs neutrons, so water without it raises the power.</li>
     <li>Radiation monitors, and steam generator tube leaks small enough that you need the monitors to find them</li>
+    <li>Feedwater that warms and cools with the turbine load, and a new failure where the feedwater heating is lost. The colder water cools the reactor, and its power goes up even though nobody touched the rods.</li>
+    <li>Walkthroughs built from the procedures, so they can guide you to any power level you choose, not only the fixed ones they use now</li>
   </ul>
 
-  <h2 id="v1-15">1.15: the Instructor in free play</h2>
+  <h2 id="v1-15">1.15: the Instructor</h2>
   <ul>
-    <li>Pick what you want to do, like raising power, and the Instructor will tell you what to do next. If something goes wrong, it works out new steps from there. You can ignore it or turn it off.</li>
+    <li>An Instructor in the walkthroughs that says what went wrong and how to fix it</li>
+    <li>In free play, pick what you want to do, like raising power, and the Instructor will tell you what to do next. If something goes wrong, it works out new steps from there. You can ignore it or turn it off.</li>
   </ul>
 
   <h2 id="later">Later</h2>
@@ -117,7 +132,6 @@
     <li>A single stuck control rod</li>
     <li>Response checklists for the main accidents</li>
     <li>Arcade PWR: a simpler, faster plant with its own board, in early development</li>
-    <li>A second plant, after this one is finished: the reactor of the NS <i>Savannah</i>, the first nuclear-powered merchant ship</li>
   </ul>
   </div>
 </main>

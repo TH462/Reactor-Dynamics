@@ -179,8 +179,10 @@ html[data-channel="dev"] .brand-test {
 .notice strong { color: #F0C469; }
 .fig { margin: 16px 0 0; border: 1px solid var(--border); background: var(--bg-deep); max-width: 860px; }
 .fig img { width: 100%; }
+.body > .fig { margin-bottom: 16px; }
 .fig figcaption, .figcap { padding: 8px 12px 10px; font: 500 11px/1.5 var(--mono); color: var(--muted); letter-spacing: .6px; }
 .fig figcaption { border-top: 1px solid var(--border); }
+@media (max-width: 999px) { .fig figcaption a, .figcap a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } }   /* a finger needs 44 px */
 @media (min-width: 1000px) {
   .doc-head { padding: 52px var(--g) 36px; }
   .doc.has-toc { grid-template-columns: 300px minmax(0, 1fr); }
@@ -220,6 +222,12 @@ html[data-channel="dev"] .brand-test {
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
 .part .fig { margin: 16px 0 12px; max-width: 680px; }
+/* the tables of the pages for search visitors */
+.facts { border-collapse: collapse; width: 100%; max-width: 680px; margin: 4px 0 16px; font-size: 15px; line-height: 1.5; }
+.facts th, .facts td { border-top: 1px solid var(--border); padding: 8px 16px 8px 0; text-align: left; vertical-align: top; color: var(--text-2); }
+.facts th { border-top: 0; color: var(--muted); font-weight: 500; }
+.facts th:last-child, .facts td:last-child { padding-right: 0; }
+.part .fig.tall { max-width: 380px; }
 .compare td { padding-right: 16px; }
 .compare tr:first-child > * { color: var(--muted); }
 .compare td:last-child, .compare th:last-child { padding-right: 0; }
