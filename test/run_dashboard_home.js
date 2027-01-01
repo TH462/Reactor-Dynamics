@@ -54,12 +54,12 @@ var INJECTIONS = {
   'few-unfolded': ['walkthroughs.js', 'const FEW = 5;', 'const FEW = 0;'],
   'range-dropped': ['render.js', "'?view=' + view + d", "'?view=' + view"],
   'dates-ignored': ['range.js', "if (q('from') || q('to')) {", "if (false) {"],
-  'url-range-dropped': ['render.js', "p ? val('days')", "p ? ''"],
-  'forged-range': ['render.js', "/^[\\w-]{1,10}$/.test(p.get(k) || '')", "p.get(k)"],
+  'url-range-dropped': ['render.js', "['days', 'from', 'to'].map((k) => (/^", "['from', 'to'].map((k) => (/^"],
+  'forged-range': ['render.js', "/^[\\w-]{1,10}$/.test(url.searchParams.get(k) || '')", "url.searchParams.get(k)"],
   'reversed-unsaid': ['range.js', "(r.error ? '<p", "(false ? '<p"],
   'reports-chart-gone': ['dashboard.js', "': ' + inRange + ' in this range", "': ' + 0 + ' in this range"],
   'ratings-gone': ['dashboard.js', "failed('Ratings and form use', use) : use.v", "failed('Ratings and form use', use) : ''"],
-  'health-unlinked': ['home.js', '<a href="?view=health">Health</a></p>', '</p>'],
+  'health-unlinked': ['home.js', "<a href=\"?view=health' + siteQs(site) + '\">Health</a></p>", '</p>'],
   'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
   'no-auth-reports': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view') !== 'reports') return loginPage("],
   'opened-is-played': ['home.js', "const PLAYED = \"('command',", "const PLAYED = \"('session_start', 'command',"],
@@ -67,7 +67,7 @@ var INJECTIONS = {
   'short-week': ['home.js', 'i < 6', 'i < 5'],
   'fake-prior': ['home.js', 'const hasPrior = feed.v &&', 'const hasPrior = true || feed.v &&'],
   'bots-counted': ['home.js', "windowClause(a, b)}${bots.where}", 'windowClause(a, b)}'],
-  'dev-counted': ['home.js', "`blob2 <> 'dev' AND blob4 <> ''", "`blob4 <> ''"],
+  'dev-counted': ['home.js', "`${channelSql(site)} AND blob4 <> ''", "`blob4 <> ''"],
   'throttle-counted': ['home.js', "AND blob4 <> '' AND", 'AND'],
   'quit-though-finished': ['home.js', "if (reason === 'complete') o.done = true;", "o.done = reason === 'complete';"],
   'quit-first-ending': ['home.js', 'o.step = num(r.step);', 'if (o.first == null) o.first = num(r.step); o.step = o.first;'],
@@ -82,7 +82,7 @@ var INJECTIONS = {
   'raw-key': ['home.js', 'encodeURIComponent(n.key)', 'n.key'],
   'retired-by-id': ['names.js', "if (own(RETIRED, k)) return RETIRED[k] + ' (retired)';", ''],
   'double9-unguarded': ['home.js', 'const rows = num(any[0] && any[0].n) ?', 'const rows = true ?'],
-  'alive-on-site-pages': ['home.js', "'dev'${SIM_ROWS}${bots.where}`", "'dev'${bots.where}`"],
+  'alive-on-site-pages': ['home.js', '${channelSql(site)}${SIM_ROWS}${bots.where}`', '${channelSql(site)}${bots.where}`'],
   'alive-on-bots': ['home.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`'],
   'gap-says-none': ['home.js', "(missing ? 'Not recorded", "(false ? 'Not recorded"],
   'www-apart': ['home.js', ".replace(/^www\\./, '')", ''],
@@ -96,7 +96,7 @@ var INJECTIONS = {
   'edge-lesson-mixed': ['home.js', "if (f.kind !== 'Walkthrough')", 'if (false)'],
   'resume-is-quit': ['home.js', 'o.began = true; o.step = null;', 'o.began = true;'],
   'batch-order-lost': ['home.js', 'num(a.st) - num(b.st)', '0'],
-  'bot-list-read-again': ['home.js', 'readReturning(t, w.from, w.to, bots)', 'readReturning(t, w.from, w.to)'],
+  'bot-list-read-again': ['home.js', 'readReturning(t, w.from, w.to, bots, site)', 'readReturning(t, w.from, w.to, null, site)'],
   'bot-error-hidden': ['home.js', "(live ? botNote(bots, esc) : '')", "''"],
   'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
   'wording-unsaid': ['home.js', 'Wording from the newest version.', ''],
@@ -105,16 +105,40 @@ var INJECTIONS = {
   'xx-raw': ['names.js', "if (code === 'XX') return 'Unknown';", ''],
   't1-raw': ['names.js', "if (code === 'T1') return 'Tor';", ''],
   'site-filter-off': ['dashboard.js', "filter((o) => !site || o.site === site)", 'filter(() => true)'],
-  'site-lost-on-range': ['dashboard.js', "rangeBar('reports', r, today, { site })", "rangeBar('reports', r, today)"],
-  'form-both-sites': ['feedback.js', "const only = site ?", "const only = false ?"],
+  'site-lost-on-range': ['range.js', "'days=' + days + siteQs(r.site)", "'days=' + days"],
+  'form-both-sites': ['feedback.js', "${channelSql(site)} AND ${since}${bots.where}`).then", "blob2 <> 'dev' AND ${since}${bots.where}`).then"],
   'version-from-old-tab': ['report_site.js', 'if (!last || newer(r.p, last.p)) l.push(r);', 'l.push(r);'],
   'version-later': ['report_site.js', '.filter((v) => v.t <= ms)', '.filter(() => true)'],
   'version-own-unread': ['report_site.js', 'if (own) return own;', ''],
-  'site-by-any-name': ['report_site.js', "Object.prototype.hasOwnProperty.call(SITE_NAME, s) ? s", 'SITE_NAME[s] ? s'],
+  'site-by-any-name': ['render.js', "Object.prototype.hasOwnProperty.call(OLD_SITE, s) ? OLD_SITE[s]", 'OLD_SITE[s] ? OLD_SITE[s]'],
   'forged-words': ['dashboard.js', "typeof bundle[k] !== 'string'", 'false'],
   'version-holds-front': ['home.js', "    const keys = [];\n    let cursor;", "    await readVersions(env.CF_ANALYTICS_TOKEN); const keys = [];\n    let cursor;"],
   'version-off-front': ['home.js', "fromOf(n, vers.v)", "''"],
-  'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today)', 'bundlesInWindow(env, w.from, w.to)'],
+  'two-sites-swapped': ['report_site.js', "public: 'public', test: 'preview' }", "public: 'preview', test: 'public' }"],
+  'two-sites-test-is-not-dev': ['report_site.js', "blob2 = '${CHANNEL_OF[site]}'", "blob2 <> 'dev'"],
+  'two-sites-unmarked-on-public': ['report_site.js', "(site ? `blob2 = '${CHANNEL_OF[site]}'`", "(site ? (site === 'public' ? \"blob2 IN ('public', '')\" : `blob2 = '${CHANNEL_OF[site]}'`)"],
+  'two-sites-default-changed': ['render.js', "DEFAULT_SITE = ''", "DEFAULT_SITE = 'public'"],
+  'two-sites-menu-drops-it': ['range.js', 'qs: r.qs + siteQs(site)', 'qs: r.qs'],
+  'two-sites-form-drops-it': ['range.js', "+ siteField(r.site) + more", '+ more'],
+  'two-sites-fixed-pages-drop-it': ['render.js', 'datesOf(range) + siteQs(readSite(range))', 'datesOf(range)'],
+  'two-sites-visit-drops-it': ['sessions.js', "'from', 'to', 'site', 'sort'", "'from', 'to', 'sort'"],
+  'two-sites-visit-shown-anyway': ['sessions.js', 'if (side && from !== side)', 'if (false)'],
+  'two-sites-overview-play': ['home.js', 'range.to, PLAYED, bots.where, site))', 'range.to, PLAYED, bots.where))'],
+  'two-sites-overview-worse': ['home.js', 'SIM_ROWS + bots.where, site)),', 'SIM_ROWS + bots.where)),'],
+  'two-sites-website-line-on-test': ['home.js', "from = test ? 1 : 0", 'from = 0'],
+  'two-sites-visitors-on-test': ['analytics.js', "if (site === 'test') return testVisitors", "if (false) return testVisitors"],
+  'two-sites-players': ['players_view.js', 'windowClause(kept, today), site)', 'windowClause(kept, today))'],
+  'two-sites-player-totals': ['players_view.js', 'if (!db || test) return [];', 'if (!db) return [];'],
+  'two-sites-reports-on-overview': ['home.js', 'bundlesInWindow(env, w.from, today, site)', 'bundlesInWindow(env, w.from, today)'],
+  'two-sites-walkthroughs': ['walkthroughs.js', 'readRuns(t, since + SIM_ROWS + b.where, site)', 'readRuns(t, since + SIM_ROWS + b.where)'],
+  'two-sites-step-details': ['walkthroughs.js', 'readDetails(t, since + SIM_ROWS + b.where, site)', 'readDetails(t, since + SIM_ROWS + b.where)'],
+  'two-sites-speed-on-test': ['health.js', "test ? Promise.resolve({ v: null }) : fn()", 'fn()'],
+  'two-sites-unmarked-silent': ['health.js', 'throttleLine + noMark', 'throttleLine'],
+  'two-sites-test-unsaid': ['render.js', '<b>This is the test site.</b> ', ''],
+  'two-sites-ship-unsaid': ['savannah.js', "total === 0 && site === 'public'", 'false'],
+  'two-sites-pending-drops-it': ['pending.js', '(o.url ? siteQs(readSite(o.url))', "(false ? ''"],
+  'two-sites-features-drop-it': ['features.js', "'<form method=\"POST\" action=\"?view=features' + more", "'<form method=\"POST\" action=\"?view=features'"],
+  'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today, site)', 'bundlesInWindow(env, w.from, w.to, site)'],
 };
 if (process.argv.indexOf('--list-injections') !== -1) { console.log(Object.keys(INJECTIONS).join('\n')); process.exit(0); }
 
@@ -238,7 +262,8 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var home = await loadEsm('home.js');
 
   var DAYS = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'];
-  var fullStore = function (skip) { return d1(rollup.SCHEMA, function (db) {
+  var fullStore = function (skip, more) { return d1(rollup.SCHEMA, function (db) {
+    if (more) more(db);
     DAYS.concat('2026-12-15').forEach(function (d) {
       if (d === skip) return;
       db.prepare('INSERT INTO rollup_runs VALUES (?,?,1,1,0,?)').run(d, d + 'T05:10:00Z', '');
@@ -379,21 +404,21 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var E2 = mk({ BUNDLES: bk }), both = await get('?view=reports', E2), rel = await get('?view=reports&days=7&site=release', E2), pre = await get('?view=reports&site=preview', E2);
   save('feedback_both', both.text); save('feedback_preview', pre.text);
   var B = tag(both.text), R = tag(rel.text), V = tag(pre.text);
-  ck('the picker counts each site', /Both \(5\) Release \(3\) Preview \(1\)/.test(B), (/Both.{60}/.exec(B) || [])[0]);
-  ck('Release lists only its own', /LIVENEW/.test(R) && /LIVEOWN/.test(R) && !/PREV|NOSITE/.test(R) && /3 reports from the release site/.test(R));
-  ck('Preview lists only its own', /PREV/.test(V) && !/LIVE|NOSITE/.test(V) && /1 report from the preview site/.test(V) && /1 older report was stored without the site/.test(V));
-  ck('reports per day follow the site, and the dates keep it', /Reports per day: 2 in this range/.test(R) && /view=reports&amp;days=30&amp;site=release/.test(rel.text) && /days=7&amp;site=preview/.test(rel.text), (/Reports per day: .{20}/.exec(R) || [])[0]);
+  ck('the picker counts each site', /Public site \(3\) Test site \(1\)/.test(B) && /public site and from the test site are listed together/.test(B), (/Public site.{60}/.exec(B) || [])[0]);
+  ck('Release lists only its own', /LIVENEW/.test(R) && /LIVEOWN/.test(R) && !/PREV|NOSITE/.test(R) && /3 reports from the public site/.test(R));
+  ck('Preview lists only its own', /PREV/.test(V) && !/LIVE|NOSITE/.test(V) && /1 report from the test site/.test(V) && /1 older report was stored without the site/.test(V));
+  ck('reports per day follow the site, and the dates keep it', /Reports per day: 2 in this range/.test(R) && /view=reports&amp;days=30&amp;site=public/.test(rel.text) && /days=7&amp;site=test/.test(rel.text), (/Reports per day: .{20}/.exec(R) || [])[0]);
   ASKED.length = 0; await get('?view=reports&site=preview', E2);
   var fq = ASKED.filter(function (q) { return /feedback_send/.test(q); });
   ck('the form\u2019s use is that site\u2019s own', fq.length >= 4 && fq.every(function (q) { return /blob2 = 'preview'/.test(q); }), fq.length);
-  ck('a report\u2019s own version is printed as it is', /Site Release Version 1\.12\.2 Plant/.test(R), (/LIVEOWN|Version.{40}/.exec(R) || [])[0]);
-  ck('an older one by its day: not a later version, not an old tab', /Site Release Version about 1\.11\.2/.test(R) && !/1\.9\.0|1\.12\.0/.test(R));
+  ck('a report\u2019s own version is printed as it is', /Site Public Version 1\.12\.2 Plant/.test(R), (/LIVEOWN|Version.{40}/.exec(R) || [])[0]);
+  ck('an older one by its day: not a later version, not an old tab', /Site Public Version about 1\.11\.2/.test(R) && !/1\.9\.0|1\.12\.0/.test(R));
   ck('...and the earlier report the earlier version', /about 1\.11\.1/.test(B));
-  ck('rc10 is newer than rc9', /Site Preview Version about 1\.12\.0-rc10/.test(V), (/Version.{40}/.exec(V) || [])[0]);
+  ck('rc10 is newer than rc9', /Site Test Version about 1\.12\.0-rc10/.test(V), (/Version.{40}/.exec(V) || [])[0]);
   ck('nothing recorded is said', /Site not recorded Version not known/.test(B));
   var d1x = tag((await get((/href="(\?key=[^"]+)"/.exec(pre.text) || [])[1].replace(/&amp;/g, '&'), E2)).text);
-  ck('the report itself shows both', /Site: Preview · Version: about 1\.12\.0-rc10/.test(d1x), d1x.slice(0, 200));
-  ck('...and the front page', /Dec 22 · Preview about 1\.12\.0-rc10/.test(tag((await get('', E2)).text)));
+  ck('the report itself shows both', /Site: Test · Version: about 1\.12\.0-rc10/.test(d1x), d1x.slice(0, 200));
+  ck('...and the front page', /Dec 22 · Test site, about 1\.12\.0-rc10/.test(tag((await get('', E2)).text)));
   ck('a made-up site shows both', /<b>5<\/b> reports in the last/.test((await get('?view=reports&site=%3Cb%3E', E2)).text));
   ck('...a built-in name too', /<b>5<\/b> reports in the last/.test((await get('?view=reports&site=constructor', E2)).text));
   var fg = {}, fk = bundleKey(at('2026-12-22'), 'f1'); fg[fk] = JSON.stringify({ note: { toString: 1 }, channel: { toString: 1 }, build: [1], release: { toString: 1 } });
@@ -403,7 +428,7 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('a forged report breaks no page and prints no long version', fr.every(function (z) { return !/THREW|x{100}/.test(z); }) && /LONG/.test(fr[0]) && /LONG/.test(fr[2]), fr.map(function (z) { return tag(z).slice(0, 60); }).join(' | '));
   HANG = /AS since/; globalThis.setTimeout = laterFast;
   var hv = tag((await get('', E2)).text); HANG = null; globalThis.setTimeout = laterReal;
-  ck('a version read that never answers leaves the front page its reports', /Dec 22 · Preview PREV/.test(hv) && !/The newest reports could not be read/.test(hv));
+  ck('a version read that never answers leaves the front page its reports', /Dec 22 · Test site PREV/.test(hv) && !/The newest reports could not be read/.test(hv));
   SQL_FAIL = /AS since/;
   var nov = tag((await get('?view=reports', E2)).text); SQL_FAIL = null;
   ck('versions unread: the reports still show', /LIVENEW/.test(nov) && /Version not known/.test(nov));
@@ -573,6 +598,134 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('a reversed range is said, and what is shown instead', /ends before it begins\. Showing the last 30 days/.test(bad));
   ck('a forged range is not copied into the menu', !/evil/.test((await get('?view=pending&days=30%22evil')).text));
   ck('a failed read is said, with no verdict', /could not be read\. This is not a zero/.test(wf) && !/What got worse/.test(wf));
+
+  console.log('\nPublic site or test site (owner, 2027-01-01)');
+  /* A TABLE OF EVENTS FROM BOTH SITES, read with the pages' own SQL. A side is right when its page is letter for letter the page of a store that holds
+   * that side's rows and nothing else, so no number has to be named here and a new one is checked from its first day. */
+  var oldFetch = globalThis.fetch, COLS = [], n;
+  for (n = 1; n <= 20; n++) COLS.push('blob' + n);
+  for (n = 1; n <= 20; n++) COLS.push('double' + n);
+  var ROWS = [], SIDES = { public: ['public', 'v1.12.2', 'US', 7], preview: ['preview', 'v1.13.0-rc4', 'DE', 4], dev: ['dev', 'dev', 'FR', 3], '': ['', 'v1.9.0', 'JP', 2], forged: ['Public', 'v6.6.6', 'BR', 1] };
+  var IDOF = function (k, v) { return 'side' + Object.keys(SIDES).indexOf(k) + '-visit' + v; };
+  Object.keys(SIDES).forEach(function (k) {
+    var o = SIDES[k], v;
+    for (v = 0; v < o[3]; v++) (function () {
+      var sid = IDOF(k, v), t = at('2026-12-' + (15 + v), '10:00'), sec = 0;
+      var ev = function (name, key, x) {
+        sec += 40; var r = { timestamp: iso(t + sec * 1000), _sample_interval: 1 };
+        COLS.forEach(function (c) { r[c] = c[0] === 'b' ? '' : -1; });
+        ROWS.push(Object.assign(r, { blob1: name, blob2: o[0], blob3: o[1], blob4: sid, blob5: key || '', blob6: 'pwr2', blob9: 'from-' + (k || 'none') + '.example', blob10: 'external', blob11: o[2], blob13: 'desktop',
+          blob14: 'chrome', blob15: 'mac', double1: 30, double2: sec, double3: 1, double5: sec % 60, double6: sec, double10: 14, double11: 0 }, x));
+      };
+      ev('session_start', '', { double13: v % 2, double14: v % 2 ? 3 : 0, double18: 2, double19: 9, blob16: 'u' + k, blob17: 'pwr_heatup', blob18: 'x' });
+      ev('command', 'mark_' + (k || 'none'), { double7: v % 2 }); ev('command', 'scram'); ev('panel_open', 'trends'); ev('plant_mode', 'power'); ev('milestone', 'grid_sync');
+      ev('walkthrough_start', 'pwr_heatup', { blob8: 'pwr_heatup' }); ev('walkthrough_step', 'pwr_heatup', { blob8: 'pwr_heatup', double9: 1 });
+      ev('walkthrough_end', 'pwr_heatup:' + (v % 2 ? 'complete' : 'left'), { blob8: 'pwr_heatup', double9: 2 }); ev('failure_inject', 'porv_stuck_open'); ev('guided_start', 'three_mile_island', { blob8: 'three_mile_island' });
+      ev('feedback_open', 'x'); ev('feedback_send', 'bug:ok'); ev('page_view', 'home'); ev('page_helpful', 'home:yes');
+      if (k !== 'public') { ev('session_start', '', { blob6: 'nss', double13: 0 }); ev('command', 'nss:mark_' + (k || 'none'), { blob6: 'nss', double7: 0 }); ev('milestone', 'nss:scram', { blob6: 'nss' }); }
+      ev('session_end', '', { double18: 2, double19: 9, blob16: 'u' + k, blob18: 'x' });
+      if (v === 1) { sid = 'bot' + k; sec = 0; ev('session_start', '', { double11: 1, double13: 0 }); ev('command', 'bot_' + k, { double11: 1 }); }
+    })();
+  });
+  var tableOf = function (keep) {
+    var db = new DatabaseSync(':memory:'), all = ['timestamp', '_sample_interval'].concat(COLS);
+    db.exec('CREATE TABLE reactor_dynamics_usage (' + all.map(function (c) { return c + (c[0] === 'b' || c[0] === 't' ? ' TEXT' : ' REAL'); }).join(',') + ')');
+    var st = db.prepare('INSERT INTO reactor_dynamics_usage VALUES (' + all.map(function () { return '?'; }).join(',') + ')');
+    ROWS.filter(keep).forEach(function (r) { st.run.apply(st, all.map(function (c) { return r[c]; })); });
+    return db;
+  };
+  var TABLE = null, SQLBAD = [], CLOUD = 0;
+  globalThis.fetch = async function (u, o) {
+    var q = String(o.body);
+    if (!/analytics_engine/.test(u)) { CLOUD++; return new Response(JSON.stringify({ data: { viewer: { accounts: [{}] } } })); }
+    ASKED.push(q);
+    q = q.replace(/toDateTime\(('[^']*')\)/g, '$1').replace(/toStartOfInterval\(timestamp, INTERVAL '1' HOUR\)/g, "strftime('%Y-%m-%d %H:00:00', timestamp)")
+      .replace(/NOW\(\) - INTERVAL '1' DAY/g, "'" + iso(NOW - 864e5) + "'").replace(/sumIf\(_sample_interval, ([^)]*)\)/g, 'sum(_sample_interval) FILTER (WHERE $1)').replace(/\bif\(/g, 'iif(');
+    try { return new Response(JSON.stringify({ data: TABLE.prepare(q).all() })); } catch (e) { SQLBAD.push(e.message + ' :: ' + q.slice(0, 200)); return new Response(e.message, { status: 422 }); }
+  };
+  var mine = { public: function (r) { return r.blob2 === 'public'; }, test: function (r) { return r.blob2 === 'preview'; }, notDev: function (r) { return r.blob2 !== 'dev'; } };
+  var T = { all: tableOf(function () { return true; }), public: tableOf(mine.public), test: tableOf(mine.test), notDev: tableOf(mine.notDev) };
+  var reportsFor = function (site) {
+    var keep = {}; Object.keys(two).filter(function (k) { return !site || (site === 'public' ? /reactordynamics\.com$/ : /pages\.dev$/).test(meta[k].origin); }).forEach(function (k) { keep[k] = two[k]; });
+    keep['pending/index.json'] = JSON.stringify({ waiting: [{ title: 'W', text: 'x', report: 'r1' }], reports: [{ id: 'r1', title: 'R', status: 'planned', date: '2026-12-20' }] }); keep['pending/r1.md'] = '# R\n\ntext';
+    var b = withText(bucket(keep), keep), l0 = b.list, g1 = b.get;
+    b.list = async function (o) { var l = await l0(o); if (o.include) l.objects.forEach(function (x) { x.customMetadata = meta[x.key]; }); return l; };
+    b.get = async function (k) { var o = await g1(k); if (o && meta[k]) o.customMetadata = meta[k]; return o; };
+    return b;
+  };
+  /* 40 players the nightly job counted before the rows begin: the public site's, so never on the test side. */
+  var older = function () { return fullStore(null, function (db) { db.exec("INSERT INTO players_daily (day, what, key_str, who, n) VALUES ('2026-09-01', 'mark', 'new', '', 40), ('2026-09-01', 'read', '', '', 1)"); }); };
+  var KV = { get: async function () { return JSON.stringify({ stages: {} }); } };
+  var E3 = mk({ BUNDLES: reportsFor(''), STATS: older(), FLAGS: KV }), PAGES = ['', 'analytics', 'usage', 'savannah', 'walkthroughs', 'reports', 'health', 'sessions'];
+  var side = async function (table, v, more, e) { TABLE = table; return (await get(('?' + (v ? 'view=' + v + '&' : '') + 'days=30' + (more || '')), e || E3)).text; };
+  /* Two parts speak of the other side on purpose: the number on the other button, and how many reports or visits are on neither side. */
+  var bare2 = function (h) { return h.replace(/((?:Public|Test) site) \(\d+\)/g, '$1').replace(/ \d+ older reports? w[^.]*\./g, '').replace(/<p class="sub">\d+ visits in the last \d+ days do not say[^<]*<\/p>/g, ''); };
+  for (var pg of PAGES) for (var sd of ['public', 'test']) {
+    ASKED.length = 0;
+    var full = await side(T.all, pg, '&site=' + sd), astray = ASKED.filter(function (q) { return q.indexOf("blob2 = '" + (sd === 'test' ? 'preview' : 'public') + "'") < 0 && !/blob2 IN \('public', 'preview'\) AND blob3|blob2 NOT IN|blob1 = 'rate_limited'/.test(q); }), alone = await side(T[sd], pg, '&site=' + sd, mk({ BUNDLES: reportsFor(sd), STATS: older(), FLAGS: KV }));
+    save('side_' + (pg || 'overview') + '_' + sd, full);
+    var fa = bare2(full), al = bare2(alone), df = 0; while (df < fa.length && fa[df] === al[df]) df++;
+    ck((pg || 'overview') + ', ' + sd + ' side: the same page as with no other rows in the store', fa === al, fa.slice(df - 60, df + 120) + ' <<>> ' + al.slice(df - 60, df + 120));
+    if (pg === 'health') astray = astray.filter(function (q) { return !/double11 = 1/.test(q); });      // the bots among the rows that name no site
+    ck('...and every question it asks names the side', ASKED.length > 0 && astray.length === 0, astray[0]);
+    ck('...and it names its side', new RegExp('pbtn on" aria-current="true" href="[^"]*site=' + sd + '">' + (sd === 'test' ? 'Test' : 'Public') + ' site').test(full) && /This is the test site\./.test(full) === (sd === 'test'));
+  }
+  ck('every read was one the store could answer', SQLBAD.length === 0, SQLBAD[0]);
+  for (pg of PAGES) {
+    ASKED.length = 0; var dflt = await side(T.all, pg); save('side_' + (pg || 'overview') + '_default', dflt);
+    ck((pg || 'overview') + ', no site in the address: both sites as before, without the developers\u2019 copies', bare2(dflt) === bare2(await side(pg === 'walkthroughs' ? T.public : T.notDev, pg)));
+    ck('...and it says what it counts', pg === 'walkthroughs' ? /pbtn on"[^>]*>Public site</.test(dflt) : /class="msite">[^<]*both|class="msite">[^<]*together/.test(dflt) && !/pbtn on"[^>]*>(?:Public|Test) site/.test(dflt), (/class="msite">[^<]*/.exec(dflt) || [])[0]);
+  }
+  var NOSITE = /&amp;site=\w+|<input type="hidden" name="site"[^>]*>/g;
+  ck('walkthroughs, no site in the address: the public side, as before', (await side(T.all, 'walkthroughs')).replace(NOSITE, '') === (await side(T.all, 'walkthroughs', '&site=public')).replace(NOSITE, ''));
+
+  CLOUD = 0; for (pg of PAGES) await side(T.all, pg, '&site=test');
+  ck('the test side never asks Cloudflare\u2019s own count', CLOUD === 0, CLOUD);
+  var tests = {}; for (pg of PAGES) tests[pg] = tag(await side(T.all, pg, '&site=test'));
+  ck('the public site\u2019s stored player totals are on the public side only', /\b40 players/.test(tag(await side(T.all, 'analytics', '&site=public'))) && !/\b40 players/.test(tests.analytics), (/\d+ players/.exec(tag(await side(T.all, 'analytics', '&site=public'))) || [])[0]);
+  ck('a quiet test site is not called a fault', /that can be normal/.test(tests['']) && /that can be normal/.test(tests.health) && !/may be a fault/.test(tests[''] + tests.health));
+  ck('...and says so where that count would be', ['', 'analytics', 'health'].every(function (k) { return /Not counted for the test site|not counted for the test site/.test(tests[k]) && /it counts the public site only/.test(tests[k]); }));
+  ck('page speed is said to be the public site\u2019s', /Not measured for the test site/.test(tests.health));
+  ck('the two Health lines that cannot be split say so', /about both sites together: they cannot be split/.test(tests.health) && !/cannot be split\./.test(tag(await side(T.all, 'health', '&site=public'))));
+  ck('visits with no mark, or a made-up one, are on neither side and are counted out loud', /\b3 visits in the last \d+ days do not say which site/.test(tests.health) && !/do not say which site/.test(await side(T.public, 'health')), (/\d+ visits in the last.{40}/.exec(tests.health) || [])[0]);
+  var pubShip = await side(T.all, 'savannah', '&site=public');
+  ck('the Savannah on the public side: not there yet, and the test side is one click away', /Nobody has opened the NS Savannah on the public site/.test(pubShip) && /only on the test site until version 1\.13 or 1\.14/.test(pubShip)
+    && /href="\?view=savannah&amp;days=30&amp;site=test">Show the test site/.test(pubShip));
+
+  /* EVERY LINK AND FORM of every page keeps the side. Left out: the switch itself, its "both" link, and a link that names the other side on purpose. */
+  var leaks = function (h, sd) {
+    h = h.replace(/<div class="rng" role="group" aria-label="Site">[\s\S]*?<\/div>/g, '').replace(/<a [^>]*>(?:Both sites together|Show the (?:public|test) site|Show it)<\/a>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+    var bad = (h.match(/href="(?:\/dashboard|\?)[^"]*"/g) || []).filter(function (l) { return l.indexOf('site=' + sd) < 0; });
+    (h.match(/<form[\s\S]*?<\/form>/g) || []).forEach(function (f) {
+      if (!/value="logout"/.test(f) && f.indexOf('name="site" value="' + sd + '"') < 0 && !new RegExp('action="[^"]*site=' + sd).test(f)) bad.push(f.slice(0, 120));
+    });
+    return bad;
+  };
+  var anyKey = encodeURIComponent(Object.keys(meta).find(function (k) { return /PREV/.test(k); }));
+  for (sd of ['public', 'test']) {
+    for (var ad of PAGES.map(function (v) { return v ? 'view=' + v : 'days=30'; }).concat(['view=pending', 'view=pending&report=r1', 'view=features', 'view=session&sid=' + IDOF(sd === 'test' ? 'preview' : 'public', 1), 'key=' + anyKey, 'view=sessions&scram=yes&sort=long', 'view=usage&days=7'])) {
+      TABLE = T.all; var lk = leaks((await get('?' + ad + '&site=' + sd, E3)).text, sd);
+      ck('every link and form keeps ' + sd + ': ' + ad.replace(/key=.*/, 'a report'), lk.length === 0, lk.slice(0, 3).join('  '));
+    }
+  }
+  var wrong = await get('?view=session&sid=' + IDOF('public', 1) + '&site=test', E3), right = await get('?view=session&sid=' + IDOF('public', 1) + '&site=public', E3), bothv = await get('?view=session&sid=' + IDOF('preview', 1) + '', E3), nov = await get('?view=session&sid=' + IDOF('', 1) + '&site=public', E3);
+  ck('a public visit is not shown on the test side', /from the public site, not from the test site/.test(tag(wrong.text)) && !/mark_public|version 1\.12\.2/.test(wrong.text));
+  ck('...and a visit says its site', /Public site ·/.test(tag(right.text)) && /Test site ·/.test(tag(bothv.text)) && /from a site that was not recorded, not from the public site/.test(tag(nov.text)));
+  ck('a report from the other site says so', /This report is from the test site, not from the public site/.test((await get('?key=' + anyKey + '&site=public', E3)).text));
+  ck('a picked filter stays when the side changes, a version does not', (function (h) { var g = /aria-label="Site">[\s\S]*?<\/div>/.exec(h)[0]; return /scram=yes/.test(g) && !/v=1/.test(g); })((await get('?view=sessions&scram=yes&v=1.12.2', E3)).text));
+  var oldAddr = [['release', 'public'], ['preview', 'test']];
+  for (var oa of oldAddr) ck('an old address still opens: site=' + oa[0], await side(T.all, 'reports', '&site=' + oa[0]) === await side(T.all, 'reports', '&site=' + oa[1]));
+  ck('a made-up side is no side', await side(T.all, 'usage', '&site=%22%3E%3Cb%3E') === await side(T.all, 'usage') && await side(T.all, 'usage', '&site=constructor') === await side(T.all, 'usage'));
+  /* THE ONE-WORD CHANGE the owner may ask for next: no site in the address means the public site alone. */
+  var flip = await require('./esm_dir.js')('dashboard.js', function (f) {
+    var t = fs.readFileSync(path.join(ROOT, 'worker', 'src', f), 'utf8');
+    return f === 'render.js' ? t.replace("DEFAULT_SITE = ''", "DEFAULT_SITE = 'public'") : t;
+  });
+  var fget = async function (q) { var u = new URL(ORIGIN + '/dashboard?' + q); TABLE = T.all; return (await (await flip.handleDashboard(E3, u, new Request(u, { headers: { Cookie: cookie } }))).text()); };
+  var body = function (h) { return tag(h.replace(/ href="[^"]*"/g, '')); };
+  ck('with DEFAULT_SITE on public, a bare address is the public side, and both are still to be had', body(await fget('view=usage')) === body(await side(T.all, 'usage', '&site=public')) && body(await fget('view=usage&site=both')) === body(await side(T.all, 'usage')));
+  ck('...and then it is \u201cboth\u201d that the links keep', leaks(await fget('view=usage&site=both'), 'both').length === 0);
+  globalThis.fetch = oldFetch; TABLE = null;
 
   console.log('\nNames');
   globalThis.RD = {};

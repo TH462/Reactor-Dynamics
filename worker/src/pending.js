@@ -19,7 +19,7 @@
  * browser sends `Origin: null` on the page's own form and every note would be refused.
  */
 
-import { esc, html, PAGE_HEAD, nav, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, readSite, siteQs, etFull } from './render.js';
 
 /* Keys are built from request data, so both patterns are allow-lists: no slash, no leading
  * dot. SVG is left out on purpose (it can carry script). */
@@ -210,7 +210,9 @@ async function readNotes(env) {
 }
 
 const isId = (id) => typeof id === 'string' && REPORT_ID.test(id);
-const reportHref = (id) => '?view=pending&amp;report=' + id;
+/* This page counts nothing, but the site picked on the others goes through it. o.url is missing where a note is put back after a sign-in. */
+const siteOn = (o) => (o.url ? siteQs(readSite(o.url)) : '');
+const reportHref = (id, more) => '?view=pending&amp;report=' + id + more;
 const targetOf = (n) => (n.about === 'general' ? 'general' : n.about + ':' + n.id);
 
 function noteList(notes) {
@@ -223,11 +225,11 @@ function noteList(notes) {
 
 /* <details> is the "Leave a note" button: it opens with no JavaScript. `draft` is the text of a
  * note that did not save, so it comes back open, with the reason, and nothing typed is lost. */
-function noteForm(about, draft) {
+function noteForm(about, draft, more) {
   const mine = draft && draft.about === about;
   return '<details class="note-form"' + (mine ? ' open' : '') + '><summary>Leave a note</summary>'
     + (mine ? '<p class="err">' + esc(draft.error) + '</p>' : '')
-    + '<form method="post" action="/dashboard?view=pending">'
+    + '<form method="post" action="/dashboard?view=pending' + more + '">'
     + '<input type="hidden" name="action" value="note">'
     + '<input type="hidden" name="about" value="' + esc(about) + '">'
     + '<textarea name="text" rows="5" required maxlength="' + NOTE_MAX + '" aria-label="Your note">\n'
@@ -239,7 +241,7 @@ const SAVED = '<p class="warn" role="status">Note saved.</p>';
 const intro = '<p class="muted">Notes are read the next time Claude is working, not instantly.</p>';
 
 async function listPage(env, opts) {
-  const o = opts || {};
+  const o = opts || {}, more = siteOn(o);
   const read = await readIndex(env);
   const said = await readNotes(env);
   const notes = said.notes || [];
@@ -257,14 +259,14 @@ async function listPage(env, opts) {
       + (options.length ? '<p class="lbl">Options</p><ul>' + options.map((x) => '<li>' + words(x) + '</li>').join('') + '</ul>' : '')
       + line('My pick', w.pick)
       + line('With no answer', w.default)
-      + (isId(w.report) ? '<p><a href="' + reportHref(w.report) + '">Read the report &rarr;</a></p>' : '')
-      + (about ? noteList(notes.filter((n) => targetOf(n) === about)) + noteForm(about, o.draft) : '')
+      + (isId(w.report) ? '<p><a href="' + reportHref(w.report, more) + '">Read the report &rarr;</a></p>' : '')
+      + (about ? noteList(notes.filter((n) => targetOf(n) === about)) + noteForm(about, o.draft, more) : '')
       + '</div>';
   }).join('');
   const rows = idx.reports.map((r) => {
     const inner = esc(r.title) + '<span>' + esc(r.date) + ' · ' + esc(r.status) + '</span>';
     return '<div class="item">' + (isId(r.id)
-      ? '<a class="rep" href="' + reportHref(r.id) + '">' + inner + '</a>' : inner) + '</div>';
+      ? '<a class="rep" href="' + reportHref(r.id, more) + '">' + inner + '</a>' : inner) + '</div>';
   }).join('');
 
   // A draft with no box of its own on this page (reports have theirs elsewhere) lands in the general box, never nowhere.
@@ -277,7 +279,7 @@ async function listPage(env, opts) {
   if (read.error) body += '<p class="err">Could not read the pending list: ' + esc(read.error) + '</p>';
   else if (!idx.waiting.length && !idx.reports.length) body += '<p>Nothing pending.</p>';
   if (said.error) body += '<p class="err">Could not read your notes: ' + esc(said.error) + '</p>';
-  body += noteForm('general', draft) + noteList(loose);
+  body += noteForm('general', draft, more) + noteList(loose);
   if (idx.waiting.length || idx.reports.length) {
     body += '<h2>Waiting on you (' + idx.waiting.length + ')</h2>' + (items || '<p class="muted">Nothing.</p>')
       + '<h2>Reports</h2>' + (rows || '<p class="muted">None.</p>');
@@ -286,8 +288,8 @@ async function listPage(env, opts) {
 }
 
 async function reportPage(env, id, opts) {
-  const o = opts || {};
-  const back = '<a class="backlink" href="?view=pending">&larr; all pending</a>';
+  const o = opts || {}, more = siteOn(o);
+  const back = '<a class="backlink" href="?view=pending' + more + '">&larr; all pending</a>';
   const notFound = () => page('Not found', back + '<p>Not found.</p>', 404, o.url);
   if (!isId(id)) return notFound();
   let text;
@@ -297,7 +299,7 @@ async function reportPage(env, id, opts) {
     text = await obj.text();
   } catch (e) {
     if (o.draft) return listPage(env, o);      // it still has a box for the typed text
-    return page('Pending', back + '<p class="err">Could not read this report: ' + esc((e && e.message) || e) + '</p>');
+    return page('Pending', back + '<p class="err">Could not read this report: ' + esc((e && e.message) || e) + '</p>', 200, o.url);
   }
   const read = await readIndex(env);
   const meta = (read.index ? read.index.reports.find((r) => r.id === id) : null) || null;
@@ -309,11 +311,11 @@ async function reportPage(env, id, opts) {
     const said = await readNotes(env);
     notes = '<hr>' + (said.error ? '<p class="err">Could not read your notes: ' + esc(said.error) + '</p>'
       : noteList(said.notes.filter((n) => targetOf(n) === 'report:' + id)))
-      + noteForm('report:' + id, o.draft) + intro;
+      + noteForm('report:' + id, o.draft, more) + intro;
   }
   return page(title, back + (o.saved ? SAVED : '') + '<h1>' + esc(title) + '</h1>'
     + (meta ? '<p class="muted">' + esc(meta.date) + ' · ' + esc(meta.status) + '</p>' : '')
-    + markdown(text) + notes, o.status);
+    + markdown(text) + notes, o.status, o.url);
 }
 
 async function image(env, name) {
@@ -342,7 +344,7 @@ export async function pendingNote(env, url, request, form) {
   const m = /^(item|report):(.*)$/.exec(about);
   const reportId = m && m[1] === 'report' && isId(m[2]) ? m[2] : null;
   const refuse = (error, status) => {
-    const opts = { draft: { about, text, error }, status };
+    const opts = { draft: { about, text, error }, status, url };
     return reportId ? reportPage(env, reportId, opts) : listPage(env, opts);
   };
 
@@ -353,7 +355,7 @@ export async function pendingNote(env, url, request, form) {
     const list = m && read.index ? read.index[m[1] === 'item' ? 'waiting' : 'reports'] : [];
     const found = m && isId(m[2]) ? list.find((x) => x.id === m[2]) : null;
     if (!found) {
-      return listPage(env, { draft: { about: 'general', text, error: 'Not saved: that item is no longer on the list. Send it as a general note.' }, status: 400 });
+      return listPage(env, { draft: { about: 'general', text, error: 'Not saved: that item is no longer on the list. Send it as a general note.' }, status: 400, url });
     }
     kind = m[1]; id = m[2]; title = String(found.title || '');
   }
@@ -374,7 +376,7 @@ export async function pendingNote(env, url, request, form) {
   return new Response(null, {
     status: 303,
     headers: {
-      Location: '/dashboard?view=pending' + (reportId ? '&report=' + reportId : '') + '&saved=1',
+      Location: '/dashboard?view=pending' + (reportId ? '&report=' + reportId : '') + siteQs(readSite(url)).replace('&amp;', '&') + '&saved=1',
       'Cache-Control': 'no-store',
     },
   });

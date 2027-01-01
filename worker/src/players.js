@@ -15,10 +15,11 @@
  * TOTALS for two years, never a row per player. The page reads the rows for the days that are kept
  * and the totals only for the days before them, so a missed night costs nothing for three months.
  *
- * PUBLIC SITE ONLY: the test site is mostly the owner. Every import here must stay clear of rollup.js,
+ * THE PUBLIC SITE ONLY, unless the page's switch asks for the test site, which is mostly the owner. The nightly totals are always the public site's. Every import here must stay clear of rollup.js,
  * which imports this file. */
 import { DATASET } from './cfapi.js';
 import { etDay } from './render.js';
+import { channelSql } from './report_site.js';
 
 export const DAY_MARKS = [2, 3, 5, 10, 20, 30];
 export const MINUTE_MARKS = [10, 30, 60, 180, 600];
@@ -34,8 +35,8 @@ export const NOT_PLAY = ['play', 'pause', 'reset', 'set_speed', 'set_attention_s
   'instructor_continue', 'instructor_interact', 'acknowledge_alarm', 'acknowledge_all_alarms', 'plot_1m_point', 'plot_1m_clear', 'rod_stop'];
 const weight = (r) => Math.max(1, num(r.si));
 
-const FROM = (names) => `FROM ${DATASET} WHERE blob1 IN (${names.map((n) => "'" + n + "'").join(', ')})
-    AND blob2 = 'public' AND blob4 <> '' AND double11 < 1 AND `;
+const from = (site) => (names) => `FROM ${DATASET} WHERE blob1 IN (${names.map((n) => "'" + n + "'").join(', ')})
+    AND ${channelSql(site, "blob2 = 'public'")} AND blob4 <> '' AND double11 < 1 AND `;
 
 /* A column no stored row carries is an error in this SQL, not an empty answer (cfapi.js). Until the first
  * 1.12.5 visit that is what naming the counters gives; any other failure is a failure. */
@@ -44,8 +45,8 @@ const absent = (e) => /unable to find type of column/i.test(String((e && e.messa
 /* run: (query) -> rows. win: the window as SQL. -> { visits: Map id -> visit, marks, capped }
  * A visit is one session id. It can start several times (another starting condition): the first row stands,
  * and the lightest one gives the weight `w`, the number of visits this one stands for. */
-export async function readVisits(run, win) {
-  const lim = ` LIMIT ${CAP + 1}`;
+export async function readVisits(run, win, site) {
+  const FROM = from(site), lim = ` LIMIT ${CAP + 1}`;
   const [starts, counters, used, refs] = await Promise.all([
     run(`SELECT blob4 AS s, timestamp AS t, blob11 AS country, blob13 AS device, blob14 AS browser, double13 AS back, _sample_interval AS si
       ${FROM(['session_start'])}double13 >= 0 AND ${win} ORDER BY t${lim}`),

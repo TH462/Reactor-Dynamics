@@ -10,8 +10,9 @@
  *
  * EVERY READ RUNS AT ONCE through attempt() (OWNER, 2026-12-23: the page took 9 to 21 s one read after another): a
  * failed read costs its own box. Speed, throttling and the nightly job are on health.js; ratings are on the Feedback page. */
-import { html, PAGE_HEAD, nav, table, etDay, etDayStartMs, esc } from './render.js';
+import { html, PAGE_HEAD, nav, siteBar, readSite, siteQs, table, etDay, etDayStartMs, esc } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
+import { channelSql, NO_TRAFFIC } from './report_site.js';
 import { returningSection, windowClause } from './returning.js';
 import { playersSection, PLAYERS_CSS } from './players_view.js';
 import { botFilter, botNote } from './filters.js';
@@ -19,7 +20,7 @@ import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer, deepLinkLandings,
   deepLinkLandingsByDay, periodDelta, priorRange, dayRange, prevDay } from './stats.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
-import { readRange, rangeBar, wantsAll, attempt, failed, back, shortDate } from './range.js';
+import { readRange, rangeBar, wantsAll, attempt, failed, back, shortDate, keptNote } from './range.js';
 import { readReturnDays, returnDays } from './daily.js';
 import { countryName, pageName, spelled } from './names.js';
 
@@ -87,7 +88,7 @@ function rumRows(group, map, key, opts) {
  * repo, it cannot go stale, and it marks when users actually GOT the release rather than when
  * it was tagged.
  *
- * PUBLIC CHANNEL ONLY (`blob2 = 'public'`), not merely `<> 'dev'` (the standing ruling this
+ * PUBLIC CHANNEL ONLY (the test side of the switch asks for its own versions) (`blob2 = 'public'`), not merely `<> 'dev'` (the standing ruling this
  * page's other queries follow). This chart's traffic IS Cloudflare Web Analytics RUM for
  * reactordynamics.com — a preview build reaching the tester site
  * (develop.reactor-dynamics.pages.dev) is a different domain and contributes NONE of the
@@ -111,9 +112,10 @@ export function markersByDay(releaseRows, days) {
   return by;
 }
 
-export async function fetchReleaseMarkers(apiToken) {
+export async function fetchReleaseMarkers(apiToken, site) {
+  const mine = channelSql(site, "blob2 = 'public'");
   return sql(apiToken, `SELECT blob3 AS release, min(timestamp) AS first_seen
-     FROM ${DATASET} WHERE blob2 = 'public' AND blob3 <> '' GROUP BY release`);
+     FROM ${DATASET} WHERE ${mine} AND blob3 <> '' GROUP BY release`);
 }
 
 const RUM_COLS = [{ key: 'pageloads', label: 'Page views', num: true }, { key: 'visits', label: 'Visits', num: true }];
@@ -170,7 +172,33 @@ function ranked(rows, m, label, unit) {
 }
 
 const TOP = (w) => '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS + PLAYERS_CSS
-    + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>';
+    + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>'
+    + siteBar('analytics', w.site, w.dates, { mixed: 'New and returning visits are counted from both sites together here. Everything else is the public site alone.' });
+
+/* The boxes that come from the events of the simulator, which both sides have. */
+const retTile = (ret, newN, backN) => '<div class="box"><h2>Returning</h2>' + (ret.err ? failed('This number', ret) : newN + backN ? '<div class="n">' + Math.round((100 * backN) / (newN + backN)) + '%</div><p>of simulator visits</p>'
+  : '<div class="n">–</div><p>No simulator visits</p>') + '</div>';
+const retBody = (ret, retRows, retText, bots) => (ret.err ? failed('New and returning visits', ret)
+  : trend(retRows, ['New', 'Returning'], { dayText: dayWords, label: 'New and returning simulator visits per day', empty: 'Nothing was recorded in these dates.' })
+    + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : ''))
+  + '<p class="sub">Simulator visits. A returning visitor on another browser counts as new, so Returning is a low count.</p>'
+  + fold('How long they were away', retText.err ? failed('Returning visits', retText) : retText.v)
+  + botNote(bots.v || { err: bots.err }, esc);
+
+/* THE TEST SIDE. Visits to the website come from Cloudflare, live and through the nightly store, and it counts the public site alone: none of it is
+ * read here, and the page says what is missing. What is left is the events of the simulator. */
+async function testVisitors(env, url, ask) {
+  const t = env.CF_ANALYTICS_TOKEN, today = etDay(Date.now()), w = readRange(url, today), { from, to, site } = w;
+  const botsP = ask(() => botFilter(t, windowClause(priorRange(from, to).from, to), site)), list = botsP.then((b) => b.v || { where: '', err: b.err });
+  const [people, bots, ret, retText] = await Promise.all([ask(() => playersSection((q) => sql(t, q), null, from, to, today, site)), botsP,
+    list.then((b) => ask(() => readReturnDays(t, from, to, b.where, site))), list.then((b) => ask(() => returningSection(t, from, to, b, site)))]);
+  const rows = ret.v ? returnDays(from, to, today, ret.v) : [], n = (i) => rows.reduce((a, d) => a + (d.v[i] || 0), 0), box = (title, body) => '<div class="box"><h2>' + title + '</h2>' + body + '</div>';
+  return html(TOP(w) + '<p class="sub">' + esc(shortDate(from, today)) + ' to ' + esc(shortDate(to, today)) + (to === today ? ', today included' : '') + '.</p>' + rangeBar('analytics', w, today) + keptNote(w, today)
+    + '<div class="kpis">' + (ret.err ? '' : box('Simulator visits', '<div class="n">' + count(n(0) + n(1)) + '</div><p>that said whether they were new</p>')) + retTile(ret, n(0), n(1)) + '</div>'
+    + box('New and returning visits over time', retBody(ret, rows, retText, bots))
+    + box('Website visits, page views, countries, referrers, pages and devices', '<p>' + NO_TRAFFIC + ' <a href="?view=analytics' + w.dates + siteQs('public') + '">Show the public site</a></p>')
+    + box('Players who come back', people.err ? failed('Players who come back', people) : people.v) + '</div>' + CHART_JS + '</body></html>');
+}
 
 // ---------------------------------------------------------------- the page
 export async function analyticsPage(env, url) {
@@ -178,6 +206,8 @@ export async function analyticsPage(env, url) {
   const nowMs = Date.now(), today = etDay(nowMs);
   const store = (fn) => attempt(async () => { if (!db) throw new Error('no STATS binding'); return fn(); });
   const ask = (fn) => attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return fn(); });
+  const site = readSite(url);
+  if (site === 'test') return testVisitors(env, url, ask);
 
   const srP = store(() => storeRange(db));
   /* "All" is stopped at the retention floor: the nightly delete runs just after midnight, so for a moment the oldest
@@ -203,7 +233,7 @@ export async function analyticsPage(env, url) {
   const dim = (d, cf, field) => Promise.all([closed(() => groupBy(db, d, from, closedTo, KEYS), []), by(cf, (x) => ({ key: field(x) }))]);
 
   const prior = priorRange(from, to);
-  const botsP = ask(() => botFilter(t, windowClause(prior.from, to)));
+  const botsP = ask(() => botFilter(t, windowClause(prior.from, to), site));
   /* The part of the window without today, against the same number of days before it: a part-day is never compared. */
   const cmp = from <= closedTo ? priorRange(from, closedTo) : null;
   const [people, sr, bots, totals, before, deepDays, hours, marks, ret, retText, path, country, device, browser, os, reach, botRows, deep, refs, cross] = await Promise.all([
@@ -213,9 +243,9 @@ export async function analyticsPage(env, url) {
     /* THE LIMIT IS SIZED OFF THE GROUPING: rumGroup adds `bot`, so this groups hour by bot. An Eastern day has at most
      * 25 hours, times 2. At 26 the evening was dropped without an error. */
     live('datetimeHour', 'datetimeHour_ASC', 50, () => ({})),
-    ask(async () => markersByDay(await fetchReleaseMarkers(t), dayRange(from, to))),
-    botsP.then((b) => ask(() => readReturnDays(t, from, to, (b.v || { where: '' }).where))),
-    botsP.then((b) => ask(() => returningSection(t, from, to, b.v))),
+    ask(async () => markersByDay(await fetchReleaseMarkers(t, site), dayRange(from, to))),
+    botsP.then((b) => ask(() => readReturnDays(t, from, to, (b.v || { where: '' }).where, site))),
+    botsP.then((b) => ask(() => returningSection(t, from, to, b.v, site))),
     dim('path', 'requestPath', (d) => d.requestPath || ''), dim('country', 'countryName', (d) => d.countryName || ''),
     dim('device', 'deviceType', (d) => d.deviceType || ''), dim('browser', 'userAgentBrowser', (d) => d.userAgentBrowser || ''),
     dim('os', 'userAgentOS', (d) => d.userAgentOS || ''), dim('nav_type', 'navigationType', (d) => d.navigationType || ''),
@@ -315,21 +345,15 @@ export async function analyticsPage(env, url) {
     + '<p class="sub">' + esc(shortDate(from, today)) + ' to ' + esc(shortDate(to, today)) + (includesToday ? ', today included' : '') + '.</p>' + rangeBar('analytics', w, today)
     + (asked < from ? '<p class="sub">You picked ' + esc(shortDate(asked, today)) + '. The site’s own count begins ' + esc(shortDate(from, today)) + ', so this page starts there.</p>' : '')
     + warn(siteFail || !gone.length ? '' : 'No data for ' + gone.length + ' of ' + rows.length + ' days, so these totals are short. '
-      + (sr.v && from < sr.v.first ? 'The site’s own count begins ' + esc(shortDate(sr.v.first, today)) + '. ' : '') + '<a href="?view=health">Health</a>')
+      + (sr.v && from < sr.v.first ? 'The site’s own count begins ' + esc(shortDate(sr.v.first, today)) + '. ' : '') + '<a href="?view=health' + siteQs(site) + '">Health</a>')
     + warn(hours.err ? 'Today could not be read, so the website numbers end yesterday. <span class="mono">' + esc(hours.err) + '</span>' : '')
     + '<div class="kpis">' + tile('Website visits', 'visits') + tile('Page views', 'pageloads')
-    + '<div class="box"><h2>Returning</h2>' + (ret.err ? failed('This number', ret) : newN + backN ? '<div class="n">' + Math.round((100 * backN) / (newN + backN)) + '%</div><p>of simulator visits</p>'
-      : '<div class="n">–</div><p>No simulator visits</p>') + '</div></div>'
+    + retTile(ret, newN, backN) + '</div>'
     + box('Visits over time', (siteFail ? failed('Website visits', siteFail) : trend(siteDays, ['Visits', 'Page views'], { dayText: dayWords, label: 'Website visits and page views per day',
       gapText: (d) => (d.partial ? 'could not be read' : 'no data'), table: dayTable, beside: how }))
       + '<p class="sub">' + (includesToday ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data, not a zero.</p>'
       + (marks.err ? failed('New versions', marks) : ''))
-    + box('New and returning visits over time', (ret.err ? failed('New and returning visits', ret)
-      : trend(retRows, ['New', 'Returning'], { dayText: dayWords, label: 'New and returning simulator visits per day', empty: 'Nothing was recorded in these dates.' })
-        + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : ''))
-      + '<p class="sub">Simulator visits. A returning visitor on another browser counts as new, so Returning is a low count.</p>'
-      + fold('How long they were away', retText.err ? failed('Returning visits', retText) : retText.v)
-      + botNote(bots.v || { err: bots.err }, esc))
+    + box('New and returning visits over time', retBody(ret, retRows, retText, bots))
     + box('Players who come back', people.err ? failed('Players who come back', people) : people.v)
     + '<div class="vg">' + simple('Countries', country, 'visits', 'Country', 'countries', countryName) + refBox
     + simple('Pages', path, 'pageloads', 'Page', 'pages', pageName) + simple('Devices', device, 'visits', 'Device', 'devices')

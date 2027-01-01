@@ -18,8 +18,9 @@
  * ALL READS START TOGETHER, each through attempt(): a slow or failed one costs its own box and says
  * so, never a zero. The version comes from the address and is used as it is, so nothing waits for the
  * version list; an unknown one shows nothing and says so, and never widens to all versions. */
-import { esc, html, PAGE_HEAD, nav, table, dur, etDay } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, table, dur, etDay } from './render.js';
 import { readRange, rangeBar, rangeFields, attempt, failed, shortDate, keptNote } from './range.js';
+import { channelSql } from './report_site.js';
 import { windowClause } from './returning.js';
 import { SIM_ROWS, botFilter, botNote, notSavannah, HER_ROWS } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE } from './cfapi.js';
@@ -356,17 +357,17 @@ export async function usagePage(env, url) {
     + '<title>Playing — Reactor Dynamics</title></head><body>' + nav('usage', range) + '<div class="pl"><h1>Playing</h1>' + body + '</div>' + CHART_JS + '</body></html>');
   if (!t) return page('<p class="warn">The simulator’s data cannot be read: no <span class="mono">CF_ANALYTICS_TOKEN</span> secret is set.</p>');
 
-  const since = windowClause(range.from, range.to), asked = url.searchParams.get('version') || 'all', cut = asked.lastIndexOf('|');
-  const picked = asked === 'all' ? null : { release: cut < 0 ? asked : asked.slice(0, cut), channel: cut < 0 ? 'public' : asked.slice(cut + 1) };
-  const botRead = await attempt(() => botFilter(t, since)), bots = botRead.v || { where: '', err: botRead.err };
-  const sim = `blob2 <> 'dev' AND ${since}${SIM_ROWS}${bots.where}`, shipRead = await attempt(() => notSavannah(t, sim)), ship = shipRead.v || { where: ` AND NOT ${HER_ROWS}` };
+  const site = range.site, since = windowClause(range.from, range.to), asked = url.searchParams.get('version') || 'all', cut = asked.lastIndexOf('|');
+  const picked = asked === 'all' ? null : { release: cut < 0 ? asked : asked.slice(0, cut), channel: cut < 0 ? (site === 'test' ? 'preview' : 'public') : asked.slice(cut + 1) };
+  const botRead = await attempt(() => botFilter(t, since, site)), bots = botRead.v || { where: '', err: botRead.err };
+  const sim = `${channelSql(site)} AND ${since}${SIM_ROWS}${bots.where}`, shipRead = await attempt(() => notSavannah(t, sim)), ship = shipRead.v || { where: ` AND NOT ${HER_ROWS}` };
   const everyone = sim + ship.where;
   const mine = picked ? ` AND blob3 = ${sqlStr(picked.release)} AND blob2 = ${sqlStr(picked.channel)}` : '';
   const where = everyone + mine, ask = (fn) => attempt(fn);
 
   const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, states, refused, firsts, named, saves, news] = await Promise.all([
     ask(() => releaseOptions(t, everyone)), ask(() => readLengths(t, where)),
-    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + ship.where + mine)), ask(() => fetchReleaseMarkers(t)),
+    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + ship.where + mine, site)), ask(() => fetchReleaseMarkers(t, site)),
     ask(() => byKey(t, where, 'session_start', 'blob5', (k) => (Object.prototype.hasOwnProperty.call(GUIDED_STARTS, k) ? GUIDED_STARTS[k].title + ' (scenario)' : startName(k)))),
     ask(() => readFirstMinute(t, where)),
     ask(() => readControls(t, where)),
@@ -375,8 +376,8 @@ export async function usagePage(env, url) {
     ask(() => byKey(t, where, 'failure_inject', 'blob8', (k) => failureName(String(k || '')))),
     ask(() => readStates(t, where)), ask(() => readRefused(t, where)),
     /* The first row ever kept of each part, whatever the range or the version: before it nobody COULD be counted. */
-    ask(() => sql(t, `SELECT ${PART_KEY} AS part, min(timestamp) AS first_seen FROM ${DATASET} WHERE blob2 <> 'dev'${SIM_ROWS} GROUP BY part`)),
-    ask(() => sql(t, `SELECT min(timestamp) AS first_seen FROM ${DATASET} WHERE blob1 = 'failure_inject' AND blob2 <> 'dev'`)),
+    ask(() => sql(t, `SELECT ${PART_KEY} AS part, min(timestamp) AS first_seen FROM ${DATASET} WHERE ${channelSql(site)}${SIM_ROWS} GROUP BY part`)),
+    ask(() => sql(t, `SELECT min(timestamp) AS first_seen FROM ${DATASET} WHERE blob1 = 'failure_inject' AND ${channelSql(site)}`)),
     ask(() => byKey(t, where, 'save_use', 'blob5', saveName)),
     ask(() => readNews(t, where.replace(SIM_ROWS, " AND blob4 <> ''"))),
   ]);
@@ -389,10 +390,11 @@ export async function usagePage(env, url) {
     + '<label>Version <select name="version" onchange="this.form.submit()">' + opt('all', 'All versions') + (known ? '' : opt(optKey(picked), label))
     + releases.v.map((r) => opt(optKey(r), (r.release || '(none)').replace(/^Alpha /, '') + (r.channel === 'public' ? '' : ' ' + r.channel) + ' (' + visits(r.n) + ')')).join('')
     + '</select></label> <button type="submit">Show</button></form>';
-  const top0 = rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc)
+  /* The switch drops the version: the other site has its own. */
+  const top0 = siteBar('usage', site, range.dates, { mixed: 'Visits to the public site and to the test site are counted together here.' }) + rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc)
     + (shipRead.err ? failed('Which visits opened only the NS Savannah', shipRead) : ship.capped ? '<p class="warn">More than ' + ship.n + ' visits opened only the NS Savannah; the rest of them are counted here.</p>' : '')
     + sub('The NS Savannah is not in these numbers. She has <a href="?view=savannah' + range.qs + '">a page of her own</a>.');
-  if (total === 0) return page(top0 + '<p>No visits to the simulator in ' + esc(range.label) + (picked ? ' on version ' + esc(label) : '') + '.</p>');
+  if (total === 0) return page(top0 + '<p>No visits to the simulator ' + (site ? 'on the ' + site + ' site ' : '') + 'in ' + esc(range.label) + (picked ? ' on version ' + esc(label) : '') + '.</p>');
 
   const say = (d) => shortDate(d, today), gap = (r) => (d) => (r.err ? 'could not be read' : 'no data');
   const playDays = dayRange(range.from, range.to).map((day) => {
@@ -476,5 +478,5 @@ export async function usagePage(env, url) {
         why: [...r.why.entries()].map(([k, n]) => k + ' ' + n).join(', ') || 'not recorded' })), [col('name', 'Control', 1), col('refused', 'Refused'), col('presses', 'Presses'), col('share', 'Refused, % of presses'), col('why', 'Reason', 1)])
       + fold('What is not in here', sub('Play, reset and starting a scenario do not go through this check. Presses from versions too old to report a refusal are left out, not counted as accepted.')))
     + '</div>' + fold('How these are counted', sub('These are visits, not people. The data store drops a small share of the rows, so visits are a low count, while presses are corrected for it. Quick repeats of one control, less than a quarter of a second apart, are one press. '
-      + 'Bots, test builds and visits that only saw the website are left out.')) );
+      + 'Bots, copies on a developer’s own computer and visits that only saw the website are left out.')) );
 }

@@ -3,16 +3,17 @@
  * (OWNER, 2026-12-23, asked why only 22 % finished Raise power in 1.11.2. The answer was one step
  * that went from about 3 to 14 minutes. compare() is here so that the site says it by itself.)
  *
- * PUBLIC VERSIONS ONLY, no bots. The unit is a visit. `walkthrough_step` is sent when a step is
+ * THE PUBLIC SITE ONLY, unless the test site is picked; no bots. The unit is a visit. `walkthrough_step` is sent when a step is
  * checked off, 0-based on the wire and printed from 1; its double1 is the wall time on that step.
  *
  * THE COMPARISON IS NEWEST AGAINST ALL EARLIER VERSIONS IN THE RANGE TOGETHER, per walkthrough, by exact tests that share
  * one bar across everything the page compares (odds.js), so that a page with nothing wrong rarely shows a warning.
  * STEPS ARE COMPARED ONLY WITH VERSIONS OF THE SAME NUMBER OF STEPS: the wire carries a
  * position, not an identity, so after a step is added or removed "step 5" is another step. */
-import { esc, html, PAGE_HEAD, nav, dur, etDay } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, dur, etDay } from './render.js';
 import { sql, DATASET } from './cfapi.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
+import { channelSql } from './report_site.js';
 import { fetchReleaseMarkers } from './analytics.js';
 import { walkthroughName, WALKTHROUGHS, LESSONS } from './names.js';
 import { windowClause } from './returning.js';
@@ -112,8 +113,8 @@ export function compare(runs, order) {
   return { worse, few, same, alone };
 }
 
-export async function readRuns(t, where) {
-  const pub = `blob2 = 'public' AND ${where}`;
+export async function readRuns(t, where, site) {
+  const pub = `${channelSql(site, "blob2 = 'public'")} AND ${where}`;
   const [starts, ends, steps, parts] = await Promise.all([
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n, max(double10) AS steps FROM ${DATASET}
       WHERE blob1 = 'walkthrough_start' AND ${pub} GROUP BY rel, id LIMIT 5000`),
@@ -245,20 +246,20 @@ const STYLE = `<style>
 
 export async function walkthroughsPage(env, url) {
   const today = etDay(Date.now()), range = readRange(url, today);
-  const t = env.CF_ANALYTICS_TOKEN, since = windowClause(range.from, range.to);
+  const t = env.CF_ANALYTICS_TOKEN, since = windowClause(range.from, range.to), site = range.site;
   const top = '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + STYLE + '<title>Walkthroughs — Reactor Dynamics</title></head><body>'
-    + nav('walkthroughs', range) + '<div class="wt"><h1>Walkthroughs</h1>';
+    + nav('walkthroughs', range) + '<div class="wt"><h1>Walkthroughs</h1>' + siteBar('walkthroughs', site, range.dates);
   const fail = (e) => html(top + '<p class="err">The walkthroughs could not be read. This is not a zero. <span class="mono">' + esc(e) + '</span></p></div></body></html>');
   if (!t) return fail('no CF_ANALYTICS_TOKEN secret is set');
-  const bots = (await attempt(() => botFilter(t, since)));
+  const bots = (await attempt(() => botFilter(t, since, site)));
   const b = bots.v || { where: '', err: bots.err };
-  const [runsR, relR, detR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where)), attempt(() => fetchReleaseMarkers(t)),
-    attempt(() => readDetails(t, since + SIM_ROWS + b.where))]);
+  const [runsR, relR, detR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where, site)), attempt(() => fetchReleaseMarkers(t, site)),
+    attempt(() => readDetails(t, since + SIM_ROWS + b.where, site))]);
   if (runsR.err) return fail(runsR.err);
   const runs = runsR.v, order = versionOrder(runs);
   const first = new Map((relR.v || []).map((r) => [String(r.release), String(r.first_seen)]));
   const bar = rangeBar('walkthroughs', range, today, { v: url.searchParams.get('v') }) + keptNote(range, today);
-  if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in ' + esc(range.label) + '.</p></div></body></html>');
+  if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in ' + esc(range.label) + (site === 'test' ? ' on the test site' : '') + '.</p></div></body></html>');
   const rel = order.find((r) => short(r) === short(url.searchParams.get('v') || '')) || order[0];
   const c = compare(runs, order);
   const slow = (id) => new Set(rel !== order[0] ? [] : c.worse.filter((w) => w.id === id).flatMap((w) => w.found.filter((f) => f.kind === 'slow').map((f) => f.step)));
@@ -276,6 +277,6 @@ export async function walkthroughsPage(env, url) {
     + (detR.err ? failed('Rewinds, check-offs, scenario rows and lesson parts', detR) : detR.v.capped ? '<p class="warn">Too many rows to read; the scenario rows and lesson parts are short.</p>' : '')
     + draw(live)
     + [['Scenarios', SCENARIO], ['Lessons', LESSON]].map(([h, k]) => (kind(k).length ? '<h1>' + h + '</h1>' + draw(kind(k)) : '')).join('') + (gone.length ? fold('Walkthroughs that were removed (' + gone.length + ')', draw(gone)) : '')
-    + fold('How these are counted', '<p class="sub">These are visits, not people, and only real visitors on public versions. The data store drops a small share of the rows, '
+    + fold('How these are counted', '<p class="sub">These are visits, not people, and only real visitors on ' + (site === 'test' ? 'the test site' : 'public versions') + '. The data store drops a small share of the rows, '
       + 'so a visit seen at a later step is counted as past the earlier ones.</p>') + '</div></body></html>');
 }

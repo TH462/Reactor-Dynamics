@@ -12,7 +12,7 @@
  *
  * Read from Analytics Engine (3-month retention, the page's 90-day preset); blob5 carries the same
  * keys into the rollup for later. Dev rows and bot sessions are excluded like Returning players. */
-import { CHANNEL_OF } from './report_site.js';
+import { channelSql, siteOf } from './report_site.js';
 import { sql, DATASET } from './cfapi.js';
 import { botFilter, botNote } from './filters.js';
 import { etDayStartMs, esc, table, pctBar } from './render.js';
@@ -76,8 +76,8 @@ export function stepRatingRows(byKey, kind = 'step') {
       pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
 }
 
-// Bug reports the bucket received in the window: key bundles/<utc day>/<base36 ms>-<rand>.json[.gz].
-export async function bundlesInWindow(env, from, to) {
+// Bug reports the bucket received in the window, from one site when one is picked (the stamped Origin; a report without one is on neither side): key bundles/<utc day>/<base36 ms>-<rand>.json[.gz].
+export async function bundlesInWindow(env, from, to, site) {
   if (!env || !env.BUNDLES) return { n: null, err: 'no bucket bound' };
   const lo = etDayStartMs(from), hi = etDayStartMs(nextDay(to));
   try {
@@ -92,11 +92,11 @@ export async function bundlesInWindow(env, from, to) {
     const countDay = async (day) => {
       let n = 0, cursor;
       do {
-        const listed = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor });
+        const listed = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor, ...(site ? { include: ['customMetadata'] } : {}) });
         for (const o of listed.objects) {
           const id = (String(o.key).split('/')[2] || '');
           const ms = parseInt(id.split('-')[0], 36);
-          if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;
+          if (Number.isFinite(ms) && ms >= lo && ms < hi && (!site || siteOf(o.customMetadata && o.customMetadata.origin) === site)) n++;
         }
         cursor = listed.truncated ? listed.cursor : undefined;
       } while (cursor);
@@ -115,20 +115,19 @@ export async function bundlesInWindow(env, from, to) {
 /* `received`: null when the caller lists the stored reports itself and prints their count; left out, they are counted here. */
 export async function feedbackSection(apiToken, env, from, to, received, site) {
   const since = windowClause(from, to);
-  const bots = await botFilter(apiToken, since);
-  const only = site ? ` AND blob2 = '${CHANNEL_OF[site]}'` : '';       // the page's site picker
-  const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev'${only} AND ${since}${bots.where}`;
+  const bots = await botFilter(apiToken, since, site);
+  const where = `WHERE blob1 IN ${EVENTS} AND ${channelSql(site)} AND ${since}${bots.where}`;
   /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps then. */
   /* ONE VISIT COUNTS ONCE per answer: added up over the keys, a visit that sent with and without a recording counted twice
    * and more reports were accepted than sent. */
   const sentBy = (ok) => sql(apiToken, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
-      WHERE blob1 = 'feedback_send' AND blob5 LIKE '%:${ok}' AND blob2 <> 'dev'${only} AND ${since}${bots.where}`).then((r) => Number((r[0] || {}).n || 0));
+      WHERE blob1 = 'feedback_send' AND blob5 LIKE '%:${ok}' AND ${channelSql(site)} AND ${since}${bots.where}`).then((r) => Number((r[0] || {}).n || 0));
   const [byKey, byEv, bundles, sent, failed] = await Promise.all([
     sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`),
     sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`),
-    received === null ? null : bundlesInWindow(env, from, to), sentBy('true'), sentBy('false')]);
+    received === null ? null : bundlesInWindow(env, from, to, site), sentBy('true'), sentBy('false')]);
   const evN = (ev) => Number((byEv.find((r) => r.ev === ev) || {}).n || 0);
   const keyN = (ev, test) => byKey.filter((r) => r.ev === ev && test(String(r.k || ''))).reduce((s, r) => s + Number(r.n || 0), 0);
 
@@ -191,5 +190,5 @@ export async function feedbackSection(apiToken, env, from, to, received, site) {
   return clear + '<h3>The feedback form</h3>' + form + fold('The one-time note about the Feedback button', nudge) + fold('Step ratings, retired Dec 21', steps)
     + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
-    + '<p class="muted">Counts visits, not people, and never what anyone wrote. Test copies and bots are left out.</p>';
+    + '<p class="muted">Counts visits, not people, and never what anyone wrote. Bots and copies on a developer’s own computer are left out.</p>';
 }

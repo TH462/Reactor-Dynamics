@@ -7,10 +7,11 @@
  * SPEED IS JUDGED AT THE 75TH PERCENTILE by Google's published limits (web.dev/articles/vitals: LCP 2.5 s and 4 s, INP
  * 200 ms and 500 ms, CLS 0.1 and 0.25). A value over the first limit is fair, over the second poor. The RAW value is
  * judged, never the rounded one that is printed. */
-import { html, PAGE_HEAD, nav, table, dayLabel, etDay, windowStartMs, RUM_FULL_RES_DAYS, esc } from './render.js';
+import { html, PAGE_HEAD, nav, siteBar, readSite, datesOf, table, dayLabel, etDay, windowStartMs, RUM_FULL_RES_DAYS, esc } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { windowClause } from './returning.js';
+import { channelSql, UNMARKED, NO_TRAFFIC } from './report_site.js';
 import { dailyTotals, dayRange, rollupHealth } from './stats.js';
 import { fold, CHART_CSS } from './charts.js';
 import { attempt, failed, back, shortDate } from './range.js';
@@ -271,22 +272,25 @@ const STYLE = `<style>
 </style>`;
 
 const QUIET_HOURS = 24;
+const NO_SPEED = 'Not measured for the test site. Cloudflare measures the speed, and it measures the public site only.';
 export async function healthPage(env, url) {
-  const nowMs = Date.now(), today = etDay(nowMs), t = env.CF_ANALYTICS_TOKEN, db = env.STATS;
+  const nowMs = Date.now(), today = etDay(nowMs), t = env.CF_ANALYTICS_TOKEN, db = env.STATS, site = readSite(url), test = site === 'test';
   const first = back(today, GAP_DAYS), last = back(today, 1);
   const ask = (fn) => attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return fn(); });
   const store = (fn) => attempt(async () => { if (!db) throw new Error('no STATS binding'); return fn(); });
   const vFrom = new Date(windowStartMs(nowMs, RUM_FULL_RES_DAYS)).toISOString(), vTo = new Date(nowMs).toISOString();
   /* READ BY COUNT, SORTED HERE BY THE p75: the 10 busiest are not the 10 slowest. */
-  const byPage = (dims, field, total, map) => ask(async () => vitalsRows(await gql(t, vitalsGroup(dims, 'count_DESC', READ, vFrom, vTo, field, total)), map, field, total)
-    .filter((r) => r.p75 != null && r.p75 >= 0 && r.samples > 0).sort((a, b) => b.p75 - a.p75 || b.samples - a.samples));
+  /* Cloudflare measures the public site alone, so its questions are not asked on the test side. */
+  const cloud = (fn) => (test ? Promise.resolve({ v: null }) : fn());
+  const byPage = (dims, field, total, map) => cloud(() => ask(async () => vitalsRows(await gql(t, vitalsGroup(dims, 'count_DESC', READ, vFrom, vTo, field, total)), map, field, total)
+    .filter((r) => r.p75 != null && r.p75 >= 0 && r.samples > 0).sort((a, b) => b.p75 - a.p75 || b.samples - a.samples)));
   const [bots, pipe, days, throttle, speed, lcp, inp, cls] = await Promise.all([
-    ask(() => botFilter(t, windowClause(first, today))),
-    store(() => rollupHealth(db)), store(() => dailyTotals(db, first, last)),
+    ask(() => botFilter(t, windowClause(first, today), site)),
+    store(() => rollupHealth(db)), cloud(() => store(() => dailyTotals(db, first, last))),
     ask(() => sql(t, `SELECT blob5 AS route, sum(_sample_interval) AS n
         FROM ${DATASET} WHERE blob1 = 'rate_limited' AND timestamp > NOW() - INTERVAL '1' DAY
         GROUP BY route`)),
-    ask(() => readSpeed(t, vFrom, vTo)),
+    cloud(() => ask(() => readSpeed(t, vFrom, vTo))),
     byPage('largestContentfulPaintPath', 'largestContentfulPaintP75', 'lcpTotal', (d) => ({ path: d.largestContentfulPaintPath || '' })),
     byPage('interactionToNextPaintPath interactionToNextPaintElement', 'interactionToNextPaintP75', 'inpTotal',
       (d) => ({ path: d.interactionToNextPaintPath || '', element: d.interactionToNextPaintElement || 'not reported' })),
@@ -295,15 +299,21 @@ export async function healthPage(env, url) {
   ]);
   const bot = bots.v || { where: '', err: bots.err };
   /* SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing. */
-  const sim = await ask(() => sql(t, `SELECT toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS h, max(timestamp) AS b FROM ${DATASET}
-      WHERE blob2 <> 'dev'${SIM_ROWS} AND ${windowClause(first, today)}${bot.where} GROUP BY h LIMIT 1000`));
+  const [sim, unmarked] = await Promise.all([ask(() => sql(t, `SELECT toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS h, max(timestamp) AS b FROM ${DATASET}
+      WHERE ${channelSql(site)}${SIM_ROWS} AND ${windowClause(first, today)}${bot.where} GROUP BY h LIMIT 1000`)),
+    ask(async () => {
+      const b = site ? await botFilter(t, windowClause(first, today)) : bot;       // the bots of one side are not the bots of these rows
+      return sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET} WHERE ${UNMARKED}${SIM_ROWS} AND ${windowClause(first, today)}${b.where}`);
+    })]);
+  const noMark = unmarked.err ? failed('How many visits do not say their site', unmarked) : !num((unmarked.v[0] || {}).n) ? ''
+    : '<p class="sub">' + num(unmarked.v[0].n).toLocaleString('en-US') + ' visits in the last ' + GAP_DAYS + ' days do not say which site they came from. They are counted only where both sites are counted together.</p>';
 
   const at = (s) => Date.parse(String(s).replace(' ', 'T') + 'Z');
   const lastMs = sim.v ? sim.v.reduce((m, r) => Math.max(m, at(r.b) || 0), 0) : 0;
   const hours = Math.round((nowMs - lastMs) / 3600000);
   const simLine = sim.err ? failed('Whether the simulator is sending data', sim)
-    : !lastMs ? '<p class="warn">⚠ No simulator event in the last ' + GAP_DAYS + ' days.</p>'
-      : nowMs - lastMs > QUIET_HOURS * 3600000 ? '<p class="warn">⚠ No simulator event for ' + hours + ' hours. That may be a fault.</p>'
+    : !lastMs ? '<p class="warn">⚠ No simulator event' + (site ? ' from the ' + site + ' site' : '') + ' in the last ' + GAP_DAYS + ' days.</p>'
+      : nowMs - lastMs > QUIET_HOURS * 3600000 ? '<p class="warn">⚠ No simulator event for ' + hours + ' hours. ' + (test ? 'Few people use the test site, so that can be normal.' : 'That may be a fault.') + '</p>'
         : '<p class="state">✓ The simulator is sending data. The last event came ' + (hours < 1 ? 'less than an hour' : hours === 1 ? 'an hour' : hours + ' hours') + ' ago.</p>';
   const pipeLine = pipe.err ? failed('The nightly count', pipe) : (renderPipelineHealthLine(pipe.v, nowMs)
     || '<p class="state">✓ The nightly count of website visits ran on time.</p>');
@@ -311,7 +321,7 @@ export async function healthPage(env, url) {
     : (renderThrottleLine(throttle.v) || '<p class="state">✓ No data was refused in the last 24 hours.</p>');
 
   const simDays = new Set((sim.v || []).map((r) => etDay(at(r.h))));
-  const site = (days.v || []).map((d) => ({ day: d.day, state: d.missing ? 'gone' : d.coarse ? 'coarse' : 'ok' }));
+  const siteDays = (days.v || []).map((d) => ({ day: d.day, state: d.missing ? 'gone' : d.coarse ? 'coarse' : 'ok' }));
   const cols = (l) => [{ key: 'page', label: 'Page', raw: true }, ...(l.el ? [{ key: 'element', label: 'Part of the page' }] : []),
     { key: 'p75', label: l.unit, num: true }, { key: 'samples', label: 'Measured', num: true }];
   const cell = (x) => { const p = pageName(x.path); return esc(p.name) + (p.small ? ' <small>' + esc(p.small) + '</small>' : ''); };
@@ -325,18 +335,20 @@ export async function healthPage(env, url) {
       + (few.length ? fold(few.length + ' with fewer than ' + MIN_LOADS + ' measurements, too few to trust', draw(few.slice(0, 50)) + (few.length > 50 ? '<p class="sub">The first 50 are listed.</p>' : '')) : '');
   })());
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
-    + '<title>Health — Reactor Dynamics</title></head><body>' + nav('health', url) + '<div class="hp"><h1>Health</h1><div class="hg">'
-    + '<div class="box"><h2>Is data arriving?</h2>' + simLine + pipeLine + throttleLine + botNote(bot, esc) + '</div>'
-    + '<div class="box"><h2>Page speed, last 7 days</h2>' + (speed.err ? failed('Page speed', speed) : speedLines(speed.v))
+    + '<title>Health — Reactor Dynamics</title></head><body>' + nav('health', url) + '<div class="hp"><h1>Health</h1>'
+    + siteBar('health', site, datesOf(url), { mixed: 'Whether the simulator sends data is judged from both sites together here. Website visits and page speed are the public site’s alone.',
+      test: 'The simulator’s own data here comes from the test site alone. What cannot be split by site says so.' }) + '<div class="hg">'
+    + '<div class="box"><h2>Is data arriving?</h2>' + simLine + (test ? '<p class="sub">The next two lines are about both sites together: they cannot be split.</p>' : '') + pipeLine + throttleLine + noMark + botNote(bot, esc) + '</div>'
+    + '<div class="box"><h2>Page speed, last 7 days</h2>' + (test ? '<p>' + NO_SPEED + '</p></div>' : (speed.err ? failed('Page speed', speed) : speedLines(speed.v))
     + fold('How this is judged', '<p class="sub">Three out of four page loads were at least this fast. The limits are the ones Google publishes: good, then fair, then poor above 4 seconds, 500 ms or 0.25. '
-      + 'The numbers come from real visitors through Cloudflare, which some browsers block. No history is kept, so this is always the last 7 days.</p>') + '</div>'
+      + 'The numbers come from real visitors through Cloudflare, which some browsers block. No history is kept, so this is always the last 7 days.</p>') + '</div>')
     + '<div class="box"><h2>Days recorded, last ' + GAP_DAYS + ' days</h2>'
-    + (days.err ? failed('Website visits by day', days) : dayStrip(site, today, 'Website visits'))
+    + (test ? '<p class="sub">Website visits: ' + NO_TRAFFIC.charAt(0).toLowerCase() + NO_TRAFFIC.slice(1) + '</p>' : days.err ? failed('Website visits by day', days) : dayStrip(siteDays, today, 'Website visits'))
     + (sim.err ? failed('Simulator visits by day', sim) : dayStrip(dayRange(first, last).map((day) => ({ day, state: simDays.has(day) ? 'ok' : 'gone' })), today, 'Simulator visits'))
     + '<p class="sub">' + shortDate(first, today) + ' to ' + shortDate(last, today) + ', Eastern days. A day without data is not a day without visitors.</p></div>'
-    + '<div class="box"><h2>Speed by page</h2>'
+    + (test ? '' : '<div class="box"><h2>Speed by page</h2>'
     + detail('Slowest to show the main content', lcp, (v) => Math.round(v / 1000), { key: 'lcp', unit: 'ms' })
     + detail('Slowest to react to a click', inp, (v) => Math.round(v / 1000), { key: 'inp', unit: 'ms', el: true })
     + detail('Jumps the most while loading', cls, (v) => Math.round(v * 1000) / 1000, { key: 'cls', unit: 'Score', el: true })
-    + '</div></div></div></body></html>');
+    + '</div>') + '</div></div></body></html>');
 }

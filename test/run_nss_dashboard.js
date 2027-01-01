@@ -62,10 +62,12 @@ async function run(c) {
   c('nothing from the wire is markup', p.indexOf('<img src=x>') < 0 && /&lt;img src=x&gt;/i.test(p));
   c('no query reads a development build', seen.every(function (q) { return /blob2 <> 'dev'/.test(q); }));
   var s2 = [], tst = await show('savannah.js', 'savannahPage', '&site=test', D, s2);
-  c('the test site can be read by itself', s2.filter(function (q) { return /AS hers/.test(q) && /blob2 = 'preview'/.test(q); }).length === 1 && /<b>Test site<\/b>/.test(tst));
+  c('the test site can be read by itself', s2.filter(function (q) { return /AS hers/.test(q) && /blob2 = 'preview'/.test(q); }).length === 1 && /<b>This is the test site\.<\/b>/.test(tst) && /pbtn on"[^>]*>Test site</.test(tst));
   c('an unknown site is every site', !/blob2 = /.test((await (async function () { var s = []; await show('savannah.js', 'savannahPage', "&site=x'y", D, s); return s; }())).join(' ')));
   var none = await show('savannah.js', 'savannahPage', '', Object.assign({}, D, { ship: [V[10]] }));
   c('nobody yet is said in words', /Nobody has opened the NS Savannah/.test(none) && !/Controls<\/h2>/.test(none));
+  var nopub = await show('savannah.js', 'savannahPage', '&site=public', Object.assign({}, D, { ship: [V[10]] })), pub = await show('savannah.js', 'savannahPage', '&site=public', D);
+  c('the public site without her: where she is, and the way there', /only on the test site until version 1\.13 or 1\.14/.test(nopub) && /site=test">Show the test site</.test(nopub) && !/only on the test site until/.test(none + pub));
   var few = await show('savannah.js', 'savannahPage', '', Object.assign({}, D, { ship: V.slice(0, 3) }));
   c('few visits: a warning and no percentages', /Only 3 visits here/.test(few) && row(sec('Controls', few), 'Move the rods') === '7');
   var bad = await show('savannah.js', 'savannahPage', '', D, [], /AS hers/);
@@ -89,8 +91,9 @@ var BREAKS = [
   ['a failure is one row', 'savannah.js', 'o.n = Math.max(o.n, num(r.sessions))', 'o.n += num(r.sessions)'],
   ['refusals say of how many', 'savannah.js', 'filter((o) => o.n > 0)', 'slice()'],
   ['refusals say of how many', 'savannah.js', 'o.of += num(r.presses)', 'o.of = num(r.presses)'],
-  ['no query reads a development', 'savannah.js', "`blob2 <> 'dev' AND ${since}", '`${since}'],
-  ['the test site can be read', 'savannah.js', "=== 'test' ? 'preview'", "=== 'test' ? 'public'"],
+  ['no query reads a development', 'savannah.js', '`${channelSql(site)} AND ${since}', '`${since}'],
+  ['the public site without her', 'savannah.js', "total === 0 && site === 'public'", 'false'],
+  ['the test site can be read', 'report_site.js', "test: 'preview' }", "test: 'public' }"],
   ['nobody yet is said', 'savannah.js', 'if (total === 0)', 'if (false)'],
   ['few visits: a warning', 'savannah.js', 'SMALL_SAMPLE = 10', 'SMALL_SAMPLE = 1'],
   ['a read that failed', 'savannah.js', 'total = list ? list.length : null', 'total = list ? list.length : 0'],

@@ -1,12 +1,13 @@
 /* details.js — what the Walkthroughs page folds under each walkthrough, scenario and lesson: how
  * steps were checked off, rewinds, how visits ended, scenario rows and lesson parts. Moved here from
- * the Playing page (2026-12-23). PUBLIC VERSIONS ONLY, like the page. Every position is 0-based on the
+ * the Playing page (2026-12-23). THE PUBLIC SITE unless the test site is picked, like the page. Every position is 0-based on the
  * wire and printed from 1. blob5 is a composite key: id:step:by, id:reason, id:row.
  *
  * Steps and rewinds are one query on purpose: naming double9 when no row carries it is a 422, and a
  * window can hold steps and no rewinds. */
 import { esc, dur } from './render.js';
 import { sql, DATASET } from './cfapi.js';
+import { channelSql } from './report_site.js';
 import { rankBars, fold } from './charts.js';
 import { GUIDED_STARTS, OPENER_BEATS, quantile } from './usage.js';
 
@@ -18,8 +19,8 @@ const BY = { auto: 'by the plant itself', manual: 'by hand', observed: 'by the i
   caught_up: 'already true on arrival', overtaken: 'the plant had moved past it' };
 export const byName = (k) => (own(BY, k) ? BY[k] : k || 'not recorded');
 
-export async function readDetails(t, where) {
-  const pub = `blob2 = 'public' AND ${where}`;
+export async function readDetails(t, where, site) {
+  const pub = `${channelSql(site, "blob2 = 'public'")} AND ${where}`;
   const [steps, ends, rows, beats] = await Promise.all([
     sql(t, `SELECT blob1 AS ev, blob3 AS rel, blob5 AS k, double9 AS step, count(DISTINCT blob4) AS s, sum(_sample_interval) AS n
       FROM ${DATASET} WHERE blob1 IN ('walkthrough_step', 'walkthrough_rewind') AND ${pub} GROUP BY ev, rel, k, step LIMIT ${CAP}`),

@@ -17,6 +17,7 @@
  */
 import { sql, DATASET } from './cfapi.js';
 import { OWN_COLUMNS_SINCE } from './rollup.js';
+import { channelSql } from './report_site.js';
 
 /* AND NO EMPTY SESSION ID (critic, 2026-12-15): a rate_limited throttle row (index.js recordThrottle)
  * carries blob4 = '', which `count(DISTINCT blob4)` counted as one extra session. */
@@ -25,10 +26,10 @@ const BOT_CAP = 500;
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 // -> { where: ' AND blob4 NOT IN (...)' | '', n, capped, err }
-export async function botFilter(apiToken, since) {
+export async function botFilter(apiToken, since, site) {
   try {
     const rows = await sql(apiToken, `SELECT blob4 AS s FROM ${DATASET}
-        WHERE double11 = 1 AND blob2 <> 'dev' AND ${since} AND timestamp >= ${OWN_COLUMNS_SINCE}
+        WHERE double11 = 1 AND ${channelSql(site)} AND ${since} AND timestamp >= ${OWN_COLUMNS_SINCE}
         GROUP BY s LIMIT ${BOT_CAP + 1}`);
     const ids = rows.map((r) => String(r.s || '')).filter(Boolean);
     const capped = ids.length > BOT_CAP;

@@ -17,7 +17,7 @@
  * empty table, because "nothing is gated" and "the parser broke" look identical.
  */
 
-import { esc, html, PAGE_HEAD, nav, table, errBlock, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, readSite, siteQs, table, errBlock, etFull } from './render.js';
 
 const SITE = 'https://reactordynamics.com';
 const KV_KEY = 'stages';
@@ -82,7 +82,7 @@ export async function featuresAction(env, url, form) {
   let err = '';
   try { await writeStage(env, id, stage); }
   catch (e) { err = e.message; }
-  const back = '?view=features'
+  const back = '?view=features' + siteQs(readSite(url)).replace('&amp;', '&')
     + (err ? '&err=' + encodeURIComponent(err) : '&ok=' + encodeURIComponent(id));
   return new Response(null, {
     status: 303,
@@ -139,18 +139,18 @@ const visibleOn = (stage, channel) =>
  * page showing a stage that was never stored. A form submit either navigates or
  * visibly does not.
  */
-function stageControl(id, current, floored) {
+function stageControl(id, current, floored, more) {
   if (floored) return '<span class="muted">locked public</span>';
   const opts = ['public', 'preview', 'off'].map((s) =>
     '<option value="' + s + '"' + (s === current ? ' selected' : '') + '>' + s + '</option>').join('');
-  return '<form method="POST" action="?view=features" class="inline">'
+  return '<form method="POST" action="?view=features' + more + '" class="inline">'
     + '<input type="hidden" name="id" value="' + esc(id) + '">'
     + '<select name="stage">' + opts + '</select>'
     + '<button type="submit">set</button></form>';
 }
 
 export async function featuresPage(env, url) {
-  const head = '<!doctype html><html><head>' + PAGE_HEAD
+  const more = siteQs(readSite(url)), head = '<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Features — Reactor Dynamics</title></head><body>' + nav('features', url);
 
   let body;
@@ -182,7 +182,7 @@ export async function featuresPage(env, url) {
         live_stage: a.stage,
         live: visibleOn(a.stage, chan) ? 'yes' : 'no',
         next_stage: next === a.stage ? '—' : next,
-        control: stageControl(a.id, next, !!FLOOR[a.id]),
+        control: stageControl(a.id, next, !!FLOOR[a.id], more),
       };
     });
 
@@ -223,7 +223,7 @@ export async function featuresPage(env, url) {
         return '<tr><td class="mono">' + esc(i.id) + '</td>'
           + '<td class="mono">' + esc(i.stage) + '</td>'
           + '<td class="mono">' + esc(next === i.stage ? '—' : next) + '</td>'
-          + '<td>' + stageControl(key, next, false) + '</td></tr>';
+          + '<td>' + stageControl(key, next, false, more) + '</td></tr>';
       }).join('');
       return '<details><summary>' + esc(k) + ' — ' + list.length + ' entries'
         + (queued ? ', <b>' + queued + ' queued</b>' : '') + '</summary>'

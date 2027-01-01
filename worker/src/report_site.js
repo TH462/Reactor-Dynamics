@@ -10,16 +10,22 @@
  * it with "about", because a tab left open over an update still ran the version before. */
 import { sql, DATASET } from './cfapi.js';
 
-export const SITES = [['', 'Both'], ['release', 'Release'], ['preview', 'Preview']];
-export const SITE_NAME = { release: 'Release', preview: 'Preview' };
-export const CHANNEL_OF = { release: 'public', preview: 'preview' };
-export const readSite = (url) => { const s = url && url.searchParams.get('site'); return Object.prototype.hasOwnProperty.call(SITE_NAME, s) ? s : ''; };
+export const SITE_NAME = { public: 'Public', test: 'Test' };
+/* WHAT A SIMULATOR ROW SAYS (blob2, from site/channel.js, which the build writes): 'public' is the main branch, 'preview' every other branch, in practice
+ * the test site, 'dev' a copy on somebody's own computer. A row can also say nothing, or a word of its own, for the receiver takes any: such a row is
+ * counted where both sites are, as it always was, and on neither side of the switch. health.js says how many visits that is. */
+export const CHANNEL_OF = { public: 'public', test: 'preview' };
+/* The condition for one side; `before` is what the page asked before there was a switch, and still does when no side is picked. */
+export const channelSql = (site, before) => (site ? `blob2 = '${CHANNEL_OF[site]}'` : before || "blob2 <> 'dev'");
+/* Cloudflare's own count holds reactordynamics.com alone (measured 2026-09-21, rollup.js, fetchTraffic), so there is nothing in it to split. */
+export const NO_TRAFFIC = 'Not counted for the test site. Cloudflare counts the visits to the website, and it counts the public site only.';
+export const UNMARKED = "blob2 NOT IN ('public', 'preview', 'dev')";
 
 export function siteOf(origin, channel) {
   const host = String(origin || '').replace(/^https?:\/\//, '').replace(/^www\./, '');
-  if (host === 'reactordynamics.com') return 'release';
-  if (host === 'develop.reactor-dynamics.pages.dev') return 'preview';
-  return channel === 'public' ? 'release' : channel === 'preview' ? 'preview' : '';
+  if (host === 'reactordynamics.com') return 'public';
+  if (host === 'develop.reactor-dynamics.pages.dev') return 'test';
+  return channel === 'public' ? 'public' : channel === 'preview' ? 'test' : '';
 }
 
 /* "1.12.0-rc9" -> [1, 12, 0, 9]; the finished version sorts after its candidates. "Alpha 1.11.2" reads the same way. */

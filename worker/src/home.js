@@ -23,12 +23,12 @@
  *
  * A FAILED READ IS SAID, NEVER A ZERO: each block is read on its own through `attempt`, and one that
  * gives no answer in WAIT_MS is a failed read, so one stuck query cannot hold the page blank. */
-import { esc, html, PAGE_HEAD, nav, etDay, etFull, etDayStartMs } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, siteQs, readSite, etDay, etFull, etDayStartMs } from './render.js';
 import { sql, DATASET } from './cfapi.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { readReturning, windowClause, RETURNING_SINCE_DAY } from './returning.js';
 import { bundlesInWindow } from './feedback.js';
-import { SITE_NAME, siteOf, readVersions, versionOf } from './report_site.js';
+import { SITE_NAME, siteOf, readVersions, versionOf, channelSql, NO_TRAFFIC } from './report_site.js';
 import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange } from './stats.js';
 import { GUIDED_STARTS } from './usage.js';
 import { WALKTHROUGHS, LESSONS, walkthroughName, countryName } from './names.js';
@@ -150,7 +150,7 @@ async function readTraffic(db, w) {
 
 /* The newest reports, read through dashboard.js's own bundle reader. Days are walked newest first
  * and the walk stops at the window's first day. */
-async function readNewest(env, w, today, fetchBundle) {
+async function readNewest(env, w, today, fetchBundle, only) {
   const out = [];
   const tomorrow = dayRange(w.from, today).reverse();
   // Bucket days are UTC, which runs up to five hours ahead of Eastern: start one day later.
@@ -159,8 +159,8 @@ async function readNewest(env, w, today, fetchBundle) {
     const keys = [];
     let cursor;
     do {
-      const l = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor });
-      l.objects.forEach((o) => keys.push(String(o.key)));
+      const l = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor, ...(only ? { include: ['customMetadata'] } : {}) });
+      l.objects.filter((o) => !only || siteOf(o.customMetadata && o.customMetadata.origin) === only).forEach((o) => keys.push(String(o.key)));
       cursor = l.truncated ? l.cursor : undefined;
     } while (cursor);
     for (const key of keys.sort().reverse()) {
@@ -178,9 +178,9 @@ async function readNewest(env, w, today, fetchBundle) {
   return out;
 }
 
-/* ' · Preview about 1.12.0-rc9' */
+/* ' · Test site, about 1.12.0-rc9' */
 function fromOf(n, versions) {
-  const s = [SITE_NAME[n.site], versionOf(n, n.site, n.when, versions)].filter(Boolean).join(' ');
+  const s = [n.site && SITE_NAME[n.site] + ' site', versionOf(n, n.site, n.when, versions)].filter(Boolean).join(', ');
   return s ? ' · ' + s : '';
 }
 
@@ -286,16 +286,18 @@ const topList = (rows, missing) => (rows.length ? rankBars(rows.map((r) => ({ na
 
 /* THE CHART'S RANGE is its own (7, 30, 90 days or all); the tiles stay on the full week. 'all' starts
  * at the first day either source holds. */
+/* The test side has no website visits (readTraffic below), so its chart has the two simulator lines alone. */
 function visitChart(range, today, site, play, rel) {
+  const test = range.site === 'test', from = test ? 1 : 0;
   const lost = [[site, 'Website visits'], [play, 'Simulator visits'], [rel, 'New versions']].filter((x) => x[0].err).map((x) => failed(x[1], x[0])).join('');
-  const days = visitDays(range.from, range.to, today, site.v || null, play.v || null, rel.v || null);
-  const gapText = (d, k) => (k === 0 ? (site.err ? 'could not be read' : d.partial ? 'counted tonight' : 'no data')
+  const days = visitDays(range.from, range.to, today, site.v || null, play.v || null, rel.v || null).map((d) => ({ ...d, v: d.v.slice(from) }));
+  const gapText = (d, k) => (k + from === 0 ? (site.err ? 'could not be read' : d.partial ? 'counted tonight' : 'no data')
     : play.err ? 'could not be read' : 'no data');
-  const how = fold('How these are counted', '<p class="sub">Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. '
+  const how = fold('How these are counted', '<p class="sub">' + (test ? '' : 'Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. ')
     + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
-    + 'Simulator data is kept for three months. Bots and test builds are left out.</p>');
+    + 'Simulator data is kept for three months. Bots and copies on a developer’s own computer are left out.</p>');
   return '<div class="box"><h2>Visits over time</h2>' + rangeBar('', range, today) + lost
-    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day', beside: how,
+    + trend(days, ['Website visits', 'Opened the simulator', 'Played'].slice(from), { dayText: plainDay, gapText, label: 'Visits per day', beside: how,
       empty: site.err || play.err ? '' : 'Nothing was recorded in these dates.' })
     + '<p class="sub">' + (range.to === today ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data, not a zero.</p>'
     + (play.v && play.v.capped ? '<p class="warn">Too many rows to read; the simulator lines are short.</p>' : '')
@@ -317,13 +319,13 @@ export async function homePage(env, fetchBundle, url) {
   const live = !!t, noToken = { err: 'no CF_ANALYTICS_TOKEN secret is set' };
   const ask = (fn) => (live ? attempt(fn) : Promise.resolve(noToken));
   const sinceSql = `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`;
-  const store = wantsAll(url) ? await attempt(() => storeRange(env.STATS)) : {};
-  const range = readRange(url, today, store.v && store.v.first);
+  const store = wantsAll(url) && readSite(url) !== 'test' ? await attempt(() => storeRange(env.STATS)) : {};
+  const range = readRange(url, today, store.v && store.v.first), site = range.site, test = site === 'test';
   const botFrom = [range.from, p.from, back(today, 29)].sort()[0];
   const botRead = await ask(() => botFilter(t, botFrom === p.from ? sinceSql
-    : `timestamp >= toDateTime('${new Date(etDayStartMs(botFrom)).toISOString().slice(0, 19).replace('T', ' ')}')`));
+    : `timestamp >= toDateTime('${new Date(etDayStartMs(botFrom)).toISOString().slice(0, 19).replace('T', ' ')}')`, site));
   const bots = botRead.v || { where: '', err: live ? botRead.err : '' };
-  const where = (a, b) => `blob2 <> 'dev' AND blob4 <> '' AND ${windowClause(a, b)}${bots.where}`;
+  const where = (a, b) => `${channelSql(site)} AND blob4 <> '' AND ${windowClause(a, b)}${bots.where}`;
   const played = (a, b) => ask(async () => num(((await sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ${PLAYED} AND ${where(a, b)}`))[0] || {}).n));
 
@@ -332,21 +334,22 @@ export async function homePage(env, fetchBundle, url) {
     // SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing.
     ask(async () => {
       const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET}
-        WHERE blob2 <> 'dev'${SIM_ROWS}${bots.where}`))[0] || {};
+        WHERE ${channelSql(site)}${SIM_ROWS}${bots.where}`))[0] || {};
       return { first: parseUtc(r.a), last: parseUtc(r.b) };
     }),
     played(w.from, w.to), played(p.from, p.to), played(today, today),
-    ask(() => readReturning(t, w.from, w.to, bots)),
-    p.from > RETURNING_SINCE_DAY ? ask(() => readReturning(t, p.from, p.to, bots)) : { v: null },
+    ask(() => readReturning(t, w.from, w.to, bots, site)),
+    p.from > RETURNING_SINCE_DAY ? ask(() => readReturning(t, p.from, p.to, bots, site)) : { v: null },
     ask(() => readFinishes(t, where(w.from, w.to))), ask(() => readFinishes(t, where(p.from, p.to))),
-    attempt(() => readTraffic(env.STATS, w)),
-    attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
-    attempt(() => readNewest(env, w, today, fetchBundle)),
+    /* Cloudflare counts the public site alone (rollup.js, fetchTraffic), so nothing of it is asked for on the test side. */
+    test ? { v: null } : attempt(() => readTraffic(env.STATS, w)),
+    attempt(async () => { const b = await bundlesInWindow(env, w.from, today, site); if (b.err) throw new Error(b.err); return b.n; }),
+    attempt(() => readNewest(env, w, today, fetchBundle, site)),
     ask(() => readVersions(t)),      // apart from the reports: unread, they show without a version
-    attempt(() => readSiteDays(env.STATS, range.from, range.to, today)),
-    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where)),
-    ask(() => readReturnDays(t, range.from, range.to, bots.where)),
-    ask(() => fetchReleaseMarkers(t)), ask(() => readRuns(t, windowClause(back(today, 29), today) + SIM_ROWS + bots.where)),
+    test ? { v: null } : attempt(() => readSiteDays(env.STATS, range.from, range.to, today)),
+    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where, site)),
+    ask(() => readReturnDays(t, range.from, range.to, bots.where, site)),
+    ask(() => fetchReleaseMarkers(t, site)), ask(() => readRuns(t, windowClause(back(today, 29), today) + SIM_ROWS + bots.where, site)),
   ]);
   // An earlier week exists only if data was already arriving when it opened.
   const cRel = marks.err ? marks : { v: markersByDay(marks.v, dayRange(range.from, range.to)) };
@@ -367,23 +370,24 @@ export async function homePage(env, fetchBundle, url) {
   if (feed.err) problems.push((cur.err ? 'The simulator’s data could not be read (' : 'Whether the simulator is still sending data could not be read (')
     + esc(feed.err) + ').');
   else if (quiet) problems.push((feed.v.last == null ? 'No simulator event has ever arrived.' : 'No simulator event has arrived since '
-    + esc(etFull(feed.v.last)) + '.') + ' A zero below may be a fault.');
+    + esc(etFull(feed.v.last)) + '.') + (test ? ' Few people use the test site, so that can be normal.' : ' A zero below may be a fault.'));
   if (missing) problems.push('Website visits are missing for ' + missing + ' of the 7 days, so countries and referrers are short.');
   if (traffic.err) problems.push('Website visits could not be read.');
   const alive = '<p class="alive' + (problems.length ? ' bad' : '') + '">' + (problems.length ? '⚠ ' + problems.join(' ')
-    : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + ' <a href="?view=health">Health</a></p>';
+    : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + ' <a href="?view=health' + siteQs(site) + '">Health</a></p>';
 
   const block = (title, r, what, draw) => '<div class="box"><h2>' + title + '</h2>' + (r.err ? failed(what, r) : draw(r.v)) + '</div>';
   /* The Walkthroughs page's own flag, on its own default range; silent when there is nothing to say. */
   const w30 = runs.v ? worseNow(runs.v) : { items: '' };
   const worse = runs.err ? failed('What got worse in the newest version', runs)
-    : !w30.items ? '' : '<div class="box bad"><h2>What got worse in ' + w30.version + '</h2>' + w30.items + '<p><a href="?view=walkthroughs&amp;days=30">Which step, and every version</a></p></div>';
+    : !w30.items ? '' : '<div class="box bad"><h2>What got worse in ' + w30.version + '</h2>' + w30.items + '<p><a href="?view=walkthroughs&amp;days=30' + siteQs(site) + '">Which step, and every version</a></p></div>';
   const opened = ret.v ? ret.v.total : 0;
   const playedNote = (ret.v ? visits(opened) + ' opened the simulator. ' : '') + (now.err ? '' : count(now.v) + ' played so far today.');
 
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
     + '<title>Dashboard — Reactor Dynamics</title></head><body>' + nav('', range) + '<div class="home">'
-    + '<h1>This week</h1><p class="sub">' + esc(span(w.from, w.to)) + ', against the seven days before.</p>'
+    + '<h1>This week</h1>' + siteBar('', site, range.dates, { mixed: 'Visits to the simulator are counted from both sites together here. Website visits, countries, referrers and “What got worse” are the public site’s alone.' })
+    + '<p class="sub">' + esc(span(w.from, w.to)) + ', against the seven days before.</p>'
     + alive + (live ? botNote(bots, esc) : '')
     + '<div class="kpis">'
     + withPrev('Played', cur, prev, 'visit')
@@ -393,20 +397,20 @@ export async function homePage(env, fetchBundle, url) {
     + worse + visitChart(range, today, cSite, cPlay, cRel)
     + returnChart(range, today, cRet)
     + '<div class="grid"><div class="stack">'
-    + '<div class="pair">'
+    + (test ? '<div class="box"><h2>Top countries and referrers</h2><p>' + NO_TRAFFIC + '</p></div>' : '<div class="pair">'
     + block('Top countries', traffic, 'Countries', (v) => topList(v.countries, v.missing))
     + block('Top referrers', traffic, 'Referrers', (v) => topList(v.referrers, v.missing)
       + (v.direct ? '<p class="sub">' + count(v.direct) + ' more came with no referrer.</p>' : ''))
-    + '</div>'
+    + '</div>')
     + block('Where most people quit', fin, 'The step people stop at', quitBox)
     + '<div class="box"><h2>New feedback</h2>'
     + (reports.err ? failed('Feedback', reports) : '<p><b>' + count(reports.v) + '</b> report' + (reports.v === 1 ? '' : 's')
       + ' since ' + esc(plainDay(w.from)) + ', today included.</p>')
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
-      + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when)) + fromOf(n, vers.v)) + '</span>' + esc(n.text) + '</a>').join(''))
+      + encodeURIComponent(n.key) + siteQs(site) + '"><span>' + esc(plainDay(etDay(n.when)) + fromOf(n, vers.v)) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'
     + fold('What these numbers count', '<p class="sub">The week is seven full Eastern days. Came back means the browser had been here before. Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
     + 'Parts finished adds up walkthroughs, scenarios and lessons, so a visit that finished three parts counts three times. '
-    + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>')
+    + 'Someone who returns on another browser counts as new.' + (test ? '' : ' Countries and referrers count visits to the whole website.') + '</p>')
     + '</div>' + CHART_JS + '</body></html>');
 }

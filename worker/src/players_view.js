@@ -35,13 +35,13 @@ export function bands(mark) {
     .map((name, i) => ({ name, n: Math.max(0, edge[i] - edge[i + 1]) }));
 }
 
-export async function playersSection(run, db, fromDay, toDay, today) {
-  const kept = back(today, KEPT_DAYS - 1);
+export async function playersSection(run, db, fromDay, toDay, today, site) {
+  const kept = back(today, KEPT_DAYS - 1), test = site === 'test';
   const [read, old] = await Promise.all([
-    readVisits(run, windowClause(kept, today)),
-    /* Only the days the rows no longer reach. The table is made by the first nightly job after the deployment. */
+    readVisits(run, windowClause(kept, today), site),
+    /* The stored totals are the public site's alone: the test side has only the rows. Only the days the rows no longer reach. The table is made by the first nightly job after the deployment. */
     (async () => {
-      if (!db) return [];
+      if (!db || test) return [];
       try { return (await db.prepare('SELECT day, what, key_str, who, n FROM players_daily WHERE day < ?').bind(kept).all()).results || []; }
       catch (e) { if (/no such table/i.test(String((e && e.message) || e))) return []; throw e; }
     })(),
@@ -65,7 +65,7 @@ export async function playersSection(run, db, fromDay, toDay, today) {
   };
   let players;
   if (!since) {
-    players = '<p>Nobody has been counted yet. The simulator counts days and minutes from version 1.12.5 on; a player shows up here with the first visit after that version is public.</p>';
+    players = '<p>Nobody has been counted yet. The simulator counts days and minutes from version 1.12.5 on; a player shows up here with the first visit after that version is ' + (test ? 'on the test site' : 'public') + '.</p>';
   } else {
     const days = DAY_MARKS.map((n) => ({ what: 'Day ' + n, n: mark.get('d' + n) || 0 })), b = bands(mark);
     /* Whoever is counted exactly can still pass a later mark in a report that stands for several. */
@@ -118,5 +118,5 @@ export async function playersSection(run, db, fromDay, toDay, today) {
     + 'At busy moments the store keeps only some of the reports and says how many each one stands for; the page then says how many players or visits come from such reports. '
     + 'A report that never arrived is missing, so the real numbers are a little higher. A visit whose end was not reported adds its minutes at the next visit, so someone who came once and closed the browser suddenly can stand under 10 minutes. '
     + 'The same person on a phone and a computer is two players, and clearing the browser starts again at day 1. Someone who was here before the count began also starts at day 1, marked “here before the count”. '
-    + 'A minute counts while the simulator is in view and was used in the last five minutes. Only the public site; test copies and bots are left out.</p>');
+    + 'A minute counts while the simulator is in view and was used in the last five minutes. Only the ' + (test ? 'test site, and only its last ' + KEPT_DAYS + ' days: the daily totals that reach further back are kept for the public site alone. Bots' : 'public site; test copies and bots') + ' are left out.</p>');
 }

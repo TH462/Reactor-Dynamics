@@ -71,11 +71,11 @@
  * safe to display.
  */
 
-import { esc, html, PAGE_HEAD, nav, cards, et, etDay, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, siteQs, readSite, cards, et, etDay, etFull } from './render.js';
 import { analyticsPage } from './analytics.js';
 import { healthPage } from './health.js';
 import { feedbackSection } from './feedback.js';
-import { SITES, SITE_NAME, readSite, siteOf, readVersions, versionOf, reportMs } from './report_site.js';
+import { SITE_NAME, siteOf, readVersions, versionOf, reportMs } from './report_site.js';
 import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readRange, rangeBar, attempt, failed, shortDate, back, KEPT_DAYS } from './range.js';
 import { dayRange } from './stats.js';
@@ -287,15 +287,14 @@ async function reportList(env, url) {
         { k: 'Plant', v: plant || '—', mono: true },
       ],
       body: preview || '(no note)',
-      href: '?key=' + encodeURIComponent(key) + (site ? '&site=' + site : ''),
+      href: '?key=' + encodeURIComponent(key) + siteQs(site).replace('&amp;', '&'),
       hrefLabel: 'view report →',
     };
   }));
 
-  /* The site picker keeps the dates and the dates keep the site. */
-  const count = (k) => (k ? every.filter((o) => o.site === k).length : every.length);
-  const pick = '<div class="rng" role="group" aria-label="Site">' + SITES.map(([k, name]) => '<a class="pbtn' + (site === k ? ' on" aria-current="true' : '')
-    + '" href="/dashboard?view=reports' + r.qs + (k ? '&amp;site=' + k : '') + '">' + name + (list.err ? '' : ' (' + count(k) + ')') + '</a>').join('') + '</div>';
+  const count = (k) => every.filter((o) => o.site === k).length;
+  const pick = siteBar('reports', site, r.dates, { mixed: 'Reports from the public site and from the test site are listed together here.', counts: list.err ? null : { public: count('public'), test: count('test') },
+    test: 'Every report and number here comes from the test site, none from the public site.' });
   const use = await useP;
   /* A day within the 90 kept and with no report is a real zero; a day older than that is a gap. */
   const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [day < oldest ? null : perDay.get(day) || 0] })), ['Reports'],
@@ -304,10 +303,10 @@ async function reportList(env, url) {
     + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
     + '<h1>Feedback</h1>' + pick + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + (site ? ' from the ' + site + ' site' : '') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
       + '<p class="sub muted">“about” before a version: the report did not carry one, so it is the version that site had on that day.'
-      + (site && unsaid ? ' ' + unsaid + ' older report' + (unsaid === 1 ? ' was' : 's were') + ' stored without the site, and ' + (unsaid === 1 ? 'is' : 'are') + ' listed only under Both.' : '') + '</p>')
+      + (site && unsaid ? ' ' + unsaid + ' older report' + (unsaid === 1 ? ' was' : 's were') + ' stored without the site, and ' + (unsaid === 1 ? 'is' : 'are') + ' listed only under “Both sites together”.' : '') + '</p>')
     + (list.err ? '' : cards(rows.slice(0, FIRST)))
     + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
-    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today, { site })
+    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
     + '<div class="fbg"><section class="fbx slim"><h3>Reports per day' + (list.err ? '</h3>' + failed('Reports per day', list) : ': ' + inRange + ' in this range</h3>' + chart
       + (r.from < oldest && r.to >= oldest ? '<p class="sub muted">Reports are kept for ' + KEPT_DAYS + ' days, so days before ' + esc(shortDate(oldest, today)) + ' are blank, not zero.</p>' : '')) + '</section>'
     + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
@@ -339,12 +338,13 @@ async function reportDetail(env, key, url) {
     + '</td><td>' + esc(c.blocked ? 'blocked' : (c.error || '')) + '</td></tr>'
   ).join('');
 
-  const back = readSite(url), backHref = '?view=reports' + (back ? '&amp;site=' + back : '');
-  const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
+  const side = readSite(url), backHref = '?view=reports' + siteQs(side);
+  const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1' + siteQs(side);
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports', url)
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
+    + (side && from !== side ? '<p class="warn">This report is ' + (from ? 'from the ' + from + ' site' : 'from a site that was not recorded') + ', not from the ' + side + ' site.</p>' : '')
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p>Site: <b>' + esc(SITE_NAME[from] || 'not recorded') + '</b> · Version: <b>' + esc(version || 'not known') + '</b></p>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')

@@ -43,7 +43,8 @@
  *    `>= 0` reads a whole release as a plant that never refused anything.
  */
 
-import { esc, html, PAGE_HEAD, nav, et, etWithDow, dur, etDay } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, siteQs, readSite, et, etWithDow, dur, etDay } from './render.js';
+import { channelSql, CHANNEL_OF, SITE_NAME } from './report_site.js';
 import { readRange, rangeBar, rangeFields, rangeParams, attempt, failed, shortDate, keptNote } from './range.js';
 import { windowClause } from './returning.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
@@ -293,8 +294,8 @@ export async function sessionList(env, url) {
   /* `blob2 <> 'dev'` throughout this file (OWNER RULING, 2026-09-20): these pages claim to show what players
    * do, and the dev channel is a local checkout, i.e. an agent's headless run, never a real visitor. */
   const since = windowClause(range.from, range.to);
-  const botRead = await attempt(() => botFilter(t, since)), bots = botRead.v || { where: '', err: botRead.err };
-  const where = `blob2 <> 'dev' AND ${since}${SIM_ROWS}${bots.where}`;
+  const botRead = await attempt(() => botFilter(t, since, range.site)), bots = botRead.v || { where: '', err: botRead.err };
+  const where = `${channelSql(range.site)} AND ${since}${SIM_ROWS}${bots.where}`;
   const all = await attempt(() => readVisits(t, where));
 
   /* EVERY LINK AND EVERY FORM FIELD IS BUILT FROM THIS, so no click drops a choice it did not change. */
@@ -304,7 +305,9 @@ export async function sessionList(env, url) {
     Object.entries({ ...keep, ...change }).forEach(([k, v]) => { if (v) p.set(k, String(v)); });
     return esc('?' + p.toString());
   };
-  const bar = rangeBar('sessions', range, today, keep) + keptNote(range, today) + botNote(bots, esc);
+  /* Another site has other versions, so the version is the one choice the switch drops. */
+  const bar = siteBar('sessions', range.site, range.dates + Object.keys(keep).filter((k) => k !== 'v' && keep[k]).map((k) => '&amp;' + k + '=' + encodeURIComponent(keep[k])).join(''),
+    { mixed: 'Visits to the public site and to the test site are listed together here.' }) + rangeBar('sessions', range, today, keep) + keptNote(range, today) + botNote(bots, esc);
   if (all.err) return page(bar + failed('The visits', all));
 
   const list = applyFilters(all.v.list, f), pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -362,7 +365,7 @@ export async function sessionList(env, url) {
       + '“No length” means that everything arrived at once.')
       + sub('The data store drops a small share of the rows, so a press or a step can be missing: “no press recorded” is not proof that nothing was pressed. Quick repeats of one control count as one press. '
       + '“How it ended: not recorded” means that the browser did not report the page closing, which is common on phones.')
-      + sub('Only the simulator is here. Bots, test builds and visits that only saw the website are left out. The rows are kept for three months.')));
+      + sub('Only the simulator is here. Bots, copies on a developer’s own computer and visits that only saw the website are left out. The rows are kept for three months.')));
 }
 
 /* ------------------------------------------------------------------------------ one visit */
@@ -459,7 +462,7 @@ export function story(rows) {
 const ROWS = 2000;
 export async function sessionDetail(env, url, sid) {
   const t = env.CF_ANALYTICS_TOKEN, today = etDay(Date.now());
-  const back = new URLSearchParams([...url.searchParams].filter(([k]) => ['days', 'from', 'to', 'sort', 'did', 'device', 'ref', 'country', 'scram', 'v', 'page'].indexOf(k) >= 0));
+  const back = new URLSearchParams([...url.searchParams].filter(([k]) => ['days', 'from', 'to', 'site', 'sort', 'did', 'device', 'ref', 'country', 'scram', 'v', 'page'].indexOf(k) >= 0));
   back.set('view', 'sessions');
   const page = (body, status) => shell('One visit', nav('sessions', url), '<a class="backlink" href="' + esc('?' + back.toString()) + '">&larr; All visits</a>' + body, status);
   if (!t) return page('<p class="warn">The visit cannot be read: no <span class="mono">CF_ANALYTICS_TOKEN</span> secret is set.</p>');
@@ -475,13 +478,18 @@ export async function sessionDetail(env, url, sid) {
    * very query that selects `double6 AS t_sess`. Measured 2026-08-11. The columns of 2026-08-10 are named without
    * asking first whether a row carries them: every row still kept is younger than they are. */
   const read = await attempt(() => sql(t, `SELECT timestamp, blob1 AS event, blob5 AS key, double1 AS secs, double2 AS sim, double3 AS mode,
-      double5 AS t_page, double6 AS t_sess, double7 AS blocked, blob7 AS code, double10 AS steps, blob3 AS release, blob13 AS device,
+      double5 AS t_page, double6 AS t_sess, double7 AS blocked, blob7 AS code, double10 AS steps, blob3 AS release, blob2 AS channel, blob13 AS device,
       blob11 AS country, blob10 AS ref, _sample_interval AS si
     FROM ${DATASET} WHERE blob4 = '${sid}' AND blob2 <> 'dev' AND blob1 NOT IN ('page_view', 'cta_click')
     ORDER BY timestamp ASC, t_sess ASC, t_page ASC LIMIT ${ROWS}`));
   if (read.err) return page('<h1>One visit</h1>' + failed('This visit', read));
   const rows = read.v.map((r) => ({ ...r, key: keyOf(r) }));
   if (!rows.length) return page('<h1>One visit</h1><p>Nothing is kept for this visit. Rows are deleted after three months.</p>');
+
+  const channel = String(rows[0].channel || ''), from = Object.keys(CHANNEL_OF).find((k) => CHANNEL_OF[k] === channel), side = readSite(url);
+  /* A side is picked and the visit is not from it: it is not shown as if it were. */
+  if (side && from !== side) return page('<h1>One visit</h1><p>This visit is ' + (from ? 'from the ' + from + ' site' : 'from a site that was not recorded') + ', not from the ' + side + ' site. <a href="?view=session&amp;sid='
+    + esc(sid) + (from ? siteQs(from) : siteQs('')) + '">Show it</a></p>');
 
   const first = rows[0], zero = firstClock(rows), secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) && reported(r.t_sess) ? num(r.t_sess) - zero : 0)));
   /* What was loaded, not played, is marked once, for the time line and for the words above it. */
@@ -511,7 +519,7 @@ export async function sessionDetail(env, url, sid) {
   }).join('');
 
   return page('<h1>' + esc(whenText(first.timestamp, today)) + (secs ? ' <span class="muted">for ' + esc(dur(secs)) + '</span>' : '') + '</h1>'
-    + '<p>' + esc([countryName(first.country), DEVICES[first.device] || 'Unknown device', first.release ? 'version ' + short(first.release) : '', (CAME[first.ref] || CAME.unknown).toLowerCase()].filter(Boolean).join(' · ')) + '</p>'
+    + '<p>' + esc([from ? SITE_NAME[from] + ' site' : 'Site not recorded', countryName(first.country), DEVICES[first.device] || 'Unknown device', first.release ? 'version ' + short(first.release) : '', (CAME[first.ref] || CAME.unknown).toLowerCase()].filter(Boolean).join(' · ')) + '</p>'
     + '<div class="vt"><div class="box"><h2>What they did</h2>' + d.did.map((x) => '<p>' + esc(x) + '</p>').join('') + (d.pressed ? sub(esc(d.pressed)) : '')
     + (d.tripped || d.damaged ? '<p>' + (d.tripped ? '<span class="chip bad">Reactor tripped</span>' : '') + (d.damaged ? '<span class="chip bad">Core damaged</span>' : '') + '</p>' : '')
     + sub('How it ended: ' + esc(d.end) + '.') + '</div></div>'

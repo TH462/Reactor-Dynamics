@@ -447,6 +447,7 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
                        text-decoration:underline; }
   .rng { margin:0 0 8px; } .rng a.pbtn { padding:7px 12px; font-size:14px; margin:0 6px 6px 0; }
   .rng details { display:inline-block; vertical-align:top; } .rng details[open] { display:block; } .rng summary { cursor:pointer; color:#8fa2b3; padding:7px 4px; font-size:14px; }
+  .msite { color:#8fa2b3; font-size:13px; margin:0 0 8px; } .tsite { margin:0 0 10px; padding:8px 12px; border-radius:6px; background:#2a2114; border-left:3px solid #fbb315; }
   details.caveats { margin:0 0 16px; }
   details.caveats summary { cursor:pointer; color:#8fa2b3; }
   details.caveats > *:not(summary) { margin-left:16px; }
@@ -473,14 +474,43 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
  * internal link, which put it in browser history, in the address bar of every screenshot,
  * and one outbound click away from someone else's access log. Authentication is the
  * `rd_dash` cookie now; a link carries only what it is FOR — view, sid, key, raw, days. */
+/* PUBLIC SITE OR TEST SITE (owner, 2027-01-01: "Add the public/test switch so I can turn it on when ready"). One choice for every page, kept in the
+ * address as `site=public` or `site=test` and carried like the range. A row says its site in blob2 (report_site.js, channelSql).
+ *
+ * NO MARK IN THE ADDRESS IS THE PAGE AS IT WAS BEFORE THE SWITCH, to the number. Most pages then count both sites together, so neither button is lit
+ * and the line under them says so; the pages that always counted the public site alone light it. To make "no mark" mean the public site alone, set
+ * DEFAULT_SITE to 'public': `site=both` is then the address of both together. `release` and `preview` are the Feedback page's words of 2026-12-28. */
+export const SITES = [['public', 'Public site'], ['test', 'Test site']];
+export const DEFAULT_SITE = '';
+const OLD_SITE = { release: 'public', preview: 'test' };
+export function readSite(url) {
+  const s = url ? url.searchParams.get('site') : null;
+  if (s === 'both') return '';
+  return SITES.some((x) => x[0] === s) ? s : Object.prototype.hasOwnProperty.call(OLD_SITE, s) ? OLD_SITE[s] : DEFAULT_SITE;
+}
+export const siteQs = (site) => (site === DEFAULT_SITE ? '' : '&amp;site=' + (site || 'both'));
+/* The range of an address, as it stands there. */
+export const datesOf = (url) => ['days', 'from', 'to'].map((k) => (/^[\w-]{1,10}$/.test(url.searchParams.get(k) || '') ? '&amp;' + k + '=' + url.searchParams.get(k) : '')).join('');
+
+/* The switch. more: the other parts of the address to keep. mixed: what this page counts from both sites when none is picked; left out on a page that
+ * counts the public site alone. test: the page's own words for the test side. counts: a number behind each name. */
+export function siteBar(view, site, more, o) {
+  const { mixed, test, counts } = o || {}, lit = site || (mixed ? '' : 'public');
+  const at = (s) => '/dashboard' + ((view ? '&amp;view=' + view : '') + more + siteQs(s)).replace('&amp;', '?');
+  const both = mixed ? ' <a href="' + at('') + '">Both sites together</a>' : '';
+  return '<div class="rng" role="group" aria-label="Site">' + SITES.map(([k, name]) => '<a class="pbtn' + (lit === k ? ' on" aria-current="true' : '') + '" href="' + at(k) + '">'
+      + name + (counts ? ' (' + counts[k] + ')' : '') + '</a>').join('') + '</div>'
+    + (site === 'test' ? '<p class="tsite"><b>This is the test site.</b> ' + (test || 'Every number here comes from the test site, none from the public site.') + both + '</p>'
+      : site ? (both ? '<p class="msite">Only the public site is counted here.' + both + '</p>' : '')
+        : mixed ? '<p class="msite">' + mixed + ' Pick a site to see it alone.</p>' : '');
+}
+
 /* THE WINDOW RIDES THE NAV (review 2026-12-15): `days`, when given, is carried onto the three
  * windowed views so moving between Analytics, Usage and Sessions keeps the window picked. A
  * window, never a credential (see the note above). */
 export function nav(current, range) {
-  /* `range`: a readRange() answer, a number of days, or the page's URL, whose range is passed on untouched. */
-  const p = range && range.searchParams;
-  const val = (k) => (p && /^[\w-]{1,10}$/.test(p.get(k) || '') ? '&amp;' + k + '=' + p.get(k) : '');
-  const d = !range ? '' : p ? val('days') + val('from') + val('to') : range.qs != null ? range.qs : '&amp;days=' + Number(range);
+  /* `range`: a readRange() answer, a number of days, or the page's URL, whose range and site are passed on untouched. */
+  const d = !range ? '' : range.searchParams ? datesOf(range) + siteQs(readSite(range)) : range.qs != null ? range.qs : '&amp;days=' + Number(range);
   const link = (view, label) => {
     const href = view ? '?view=' + view + d : '/dashboard' + d.replace('&amp;', '?');
     return '<a class="' + (current === view ? 'on' : '') + '" href="' + href + '">' + label + '</a>';

@@ -22,6 +22,7 @@
  * site page); dev rows and bot sessions excluded the same way as Feature usage and Sessions. */
 import { sql, DATASET } from './cfapi.js';
 import { botFilter, botNote } from './filters.js';
+import { channelSql } from './report_site.js';
 import { etDayStartMs, esc, table, pctBar } from './render.js';
 import { priorRange, nextDay, dayRange } from './stats.js';
 
@@ -45,14 +46,14 @@ export function windowClause(from, to) {
 
 // -> { total, ret, first, buckets: [n,n,n,n], capped, bots }
 // `botList`: a botFilter answer that already covers the window, so a page reads it once.
-export async function readReturning(apiToken, from, to, botList) {
+export async function readReturning(apiToken, from, to, botList, site) {
   const since = windowClause(from, to);
-  const bots = botList || await botFilter(apiToken, since);
+  const bots = botList || await botFilter(apiToken, since, site);
   // double13 is named only once a row is known to exist: a double no row carries is a 422 (usage.js).
   const any = await sql(apiToken, `SELECT count() AS n FROM ${DATASET} WHERE blob1 = 'session_start'
-      AND blob2 <> 'dev' AND ${since}${bots.where} AND timestamp >= ${SINCE_SQL}`);
+      AND ${channelSql(site)} AND ${since}${bots.where} AND timestamp >= ${SINCE_SQL}`);
   const rows = !Number(any[0] && any[0].n) ? [] : await sql(apiToken, `SELECT blob4 AS s, max(double13) AS r, max(double14) AS d
-      FROM ${DATASET} WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0
+      FROM ${DATASET} WHERE blob1 = 'session_start' AND ${channelSql(site)} AND double13 >= 0
         AND ${since} AND timestamp >= ${SINCE_SQL}${bots.where}
       GROUP BY s LIMIT ${CAP + 1}`);
   const use = rows.slice(0, CAP);
@@ -70,14 +71,14 @@ export async function readReturning(apiToken, from, to, botList) {
 
 const pct = (a, b) => (b > 0 ? Math.round((1000 * a) / b) / 10 : null);
 
-export async function returningSection(apiToken, from, to, botList) {
+export async function returningSection(apiToken, from, to, botList, site) {
   if (to < RETURNING_SINCE_DAY) {
     return '<p class="muted">Not recorded for this window: the simulator started reporting returning '
       + 'players on ' + RETURNING_SINCE_DAY + ' (Alpha 1.8.1).</p>';
   }
   const prior = priorRange(from, to);
-  const [cur, prev] = await Promise.all([readReturning(apiToken, from, to, botList),
-    prior.from <= RETURNING_SINCE_DAY ? null : readReturning(apiToken, prior.from, prior.to, botList)]);
+  const [cur, prev] = await Promise.all([readReturning(apiToken, from, to, botList, site),
+    prior.from <= RETURNING_SINCE_DAY ? null : readReturning(apiToken, prior.from, prior.to, botList, site)]);
   const n = dayRange(from, to).length;
   let cmp;
   if (prior.from <= RETURNING_SINCE_DAY) {
@@ -114,5 +115,5 @@ export async function returningSection(apiToken, from, to, botList) {
       : '<p class="muted">No returning visits in this range.</p>')
     + '<p class="muted">One count per simulator session (a browser visit), not per person: the device '
     + 'remembers the date of its last visit locally and sends only "been here before" and the days since. '
-    + 'Test copies and bots are left out.</p>';
+    + 'Bots and copies on a developer’s own computer are left out.</p>';
 }

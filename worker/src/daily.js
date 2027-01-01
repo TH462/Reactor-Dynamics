@@ -10,16 +10,17 @@ import { sql, DATASET } from './cfapi.js';
 import { etDay } from './render.js';
 import { SIM_ROWS } from './filters.js';
 import { windowClause, RETURNING_SINCE_TS, RETURNING_SINCE_DAY } from './returning.js';
+import { channelSql } from './report_site.js';
 import { dailyTotals, dayRange, prevDay } from './stats.js';
 
 const CAP = 20000;
 const dayOf = (h) => etDay(Date.parse(String(h).replace(' ', 'T') + 'Z'));
 
 // -> { by: Map day -> { opened, played }, capped }
-export async function readPlayDays(token, from, to, played, botsWhere) {
+export async function readPlayDays(token, from, to, played, botsWhere, site) {
   const rows = await sql(token, `SELECT blob4 AS s, toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS h,
       sum(if(blob1 = 'session_start', 1, 0)) AS o, sum(if(blob1 IN ${played}, 1, 0)) AS p
-    FROM ${DATASET} WHERE blob2 <> 'dev'${SIM_ROWS} AND ${windowClause(from, to)}${botsWhere}
+    FROM ${DATASET} WHERE ${channelSql(site)}${SIM_ROWS} AND ${windowClause(from, to)}${botsWhere}
     GROUP BY s, h LIMIT ${CAP}`);
   const by = new Map();
   for (const r of rows) {
@@ -33,8 +34,8 @@ export async function readPlayDays(token, from, to, played, botsWhere) {
 }
 
 // -> { by: Map day -> { ret, first }, capped }. double13 is named only once a row carries it (returning.js).
-export async function readReturnDays(token, from, to, botsWhere) {
-  const where = `blob1 = 'session_start' AND blob2 <> 'dev' AND blob4 <> '' AND ${windowClause(from, to)}
+export async function readReturnDays(token, from, to, botsWhere, site) {
+  const where = `blob1 = 'session_start' AND ${channelSql(site)} AND blob4 <> '' AND ${windowClause(from, to)}
       AND timestamp >= toDateTime('${RETURNING_SINCE_TS}')${botsWhere}`;
   const any = await sql(token, `SELECT count() AS n FROM ${DATASET} WHERE ${where}`);
   const rows = !Number(any[0] && any[0].n) ? [] : await sql(token, `SELECT blob4 AS s, toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS h,
