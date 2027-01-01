@@ -235,7 +235,7 @@
 
   function read(st) {
     var R = P.read(st.core), s = st.saw;
-    return { t: st.t, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, containment: s.containment, radiation: s.radiation, instruments: s.instruments, leg_kJ: st.leg_kJ, protection: st.prot.out, pump_trip: st.pump_trip, torn: st.torn, feed_line: st.feed_line };
+    return { t: st.t, sea_c: st.sea_c, held: st.held, held_why: st.held_why, core: R, services: s.services, steam: s.steam, ship: s.ship, aux: s.aux, containment: s.containment, radiation: s.radiation, instruments: s.instruments, leg_kJ: st.leg_kJ, protection: st.prot.out, pump_trip: st.pump_trip, torn: st.torn, feed_line: st.feed_line };
   }
 
   /* ---------------------------------------------------------------- create: a plant that stands still */
@@ -300,6 +300,8 @@
     var d = P.restore(text), st = d && !d.services && d.ship ? d.ship : d, l, k, n; if (!st || !st.services || !st.core || !st.way) return d;
     if (!st.services.seized) st.services.seized = {};
     if (!st.torn) { st.torn = mended(); st.torn_kg = 0; }
+    /* a gauge she did not have shows the bottom of its scale until the next step */
+    [st.ins && st.ins.gauge, st.saw && st.saw.instruments && st.saw.instruments.gauges].forEach(function (g) { if (g) Object.keys(N.data.instruments.CHANNELS).forEach(function (c) { if (g[c] === undefined) g[c] = N.data.instruments.CHANNELS[c].low; }); });
     if (!st.feed_torn) { st.feed_torn = whole(); st.feed_stop = d !== st && d.stop ? d.stop.slice() : [true, true]; st.feed_line = null; st.feed_spilt_kg = 0; st.feed_spilt_kJ = 0; }
     ['bus_kJ', 'quench_sent_kg', 'main_kJ', 'main_out_kJ'].forEach(function (f) { if (typeof st[f] !== 'number') { st[f] = 0; l = true; } });
     if (!(st.way.quench_kg >= 0)) { st.way.quench_kg = 0; st.way.quench_h = 0; l = true; }

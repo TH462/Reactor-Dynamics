@@ -757,6 +757,8 @@ Ship's setting is the trip. The Technical Specification value is the limit shown
 
 ---
 
+**Eight more gauges** (built 2026-12-31): sea water temperature; hotwell level, half its scale at normal level [estimate]; condensate pump pressure, from the data sheet's 88 psi at 285 gpm and 106 at 400 (SA5 Part 1 p 221, V-4), taken as what the line needs and so rising with the square of the flow [derived]: 69 psi less the vacuum, 55 psig, at no flow [extrapolated], as in port; 0 with both pumps stopped [estimate]; port feed pump pressure, 0 while it stands [estimate]; high pressure exhaust, the crossover (31.7 psig at 69 MW, 31.2 on the power runs, record 11); makeup pump PD-P2 flow; filter flow, at the nozzle between the effluent filters and the surge tank (FI/PP-10, sts004-002 PDF p 100): letdown, PD-P2 and fresh makeup less what the reliefs let out; shore current at 0.8 power factor [estimate], the same on all three phases; straight after a change-over to the shore the load is over 1,000 A, and the gauge stands at its stop until the breaker trips. **In port the hotwell reads 0:** the model's hotwell holds only what the pumps have yet to take, and no pump there is throttled.
+
 ## 10. Failures for version 1
 
 | Group | Failures |
