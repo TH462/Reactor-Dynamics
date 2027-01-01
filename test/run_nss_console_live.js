@@ -2,7 +2,7 @@
  * The board itself is held by run_nss_console_page.js (made up readings), the adapter by run_nss_console_plant.js; here only that they are joined.
  *   node test/run_nss_console_live.js --no-faults   the checks alone */
 'use strict';
-if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 6) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
+if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 2) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
 var fs = require('fs'), path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html');
 var LIVE = 'nss_live.js', LINK = 'nss_console_link.js', PAGE = 'nss_console.js', PLANT = 'nss_plant.js', PANE = 'nss_reactor_pane.js';
@@ -134,7 +134,7 @@ var ALL = FAULTS, PART = (process.env.NSS_PART || '1/3').split('/'); FAULTS = AL
   r.out.push(['V7', 'no error on the page', !r.errs.length, r.errs]); r.out.forEach(function (c) { if (!c[2]) bad++; console.log((c[2] ? 'ok    ' : 'FAIL  ') + c[0] + '  ' + c[1] + (c[2] ? '' : '   ' + JSON.stringify(c[3]))); });
   if (process.argv.indexOf('--no-faults') < 0) {
     var only = (/--mut=(.*)/.exec(process.argv.join(' ')) || [])[1]; if (only) { FAULTS = FAULTS.filter(function (f) { return f[0].indexOf(only) >= 0; }); blind++; console.log('CHOSEN FAULTS ONLY: never a baseline'); } var todo = FAULTS.slice(); async function lane() { var f; while ((f = todo.shift())) { var q, red; try { q = await look(b, f); red = q.out.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }); } catch (e) { red = ['stopped: ' + e.message.split('\n')[0]]; } var ok = red.indexOf(f[4]) >= 0; if (ok) hit[f[4]] = 1; else blind++; console.log((ok ? 'caught ' : 'MISSED ') + f[0] + '  ' + red.join(' ')); } }
-    await Promise.all(Array.apply(null, Array(+process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 6)).map(lane)); r.out.forEach(function (c) { if (['V7'].indexOf(c[0]) < 0 && !ALL.some(function (f) { return f[4] === c[0]; })) { blind++; console.log('IDLE   no fault turns ' + c[0] + ' red'); } });
+    await Promise.all(Array.apply(null, Array(+process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 2)).map(lane)); r.out.forEach(function (c) { if (['V7'].indexOf(c[0]) < 0 && !ALL.some(function (f) { return f[4] === c[0]; })) { blind++; console.log('IDLE   no fault turns ' + c[0] + ' red'); } });
   }
   await b.close(); console.log('\nrun_nss_console_live' + (PART[1] > 1 ? ', part ' + PART.join(' of ') : '') + ': ' + FAULTS.length + ' faults, ' + blind + ' blind  (' + Math.round((Date.now() - t0) / 1000) + ' s)\n' + r.out.length + ' checks, ' + (bad + blind) + ' failed'); process.exit(bad || blind ? 1 : 0);
 })();

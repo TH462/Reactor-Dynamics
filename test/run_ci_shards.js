@@ -663,7 +663,7 @@ if (N >= 2) {
   /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
    * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
    * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
-  var NSS_FORKS = ['run_nss_plant.js', 'run_nss_whole.js', 'run_nss_protection.js', 'run_nss_containment.js', 'run_nss_radiation.js', 'run_nss_instruments.js', 'run_nss_voyage.js', 'run_nss_desk.js', 'run_nss_console_plant.js', 'run_nss_console_walk.js', 'run_nss_console_walk_b.js', 'run_nss_console_walk_c.js', 'run_nss_console_live.js', 'run_nss_console_live_b.js', 'run_nss_console_live_c.js', 'run_nss_room.js', 'run_nss_room_b.js'];   // the NS Savannah runners of two processes
+  var NSS_FORKS = ['run_nss_plant.js', 'run_nss_whole.js', 'run_nss_protection.js', 'run_nss_containment.js', 'run_nss_radiation.js', 'run_nss_instruments.js', 'run_nss_voyage.js', 'run_nss_desk.js', 'run_nss_console_plant.js', 'run_nss_room.js', 'run_nss_room_b.js'];   // the NS Savannah runners of two processes
   var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js' || f === 'run_ckl_paused.js' || NSS_FORKS.indexOf(f) >= 0; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;

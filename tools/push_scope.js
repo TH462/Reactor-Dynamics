@@ -23,7 +23,7 @@
 'use strict';
 var cp = require('child_process'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 var CHECKS = ['run_doc_budget.js', 'run_hardrules.js', 'run_session_labels.js'], BASE = 'test/run_all.js', LOADS = 'test/runner_loads.json', WF = 'gates.yml';
-var SHARDS = 19, TARGET_S = 1200, FULL_H = 24;   /* machines of a full run (the reasons are in gates.yml), and the planned wall of one machine of a chosen run */
+var SHARDS = 20, TARGET_S = 1200, FULL_H = 24;   /* machines of a full run (the reasons are in gates.yml), and the planned wall of one machine of a chosen run */
 var DOC = /^(?:Blueprint\/(?:nss_manual\/)?[^\/]+\.(?:md|png)|CLAUDE\.md|\.claude\/(?:skills|agents)\/.+\.md)$/;
 var SHIP = /^(?:engines\/nss\/nss_\w+\.js|test\/run_nss_\w+\.js|tools\/nss_\w+\.\w+|ui\/nss\/.+\.(?:html|css|js|md)|layers\/control\/nss_\w+\.js)$/;
 var SHIP_RUN = /^run_nss_\w+\.js$/, SHIP_PACK = ['run_portable.js', 'run_site_build.js'];

@@ -215,6 +215,7 @@ jobs:
         # 13 -> 15 (2026-12-23, CI run 51422223339, fleet ~73,000 s of runner time): shard 13's gate step took 2575 s of 2700 s, and 13
         # shards plan ~1,860 s each against the 1,890 s line. Two runners alone over it are split (board driver part C, walkthrough part D).
         # 15 -> 19 (2026-12-24, CI run 51548500233, fleet ~88,000 s): shard 14 timed out with three Instructor rule parts in it (now 16 parts, not 8).
+        # 19 -> 20 (2027-01-01, lane/nss-panel, fleet ~101,400 s): the NS Savannah's 28 runners; 19 shards plan up to 1,963 s against the 1,890 s line.
         shard: ${{ fromJSON(needs.scope.outputs.shards) }}
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner

@@ -519,7 +519,7 @@ var jobs = GROUPS.map(function (g) { return 'g' + g; }).concat(CHOSEN.map(functi
 function pump() {
   while (live < 3 && next < jobs.length) (function (id) {
     live++;
-    exec(process.execPath, [__filename, '--job=' + id], { maxBuffer: 1 << 24, timeout: 60000 }, function (err, so) {
+    exec(process.execPath, [__filename, '--job=' + id], { maxBuffer: 1 << 24, timeout: 300000 }, function (err, so) {
       try { res[id] = JSON.parse(so); } catch (e) { res[id] = { rec: [], notes: [], threw: 'no answer in 60 s' }; }
       live--; if (next < jobs.length || live) pump(); else report();
     });

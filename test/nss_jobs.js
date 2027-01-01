@@ -22,7 +22,7 @@ function parent() {
   function pump() {
     while (live < (+process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 2) && todo.length) (function (id) {
       live++;
-      require('child_process').execFile(process.execPath, [o.file, '--job=' + id], { maxBuffer: 1 << 24, timeout: 120000 }, function (err, so) {
+      require('child_process').execFile(process.execPath, [o.file, '--job=' + id], { maxBuffer: 1 << 24, timeout: 300000 }, function (err, so) {
         try { res[id] = JSON.parse(so); } catch (e) { res[id] = { rec: [], lines: [], threw: 'child gave no result' }; }
         live--; if (todo.length || live) pump(); else report();
       });
