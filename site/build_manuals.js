@@ -55,7 +55,7 @@ const WEB = {
   'ch4_how_it_works.md': ['How a pressurized water reactor works', 'Nine things to try in a reactor simulator that show how a PWR works: load following, rods, boron, pressure, xenon, decay heat, and shrink and swell.'],
   'ch5_running.md': ['PWR startup and shutdown procedure', 'Take the simulated PWR from cold shutdown to full power and back: heatup, 1/M plot, criticality, grid connection, power changes and cooldown.'],
   'ch6_when_things_go_wrong.md': ['PWR alarms and failures, and what to do', 'Every alarm and failure in the simulated pressurized water reactor, what each one means and what the operator should do about it.'],
-  'ch7_three_mile_island.md': ['Three Mile Island accident timeline', 'What happened at Three Mile Island in 1979, minute by minute, why the crew cut back the water, and how to play the accident in the simulator.'],
+  'ch7_three_mile_island.md': ['Three Mile Island accident timeline', 'What happened at Three Mile Island in 1979, step by step, why the crew cut back the water, and how to play the accident in the simulator.'],
   'ch8_reference.md': ['PWR setpoints, limits and glossary', 'Trip setpoints, alarm limits, normal readings and a glossary for the simulated pressurized water reactor.'],
 };
 function titleOf(md, file) {
