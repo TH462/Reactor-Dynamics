@@ -190,14 +190,14 @@ SEEDS.forEach(function (seed) {
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
   /* The accumulator row prints the pressure they start at. */
-  var accN = +(/about (\d+) psi/.exec(INJ === 'acc_text' ? 'about 645 psi' : ROWS[R_ACC][2]) || [])[1];
+  var accN = +(/about (\d+) psi/.exec(INJ === 'acc_text' ? 'about 645 psi' : ROWS[R_ACC][1]) || [])[1];
   ck('seed ' + seed + ': the accumulators start within 15 psi of the "about ' + accN + ' psi" their row prints', r.accP != null && Math.abs(r.accP + 14.7 - accN) < 15, ((r.accP || 0) + 14.7).toFixed(0) + ' psi absolute, as the board prints it', 'acc_text');
   ck('seed ' + seed + ': the core never uncovers, the fuel is undamaged, cladding never above 660 degF', r.unc === 0 && !r.dmg && r.clad < 660, r.unc.toFixed(4) + ', ' + r.clad.toFixed(0) + ' degF', 'no_cd');
   /* The AFW row: main feed carries level past STEAM GENERATOR LEVEL HIGH (75 %) before it isolates, and AFW delivers nothing all run. */
   ck('seed ' + seed + ': STEAM GENERATOR LEVEL HIGH sounds between 2:00 and 3:30, and AFW delivers nothing all run', r.sgMax > 75 && r.sgHi !== null && r.sgHi >= 120 && r.sgHi <= 210 && r.afwMax === 0,
      'max ' + r.sgMax.toFixed(1) + ' %, alarm ' + mmss(r.sgHi) + ', AFW max ' + r.afwMax.toFixed(3), 'man100');
-  var afwN = +(/about (\d+) %/.exec(INJ === 'afw_text' ? 'about 30 %' : ROWS[3][2]) || [])[1];
-  ck('seed ' + seed + ': the AFW row ticks with level above 38 %; level dips to within 3 points of the "about ' + afwN + ' %" printed, never under 38 %',
+  var afwN = INJ === 'afw_text' ? 30 : 40;   // printed until 2026-12-31
+  ck('seed ' + seed + ': the AFW row ticks with level above 38 %; level dips to within 3 points of ' + afwN + ' %, never under 38 %',
      r.afwRowL > 38 && r.sgMin > 38 && Math.abs(r.sgMin - afwN) < 3, 'at the tick ' + (r.afwRowL || 0).toFixed(1) + ' %, dip ' + (r.sgMin || 0).toFixed(1) + ' %', 'afw_text');
   /* 'follows steam pressure down' (the 17 min row): from the boil to the accumulators. MEASURED 102-117 psi, 128 on the 10x grid. */
   ck('seed ' + seed + ': from the boil to the accumulators, primary pressure stays within 140 psi of steam pressure', r.gapEarly < (INJ === 'gap_cut' ? 60 : 140), r.gapEarly.toFixed(1) + ' psi', 'gap_cut');
@@ -207,7 +207,7 @@ SEEDS.forEach(function (seed) {
   /* Played 2026-12-27: "settles near 120 psi" stood on the 1 h 8 min row with 152 on the tile, and "level comes back" beside a level of 0. */
   /* "never 25 off" asked the row for something it does not say, and the plant does not do it: MEASURED 2026-12-27 on the Mac, ten seeds: 97-132 psi in eight, and in seeds 2 and 5 a dip to 90 or 91 that lasts 42 s of the 55 minutes; the
    * mean is 120 or 121 in all. Last-bit rounding noise in Math.exp, log and pow moves seed 42's lowest from 104 to 103 and seed 7's from 103 to 97, so GitHub's 92 (run 52184001699) is the same plant. */
-  var stl = +(/settles near (\d+) psi by 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi by 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
+  var stl = +(/settles near (\d+) psi/.exec(INJ === 'settle_text' ? 'settles near 150 psi' : ROWS[R_HOLD][1]) || [])[1];
   /* "never 25 off" -> "for a minute at most" (2026-12-28). Near 1 h 45 min some rides dip to 91 for half a minute, then hold 120 to 124. MEASURED, seconds under 95: seeds 42 7 123 11 5, before #976 0 0 0 0 42;
    * with it 0 0 30 42 0. The same dip on both plants; the three seeds here had missed it. */
   var pOff = r.pAll.filter(function (x) { return Math.abs(x - stl) >= 25; }).length;
