@@ -26,7 +26,7 @@ function suite(N, say, groups) {
     /* a whole trip by the console's own orders: in port, out to sea speed, and back to a stop. The hands look at the gauges every 5 s and work the rods, heaters and feed
      * as the maneuvering procedure says. Limits: 508 +-5 F while maneuvering (RC-04 C.4); speeds for the orders from the ship's card (record 25.3) */
     V: function () {
-      var no = [], lit = {}, X = { lo: 999, hi: 0, plo: 9999, phi: 0 }, feed = [0, 1].map(function (i) { return 100 * P.r.desk.feed[i]; }), thr = 0, want = { thr: 0, step: 2 }, lv0, k, heat = null, seen = {};
+      var no = [], lit = {}, X = { lo: 999, hi: 0, plo: 9999, phi: 0 }, feed = [0, 1].map(function (i) { return 100 * P.r.desk.feed[i]; }), thr = 0, want = { thr: 0, step: 2 }, lv0, k, heat = null, seen = {}, LV = [2.5, 6.5, 17];      /* the lever for Slow, Half and Full */
       function id(i) { var q = BY[i].g[0]; return q.id || q; } function g(i) { return +P.read(BY[i] && BY[i].g ? id(i) : i); } function say1(i, did) { var w = press(i, did); if (w) no.push([i, w]); }
       function job(j, w) { var i = P.jobs('job-' + j).indexOf(w), t = P.job('job-' + j, i); if (!/on his way/.test(t)) no.push([j, t]); } function bell(w) { P.callOrder(BY.telegraph.pos.indexOf(w)); say1('telegraph', w); }
       function look() {
@@ -41,12 +41,12 @@ function suite(N, say, groups) {
       function at(n) { seen[n] = [g('power_nuclear'), g('shaft_rpm'), P.n.ship.knots].map(function (x) { return +x.toFixed(1); }); }
       again(); k = 10 / g('g-stm-total'); lv0 = ['port', 'stbd'].map(function (sd) { return g('g-boiler-' + sd); });
       job('turning', 'Turning gear off'); [1, 2, 3, 4].forEach(function (n) { say1('pump-' + n + '-b', 'FULL'); }); say1('grp-sel', 'A'); run(5); job('mfp', 'Start pump 1'); run(6); say1('start-run', 'RUN'); run(2);
-      bell('SLOW AHEAD'); want.thr = 6; run(8); at('slow'); bell('HALF AHEAD'); want.thr = 10; run(8); at('half'); bell('FULL AHEAD'); want.thr = 16; run(8); at('full'); want.step = 1; want.thr = 100; run(18); at('sea');
-      want.step = 0.5; want.thr = 16; run(18); bell('HALF AHEAD'); want.thr = 9; run(6); bell('STOP'); want.thr = 0; run(8); say1('start-run', 'START'); run(3); at('stop');
+      bell('SLOW AHEAD'); want.thr = LV[0]; run(8); at('slow'); bell('HALF AHEAD'); want.thr = LV[1]; run(8); at('half'); bell('FULL AHEAD'); want.thr = LV[2]; run(8); at('full'); want.step = 1; want.thr = 100; run(18); at('sea');
+      want.step = 0.5; want.thr = LV[2]; run(18); bell('HALF AHEAD'); want.thr = LV[1]; run(6); bell('STOP'); want.thr = 0; run(8); say1('start-run', 'START'); run(3); at('stop');
       function near(a, b, d) { return a && Math.abs(a - b) <= d; }
       ck('V1', 'a trip by the console alone: every order taken, no scram, average temperature inside 508 +-5 F and pressure inside 1,700 to 1,800 psig all the way', !no.length && !P.s.prot.scram && X.lo > 503 && X.hi < 513 && X.plo > 1700 && X.phi < 1800, [no.slice(0, 3), P.n.protection.first, X]);
       ck('V2', 'the shaft makes the card\'s speed for Slow, Half and Full, 20, 40 and 60 rpm; at sea 22 knots; then she slows, back on START', near(seen.slow[1], 20, 5) && near(seen.half[1], 40, 6) && near(seen.full[1], 60, 6) && seen.sea[2] > 21 && seen.stop[0] < 16 && seen.stop[1] < 30 && P.s.prot.mode === 'start', seen);
-      ck('V3', 'nothing but the low level windows of the boilers and the feed tank lights, and the last is dark at the end', Object.keys(lit).every(function (n) { return /^(46|66|84)$/.test(n); }) && !P.alarms().length, [Object.keys(lit), P.alarms()]);
+      ck('V3', 'not one alarm window lights on the whole trip', !Object.keys(lit).length, Object.keys(lit));
     },
     /* the Start menu says what is there: every number with a unit in its text against the ship, and the first steps it names */
     M: function () {
