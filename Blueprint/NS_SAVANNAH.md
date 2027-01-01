@@ -17,7 +17,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 
 ## Wanted: useful things not in hand
 
-**Updated 2026-12-29.** Most useful first. "Tim" means a person with a normal browser can probably get it.
+**Updated 2026-12-31.** Most useful first. "Tim" means a person with a normal browser can probably get it.
 
 | # | Item | Why it matters | Where it probably is | What happened |
 |---|---|---|---|---|
@@ -27,7 +27,8 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 4 | **Full size console photos** | read every label, gauge scale and alarm window | Commons: control room MD2 and SCRAM MD2 (Tim) | **read online, section 23.** A file copy would sharpen the blurred labels |
 | 5 | **Library of Congress photos 118 to 123 and 138** | rod, reactor and steam panels close up | loc.gov (Tim) | human check on the site |
 | 6 | **Section of a primary pump** | the one main component with no inside view | Safety Assessment I, Figure 22; ask the NRC or MARAD for a complete copy | listed in the book, but the scan goes from Figure 21 to 23 |
-| 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library | catalog record only |
+| 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library; not yet tried: HathiTrust and ROSA P in a normal browser (Tim), National Archives catalog (record groups 178 and 326), WorldCat for an interlibrary loan, Commerce Department library (TRID 3436), Independence Seaport Museum (New York Shipbuilding papers) | catalog record only; no scan found online 2026-12-31 |
+| 7a | **Safeguards Report Vol III, BAW-1164** | how the operating manual was developed | HathiTrust, perhaps (Tim); not checked | OSTI has the record without a file |
 | 8 | Alarm windows | - | - | **done, section 23.2** |
 | 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | drum size and likely taps found (section 22.3); controller settings still missing |
 | 10 | Lawson and Turso 2012, full text | working level control model with swell | from Tim, 2026-12-31 | **read, section 31, end.** Controller gains and swell gains are not in it |
@@ -38,11 +39,12 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 15 | Training Manual Vols 1 and 2 | how the crew learned the plant | MARAD (TRID 3233, 3234) | catalog record only |
 | 16 | HAER field notebooks | measured dimensions behind the drawings | Library of Congress, by request | named on drawing sheets 19 and 20 |
 | 17 | Insides of the condenser, deaerator, feed heaters, turbine generators | engine room cutaway | vendor manuals; ship's library | **outside shapes and places now found (section 26.2)**; insides from type |
-| 18 | Kings Point simulator papers; DUN-SA-126 | how the original simulator behaved | Merchant Marine Academy; OSTI (Tim) | OSTI did not answer |
+| 18 | Kings Point simulator papers | how the original simulator behaved | Merchant Marine Academy | DUN-SA-126 is in hand |
 | 19 | The "500 or more drawings" in a forum post | could include vendor drawings | the poster (see links) | not contacted |
 | 20 | **Two articles on the 1964 hurricane shutdown** | the best real scenario found; cause and restart in detail | Baltimore Sun, 19 May 2019; Joy Tsao, Substack (Tim, links in section 24) | only extracts seen; both sites refuse Claude's reader |
 | 21 | Shaft rpm for each telegraph order | slow, half, full | SOP 4101 | **nearly solved: maneuvering speeds found, section 28.1.** Only the match to each word is inferred |
 | 22 | **The rest of McCready's 1965 notebook** | one hand-drawn page per system, by code letters: power supplies, valves, crew tips | wherever the photo in section 27 was taken (Tim) | one page in hand. Searched by name 2026-12-29: Flickr and the open web have no other page (section 29.4). **Best route: ask the NS Savannah Association or MARAD** |
+| 24 | BAW-1243, B&W's Consolidated Nuclear Steam Generator, August 1962 | background only: a concept for a later ship, not this plant | [HathiTrust](https://babel.hathitrust.org/cgi/pt?id=umn.31951d038890470&seq=1), all pages (Tim) | found by Tim 2026-12-31; the site asks for a human check, so no session can fetch it; not found at OSTI |
 | 23 | RM-83 Figures I to IV | - | - | **read, section 40.4** |
 
 **No longer wanted from the site:** separate system flow diagrams. They are in Safety Assessment I, Figures 35 to 47 (section 22.6).
