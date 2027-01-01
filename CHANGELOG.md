@@ -30,12 +30,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.5] — 2026-12-31
-
-### The step lists of the scenarios are short (2026-12-31)
-
-- **All five accident lists: one bold line per step or event, and at most one tiny explanation** (`scenarios/start_*.js`; owner, 2026-12-31: "we went from too concise to TLDR."; "Lets just stick with the actions and if it needs it a very small explanation."). Three Mile Island goes from about 1,200 words to 470. Every condition a step waits for is still there, except "still over 1,300 psi" at 7 h 30 min of Three Mile Island, which every measured ride met; nothing folds or hides, and rows, times, checks and saves are unchanged. The closing lines are shorter too. Chapter 7 of the manual gives the reasons for Three Mile Island; those of the other four are in the comments of their files. `run_start_row_time.js` holds the lengths, five injections, all red.
-
 ### Website: the front page and the roadmap (2026-12-31)
 
 - **The Atomic Sandbox link is off the front page** (owner), with the `lab` flag; `/lab/` is still served.
@@ -47,6 +41,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The simulator page has a description, a canonical address and a link preview.** The offline copy leaves the address and the preview out.
 - **Four new pages for people who arrive from a search:** the Three Mile Island simulator, how to start up a nuclear reactor, xenon and decay heat, and a page for students and teachers with a 45-minute lesson. The home, About and Physics pages link to them.
 - **The manual's chapters have search titles and descriptions on the website** (`WEB` in `site/build_manuals.js`). The manual in the simulator keeps its chapter names.
+
+## [1.12.5] — 2026-12-31
+
+### The step lists of the scenarios are short (2026-12-31)
+
+- **All five accident lists: one bold line per step or event, and at most one tiny explanation** (`scenarios/start_*.js`; owner, 2026-12-31: "we went from too concise to TLDR."; "Lets just stick with the actions and if it needs it a very small explanation."). Three Mile Island goes from about 1,200 words to 470. Every condition a step waits for is still there, except "still over 1,300 psi" at 7 h 30 min of Three Mile Island, which every measured ride met; nothing folds or hides, and rows, times, checks and saves are unchanged. The closing lines are shorter too. Chapter 7 of the manual gives the reasons for Three Mile Island; those of the other four are in the comments of their files. `run_start_row_time.js` holds the lengths, five injections, all red.
 
 ### Days and minutes played (2026-12-31)
 
