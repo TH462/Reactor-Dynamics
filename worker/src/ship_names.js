@@ -14,7 +14,7 @@ const CONTROLS = {
   purif_temp: 'Purification temperature', cw_valve: 'Cooling water valve', makeup_pump: 'Makeup pump', isolation_reset: 'Reset the containment isolation', isolation_bypass: 'Bypass the containment isolation',
   emergency_cooling: 'Emergency core cooling: start', valve: 'Valve', throttle: 'Throttle', throttle_emergency: 'Throttle: fast close or release', astern_guard: 'Astern guard valve', dump: 'Steam dump',
   steam_stop: 'Boiler steam valve', feed_valve: 'Boiler feed valve', feed_pump: 'Feed pump', evaporator: 'Evaporator', tg_breaker: 'Turbine generator breaker', diesel: 'Diesel generator',
-  shore_power: 'Shore power', shed_load: 'Spare loads', take_home: 'Take-home motor', emergency_board_select: 'Emergency switchboard', telegraph_order: 'Telegraph: an order', telegraph_answer: 'Telegraph: answer',
+  shore_power: 'Shore power', shed_load: 'Spare loads', take_home: 'Take-home motor', emergency_board_select: 'Emergency switchboard', bridge_orders: 'Bridge orders, on or off', telegraph_order: 'Telegraph: an order', telegraph_answer: 'Telegraph: answer',
   alarm_ack: 'Alarms: acknowledge', alarm_silence: 'Alarms: silence', alarm_reset: 'Alarms: reset',
 };
 /* the Outside Man's work, away from the console: `outside_man:<job>[:<which>]` */
