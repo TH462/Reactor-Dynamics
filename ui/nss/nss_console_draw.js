@@ -37,7 +37,8 @@
   D.atEnd = function (sc, v) { var e = (sc.max - sc.min) * 1e-6; return sc.log && v != null ? (v >= sc.max * (1 - 1e-6) ? 1 : 0) : v == null || sc.min === 0 ? 0 : v >= sc.max - e ? 1 : v <= sc.min + e ? -1 : 0; };
   /* the reading in words: US with SI beside it, or the other way around. Past the end of its scale a gauge gives no number (spec rule 5) */
   D.say = function (q, v, si, S) { if (!q.sc) return 'no reading: the scale is not known'; if (v == null) return 'no reading'; var use = D.inUse(q, S), pin = D.pinned(use, v); if (pin) return 'pinned at the ' + (pin > 0 ? 'top' : 'bottom') + ' of the scale'; return words(q, v, si) + (use === q.sc ? '' : ', on the red scale') + (D.atEnd(use, v) ? ', the ' + (D.atEnd(use, v) > 0 ? 'top' : 'bottom') + ' end of the scale' : ''); };
-  function words(q, v, si) { var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
+  function words(q, v, si) { if (!q.sc.log && Math.abs(v) < (q.sc.max - q.sc.min) * 1e-3) v = 0;   /* a hair beside zero is zero */
+    var u = UNIT[code(q.sc)] || UNIT.none, a = num(v) + (u[0] ? ' ' + u[0] : ''), b = num(D.convert(v, q.sc)) + ' ' + u[1]; return u[2] === 1 && !u[3] ? a : si ? b + ' (' + a + ')' : a + ' (' + b + ')'; };
   D.range = function (q, si, S) { if (!q.sc) return 'Scale not known'; var u = D.inUse(q, S); return words(q, u.min, si) + ' to ' + words(q, u.max, si); };
 
   /* ---------- the set point on the tag of an alarm window, in the units in use ---------- */

@@ -6,7 +6,7 @@ var fs = require('fs'), path = require('path'), cp = require('child_process'), p
 var ROOT = path.join(__dirname, '..'), UI = path.join(ROOT, 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 6, VIEW = 'nss_room_view.js', ROOM = 'nss_console_room.js', PAGE = 'nss_console.js', CSS = 'console.css', PAGES = 'nss_binder_pages.js';
 
 async function look(b, fault) {
-  var out = [], errs = [], r, q; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); }
+  var out = [], errs = [], r, q; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); if (fault && id === fault[4]) throw new Error('settled'); }   /* a fault's verdict is its own check: the rest of the run says nothing more */
   var x = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   async function swap(x) { if (fault) await x.route('**/ui/nss/' + fault[1], function (r) { var s = fs.readFileSync(path.join(UI, fault[1]), 'utf8'), t = s.split(fault[2]).join(fault[3]); if (t === s) { console.log('fault anchor lost: ' + fault[0]); process.exit(2); } r.fulfill({ contentType: /css$/.test(fault[1]) ? 'text/css' : 'text/javascript', body: t }); }); } await swap(x);
   var p = await x.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', function (e) { errs.push(e.message); }); await p.goto(URL); await p.waitForFunction(function () { return /Simulated plant|did not start/.test(document.getElementById('notice').textContent); }, null, { timeout: 60000 });
@@ -98,13 +98,15 @@ var FAULTS = [
   ['manual passed off as the ship\'s', PAGES, 'SOP 4101, has not been found.', '', 'V7'], ['our own files named', PAGES, 'A. Standards', 'A. Standards (record 15.5)', 'V7'], ['Scram covered', CSS, '#binder { position: absolute;', '#binder { position: fixed;', 'V7'], ['alarm pages lost', PAGES, 'Low temperature, starboard or port loop', '', 'V7'], ['Escape does nothing', VIEW, "if (e.key === 'Escape') { binder(false); e.stopPropagation(); }", '', 'V7'],
   ['a panel leads to another', VIEW, 'NSS.page.go(+t.dataset.go)', 'NSS.page.go(3)', 'V8'], ['binder wider than a telephone', CSS, 'width: min(860px, 100%)', 'width: 860px', 'V9']
 ];
+/* PARTS: the checks run in each, the faults are dealt out, so that none outlasts a shard of the full run */
+var ALL = FAULTS, PART = (process.env.NSS_PART || '1/2').split('/'); FAULTS = ALL.filter(function (f, i) { return i % +PART[1] === PART[0] - 1; });
 (async function () {
   var b; try { b = await pw.chromium.launch(); } catch (e) { b = await pw.chromium.launch({ channel: 'chrome' }); }
   var t0 = Date.now(), r = await look(b), bad = 0, blind = 0, hit = {}, c = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'make_nss_binder.js'), '--check']);
   r.out.push(['V10', 'the pages in the binder are those of Blueprint/nss_manual', c.status === 0, String(c.stdout)], ['V11', 'no error on the page', !r.errs.length, r.errs]); r.out.forEach(function (c) { if (!c[2]) bad++; console.log((c[2] ? 'ok    ' : 'FAIL  ') + c[0] + '  ' + c[1] + (c[2] ? '' : '   ' + JSON.stringify(c[3]))); });
   if (process.argv.indexOf('--no-faults') < 0) {
     var todo = FAULTS.slice(), lane = async function () { var f; while ((f = todo.shift())) { var red; try { red = (await look(b, f)).out.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }); } catch (e) { red = ['stopped: ' + e.message.split('\n')[0]]; } var ok = red.indexOf(f[4]) >= 0; if (!ok) blind++; red.forEach(function (k) { hit[k] = 1; }); console.log((ok ? 'caught ' : 'MISSED ') + f[0] + '   ' + red.join(' ')); } };
-    await Promise.all(Array.apply(null, Array(LANES)).map(lane)); r.out.forEach(function (c) { if (!hit[c[0]] && c[0] !== 'V10' && c[0] !== 'V11') { blind++; console.log('IDLE   no fault turns ' + c[0] + ' red'); } });
+    await Promise.all(Array.apply(null, Array(LANES)).map(lane)); r.out.forEach(function (c) { if (['V10', 'V11'].indexOf(c[0]) < 0 && !ALL.some(function (f) { return f[4] === c[0]; })) { blind++; console.log('IDLE   no fault turns ' + c[0] + ' red'); } });
   }
-  await b.close(); console.log('\nrun_nss_room: ' + FAULTS.length + ' faults, ' + blind + ' blind  (' + Math.round((Date.now() - t0) / 1000) + ' s)\n' + r.out.length + ' checks, ' + (bad + blind) + ' failed'); process.exit(bad || blind ? 1 : 0);
+  await b.close(); console.log('\nrun_nss_room' + (PART[1] > 1 ? ', part ' + PART.join(' of ') : '') + ': ' + FAULTS.length + ' faults, ' + blind + ' blind  (' + Math.round((Date.now() - t0) / 1000) + ' s)\n' + r.out.length + ' checks, ' + (bad + blind) + ' failed'); process.exit(bad || blind ? 1 : 0);
 })();

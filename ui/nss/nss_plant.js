@@ -163,6 +163,7 @@
       var j = JOBS[id.slice(4)][i], a = { id: j[1], target: j[2] === 'DIAL' ? P.d.sel.rod : j[2] }, w; if (j[2] === 'DIAL' && a.target === 'off') return WHY['no rod']; if (typeof j[3] === 'number') a.demand = j[3]; else a.position = j[3];
       w = P.ask('outside_man', a); if (!w) P.sent = j[0]; look(K.read(P.d)); return why(w) || 'He is on his way: ' + j[0] + '. About ' + Math.round(P.d.man.left_s / 60) + ' minutes.';
     };
+    P.knots = function () { return Math.abs(P.n.ship.knots) < 0.05 ? 0 : P.n.ship.knots; };
     /* said once: the Outside Man's report, or that the engine has stopped */
     P.news = function () {
       var h = P.r.held ? 'The simulation has stopped: ' + P.r.held_why + '. Choose Start over in the Start menu.' : ''; if (h) { if (P.dead) return; P.dead = true; return h; } P.dead = false;

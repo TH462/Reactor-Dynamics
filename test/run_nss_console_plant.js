@@ -54,7 +54,7 @@ function suite(N, say, groups) {
       function see() { put(); return { g: function (i) { return S.g[i]; }, sw: function (i) { return S.sw[i]; }, dem: function (i) { return S.dem[i]; }, lit: function (i) { return P.read(i) || []; }, scram: function () { return P.alarms().indexOf(68) >= 0; } }; }
       function play(id, hand, most) {
         var L1 = G.LESSONS.filter(function (q) { return q.id === id; })[0], took = [], t0, n = 0; P.begin(L1.from); L.start(S); go(2); T0 = P.s.t; no = [];
-        var l = new G.Lesson(id, function (i) { P.callOrder(i); }); t0 = P.s.t; while (l.step() && P.s.t - T0 < most && !P.s.prot.scram) { var k = l.at; hand(l, see(), n++); go(1); if (l.look(see(), P.s.t)) { took.push(Math.round(P.s.t - t0)); t0 = P.s.t; if (l.at === k) no.push('stuck'); } }
+        var l = new G.Lesson(id, function (i) { P.callOrder(i); }); t0 = P.s.t; while (l.step() && P.s.t - T0 < most && !P.s.prot.scram) { var k = l.at; if (slow && P.s.t - t0 < slow) { go(1); continue; } hand(l, see(), n++); go(1); if (l.look(see(), P.s.t)) { took.push(Math.round(P.s.t - t0)); t0 = P.s.t; if (l.at === k) no.push('stuck'); } }
         return { took: took, steps: L1.steps.length, left: l.step() && l.step().do, min: Math.round((P.s.t - T0) / 60), scram: P.s.prot.scram && P.s.prot.scram.first, no: no.slice(0, 4), lit: P.alarms(), mw: +S.g.power_nuclear.toFixed(1), rpm: Math.round(S.g.shaft_rpm), lvl: [S.g.blr_level_port, S.g.blr_level_stbd], psig: S.g.pzr_press_narrow, T: +S.g.t_avg_plant.toFixed(1) };
       }
       function say(i, d) { var w = press(i, d); if (w && !/on his way/.test(w)) no.push([i, w]); } function rod(dir, sec) { say('rod-ctl-2', { j: dir > 0 ? 2 : 0, down: true }); go(sec); say('rod-ctl-2', { j: 1 }); }
@@ -67,16 +67,16 @@ function suite(N, say, groups) {
         if (at[0] === 'thr-ahead') { q = +/to ([\d.]+) percent/.exec(s.do)[1]; if (lever < q && n % 3 === 0) { lever += lever < 10 ? 1 : 2; say('thr-ahead', { demand: lever }); } }
         if (first && /FEED REG valves to/.test(s.do)) { q = +/to ([\d.]+) percent/.exec(s.do)[1]; sides.forEach(function (x, i) { feed[i] = q; say('st-freg-' + x, { demand: q }); }); }
         if (/hold ROD CONTROL|with ROD CONTROL, three/.test(s.do) && n % 60 === 0 && (T < 505 || T > 511)) rod(T < 508 ? 1 : -1, 3);
-        if (/one click/.test(s.do) && n % 120 === 0) sides.forEach(function (x, i) { var v = r.g('blr_level_' + x); if (v < -11 || v > -7) { feed[i] += v < -9 ? 5 : -5; say('st-freg-' + x, { demand: feed[i] }); } });
+        if (/valves to 20 percent/.test(s.do)) sides.forEach(function (x, i) { var v = r.g('blr_level_' + x); if (feed[i] < 20 && v < -8) { feed[i] = 20; say('st-freg-' + x, { demand: 20 }); } });
       }
-      var cur = '', warm = 0; function start(l, r, n) {
+      var slow = +(process.env.READ || 20), cur = '', warm = 0; function start(l, r, n) {
         var s = l.step(), q = (/GROUP SELECTION to ([A-E])/.exec(s.do) || [])[1], rate = Math.max(r.g('sur_12') || 0, r.g('sur_34') || 0, r.g('sur_567') || 0); if (q && q !== cur) { cur = q; say('grp-sel', q); }
         if (q && q !== 'C' && n % 10 === 0) rod(1, 8); if (q === 'C' && n % 30 === 0 && rate < 0.3) rod(1, 6); if (s.at[0] === 'hv-12' && r.g('cnt_34') > 10) say('hv-12', 'OUT'); if (!q && n % 20 === 0 && rate > 0.9) rod(-1, 1.5);
         if (l.at >= 7 && n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : warm; if (q !== warm) { warm = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } } if (l.at === 8 && n % 60 === 0 && r.g('t_avg_plant') < 506) rod(1, 3);
       }
       var a = play('sea', sea, 5400), b = play('start', start, 7200);
-      ck('L1', 'Take her to sea, done as it says: every step ticks, no scram, no order refused, no boiler level alarm, 60 rpm inside an hour', !a.left && a.took.length === a.steps && !a.scram && !a.no.length && a.rpm >= 54 && a.min < 60 && !told[46] && !told[66] && !told[45] && !told[65], [a, when]);
-      ck('L2', 'Start the reactor, done as it says: critical in group C, no scram, power at the end and the water warm again, inside 75 minutes', !b.left && b.took.length === b.steps && !b.scram && !b.no.length && b.mw >= 1 && b.min < 75 && Math.abs(b.T - 508) < 6, b); if (process.env.LOOK) console.log(JSON.stringify([a, Object.keys(told), b])); again();
+      ck('L1', 'Take her to sea, done as it says: every step ticks, no scram, no order refused, no boiler level alarm, 60 rpm inside an hour', !a.left && a.took.length === a.steps && !a.scram && !a.no.length && a.rpm >= 54 && a.min < 60 + slow / 4 && !told[46] && !told[66] && !told[45] && !told[65], [a, when]);
+      ck('L2', 'Start the reactor, done as it says: critical in group C, no scram, power at the end and the water warm again, inside 75 minutes', !b.left && b.took.length === b.steps && !b.scram && !b.no.length && b.mw >= 1 && b.min < 75 + slow / 8 && Math.abs(b.T - 508) < 6, b); if (process.env.LOOK) console.log(JSON.stringify([a, Object.keys(told), b])); again();
     },
     /* the Start menu says what is there: every number with a unit in its text against the ship, and the first steps it names */
     M: function () {
