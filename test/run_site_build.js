@@ -457,6 +457,21 @@ var JOINED = (fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8').match
   check('STRIP', p[0] + ': lab/', lab.length + ' files, ' + labBad.length + ' differ from the repo',
     lab.length && !labBad.length ? 'the separately built bundle is byte-identical' : null);
 });
+/* THE NS SAVANNAH (owner, 2027-01-01): on the test site only. shipFault is asked about both builds, then about damaged ones (INJECTED). */
+function shipFault(dir, want) {
+  var has = ['ui', 'engines'].map(function (d) { var q = path.join(dir, d, 'nss'); return fs.existsSync(q) ? relFiles(q).map(function (f) { return d + '/nss/' + f; }) : []; }); has = has[0].concat(has[1]);
+  var link = /nss\/console|TEST-SITE-ONLY/.test(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')); if (!want) return has.length ? has.length + ' of her files are in it' : link ? 'the front page names her page' : null;
+  if (!/<a class="go" href="ui\/nss\/console">/.test(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'))) return 'no link on the front page';
+  var home = has.filter(function (f) { return /\.md$|components|reactor\.html|nss_reactor_page/.test(f); }); if (home.length) return 'work pages: ' + home.join(', ');
+  var page = path.join(dir, 'ui', 'nss', 'console.html'); if (!fs.existsSync(page)) return 'no control room'; var refs = fs.readFileSync(page, 'utf8').match(/(?:src|href)="[^"#][^"]*\.(?:js|css)[^"]*"/g) || [];
+  var bad = refs.filter(function (r) { var u = /"([^"?]+)(\?v=[^"]+)?"/.exec(r); return !u[2] || !fs.existsSync(path.join(dir, 'ui', 'nss', u[1])); }); return refs.length < 40 ? 'loads only ' + refs.length + ' files' : bad.length ? 'missing or not stamped: ' + bad[0] : null;
+}
+(function () {
+  var a = shipFault(pub.dir, false), b = shipFault(prev.dir, true); check('SHIP', 'public', 'the NS Savannah: ' + (a || 'not in it, not named'), a ? null : 'she is not released');
+  check('SHIP', 'preview', 'the NS Savannah: ' + (b || 'her control room, all it loads, a link to it'), b ? null : 'the test site carries her, without her work pages');
+  var gone = path.join(prev.dir, 'engines', 'nss', 'nss_core.js'), keep = fs.readFileSync(gone), note = path.join(prev.dir, 'ui', 'nss', 'OPEN_FINDINGS.md'); fs.unlinkSync(gone); var c = shipFault(prev.dir, true); fs.writeFileSync(gone, keep); fs.writeFileSync(note, 'x'); var d = shipFault(prev.dir, true); fs.unlinkSync(note);
+  var e = shipFault(prev.dir, false); check('SHIP', 'INJECTED: an engine file lost, a note published, her build taken for the public one', [c, d, e].join(' | '), /^missing/.test(c) && /^work pages/.test(d) && /of her files/.test(e) ? 'all three are seen' : null);
+})();
 /* THE STYLESHEETS (2026-12-28, tools/strip_css.js): same proof, on both channels. `sheetFault` is asked about every published sheet, then about three
  * damaged ones (INJECTED), so the check itself is known to see an unstripped sheet, a lost rule and a missing banner. */
 var CSS = require(path.join(ROOT, 'tools', 'strip_css.js'));
@@ -470,7 +485,7 @@ function sheetFault(src, out) {
 [['public', pub], ['preview', prev]].forEach(function (p) {
   var bad = [], n = 0, want = 0;   // want: the sheets of the source, less those the build leaves at home
   ['ui', 'site'].forEach(function (d) {
-    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f) && !/^nss\//.test(f); }).length;   // ui/nss: the NS Savannah, held back until she is released
+    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f) && (p[0] === 'preview' || !/^nss\//.test(f)); }).length;   // ui/nss: the NS Savannah, on the test site only
     relFiles(path.join(p[1].dir, d)).filter(function (f) { return /\.css$/.test(f); }).forEach(function (f) {
       var name = d + '/' + f, e = sheetFault(fs.readFileSync(path.join(ROOT, name), 'utf8'), fs.readFileSync(path.join(p[1].dir, name), 'utf8')); n++; if (e) bad.push(name + ' ' + e);
     });

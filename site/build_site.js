@@ -84,9 +84,16 @@ const NOT_PUBLISHED = ['test_pwr2.html', 'test_bwr.html', 'test_rbmk.html', 'tes
  * test/run_site_build.js proves the result rather than the intent: it requires every `*.html`
  * in the built output to be a declared page, so a new dev page anywhere under a published
  * directory is a red rather than a live url. */
-/* nss: the NS Savannah is not released. Releasing her means publishing console.html and what it loads, and still
- * holding back components.html, reactor.html, their two page scripts and the notes (*.md). */
-const WITHHELD_DIRS = { ui: new Set(['test_panel', 'nss']), engines: new Set(['nss']) };
+/* The channel stamp_version.js wrote (see THE TEST-BUILD BANNER below); RD_SITE_CHANNEL is for test/run_site_build.js. */
+const CHANNEL = process.env.RD_SITE_CHANNEL ||
+  (/RD_CHANNEL\s*=\s*"([a-z]+)"/.exec(fs.readFileSync(path.join(__dirname, 'channel.js'), 'utf8')) || [])[1];
+if (!CHANNEL) throw new Error('site/channel.js names no channel — run stamp_version.js first');
+
+/* nss: the NS Savannah is not released. The TEST SITE alone carries her (OWNER, 2027-01-01: "Let's get the current version onto the developer site"):
+ * her control room and what it loads, without her work pages and notes. Every other channel holds her back whole. */
+const SHIP = CHANNEL === 'preview', SHIP_PAGE = 'ui/nss/console.html';
+const SHIP_HOME = new Set(['components.html', 'reactor.html', 'nss_components_page.js', 'nss_reactor_page.js', 'COMPONENTS.md', 'OPEN_FINDINGS.md']);
+const WITHHELD_DIRS = { ui: new Set(['test_panel', 'nss']), engines: new Set(SHIP ? [] : ['nss']) };
 
 /* Generated earlier in the build. `download/` may be absent on a bare local run and
  * that is not an error — the page degrades to no metadata line. */
@@ -133,6 +140,14 @@ for (const p of PAGES) {
 }
 for (const d of DIRS) {
   copyDir(path.join(ROOT, d), path.join(OUT, d), d === 'site' ? BUILD_ONLY : WITHHELD_DIRS[d]);
+}
+
+if (SHIP) copyDir(path.join(ROOT, 'ui', 'nss'), path.join(OUT, 'ui', 'nss'), SHIP_HOME);
+/* `<!-- TEST-SITE-ONLY: html -->` in a page: shown on the test site, deleted everywhere else */
+for (const p of PAGES) {
+  const abs = path.join(OUT, p), src = fs.readFileSync(abs, 'utf8');
+  const next = src.replace(/([ \t]*)<!-- TEST-SITE-ONLY: ([\s\S]*?) -->\r?\n?/g, (w, pad, html) => (SHIP ? pad + html + '\n' : ''));
+  if (next !== src) fs.writeFileSync(abs, next);
 }
 
 /* THE OPERATOR MANUALS, as static pages (SEO). Generated from Manuals/*.md by
@@ -210,9 +225,6 @@ if (devOnlyStripped) console.log(`stripped DEV-ONLY block(s) from ${devOnlyStrip
 /* THE TEST-BUILD BANNER AND PILLS ARE DELETED FROM THE PUBLIC BUILD, not only CSS-hidden (2026-12-31). A crawler reads the html, not the
  * stylesheet: a search summary of the live site called it "a test build that is unstable" from this hidden text. Every other channel
  * keeps them (site.css shows them there). The channel is the one stamp_version.js wrote; RD_SITE_CHANNEL is for test/run_site_build.js. */
-const CHANNEL = process.env.RD_SITE_CHANNEL ||
-  (/RD_CHANNEL\s*=\s*"([a-z]+)"/.exec(fs.readFileSync(path.join(__dirname, 'channel.js'), 'utf8')) || [])[1];
-if (!CHANNEL) throw new Error('site/channel.js names no channel — run stamp_version.js first');
 if (CHANNEL === 'public') {
   const marked = ALL_PAGES.concat('ui/shell.html');
   marked.forEach((rel) => {
@@ -257,6 +269,7 @@ function checkHtml(rel) {
 }
 ALL_PAGES.forEach(checkHtml);
 checkHtml('ui/shell.html');
+if (SHIP) checkHtml(SHIP_PAGE);
 checkHtml('ui/arcade.html');   // the arcade board (flag pwr_arcade), an app page like the shell: link-checked, rewritten, busted
 APP_PAGES.forEach(checkHtml);
 
@@ -315,6 +328,7 @@ function rewriteHtml(rel) {
 ALL_PAGES.forEach(rewriteHtml);
 rewriteHtml('ui/shell.html');
 rewriteHtml('ui/arcade.html');
+if (SHIP) rewriteHtml(SHIP_PAGE);
 if (deadLinks.length) {
   console.error('\nRewrite skipped these — the target is not in the output:');
   deadLinks.forEach((d) => console.error('  ' + d));
@@ -377,6 +391,7 @@ function bustAssets(rel) {
 ALL_PAGES.forEach(bustAssets);
 bustAssets('ui/shell.html');
 bustAssets('ui/arcade.html');
+if (SHIP) bustAssets(SHIP_PAGE);
 
 // /sim must land on the FINAL url, not one that redirects again.
 fs.writeFileSync(path.join(OUT, '_redirects'),
