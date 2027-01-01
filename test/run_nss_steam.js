@@ -168,16 +168,17 @@ function suite(N, say) {
   var AH = { throttle_ahead: 1, nozzles: 27 };
   e = ride({ rpm: 112, kn: 22.32, T: 360, orders: AH, marks: [347],
     /* the hand on the valve: just enough astern steam to bring the shaft down evenly to a stop at 1:35, then enough for 75 rpm at 5:47 */
-    script: function (t, s) { return { throttle_ahead: 0, astern_guard: 1, throttle_astern: t < 95 ? Math.max(0, Math.min(0.5, 0.04 * (s.rpm - 112 * (1 - t / 95)))) : 0.56 }; } }); var v2 = e;
+    script: function (t, s) { return { throttle_ahead: 0, astern_guard: 1, throttle_astern: t < 95 ? Math.max(0, Math.min(0.735, 0.0588 * (s.rpm - 112 * (1 - t / 95)))) : 0.824 }; } }); var v2 = e;
   miss('V2t', 'TEST  full ahead to full astern: dead in the water', e.dead, 242, 20, DECL.V2t[0], DECL.V2t[1], 's'); miss('V2d', 'TEST  reach', e.ft, 4380, 440, DECL.V2d[0], DECL.V2d[1], 'ft');
   near('V2s', 'FIT  shaft stopped, by the hand on the valve', e.stop, 95, 10, 's'); near('V2r', 'FIT  astern at 5:47', e.at[347].rpm, -75, 2, 'rpm');
   ck('V2x', 'ahead and astern throttles never open together', e.both === 0, f(e.both));
-  e = ride({ rpm: -74.6, kn: -11, T: 330, guess: 1.8e5, full: 112, orders: { throttle_astern: 0.375, astern_guard: 1, nozzles: 27 }, script: function () { return { throttle_astern: 0, throttle_ahead: 1 }; }, marks: [300] });
-  near('V2b1', 'TEST  full astern to full ahead: dead in the water', e.dead, 77, 10, 's'); near('V2b2', 'TEST  reach', e.ft, 840, 85, 'ft');
+  e = ride({ rpm: -74.6, kn: -11, T: 330, guess: 1.8e5, full: 112, orders: { throttle_astern: 0.439, astern_guard: 1, nozzles: 27 }, script: function () { return { throttle_astern: 0, throttle_ahead: 1 }; }, marks: [300] });
+  /* the log says the normal procedure was used, not the emergency one, so the valve takes its 27 s; with steam as the valve's position (1962 study) the steam comes later than on the ship */
+  miss('V2b1', 'TEST  full astern to full ahead: dead in the water', e.dead, 77, 10, DECL.V2b1[0], DECL.V2b1[1], 's'); miss('V2b2', 'TEST  reach', e.ft, 840, 85, DECL.V2b2[0], DECL.V2b2[1], 'ft');
   near('V2b3', 'TEST  shaft stopped', e.stop, 12, 5, 's'); miss('V2b4', 'TEST  shaft speed at 5:00', e.at[300].rpm, 112, 1.2, DECL.V2b4[0], DECL.V2b4[1], 'rpm');
   e = ride({ rpm: 112, kn: 22.32, T: 90, orders: AH, script: function () { return { throttle_fast: true, throttle_ahead: 0, astern_guard: 1, throttle_astern: 1 }; }, marks: [80] });
   miss('V2c', "TEST  builder's trial at the fastest: astern rpm at 1:20", -e.at[80].rpm, 75, 1.2, DECL.V2c[0], DECL.V2c[1], 'rpm'); note('there the shaft stopped at ' + f(e.stop) + ' s; the ship 30 s');
-  e = ride({ rpm: -74.6, kn: -11, T: 500, dt: 0.5, guess: 1.8e5, orders: { throttle_astern: 0.375, astern_guard: 1 }, also: { sea_c: C(50) } });
+  e = ride({ rpm: -74.6, kn: -11, T: 500, dt: 0.5, guess: 1.8e5, orders: { throttle_astern: 0.439, astern_guard: 1 }, also: { sea_c: C(50) } });
   near('A1', 'FIT  astern endurance run: shaft speed', -e.s.rpm, 74.6, 2, 'rpm'); near('A2', 'FIT  chest pressure', e.r.turbine.astern_chest_mpa / PSI - 14.7, 217, 20, 'psig');
   near('A3', 'TEST  vacuum, pump and 50 F sea', e.r.condenser.vacuum_inHg, 29.3, 0.3, 'in Hg'); near('A4', 'FIT  sea water leaving', F(e.r.condenser.sea_out_c), 64.7, 2, 'F');
   e = ride({ rpm: 0, kn: 0, T: 1800, dt: 0.5, guess: 3e4, ship: function () { return { take_home_kW: 716 }; } });
@@ -203,6 +204,8 @@ function suite(N, say) {
     return Math.abs(still({ until: function (z) { return z.valves[q[1]] >= 1; } }, { orders: q[0] }, 40).t - q[2]); });
   v.push(Math.abs(still({ orders: { throttle_ahead: 1 }, until: function (z) { return z.valves.ahead <= 0; } }, { orders: { throttle_trip: true } }, 40).t - 3));
   ck('P1', 'travel: ahead 27 and 9 s, astern 19 and 9, dump 16, trip 3', Math.max.apply(null, v) <= 0.26, 'worst ' + f(Math.max.apply(null, v)) + ' s off');
+  v = [0.25, 0.5, 0.75].map(function (x) { return [S.swallow(x, 22) / S.swallow(1, 22) / x, still({ orders: { throttle_astern: x, astern_guard: 1 } }, {}, 25).r.flows.astern_kgs / still({ orders: { throttle_astern: 1, astern_guard: 1 } }, {}, 25).r.flows.astern_kgs / x]; });
+  ck('P1b', 'a quarter, half and three quarters of the lever pass that share of the steam, ahead and astern [1962 computer study, 5.5.1]', v.every(function (q) { return Math.abs(q[0] - 1) < 0.001 && Math.abs(q[1] - 1) < 0.03; }), v.map(function (q) { return q.map(function (z) { return z.toFixed(3); }).join('/'); }).join(' '));
   r = still({ orders: { throttle_astern: 1 } }, {}, 5).r; ck('P2', 'guard valve shut: the astern throttle passes nothing', r.flows.astern_kgs === 0 && r.torque.T0_Nm === 0, f(r.flows.astern_kgs));
   r = still({ orders: { dump: 1, circ_pump: true } }, { header_mpa: 495 * PSI, header_h: W.h_g(495 * PSI) }, 1).r; near('P3', 'dump wide open', r.flows.dump_kgs / LB, 190000, 1900, 'lb/hr');
   var L80 = 307400 * LB, low = { boiler_mpa: [G(480), G(480)], header_mpa: G(465), header_h: W.h_g(G(465)) };
@@ -302,7 +305,7 @@ function suite(N, say) {
  *   V2c        not reachable with way still on the ship; her speed at the start is not in hand
  *   C2b        28.15 in at 75 F: the scoop and pump as measured are weaker than the design's. The spec's range gives no sea temperature */
 var DECL = { L1: [300.8, 1], H6b: [70.33, 0.15], D1: [72.25, 0.4], D2: [272033, 1500], D3: [27.71, 0.06], D4: [329, 1], E1: [301103, 1000], E3: [338.9, 1],
-  V2t: [265.75, 3], V2d: [5438, 60], V2b4: [107.98, 0.5], V2c: [53.6, 1], C2b: [28.15, 0.06] };
+  V2t: [265.75, 3], V2d: [5357, 60], V2b1: [89.5, 2], V2b2: [950, 20], V2b4: [107.98, 0.5], V2c: [53.6, 1], C2b: [28.15, 0.06] };
 
 /* name, file, text, what it becomes */
 var FAULTS = [
@@ -330,6 +333,7 @@ var FAULTS = [
   ['ahead and astern together', 'steam', 'if (p.ahead > 0) toB = 0;', ''],
   ['air does not matter to the valves', 'steam', 's.air || o.feed_local[i] ?', 'true ?'],
   ['local valve needs air', 'steam', 's.air || o.feed_local[i] ?', 's.air ?'],
+  ['ahead throttle wide open at half', 'steam', 'SW.y = x * through(', 'SW.y = Math.min(1, 2 * x) * through('], ['astern throttle a square law', 'steam', 'live * st.pos.astern * through(', 'live * st.pos.astern * st.pos.astern * through('],
   ['throttle needs no power', 'steam', 'else if (s.throttle) p.ahead', 'else p.ahead'],
   ['trip needs power', 'steam', 'if (o.throttle_trip) p.ahead', 'if (o.throttle_trip && s.throttle) p.ahead'],
   ['generator overload 50 %', 'data', 'overload: 1.25', 'overload: 1.5'],

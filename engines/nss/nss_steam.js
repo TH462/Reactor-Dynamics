@@ -91,10 +91,12 @@
   }
   var CHEST = {}, SW = {};
   function chestK(n) { return CHEST[n] || (CHEST[n] = chest(n)); }
+  /* the throttle: steam goes as its position. [sourced] The builder's computer study of 1962 (o4741092, 5.5.1, Figure 6) has steam flow over valve
+   * position as a function of steam temperature alone */
   function swallow(x, n) {                               /* kg/s per MPa of steam at the throttle */
     if (!(x > 0) || !(n > 0)) return 0;
     if (SW.x === x && SW.n === n) return SW.y;
-    SW.x = x; SW.n = n; SW.y = through(A.valve_lbhr_psia * per * Math.pow(x, A.valve_power), chestK(n)); return SW.y;
+    SW.x = x; SW.n = n; SW.y = x * through(A.valve_lbhr_psia * per, chestK(n)); return SW.y;
   }
   /* a wheel's torque line, turbine shaft referred to the propeller's: best efficiency at best speed, falling as a parabola */
   function wheel(w, drop, eff, best, ref) {
@@ -202,7 +204,7 @@
 
     /* main turbines: flow is a fixed share of throttle pressure, and that falls with all the steam in the line */
     var ya = st.pos.astern > 0 ? 0 : live * swallow(st.pos.ahead, o.nozzles);
-    var yb = st.pos.ahead > 0 ? 0 : live * through(B.valve_lbhr_psia * per * Math.pow(st.pos.astern, A.valve_power) * st.pos.guard, 1 / (B.flow_lbhr_psia * per));
+    var yb = st.pos.ahead > 0 ? 0 : live * st.pos.astern * through(B.valve_lbhr_psia * per * st.pos.guard, 1 / (B.flow_lbhr_psia * per));
     var kl = D.MAIN.loss_psi * PSI / Math.pow(D.MAIN.loss_at_lbhr * LBH, 2) * (D.MAIN.loss_psia * PSI) / Ph, y = ya + yb, a = kl * y;
     /* Pt = Ph - kl (other + y Pt)^2 */
     var bb = 2 * kl * other * y + 1, cc = kl * other * other - Ph, cone, Pt = a * y > 0 ? 2 * -cc / (bb + Math.sqrt(bb * bb - 4 * a * y * cc)) : -cc / bb;
