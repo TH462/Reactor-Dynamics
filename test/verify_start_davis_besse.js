@@ -37,7 +37,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the five steps the player takes are underlined, no event is', und === '5,8,10,11,12', und);
-    ck(T + 'the list ends on Dunn\'s warning and when it reached operators', /perhaps probable, that core uncovery and possible fuel damage would have resulted\."/.test(await text('.sl-end') || '') && /a week after Three Mile Island\.$/.test(await text('.sl-end') || ''));
+    ck(T + 'the list ends on Dunn\'s warning and when it reached operators', /an engineer warned that at full power it was "possible, perhaps probable" that it would not\./.test(await text('.sl-end') || '') && /a week after Three Mile Island\.$/.test(await text('.sl-end') || ''));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_ready.png') });
     // the press, on a running clock
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
