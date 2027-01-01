@@ -558,10 +558,13 @@
   });
 
   /* what an instructor can break, and mend: [name, industry words, plain words, the engine's part, which, how]. No control on the ship's board: the page keeps them in a menu.
-   * Sizes: a boiler's line whole is 50.3 in2 (8 in pipe); 26 in2 is a third of the 10 in steam main, the case of EOP 3. {26} is written in the units on show */
+   * Sizes: a boiler's line whole is 50.3 in2 (8 in pipe); 26 in2 is a third of the 10 in steam main, the case of EOP 3; a feed line whole is 11.5 in2 (4 in pipe). {26} is written in the units on show */
   var CASUALTIES = [['sl-in', 'Port steam line rupture, inside containment', 'Port boiler: steam pipe bursts inside the containment', 'steam_line', 'port', { in2: 50.3, inside: true }],
-    ['sl-out', 'Port steam line rupture, downstream of the stop', 'Port boiler: steam pipe bursts past its steam stop valve', 'steam_line', 'port', { in2: 50.3, metered: true }],
+    ['sl-out', 'Port steam line rupture, downstream of the steam stop', 'Port boiler: steam pipe bursts past its steam stop valve', 'steam_line', 'port', { in2: 50.3, metered: true }],
     ['main-26', 'Steam main break, {26}', 'Shared steam pipe: a third of it tears open', 'steam_line', 'header', { in2: 26 }],
-    ['main-2', 'Steam main leak, {2}', 'Shared steam pipe: a small leak', 'steam_line', 'header', { in2: 2 }]];
+    ['main-2', 'Steam main leak, {2}', 'Shared steam pipe: a small leak', 'steam_line', 'header', { in2: 2 }],
+    ['fl-in', 'Port feed line rupture, inside containment', 'Port boiler: feedwater pipe bursts inside the containment', 'feed_line', 'port', { in2: 11.5, inside: true }],
+    ['fl-out', 'Port feed line rupture, upstream of the feed stop', 'Port boiler: feedwater pipe bursts outside the containment, before its feed stop valve', 'feed_line', 'port', { in2: 11.5 }],
+    ['fl-1', 'Starboard feed line leak, {1}, inside containment', 'Starboard boiler: a small leak in the feedwater pipe, inside the containment', 'feed_line', 'stbd', { in2: 1, inside: true }]];
   NSS.console = { CASUALTIES: CASUALTIES, UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS, DATA: DATA, DGROUPS: DGROUPS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

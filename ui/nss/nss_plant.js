@@ -169,7 +169,7 @@
     /* why she scrammed, once for each scram; '' for a scram by hand */
     P.cause = function () { var s = P.s.prot.scram; if (!s) { P.why = null; return; } if (P.why === s.t) return; P.why = s.t; return s.first === 'manual' ? '' : 'The reactor scrammed: ' + trips([s.first]) + '.'; };
     /* the instructor: break a thing, or mend it (want false); without a wish, the other of the two. What is broken is read from the ship, so that Start over mends it too */
-    P.broken = function () { var t = P.d.ship.torn; return NSS.console.CASUALTIES.filter(function (c) { var n = t[c[4]]; return n.in2 === c[5].in2 && n.inside === !!c[5].inside && n.metered === !!c[5].metered; }).map(function (c) { return c[0]; }); };
+    P.broken = function () { var s = P.d.ship, t = { steam_line: s.torn, feed_line: s.feed_torn }; return NSS.console.CASUALTIES.filter(function (c) { var n = t[c[3]][c[4]]; return n.in2 === c[5].in2 && n.inside === !!c[5].inside && !!n.metered === !!c[5].metered; }).map(function (c) { return c[0]; }); };
     P.casualty = function (id, want) { var c = NSS.console.CASUALTIES.filter(function (q) { return q[0] === id; })[0]; if (!c) return; var on = want === undefined ? P.broken().indexOf(id) >= 0 : !want, w = K.fault(P.d, c[3], c[4], on ? { in2: 0 } : c[5]); return w ? why(w) : on ? 'mended' : 'broken'; };
     P.reset = function () { P.load(K.restore(P.zero)); }; P.askScram = function () { P.bridge = true; };
     P.callOrder = function (i) { P.ask('telegraph_order', bell(BY.telegraph.pos[i])); look(K.read(P.d)); };

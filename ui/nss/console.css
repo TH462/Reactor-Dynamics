@@ -117,6 +117,6 @@ svg text { user-select: none; -webkit-user-select: none; }
 @media (max-width: 760px) { #roomview .rh { top: 10px; bottom: auto; max-width: none; right: 12px; } .bp { padding: 12px 12px 26px; } .bk { padding-left: 16px; }
   .bp table, .bp tbody, .bp tr, .bp td { display: block; } .bp tr { border: 1px solid #a89f80; margin: 0 0 8px; padding: 4px 8px; } .bp tr:has(th + th) { display: none; } .bp td, .bp th { border: 0; padding: 1px 0; } .bp td[data-l]::before { content: attr(data-l) ": "; font-weight: 700; } }
 @media (max-height: 430px) { #roomview .rh { display: none; } }
-.menu#break > div { min-width: 330px; } .menu#break p { margin: 4px 4px 2px; font-size: 12.5px; } .menu#break [aria-pressed=true] { background: #a8261f; color: #fff; border-color: #ff9b8f; }
+.menu#break > div { min-width: 400px; } .menu#break h3 { margin: 4px 4px 0; font-size: 12.5px; font-weight: 600; } .menu#break p { margin: 4px 4px 2px; font-size: 12.5px; } .menu#break [aria-pressed=true] { background: #a8261f; color: #fff; border-color: #ff9b8f; }
 @media (max-width: 760px) { .menu#break > div { min-width: 0; } }
 .menu#break.on > summary { background: #a8261f; color: #fff; border-color: #ff9b8f; }

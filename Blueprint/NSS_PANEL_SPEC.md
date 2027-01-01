@@ -686,7 +686,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | Engine interface at the end of step 2, not in step 3 | section 8 |
 | Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85 to 88, 93 to 96, 119, 144 |
 
-`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor and have no control on the board. The page has a menu, Casualties (2026-12-31): four steam breaks, pressed again to mend.
+`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor and have no control on the board. The page has a menu, Casualties (2026-12-31): four steam breaks and three of a boiler's feed line (whole inside the containment, whole before its stop valve, and a 1 in² leak inside the containment that the feed meter does not show: the level and the containment pressure tell of it, and she does not scram by herself within five minutes), pressed again to mend.
 Alarm commands belong to the control layer, not the engine. The names are proposals.
 
 ---
