@@ -1,7 +1,8 @@
 # The gate. What it runs is decided by tools/push_scope.js, in the `scope` job (OWNER, 2026-12-30: "We need to find a way to reduce the
 # number of GitHub tests", and "Implement your ideas and plan as recommended."). An everyday push of develop runs the tests that load a
 # file it changed, while a green full run of develop is at most 24 hours old, and everything otherwise; a release, a pull request, the nightly
-# run (nightly.yml) and a run by hand run everything; a tree that already passed everything is not run again. One full run cost 632 machine-minutes, and a release used to run it three times on the same files.
+# run (nightly.yml) and a run by hand run everything; a change of website pages alone runs the website's tests, pull request included (2026-12-31,
+# mode `site`); a tree that already passed everything is not run again. One full run cost 632 machine-minutes, and a release used to run it three times on the same files.
 #
 # `node test/run_all.js` runs every discovered runner (~90 — the count grows; the map is
 # the authority, this comment said "38" while the suite stood at 89) and compares each
@@ -179,7 +180,7 @@ jobs:
   # fan-in job below and to nothing else.
   gate-shard:
     needs: scope
-    if: needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'some'
+    if: needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'some' || needs.scope.outputs.mode == 'site'
     # PINNED to ubuntu-24.04 (2026-10-04): ubuntu-latest moves to Ubuntu 26 from 2026-10-19 (GitHub
     # runner-images #14748). The font-metric and float-branch fixtures were fitted to 24.04
     # (CLAUDE.md, the #543/#588/#713 bullet); move the pin deliberately, re-measuring them.
@@ -365,11 +366,13 @@ jobs:
   # so without this job every release pull request would block for ever on a check that is
   # never reported. Give it no `name:` — a display name would replace the id as the context.
   # THE NAME SAYS WHAT WAS TESTED (2026-12-30): `aggregate-gate` only for the whole suite, run now or proven for this very tree;
-  # `push-gate` for a chosen part of it; `light-gate` for a push that did not touch the simulator. A release pull request's head is
+  # `push-gate` for a chosen part of it; `light-gate` for a push that did not touch the simulator; `site-gate` for a push that changed website
+  # pages alone. THE ONE EXCEPTION (OWNER, 2026-12-31): the pull request of a website change reports `aggregate-gate` for the website's tests, or
+  # it could not merge. push_scope.js, counts(), never takes a pull request run as proof, so that green does not answer for the suite later. A release pull request's head is
   # develop's tip, so any other green `aggregate-gate` would satisfy the ruleset before everything had been tested.
   # Do not turn this into an `if:` on the job: GitHub counts a SKIPPED required job as passed.
   aggregate-gate:
-    name: ${{ needs.scope.outputs.mode == 'light' && 'light-gate' || needs.scope.outputs.mode == 'some' && 'push-gate' || 'aggregate-gate' }}
+    name: ${{ needs.scope.outputs.mode == 'light' && 'light-gate' || needs.scope.outputs.mode == 'some' && 'push-gate' || needs.scope.outputs.mode == 'site' && github.event_name != 'pull_request' && 'site-gate' || 'aggregate-gate' }}
     runs-on: ubuntu-24.04
     needs: [scope, gate-shard]
     # always(), so a failed or cancelled shard still produces a REPORTED red rather than a
@@ -398,5 +401,8 @@ jobs:
           if [ "$r" != "success" ]; then
             echo "::error::gate-shard result is '$r', not 'success' (mode '$m') — open the scope job and the gate-shard jobs; at least one failed, was cancelled, or never ran"
             exit 1
+          fi
+          if [ "$m" = "site" ]; then
+            echo "::warning::website change: the website's tests passed. The simulator was NOT tested by this run; its files are those of the live version, which passed the full suite"
           fi
           echo "all shards: $r"

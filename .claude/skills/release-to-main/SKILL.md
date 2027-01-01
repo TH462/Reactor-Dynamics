@@ -455,3 +455,18 @@ git -C ~/dev/RD_backshop  merge --ff-only develop
       stamp matches means “not deployed yet”, not “build broken”. **And if the stamp never
       changes, stop waiting and check §5b** — a missing production deployment looks exactly
       like a slow one from the outside, for ever.
+
+## A website change only — no version, no full suite
+
+*(OWNER, 2026-12-31, `Blueprint/RULINGS.md`.)* For changed pages, their two stylesheets, the menu script and pictures, with documents beside them.
+Everything above about versions, seals and tags does not apply: **do not change the version, do not add a `changelog.html` entry.**
+
+1. `node tools/push_scope.js --site` on the finished commit of `develop`. It must say `site`; `full` comes with the reason, and then this is a
+   release or it waits. It is closed whenever `develop` holds anything else `main` does not have, so from the first `-rc` push until the release.
+2. Run the command it prints, then push `develop`. The push reports `site-gate`. Push first, open the pull request after: only the pull request's
+   run reports `aggregate-gate`, and GitHub looks at the newest run of a commit.
+3. `gh pr create --base main --head develop --title "Website: <what>"`, wait for a green `aggregate-gate` (the website's tests run again there), `gh pr merge --merge`.
+4. `node tools/verify_release_deploy.js`: it asks by commit, so an unchanged version is fine. Only then fast-forward and push `develop` (§5b).
+
+The deployment rebuilds the whole site from `main`: the build number (the commit) changes, the version does not, and the offline download is made
+again under the same name, with the new build number inside. The night run then tests the new tree in full.

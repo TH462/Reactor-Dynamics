@@ -76,6 +76,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   and the PWR2 hold): finished, gated lane work only; re-run the touched gates on the merged tree.
 - **Push `develop` whenever it is ready** (owner, 2026-12-12; supersedes 2026-09-14's never-push):
   no permission needed. `main` stays a release. A push still triggers the aggregate gate (below).
+- **Website pages alone go develop → pull request → `main` on the website's tests** (owner, 2026-12-31) while `develop` equals `main` otherwise:
+  `node tools/push_scope.js --site` must say `site`. Steps: skill `release-to-main`, last section.
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub
   carries only `main` and `develop`. `tools/hook_guard_push_merge.js` passes a plain develop push,
   asks on main, tags, a force or a develop rewrite, and denies a lane push.
