@@ -3,6 +3,8 @@
 **Status: APPROVED by Tim, 2026-12-30 (draft 4). Independently reviewed in three rounds, then once in full against the source pages (§47), then walked through against every ship's procedure in hand (`nss_manual/MISMATCHES.md`). Decisions ruled 2026-12-29. DESIGN ONLY, nothing is built.**
 Standing ruling *(OWNER RULING, 2026-12-24: "Add it as an issue and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate to copy completely with two loops and fewer simplifications than our current plant.")*, issue #975. This document does not start the build.
 
+**Release target** *(OWNER, 2026-12-31: "The Savannah will get uploaded to the site with 1.13 or 1.14.")*: which of the two is open. What a player needs first (starting points, a whole trip from the console, guidance) goes ahead of the remaining gauges.
+
 **Where the rules in section 3 came from:** Claude's reasoning, put to Tim as four picks and approved 2026-12-29 ("Update the spec"). The seven items in section 1 were ruled 2026-12-29. More rulings are in 1.1.
 
 **Source record:** `Blueprint/NS_SAVANNAH.md`. "§18.3" below means section 18.3 there; "Part 2 §6" means that part's own section 6. The record keeps old values beside corrections. **Where it and this spec differ, this spec wins.** Do not take a number from the record without checking here first.
