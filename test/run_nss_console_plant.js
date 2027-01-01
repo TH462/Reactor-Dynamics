@@ -23,6 +23,41 @@ function suite(N, say, groups) {
   function mark() { var d = P.d, s = d.ship; return JSON.stringify([d.rods, d.feed, d.stop, d.spray, d.spray_stop, d.evap, d.pair, d.lever, d.fast, d.sel, d.answer, s.core.orders, s.steam.orders, s.aux.want, s.aux.pump, s.aux.backflush, s.aux.iso, s.services.el.sw, s.services.el.heaters, s.services.el.dg, s.services.el.tg.map(function (g) { return g.closed; }), s.services.el.tie, s.services.cw.valve, s.prot.mode, s.prot.logic, s.prot.out_of_service], function (k, v) { return typeof v === 'number' ? +v.toPrecision(9) : v; }); }
   P = new N.Plant({ lineup: 'in_port' }); zero = K.save(P.d);
   var G = {
+    /* a whole trip by the console's own orders: in port, out to sea speed, and back to a stop. The hands look at the gauges every 5 s and work the rods, heaters and feed
+     * as the maneuvering procedure says. Limits: 508 +-5 F while maneuvering (RC-04 C.4); speeds for the orders from the ship's card (record 25.3) */
+    V: function () {
+      var no = [], lit = {}, X = { lo: 999, hi: 0, plo: 9999, phi: 0 }, feed = [0, 1].map(function (i) { return 100 * P.r.desk.feed[i]; }), thr = 0, want = { thr: 0, step: 2 }, lv0, k, heat = null, seen = {};
+      function id(i) { var q = BY[i].g[0]; return q.id || q; } function g(i) { return +P.read(BY[i] && BY[i].g ? id(i) : i); } function say1(i, did) { var w = press(i, did); if (w) no.push([i, w]); }
+      function job(j, w) { var i = P.jobs('job-' + j).indexOf(w), t = P.job('job-' + j, i); if (!/on his way/.test(t)) no.push([j, t]); } function bell(w) { P.callOrder(BY.telegraph.pos.indexOf(w)); say1('telegraph', w); }
+      function look() {
+        var T = g('t_avg_plant'), dT = look.T ? T - look.T : 0, e = 3 * (508 - T - 2 * dT) - (g('power_nuclear') - g('g-stm-total') * k), pz = +P.read(BY['g-pzr'].g[1].id || BY['g-pzr'].g[1]), h = pz < 1735 ? 1 : pz > 1755 ? 0 : null; look.T = T;
+        X.lo = Math.min(X.lo, T); X.hi = Math.max(X.hi, T); X.plo = Math.min(X.plo, pz); X.phi = Math.max(X.phi, pz); P.alarms().forEach(function (n) { lit[n] = 1; });
+        if (h !== null && h !== heat) { heat = h; [1, 2, 3, 4, 5].forEach(function (n) { say1('heater-' + n, h ? 'ON' : 'OFF'); }); }
+        ['port', 'stbd'].forEach(function (sd, i) { var v = Math.max(0, Math.min(100, feed[i] + 0.1 * (g('g-stm-' + sd) - g('g-fw-' + sd) - 8 * (g('g-boiler-' + sd) - lv0[i])))); if (Math.abs(v - feed[i]) > 0.3) { say1('st-freg-' + sd, { demand: v }); feed[i] = v; } });
+        if (Math.abs(want.thr - thr) > 0.1) { thr += Math.max(-want.step, Math.min(want.step, want.thr - thr)); say1('thr-ahead', { demand: thr }); }
+        return Math.abs(e) > 5 ? (e > 0 ? 1 : -1) * Math.min(5, Math.abs(e) / 5) : 0;
+      }
+      function run(min) { for (var n = 0; n < min * 12 && !P.s.prot.scram && no.length < 9; n++) { var e = look(), on = e !== 0; if (on) say1('rod-ctl-2', { j: e > 0 ? 2 : 0, down: true }); for (var i = 0; i < 10; i++) { if (on && i * 0.5 >= Math.abs(e)) { say1('rod-ctl-2', { j: 1 }); on = false; } P.step(0.5); } if (on) say1('rod-ctl-2', { j: 1 }); } }
+      function at(n) { seen[n] = [g('power_nuclear'), g('shaft_rpm'), P.n.ship.knots].map(function (x) { return +x.toFixed(1); }); }
+      again(); k = 10 / g('g-stm-total'); lv0 = ['port', 'stbd'].map(function (sd) { return g('g-boiler-' + sd); });
+      job('turning', 'Turning gear off'); [1, 2, 3, 4].forEach(function (n) { say1('pump-' + n + '-b', 'FULL'); }); say1('grp-sel', 'A'); run(5); job('mfp', 'Start pump 1'); run(6); say1('start-run', 'RUN'); run(2);
+      bell('SLOW AHEAD'); want.thr = 6; run(8); at('slow'); bell('HALF AHEAD'); want.thr = 10; run(8); at('half'); bell('FULL AHEAD'); want.thr = 16; run(8); at('full'); want.step = 1; want.thr = 100; run(18); at('sea');
+      want.step = 0.5; want.thr = 16; run(18); bell('HALF AHEAD'); want.thr = 9; run(6); bell('STOP'); want.thr = 0; run(8); say1('start-run', 'START'); run(3); at('stop');
+      function near(a, b, d) { return a && Math.abs(a - b) <= d; }
+      ck('V1', 'a trip by the console alone: every order taken, no scram, average temperature inside 508 +-5 F and pressure inside 1,700 to 1,800 psig all the way', !no.length && !P.s.prot.scram && X.lo > 503 && X.hi < 513 && X.plo > 1700 && X.phi < 1800, [no.slice(0, 3), P.n.protection.first, X]);
+      ck('V2', 'the shaft makes the card\'s speed for Slow, Half and Full, 20, 40 and 60 rpm; at sea 22 knots; then she slows, back on START', near(seen.slow[1], 20, 5) && near(seen.half[1], 40, 6) && near(seen.full[1], 60, 6) && seen.sea[2] > 21 && seen.stop[0] < 16 && seen.stop[1] < 30 && P.s.prot.mode === 'start', seen);
+      ck('V3', 'nothing but the low level windows of the boilers and the feed tank lights, and the last is dark at the end', Object.keys(lit).every(function (n) { return /^(46|66|84)$/.test(n); }) && !P.alarms().length, [Object.keys(lit), P.alarms()]);
+    },
+    /* the Start menu says what is there: every number with a unit in its text against the ship, and the first steps it names */
+    M: function () {
+      var bad = [], n = 0; C.STARTS.forEach(function (q) { var at, has = { MW: 0, knots: 0, rpm: 0, F: 0, C: 0, psi: 0, MPa: 0 }, m, re = /([\d.]+) (MW|knots|rpm|°F|°C|psi|MPa)|(?:at|the shaft at) ([\d.]+) rpm/g; try { P.begin(q[0]); } catch (e) { bad.push(q[0] + ' ' + e.message); return; } var r = P.n, T = r.core.T_avg_c, p = r.core.P_mpa;
+        at = { MW: r.core.fission_mw, knots: r.ship.knots, rpm: Math.abs(r.ship.rpm), '°F': 1.8 * T + 32, '°C': T, psi: p * 145.0377 - 14.7, MPa: p }; while ((m = re.exec(q[2]))) { n++; var u = m[2] || 'rpm', v = +(m[1] || m[3]), tol = { MW: 1, knots: 0.5, rpm: 1, '°F': 2, '°C': 1, psi: 3, MPa: 0.12 }[u]; if (!(Math.abs(at[u] - v) <= tol)) bad.push(q[0] + ': ' + m[0] + ', ship ' + at[u]); }
+        if (/electricity/.test(q[2])) { var dg = r.services.electric, tg = P.s.services.el.tg.some(function (g) { return g.closed; }); if (/Diesel/.test(q[2]) === tg) bad.push(q[0] + ': electricity from elsewhere'); } });
+      ck('M1', 'the text of each starting point is true of the ship: power, speed, temperature, pressure, where the electricity comes from', n === 10 && !bad.length, [n, bad]);
+      P.begin('hot_shutdown'); L.start(S); go(2); var w = P.s.prot.scram; press('grp-sel', 'A'); var w2 = press('rod-ctl-2', { j: 2, down: true }); go(20); press('rod-ctl-2', { j: 1 }); var out = P.cut().rods.A1.height_in;
+      P.begin('cold'); L.start(S); var p0 = P.n.core.P_mpa; [1, 2, 3, 4, 5].forEach(function (k) { press('heater-' + k, 'ON'); }); go(600); var p1 = P.n.core.P_mpa;
+      ck('M2', 'the first step it names works: hot, no scram stands and group A comes out; cold, the heaters raise the pressure', !w && !w2 && out > 0.5 && p1 > p0 + 0.02, [w, w2, out, p0, p1]); P.begin('in_port'); zero = K.save(P.d); L.start(S);
+    },
     /* words */
     W: function () {
       var no = {}, odd = [], n = 0; C.ITEMS.forEach(function (it) {
@@ -118,5 +153,8 @@ var U = 'plant_ui', F = [
   ['startup pens stay on the highest channel', U, '})[0] || chs[chs.length - 1]', '})[9] || chs[chs.length - 1]', 'B'], ['startup pens stay on the lowest', U, 's.reads[k] < 99900', 'true', 'B'],
   ['the drawing always full', U, 'L.vessel.water < 0.999 ? L.vessel.level_in : null', 'null', 'B'], ['the drawing never full', U, 'L.vessel.water < 0.999 ? L.vessel.level_in : null', 'L.vessel.level_in', 'B'], ['a tenth gone before it shows', U, 'L.vessel.water < 0.999 ?', 'L.vessel.water < 0.9 ?', 'B'], ['boiling never told', U, 'v > 0.005 && L.vessel.level_in > NSS.data.loop.VESSEL_LEVEL.in[1]', 'false', 'B'], ['a dry core said to boil', U, ' && L.vessel.level_in > NSS.data.loop.VESSEL_LEVEL.in[1]', '', 'B'], ['a coolant hole called steam', 'console_data', 'Reactor water pipe: the largest', 'Steam pipe: the largest', 'B'], ['holes in the cold leg not seen', U, "q.node === l + '_cold_reactor'", 'false', 'B'], ['a quarter inch hole ten times as large', 'console_data', 'in2: 0.049', 'in2: 0.49', 'B'],
   ['the wish not heard', U, 'want === undefined ? P.broken().indexOf(id) >= 0 : !want', 'P.broken().indexOf(id) >= 0', 'B'], ['a small leak that is not small', 'console_data', "{ in2: 2 }", "{ in2: 20 }", 'B'], ['the words of the two port breaks swapped', 'console_data', 'steam line rupture, inside containment', 'steam line rupture, downstream of the steam stop', 'B'], ['feed breaks not told from steam breaks', U, 't[c[3]][c[4]]', 't.steam_line[c[4]]', 'B'], ['the feed leak on the wrong side', 'console_data', "'feed_line', 'stbd'", "'feed_line', 'port'", 'B'], ['the feed break before the stop is behind it', 'console_data', "{ in2: 11.5 }", "{ in2: 11.5, inside: true }", 'B'], ['casualty never reaches the ship', U, "on ? { in2: 0 } : c[5]);", "{ in2: 0 });", 'B'], ['a second press breaks again', U, "on ? { in2: 0 } : c[5]", 'c[5]', 'B'], ['wrong place of the break', 'console_data', "{ in2: 50.3, metered: true }", "{ in2: 50.3 }", 'B'], ['the inside one outside', 'console_data', "{ in2: 50.3, inside: true }", "{ in2: 50.3 }", 'B']
+  , ['a boast in the menu', 'console_data', '22 knots, the shaft', '30 knots, the shaft', 'M'], ['a start the engine lacks', 'console_data', "['cold', 'Cold'", "['coldest', 'Cold'", 'M'],
+  ['heaters that stay off', 'desk', "'heater_' + b, a.position === 'on' ? 1 : 0", "'heater_' + b, 0", 'VM'], ['both feed stations work the port valve', 'desk', 'd.feed[SIDE[a.id]] = v; return feed(d);', 'd.feed[0] = v; return feed(d);', 'V'],
+  ['a throttle that opens half way', 'desk', "return sh(d, 'steam', 'throttle_' + a.id, v);", "return sh(d, 'steam', 'throttle_' + a.id, v / 2);", 'V'], ['the bridge order not taken', U, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V'],
 ].map(function (f) { return [f[0], f[1], f[2], f[3], f[4].split('')]; });
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_console_plant', title: 'NS SAVANNAH, ENGINE BEHIND THE CONSOLE', groups: ['W', 'T', 'H', 'O', 'B'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_console_plant', title: 'NS SAVANNAH, ENGINE BEHIND THE CONSOLE', groups: ['V', 'M', 'W', 'T', 'H', 'O', 'B'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });
