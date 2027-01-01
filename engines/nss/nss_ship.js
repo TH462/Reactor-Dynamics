@@ -60,7 +60,7 @@
 
   function create(o) {
     o = o || {};
-    return { t: 0, w: (o.rpm || 0) * RPM, V: (o.knots || 0) * C.kn, x: 0, turns: 0, tons: o.tons || S.tons, bell: { direction: 'ahead', order: 'stop' }, home_on: false,
+    return { t: 0, w: (o.rpm || 0) * RPM, V: (o.knots || 0) * C.kn, x: 0, turns: 0, tons: o.tons || S.tons, bell: o.bell ? { direction: o.bell.direction, order: o.bell.order } : { direction: 'ahead', order: 'stop' }, home_on: false,
       ledger: { rotor0: 0.5 * S.inertia_kgm2 * Math.pow((o.rpm || 0) * RPM, 2), turbine_J: 0, home_J: 0, prop_J: 0, friction_J: 0 } };
   }
 
