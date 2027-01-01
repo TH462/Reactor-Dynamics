@@ -41,6 +41,8 @@ const PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
                // for people who arrive from a search (2026-12-31)
                'three-mile-island-simulator.html', 'how-to-start-up-a-nuclear-reactor.html',
                'xenon-and-decay-heat.html', 'pwr-simulator-for-students.html',
+               // a page for each plant (owner, 2027-01-01)
+               'sls-100.html',
                // Pages serves this for any unmatched path; Vercel supplies its own,
                // which is why one never existed here. An ordinary page, listed with the
                // rest so test/run_site_meta.js and this file agree on what the site is.

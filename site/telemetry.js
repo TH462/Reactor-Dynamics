@@ -100,7 +100,7 @@
   var PAGES = ['home', 'about', 'physics', 'roadmap', 'changelog', 'download',
                'privacy', 'legal', 'notfound', 'shell', 'other', 'changelog-archive', 'known-issues',
                // the four pages for people who come from a search (named by their file)
-               'how-to-start-up-a-nuclear-reactor', 'pwr-simulator-for-students', 'three-mile-island-simulator', 'xenon-and-decay-heat'];
+               'how-to-start-up-a-nuclear-reactor', 'pwr-simulator-for-students', 'three-mile-island-simulator', 'xenon-and-decay-heat', 'sls-100'];
 
   // ============================================================ the event registry
   // Every automatic event, declared. `props` lists the keys it may carry and the

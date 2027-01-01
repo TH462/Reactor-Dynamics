@@ -222,6 +222,7 @@ html[data-channel="dev"] .brand-test {
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
 .part .fig { margin: 16px 0 12px; max-width: 680px; }
+.body > .fig.plant { max-width: none; margin: 24px 0 8px; } .fig.plant img, .part .fig a img { display: block; width: 100%; height: auto; }
 /* the tables of the pages for search visitors */
 .facts { border-collapse: collapse; width: 100%; max-width: 680px; margin: 4px 0 16px; font-size: 15px; line-height: 1.5; }
 .facts th, .facts td { border-top: 1px solid var(--border); padding: 8px 16px 8px 0; text-align: left; vertical-align: top; color: var(--text-2); }

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The SLS-100: Reactor Dynamics</title>
+    <meta name="description" content="The SLS-100 is the pressurized water reactor you run in Reactor Dynamics. See the whole plant on one drawing, from the reactor to the grid.">
+    <link rel="canonical" href="https://reactordynamics.com/sls-100.html">
+    <meta property="og:site_name" content="Reactor Dynamics">
+    <meta property="og:url" content="https://reactordynamics.com/sls-100.html">
+    <meta property="og:title" content="The SLS-100: Reactor Dynamics">
+    <meta property="og:description" content="The SLS-100 is the pressurized water reactor you run in Reactor Dynamics. See the whole plant on one drawing, from the reactor to the grid.">
+    <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
+    <meta property="og:image:width" content="1915">
+    <meta property="og:image:height" content="1045">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="The SLS-100: Reactor Dynamics">
+    <meta name="twitter:description" content="The SLS-100 is the pressurized water reactor you run in Reactor Dynamics. See the whole plant on one drawing, from the reactor to the grid.">
+    <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="site/site.css">
+    <script src="site/channel.js"></script>
+    <!-- TEST-BUILD markers (site.css). Reads the channel site/stamp_version.js stamped
+         at deploy: 'public' on the released site, 'preview' on the test site,
+         'dev' on a local checkout. Inline and in <head> so the banner is present in the
+         first paint rather than appearing after it and shoving the page down. -->
+    <script>(function (c) {
+      document.documentElement.setAttribute('data-channel', c);
+      if (c !== 'public') document.title = '[TEST] ' + document.title;
+    }(window.RD_CHANNEL || 'dev'));</script>
+</head>
+<body>
+
+<div class="dev-bar" role="status">
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+</div>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
+      <a href="physics.html">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
+  </div>
+</header>
+
+<main class="doc parts">
+  <div class="doc-head">
+    <h1>The SLS-100</h1>
+    <p>This is the plant you run in the simulator, a pressurized water reactor that makes about 100 megawatts of electricity. I designed it for Reactor Dynamics, so there isn&rsquo;t a real one. Here&rsquo;s all of it on one drawing.</p>
+  </div>
+  <div class="body">
+  <!-- The drawing and its close-ups: tools/flow/sheet.js and web.js. Every figure on this page: Manuals/ch8_reference.md and engines/pwr2. -->
+  <figure class="fig plant">
+    <a href="site/shots/sls100-plant.svg"><img src="site/shots/sls100-plant_1600.webp" srcset="site/shots/sls100-plant_1600.webp 1600w, site/shots/sls100-plant_2400.webp 2400w" sizes="100vw" width="1600" height="700" alt="Line drawing of the whole SLS-100 plant: turbine, condenser and feed pumps on the left, the reactor and steam generator inside the containment in the middle, safety and charging systems on the right, electric power and lists of settings below."></a>
+    <figcaption>FIG. 1. THE WHOLE PLANT. BLUE IS IN THE SIMULATOR. RED IS ON A REAL PLANT BUT NOT IN THE SIMULATOR. <a href="site/shots/sls100-plant.svg">Open it full size</a></figcaption>
+  </figure>
+
+  <section class="part">
+    <h2 id="numbers">At full power</h2>
+    <div>
+      <table class="facts">
+        <tr><th scope="col">What</th><th scope="col">Value</th></tr>
+        <tr><td>Heat from the reactor</td><td>300 megawatts</td></tr>
+        <tr><td>Electricity</td><td>100 megawatts</td></tr>
+        <tr><td>Coolant pressure</td><td>2235 psi (15.41 MPa)</td></tr>
+        <tr><td>Coolant going into the reactor</td><td>551 &deg;F (288 &deg;C)</td></tr>
+        <tr><td>Coolant coming out</td><td>610 &deg;F (321 &deg;C)</td></tr>
+        <tr><td>Steam pressure</td><td>826 psi (5.70 MPa)</td></tr>
+        <tr><td>Turbine speed</td><td>1800 turns per minute</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="reactor">The reactor and its loop</h2>
+    <div>
+      <p>One pump pushes water through the reactor, where the fuel heats it, and on to the steam generator. There it gives its heat to separate water on the other side of thin tubes, and that water boils. The pressurizer keeps the reactor&rsquo;s water at such a high pressure that it doesn&rsquo;t boil. Most plants this type have two to four loops. Mine has one, which makes it easier to see what causes what.</p>
+      <figure class="fig">
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-loop.webp" width="1360" height="1108" alt="Close-up of the drawing: the reactor, coolant pump, steam generator, pressurizer, relief tank and accumulator inside the containment."></a>
+        <figcaption>FIG. 2. INSIDE THE CONTAINMENT</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="steam">Steam and electricity</h2>
+    <div>
+      <p>The steam turns the turbine, and the turbine turns the generator. The condenser cools the used steam back into water, and the feed pumps send it to the steam generator again. If the main feed pumps stop, there are two smaller ones. One runs on electricity and the other on steam, so it still works when all the power is out.</p>
+      <figure class="fig">
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-steam.webp" width="1360" height="1072" alt="Close-up of the drawing: steam line, turbine, generator, condenser, main feed pumps and the two auxiliary feed pumps."></a>
+        <figcaption>FIG. 3. TURBINE, CONDENSER AND FEED WATER</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="safety">When something goes wrong</h2>
+    <div>
+      <p>If the reactor loses water, pumps put more in from a large tank, and the accumulator empties into the loop by itself when the pressure falls far enough. The same drawing lists what shuts the reactor down, what the plant does without you, and what you can break.</p>
+      <figure class="fig">
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-safety.webp" width="1360" height="1173" alt="Close-up of the drawing: the refueling water tank, the spray pump, two high-pressure pumps, and two shutdown cooling pumps with their coolers."></a>
+        <figcaption>FIG. 4. SAFETY INJECTION AND SHUTDOWN COOLING</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="left-out">What I left out</h2>
+    <div>
+      <p>The parts in red are on real plants, but the simulator doesn&rsquo;t work them out. Feed water, for example, always arrives at 435 &deg;F (224 &deg;C), because there are no feed water heaters. The tank of emergency water never runs dry, so there&rsquo;s no switch to pumping water back from the containment floor. Some small valves are drawn where a real plant has them and aren&rsquo;t worked out one by one. The <a href="physics.html">physics page</a> and the <a href="manuals/index.html">manual</a> say more about what is modeled.</p>
+      <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Run the SLS-100</a></p>
+    </div>
+  </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="known-issues.html">Known issues</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
+  </div>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
+</footer>
+
+<script src="site/version.js"></script>
+<script src="site/release.js"></script>
+<!-- Usage data (#764). ENDPOINT FIRST: telemetry.js reads it at load. Both are
+     generated at deploy, so a clone or a local checkout has no endpoint and sends
+     nothing. See privacy.html and the header of site/telemetry.js. -->
+<script src="site/telemetry_endpoint.js"></script>
+<script src="site/telemetry.js"></script>
+<script src="site/nav.js"></script>
+</body>
+</html>
