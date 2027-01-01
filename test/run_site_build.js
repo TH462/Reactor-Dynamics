@@ -474,6 +474,45 @@ function shipFault(dir, want) {
   var map = path.join(prev.dir, 'sitemap.xml'), was = fs.readFileSync(map); fs.appendFileSync(map, 'ui/nss/console'); var m = shipFault(prev.dir, true); fs.writeFileSync(map, was);
   var e = shipFault(prev.dir, false); check('SHIP', 'INJECTED: an engine file lost, a note published, her page in the sitemap, her build taken for the public one', [c, d, m, e].join(' | '), /^missing/.test(c) && /^the sitemap/.test(m) && /^work pages/.test(d) && /of her files/.test(e) ? 'all four are seen' : null);
 })();
+/* HER PAGE (owner, 2027-01-01): ns-savannah.html (TEST_PAGES) with its pictures site/shots/nss-*, on the test site only, until 1.13 or 1.14. The public build is read
+ * file by file for the page, a picture, its address in the sitemap, and its name in any page, script or style. site/telemetry.js alone may name it: the list of page names the counters know.
+ * Asked about three builds, then about damaged ones (INJECTED), one fault for each thing it looks for. */
+var testM = /const TEST_PAGES = \[([\s\S]*?)\];/.exec(buildSrc), TEST_PAGES = testM ? (testM[1].match(/'([^']+\.html)'/g) || []).map(function (s) { return s.replace(/'/g, ''); }) : [];
+function pageFault(dir, want) {
+  var all = relFiles(dir), pics = all.filter(function (f) { return /^site\/shots\/nss-/.test(f); }), read = function (f) { return fs.readFileSync(path.join(dir, f), 'utf8'); };
+  var map = /ns-savannah/.test(read('sitemap.xml')), pages = TEST_PAGES.filter(function (f) { return all.indexOf(f) >= 0; }), open_ = all.filter(function (f) { return /\.html$/.test(f) && /<!-- (?:NOT-READY|TEST-SITE-ONLY):/.test(read(f)); });
+  if (open_.length) return 'a mark is left in ' + open_[0];
+  if (!want) {
+    if (pages.length) return 'the page is in it: ' + pages[0];
+    if (pics.length) return 'her pictures are in it: ' + pics[0];
+    if (map) return 'the sitemap names it';
+    var said = all.filter(function (f) { return /\.(?:html|js|css|json|txt|xml|webmanifest)$|^_/.test(f) && f !== 'site/telemetry.js' && /ns-savannah|shots\/nss-/.test(read(f)); });
+    return said.length ? 'named in ' + said[0] : null;
+  }
+  if (!TEST_PAGES.length || pages.length !== TEST_PAGES.length) return 'the page is missing';
+  if (!map) return 'the sitemap leaves it out';
+  var away = ['index.html', 'about.html'].filter(function (f) { return !/<a [^>]*href="ns-savannah"/.test(read(f)); }); if (away.length) return 'no link on ' + away[0];
+  var html = read('ns-savannah.html'), asks = (html.match(/site\/shots\/[\w.-]+/g) || []), gone = asks.filter(function (f) { return all.indexOf(f) < 0; });
+  if (gone.length) return 'asks for a missing picture: ' + gone[0];
+  if (!/href="ui\/nss\/console"/.test(html)) return 'no way to her control room';
+  return asks.length < 10 ? 'shows only ' + asks.length + ' pictures' : null;
+}
+(function () {
+  [['public', pub.dir, false], ['this tree', OUT, false], ['preview', prev.dir, true]].forEach(function (b) {
+    var f = pageFault(b[1], b[2]); check('SHIP', b[0], 'her page: ' + (f || (b[2] ? 'there, linked twice, every picture with it' : 'no page, picture, sitemap entry or link')), f ? null : 'test site only');
+  });
+  /* damage a file, ask, put it back. text null: the file is taken away */
+  var hurt = function (dir, want, f, change) { var p = path.join(dir, f), was = fs.existsSync(p) ? fs.readFileSync(p) : null, t = change(was === null ? '' : was.toString()); if (t === null) fs.rmSync(p, { force: true }); else fs.writeFileSync(p, t); var r = pageFault(dir, want); if (was === null) fs.rmSync(p, { force: true }); else fs.writeFileSync(p, was); return String(r); };
+  var add = function (x) { return function (t) { return t + x; }; }, cut = function (x) { return function (t) { return t.split(x).join(''); }; }, none = function () { return null; };
+  var P = [['ns-savannah.html', add('x'), /^the page is in it/], ['site/shots/nss-cut.webp', add('x'), /^her pictures/], ['sitemap.xml', add('/ns-savannah'), /^the sitemap names/], ['about.html', add('<a href="ns-savannah">'), /^named in about/],
+    ['manuals/index.html', add('<a href="../ns-savannah">'), /^named in manuals/], ['site/nav.js', add('"ns-savannah"'), /^named in site\/nav/], ['index.html', add('<!-- TEST-SITE-ONLY: x -->'), /^a mark is left/]];
+  var T = [['ns-savannah.html', none, /^the page is missing/], ['sitemap.xml', cut('ns-savannah'), /^the sitemap leaves/], ['index.html', cut('href="ns-savannah"'), /^no link on index/], ['about.html', cut('href="ns-savannah"'), /^no link on about/],
+    ['site/shots/nss-side_2400.webp', none, /^asks for a missing picture: site\/shots\/nss-side_2400/], ['ns-savannah.html', cut('ui/nss/console'), /^no way/], ['ns-savannah.html', add('<!-- NOT-READY: x -->'), /^a mark is left/]];
+  [['public', pub.dir, false, P], ['preview', prev.dir, true, T]].forEach(function (b) {
+    var miss = b[3].map(function (c) { return [c[0], hurt(b[1], b[2], c[0], c[1]), c[2]]; }).filter(function (c) { return !c[2].test(c[1]); });
+    check('SHIP', 'INJECTED, ' + b[0], b[3].length + ' damaged builds, not seen: ' + (miss.map(function (c) { return c[0] + ' (' + c[1] + ')'; }).join(', ') || 'none'), miss.length || pageFault(b[1], b[2]) ? null : 'each fault is named, and the build is whole again after');
+  });
+})();
 /* THE STYLESHEETS (2026-12-28, tools/strip_css.js): same proof, on both channels. `sheetFault` is asked about every published sheet, then about three
  * damaged ones (INJECTED), so the check itself is known to see an unstripped sheet, a lost rule and a missing banner. */
 var CSS = require(path.join(ROOT, 'tools', 'strip_css.js'));
@@ -594,7 +633,7 @@ function report() {
   try { fs.rmSync(OUT, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }
   var byRule = {};
   findings.forEach(function (f) { (byRule[f.rule] = byRule[f.rule] || []).push(f); });
-  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'SHELL', 'BANNER', 'RETIRED', 'STRIP', 'BUST', 'NOCACHE'].forEach(function (r) {
+  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'SHELL', 'BANNER', 'SHIP', 'RETIRED', 'STRIP', 'BUST', 'NOCACHE'].forEach(function (r) {
     var all = byRule[r] || [], bad = all.filter(function (f) { return !f.why; });
     if (!all.length) return;
     console.log('\n' + B + (bad.length ? R + 'FAIL' : G + 'PASS') + X + '  ' + B + r + X +

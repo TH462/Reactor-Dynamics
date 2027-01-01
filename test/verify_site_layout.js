@@ -38,6 +38,14 @@ var OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-layout-'));
 var r = cp.spawnSync(process.execPath, [path.join(ROOT, 'site', 'build_site.js')], { cwd: ROOT, encoding: 'utf8',
   env: Object.assign({}, process.env, { RD_SITE_OUT: OUT }) });
 if (r.status !== 0) { console.error(r.stdout + r.stderr); process.exit(1); }
+/* the pages only the test site has (TEST_PAGES in site/build_site.js) are measured too: taken, with their pictures, from a build for that site */
+var TEST_PAGES = (/const TEST_PAGES = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'site', 'build_site.js'), 'utf8'))[1].match(/[\w-]+\.html/g) || []);
+(function () {
+  var two = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-layout-test-')), q = cp.spawnSync(process.execPath, [path.join(ROOT, 'site', 'build_site.js')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { RD_SITE_OUT: two, RD_SITE_CHANNEL: 'preview' }) });
+  if (q.status !== 0) { console.error(q.stdout + q.stderr); process.exit(1); }
+  TEST_PAGES.concat(fs.readdirSync(path.join(two, 'site', 'shots')).filter(function (f) { return /^nss-/.test(f); }).map(function (f) { return 'site/shots/' + f; })).forEach(function (f) { fs.copyFileSync(path.join(two, f), path.join(OUT, f)); });
+  fs.rmSync(two, { recursive: true, force: true });
+})();
 fs.writeFileSync(path.join(OUT, 'site', 'channel.js'), 'window.RD_CHANNEL = "public";\n');
 
 function edit(f, fn) { var p = path.join(OUT, f); fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8'))); }
@@ -55,6 +63,7 @@ var MUTATIONS = {
   h1: function () { edit('about.html', function (s) { return s.replace('</main>', '<h1>x</h1></main>'); }); },
   alt: function () { edit('index.html', function (s) { return s.replace(/ alt="[^"]*"/, ' alt=""'); }); },
   missing: function () { fs.rmSync(path.join(OUT, 'site', 'shots', 'board_860.webp')); },   // srcset only
+  weightship: function () { fs.appendFileSync(path.join(OUT, 'site', 'shots', 'nss-cut.webp'), Buffer.alloc(1300000)); },   // WEIGHT, her page
   weight: function () { fs.appendFileSync(path.join(OUT, 'site', 'shots', 'loca.webp'), Buffer.alloc(1300000)); },
   wip: function () { edit('index.html', function (s) { return s.replace('id="wip" hidden', 'id="wip"'); }); },   // NOJS
   banner: css('\nhtml[data-channel] .dev-bar{display:none !important}'),   // TESTSITE
@@ -206,6 +215,18 @@ function survey(o) {
       ck('FOCUS', 'the first six stops show a focus ring', ring.every(Boolean), ring.join(' '));
     }
     await c.close();
+  }
+  /* a page of a plant carries many pictures: the same limit, on a large sharp desktop screen, where all of them show */
+  for (var sf of TEST_PAGES) {
+    var sc = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 }), sp = await sc.newPage(), got = {};
+    sp.on('response', function (q) { q.body().then(function (b) { got[q.url()] = b.length; }, function () {}); });
+    await sp.goto(url(sf));
+    await sp.evaluate(async function () { for (const m of document.images) { m.loading = 'eager'; await m.decode().catch(function () {}); } });
+    await sp.waitForLoadState('networkidle');
+    var mb = Object.keys(got).reduce(function (a, k) { return a + got[k]; }, 0) / 1048576;
+    console.log('  ' + sf + ' at 1600 px (2x screen): ' + (mb * 1024).toFixed(0) + ' KB in ' + Object.keys(got).length + ' files');
+    ck('WEIGHT', sf, mb < 1.5 && Object.keys(got).length > 8, mb.toFixed(2) + ' MB in ' + Object.keys(got).length + ' files, limit 1.5');
+    await sc.close();
   }
   var nj = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), np = await nj.newPage();
   await np.goto(url('index.html'));

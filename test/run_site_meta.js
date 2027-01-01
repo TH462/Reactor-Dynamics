@@ -72,7 +72,7 @@ var published = declaredList('PAGES');
 var withheld = declaredList('NOT_PUBLISHED');
 check('PAGES', 'site/build_site.js', 'declares PAGES and NOT_PUBLISHED',
   published && withheld ? 'both parsed' : null);
-published = published || [];
+published = (published || []).concat(declaredList('TEST_PAGES') || []);   // TEST_PAGES: on the test site only, held to the same tags
 withheld = withheld || [];
 
 var ROOT_HTML = fs.readdirSync(ROOT).filter(function (f) { return /\.html$/.test(f); }).sort();

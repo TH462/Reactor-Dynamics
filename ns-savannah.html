@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The NS Savannah: Reactor Dynamics</title>
+    <meta name="description" content="The NS Savannah was the first nuclear-powered merchant ship. See her plans, read her story and run her reactor and engines yourself.">
+    <link rel="canonical" href="https://reactordynamics.com/ns-savannah.html">
+    <meta property="og:site_name" content="Reactor Dynamics">
+    <meta property="og:url" content="https://reactordynamics.com/ns-savannah.html">
+    <meta property="og:title" content="The NS Savannah: Reactor Dynamics">
+    <meta property="og:description" content="The NS Savannah was the first nuclear-powered merchant ship. See her plans, read her story and run her reactor and engines yourself.">
+    <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
+    <meta property="og:image:width" content="1915">
+    <meta property="og:image:height" content="1045">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="The NS Savannah: Reactor Dynamics">
+    <meta name="twitter:description" content="The NS Savannah was the first nuclear-powered merchant ship. See her plans, read her story and run her reactor and engines yourself.">
+    <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
+    <link rel="stylesheet" href="site/site.css">
+    <script src="site/channel.js"></script>
+    <!-- TEST-BUILD markers (site.css). Reads the channel site/stamp_version.js stamped
+         at deploy: 'public' on the released site, 'preview' on the test site,
+         'dev' on a local checkout. Inline and in <head> so the banner is present in the
+         first paint rather than appearing after it and shoving the page down. -->
+    <script>(function (c) {
+      document.documentElement.setAttribute('data-channel', c);
+      if (c !== 'public') document.title = '[TEST] ' + document.title;
+    }(window.RD_CHANNEL || 'dev'));</script>
+</head>
+<body>
+
+<div class="dev-bar" role="status">
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+</div>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
+      <a href="physics.html">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
+  </div>
+</header>
+
+<main class="doc parts numbered">
+  <div class="doc-head">
+    <h1>The NS <i>Savannah</i></h1>
+    <p>The NS <i>Savannah</i> was the first nuclear-powered merchant ship. Her reactor made the steam that turned her propeller, and she sailed from 1962 to 1970, at first with passengers and cargo and later with cargo only. She was built to show the world that nuclear power could be used at sea in peacetime. You can run her reactor and engines yourself here.</p>
+  </div>
+  <div class="body">
+  <!-- TEST SITE ONLY: TEST_PAGES in site/build_site.js. Every fact: the sources under "Drawings and sources" below. The pictures: tools/nss_page_pictures.js.
+       The captions number themselves (site.css .numbered). NOT-READY parts: the build deletes them; each goes in by taking its two marks away. -->
+  <figure class="fig plant">
+    <a href="site/shots/nss-side.svg"><img src="site/shots/nss-side_1600.webp" srcset="site/shots/nss-side_1600.webp 1600w, site/shots/nss-side_2400.webp 2400w" sizes="100vw" width="1600" height="363" alt="Color drawing of the NS Savannah from the side: a long white ship with a dark blue stripe, dark red below the water line, the atom emblem on her side and the bow at the right."></a>
+    <figcaption>NS SAVANNAH. DRAWN FOR REACTOR DYNAMICS AFTER HAER DC-64, SHEET 2 (ASHLEY T. WALKER AND JONATHAN DOWSETT, 2007), HISTORIC AMERICAN ENGINEERING RECORD, NATIONAL PARK SERVICE. COLORS BY US.</figcaption>
+  </figure>
+  <!-- NOT-READY: <figure class="fig plant">
+    <a href="site/shots/nss-plant.svg"><img src="site/shots/nss-plant_1600.webp" srcset="site/shots/nss-plant_1600.webp 1600w, site/shots/nss-plant_2400.webp 2400w" sizes="100vw" alt="Line drawing of the whole plant of the NS Savannah: the reactor and its two steam generators, the turbines and the condenser, and the systems around them."></a>
+    <figcaption>THE WHOLE PLANT. BLUE IS IN THE SIMULATOR, RED WAS ON THE SHIP BUT ISN&rsquo;T IN THE SIMULATOR. DRAWN FOR THIS SIMULATOR AFTER THE BUILDERS&rsquo; AND THE SHIP&rsquo;S OWN DRAWINGS. IT IS NOT ONE OF THE SHIP&rsquo;S SHEETS. <a href="site/shots/nss-plant.svg">Open it full size to read it</a></figcaption>
+  </figure> -->
+
+  <section class="part">
+    <h2 id="numbers">The ship in numbers</h2>
+    <div>
+      <table class="facts">
+        <tr><td>Length</td><td>595 ft 6 in (181.5 m)</td></tr>
+        <tr><td>Width</td><td>78 ft (23.8 m)</td></tr>
+        <tr><td>Weight, fully loaded</td><td>21,990 long tons (22,340 metric tons)</td></tr>
+        <tr><td>Normal speed</td><td>20.25 knots (23.3 mph, 37.5 km/h)</td></tr>
+        <tr><td>Power to the propeller</td><td>20,000 horsepower (14.9 megawatts)</td></tr>
+        <tr><td>Heat from the reactor</td><td>up to 80 megawatts</td></tr>
+        <tr><td>Passengers</td><td>60</td></tr>
+        <tr><td>Crew</td><td>about 124</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="story">Her story</h2>
+    <div>
+      <p>In 1953 President Eisenhower spoke at the United Nations about peaceful uses of atomic energy, and two years later he announced plans for a nuclear merchant ship. Nobody expected her to make a profit. She was there to be seen, and about 1.4 million people came aboard in her passenger years alone.</p>
+      <table class="facts">
+        <tr><td>1959</td><td>She was launched in Camden, New Jersey.</td></tr>
+        <tr><td>1962</td><td>She set out for her home port, Savannah, Georgia.</td></tr>
+        <tr><td>1964</td><td>She crossed the Atlantic for the first time, from New York to Bremerhaven, Germany, in ten days.</td></tr>
+        <tr><td>1965</td><td>The passenger rooms were closed, and from then on she carried only cargo.</td></tr>
+        <tr><td>1970</td><td>Her reactor was shut down for the last time.</td></tr>
+      </table>
+      <p>By then she had sailed more than 450,000 miles (724,000 km) and called at 32 US ports and 45 foreign ones, and she had used 163 lb (74 kg) of uranium. The reactor had proved safe and reliable. But the government was cutting the money for nuclear merchant ships, and it decided there was little more to learn from her.</p>
+      <p>Since 2008 she has been in Baltimore, Maryland, in the care of the <a href="https://www.maritime.dot.gov/nssavannah" rel="noopener">US Maritime Administration</a>. The fuel was taken out in 1971, and the main parts of the reactor have been removed since. When the rest of that work is done and her nuclear license has ended, the agency will settle what becomes of her. She could be kept, scrapped or sunk as an artificial reef, for example. This is from US government notices of December 2024 and April 2025.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="inside">The ship cut open</h2>
+    <div>
+      <p>The reactor (red) stood near the middle of the ship, with the engine room (yellow) just behind it and the control room (green) next to the engines. The cargo holds were in front and behind. On most ships of her kind the passenger rooms were right above the engines, but hers (blue) were farther back, because the steel tank around the reactor was big and heavy and the workers needed a clear opening above it to change the fuel.</p>
+      <figure class="fig">
+        <a href="site/shots/nss-cut_large.webp"><img loading="lazy" src="site/shots/nss-cut.webp" width="1600" height="326" alt="Drawing of the ship cut down the middle, the bow at the right: the reactor in red, the engine room behind it in yellow, the control room in green, passenger rooms in blue and cargo holds in tan."></a>
+        <figcaption>THE SHIP CUT OPEN. SHEET 2, ASHLEY T. WALKER AND JONATHAN DOWSETT, 2007. HISTORIC AMERICAN ENGINEERING RECORD, NATIONAL PARK SERVICE, HAER DC-64. COLORS ADDED.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="compartment">The reactor compartment</h2>
+    <div>
+      <p>The reactor stood inside a closed steel tank, the containment, which was there to hold the water and steam if a pipe broke. It had the reactor in the middle and a steam generator on each side. Water from the reactor went through the steam generators and boiled other water there, and that steam drove the engines. The pressurizer kept the reactor&rsquo;s own water at such a high pressure that it didn&rsquo;t boil. Four pumps kept it moving.</p>
+      <figure class="fig wide-only">
+        <a href="site/shots/nss-above_large.webp"><img loading="lazy" src="site/shots/nss-above.webp" width="1360" height="730" alt="Drawing of the reactor compartment from above: the round reactor in red at the center, two long steam generators in blue, the pressurizer in yellow at the forward end and pumps in green."></a>
+        <figcaption>THE REACTOR COMPARTMENT FROM ABOVE. RED IS THE REACTOR, BLUE THE STEAM GENERATORS, YELLOW THE PRESSURIZER AND GREEN THE PUMPS. SHEET 11, ASHLEY T. WALKER, 2007. HISTORIC AMERICAN ENGINEERING RECORD, NATIONAL PARK SERVICE, HAER DC-64. COLORS ADDED.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="reactor">Inside the reactor</h2>
+    <div>
+      <p>The fuel was uranium oxide in thin steel tubes, in 32 bundles. Between them were 21 control rods. They contained boron, which stops the splitting of atoms, so the crew raised the rods to make more heat and lowered them to make less. In an emergency, oil under high pressure pushed all the rods in at once. That is called a scram, and it was designed to take 1.6 seconds.</p>
+      <figure class="fig tall wide-only">
+        <a href="site/shots/nss-reactor_large.webp"><img loading="lazy" src="site/shots/nss-reactor.webp" width="900" height="1848" alt="Drawing of the reactor cut open, with a person beside it for scale: control rods in green hang between the fuel in red, and arrows show water going in at the bottom and out near the top."></a>
+        <figcaption>INSIDE THE REACTOR. THE CONTROL RODS ARE GREEN AND THE FUEL IS RED. SHEET 17, PETE BROOKS, 2010. HISTORIC AMERICAN ENGINEERING RECORD, NATIONAL PARK SERVICE, HAER DC-64. COLORS ADDED.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="console">The control room</h2>
+    <div>
+      <p>The crew ran the reactor, the engines and the electricity from one console, at a time when most ships were run from several places around the engine and boiler rooms. Colored lines on the panels showed how the pipes and wires connected, and many of the gauges and switches sat right in those lines. Orders for speed came down from the bridge on a dial called the engine order telegraph.</p>
+      <figure class="fig wide-only">
+        <a href="site/shots/nss-console_large.webp"><img loading="lazy" src="site/shots/nss-console.webp" width="1360" height="1447" alt="Drawing of the control console with a person walking up to it: panels full of gauges, switches and alarm lights, higher than the person&rsquo;s head, in a half circle."></a>
+        <figcaption>THE CONTROL CONSOLE. SHEET 18, PETE BROOKS AND ASHLEY T. WALKER, 2010. HISTORIC AMERICAN ENGINEERING RECORD, NATIONAL PARK SERVICE, HAER DC-64. COLORS ADDED.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- NOT-READY: <section class="part">
+    <h2 id="booklet">The booklet</h2>
+    <div>
+      <p>I put the drawings and the facts together in a booklet. It has eleven pages on why she was built, how her reactor and engines worked, and what became of her. You can <a href="nss-booklet.html">read it here</a>.</p>
+      <figure class="fig">
+        <a href="nss-booklet.html"><img loading="lazy" src="site/shots/nss-booklet.webp" alt="The cover of the booklet, with the color drawing of the ship"></a>
+        <figcaption>THE BOOKLET</figcaption>
+      </figure>
+    </div>
+  </section> -->
+
+  <section class="part">
+    <h2 id="play">Run her yourself</h2>
+    <div>
+      <p>I rebuilt her console as it was in 1965, and you work the plant from it. You can start tied up at the pier, at sea at full speed, or with the reactor shut down, either still hot or completely cold. If you&rsquo;ve never done this before, there are two lessons that take you through it step by step: one starts the reactor, and the other takes her from the pier out to sea. You can speed up the clock while you wait.</p>
+      <p>You can also break a pipe and see what happens, or open the reactor in a second view and watch the rods move. It&rsquo;s still unfinished, and the console is easier to read on a large screen than on a phone.</p>
+      <figure class="fig wide-only">
+        <a href="site/shots/savannah.webp"><img loading="lazy" src="site/shots/savannah.webp" width="1440" height="655" alt="Her control room in the simulator: a wall of panels with a colored diagram of the reactor, its two steam generators and the turbines, and a desk full of switches below."></a>
+        <figcaption>THE CONTROL ROOM IN THE SIMULATOR. REACTOR DYNAMICS</figcaption>
+      </figure>
+      <p class="page-cta"><a class="btn" href="ui/nss/console.html"><i></i>Open her control room</a></p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="left-out">What I left out</h2>
+    <div>
+      <p>The simulator covers the reactor, the engines and the ship&rsquo;s electricity. The passenger rooms, the cargo and the fins that steadied her in waves aren&rsquo;t in it. Some switches on the console don&rsquo;t do anything yet, and they tell you so when you use them.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="sources">Drawings and sources</h2>
+    <div>
+      <p>The drawings are from the <a href="https://www.loc.gov/resource/hhh.dc1047.sheet?st=gallery" rel="noopener">Historic American Engineering Record</a> at the Library of Congress, which has 31 sheets of her. Most of the facts are from its <a href="https://tile.loc.gov/storage-services/master/pnp/habshaer/dc/dc1000/dc1047/data/dc1047data.pdf" rel="noopener">written report</a>, the National Park Service&rsquo;s <a href="https://vesselhistory.marad.dot.gov/documents/11b92117-75b9-4049-ab01-162ab10da24c.pdf" rel="noopener">landmark nomination</a> and the ship&rsquo;s safety reports of <a href="https://www.nrc.gov/docs/ML2616/ML26161A072.pdf" rel="noopener">1960</a>, <a href="https://www.nrc.gov/docs/ML2623/ML26236A234.pdf" rel="noopener">1962</a> and <a href="https://www.nrc.gov/docs/ML0912/ML091280436.pdf" rel="noopener">2009</a>. Where she is today is from the notices of <a href="https://www.govinfo.gov/content/pkg/FR-2024-12-30/html/2024-30982.htm" rel="noopener">December 2024</a> and <a href="https://www.federalregister.gov/documents/full_text/text/2025/04/15/2025-06300.txt" rel="noopener">April 2025</a>. The <a href="https://www.ns-savannah.com/" rel="noopener">NS Savannah Association</a> has more about her.</p>
+      <p>Reactor Dynamics is not connected with the US Maritime Administration, the National Park Service or the Library of Congress.</p>
+    </div>
+  </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="known-issues.html">Known issues</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
+  </div>
+  <p class="note">This is an educational simulation, not engineering software, and it doesn&rsquo;t replace operator training.</p>
+</footer>
+
+<script src="site/version.js"></script>
+<script src="site/release.js"></script>
+<!-- Usage data (#764). ENDPOINT FIRST: telemetry.js reads it at load. Both are
+     generated at deploy, so a clone or a local checkout has no endpoint and sends
+     nothing. See privacy.html and the header of site/telemetry.js. -->
+<script src="site/telemetry_endpoint.js"></script>
+<script src="site/telemetry.js"></script>
+<script src="site/nav.js"></script>
+</body>
+</html>

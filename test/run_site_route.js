@@ -15,7 +15,8 @@ var missed = ['site/release.js', 'site/version.js', 'site/channel.js', 'site/fla
 ck('files known to be the simulator\'s and not found as such: ' + (missed.join(' ') || 'none'), !missed.length);
 var inBundle = require('../tools/make_portable.js').build(), lost = inBundle.js.concat(inBundle.css, inBundle.late).map(function (f) { return path.posix.normalize('ui/' + f); }).filter(function (f) { return !sim[f]; });
 ck('the offline file is made of ' + (inBundle.js.length + inBundle.css.length + inBundle.late.length) + ' files; not found as the simulator\'s: ' + (lost.join(' ') || 'none'), inBundle.js.length > 50 && !lost.length);
-var pages = eval(/const PAGES = (\[[^\]]*\]);/.exec(fs.readFileSync(path.join(ROOT, 'site/build_site.js'), 'utf8'))[1]).sort().join(' ');
+var build = fs.readFileSync(path.join(ROOT, 'site/build_site.js'), 'utf8'), listed = function (n) { return eval(new RegExp('const ' + n + ' = (\\[[^\\]]*\\]);').exec(build)[1]); };
+var pages = listed('PAGES').concat(listed('TEST_PAGES')).sort().join(' ');   /* TEST_PAGES: published on the test site only */
 ck('the pages on the list are the published pages: ' + pages, pages === web.filter(function (f) { return /\.html$/.test(f); }).sort().join(' '));
 var unread = web.filter(function (f) { return !Object.keys(rec).some(function (r) { return rec[r].files.indexOf(f) >= 0; }); });
 ck('website files no test reads: ' + (unread.join(' ') || 'none'), !unread.length);

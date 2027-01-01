@@ -37,7 +37,7 @@ var SHIP = /^(?:engines\/nss\/nss_\w+\.js|test\/run_nss_\w+\.js|tools\/nss_\w+\.
 var SHIP_RUN = /^run_nss_\w+\.js$/, SHIP_PACK = ['run_portable.js', 'run_site_build.js'];
 /* THE WEBSITE: the pages site/build_site.js publishes, their two stylesheets, the menu script, their pictures, the data of the known issues page.
  * Not here, so always full: the build scripts, fonts, lab/, worker/, and every file of site/ the simulator loads (release.js, flags.js, ...). */
-var WEB = /^(?:(?:index|about|physics|roadmap|download|changelog|changelog-archive|known-issues|privacy|legal|404|how-to-start-up-a-nuclear-reactor|pwr-simulator-for-students|three-mile-island-simulator|xenon-and-decay-heat|sls-100)\.html|site\/(?:site|landing)\.css|site\/nav\.js|site\/hero\.png|site\/shots\/[\w-]+\.(?:webp|png|jpg)|tools\/known_issues\.json)$/;
+var WEB = /^(?:(?:index|about|physics|roadmap|download|changelog|changelog-archive|known-issues|privacy|legal|404|how-to-start-up-a-nuclear-reactor|pwr-simulator-for-students|three-mile-island-simulator|xenon-and-decay-heat|sls-100|ns-savannah)\.html|site\/(?:site|landing)\.css|site\/nav\.js|site\/hero\.png|site\/shots\/[\w-]+\.(?:webp|png|jpg)|tools\/known_issues\.json)$/;
 var WEB_PIC = /^site\/shots\//;   /* only a picture may be new: a new page or stylesheet needs the build script too */
 var WEB_RUN = ['run_channel.js', 'run_flags.js', 'run_known_issues.js', 'run_news.js', 'run_players.js', 'run_portable.js', 'run_release.js', 'run_released_frozen.js', 'run_site_build.js',
   'run_site_meta.js', 'run_style.js', 'run_telemetry.js', 'run_usage_page.js', 'verify_deploy_check.js', 'verify_late_load.js', 'verify_site_layout.js'];   /* always, besides the runners that load a changed file */

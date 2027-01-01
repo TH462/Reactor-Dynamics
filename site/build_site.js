@@ -47,6 +47,10 @@ const PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
                // which is why one never existed here. An ordinary page, listed with the
                // rest so test/run_site_meta.js and this file agree on what the site is.
                '404.html'];
+/* Pages for the TEST SITE ONLY: published as PAGES are, but only while SHIP (below) is true. The owner holds the NS Savannah back from the public
+ * site until 1.13 or 1.14; on that day her page moves into PAGES. Her pictures are site/shots/nss-*, held back by that name with the page.
+ * test/run_site_build.js reads the public output for the page, its pictures, its address in the sitemap and any link to it. */
+const TEST_PAGES = ['ns-savannah.html'];
 const DIRS = ['site', 'ui', 'engines', 'layers', 'scenarios', 'lab'];
 
 /* App pages: served and link-checked like ui/shell.html, but NOT content destinations. So they
@@ -94,6 +98,7 @@ if (!CHANNEL) throw new Error('site/channel.js names no channel — run stamp_ve
 /* nss: the NS Savannah is not released. The TEST SITE alone carries her (OWNER, 2027-01-01: "Let's get the current version onto the developer site"):
  * her control room and what it loads, without her work pages and notes. Every other channel holds her back whole. */
 const SHIP = CHANNEL === 'preview', SHIP_PAGE = 'ui/nss/console.html';
+const SHIP_PICTURE = /^nss-/, SITE_PAGES = SHIP ? PAGES.concat(TEST_PAGES) : PAGES;
 const SHIP_HOME = new Set(['components.html', 'reactor.html', 'nss_components_page.js', 'nss_reactor_page.js', 'COMPONENTS.md', 'OPEN_FINDINGS.md']);
 const WITHHELD_DIRS = { ui: new Set(['test_panel', 'nss']), engines: new Set(SHIP ? [] : ['nss']) };
 
@@ -136,7 +141,7 @@ const count = (dir) => {
   }
 };
 
-for (const p of PAGES) {
+for (const p of SITE_PAGES) {
   if (!fs.existsSync(path.join(ROOT, p))) throw new Error('missing page: ' + p);
   fs.copyFileSync(path.join(ROOT, p), path.join(OUT, p));
 }
@@ -144,11 +149,14 @@ for (const d of DIRS) {
   copyDir(path.join(ROOT, d), path.join(OUT, d), d === 'site' ? BUILD_ONLY : WITHHELD_DIRS[d]);
 }
 
+if (!SHIP) for (const n of fs.readdirSync(path.join(OUT, 'site', 'shots'))) if (SHIP_PICTURE.test(n)) fs.rmSync(path.join(OUT, 'site', 'shots', n));
 if (SHIP) copyDir(path.join(ROOT, 'ui', 'nss'), path.join(OUT, 'ui', 'nss'), SHIP_HOME);
-/* `<!-- TEST-SITE-ONLY: html -->` in a page: shown on the test site, deleted everywhere else */
-for (const p of PAGES) {
+/* `<!-- TEST-SITE-ONLY: html -->` in a page: shown on the test site, deleted everywhere else.
+ * `<!-- NOT-READY: html -->`: a part whose files do not exist yet, deleted everywhere. It goes in by taking the two marks away. */
+for (const p of SITE_PAGES) {
   const abs = path.join(OUT, p), src = fs.readFileSync(abs, 'utf8');
-  const next = src.replace(/([ \t]*)<!-- TEST-SITE-ONLY: ([\s\S]*?) -->\r?\n?/g, (w, pad, html) => (SHIP ? pad + html + '\n' : ''));
+  const next = src.replace(/([ \t]*)<!-- TEST-SITE-ONLY: ([\s\S]*?) -->\r?\n?/g, (w, pad, html) => (SHIP ? pad + html + '\n' : ''))
+    .replace(/[ \t]*<!-- NOT-READY: [\s\S]*? -->\r?\n?/g, '');
   if (next !== src) fs.writeFileSync(abs, next);
 }
 
@@ -157,7 +165,7 @@ for (const p of PAGES) {
  * below that walks PAGES walks ALL_PAGES, so a dead link in a manual fails the build. */
 const MANUALS = require('./build_manuals.js').buildManuals(OUT);
 const MANUAL_PAGES = MANUALS.pages;
-const ALL_PAGES = PAGES.concat(MANUAL_PAGES);
+const ALL_PAGES = SITE_PAGES.concat(MANUAL_PAGES);
 /* COMMENTS ARE STRIPPED FROM THE DEPLOYED COPY ONLY (perf plan item 2): half the shipped bytes
  * were comments. Names and line numbers stay; the banner keeps the AGPL notice and the source
  * link. strip() throws if a result does not compile or its code tokens change, which fails the
@@ -216,7 +224,7 @@ for (const d of OPTIONAL_DIRS) {
  * link — checkHtml below would (rightly) fail the build on it. This pass runs FIRST: both
  * the completeness scan and the extensionless rewrite read the stripped copy. */
 let devOnlyStripped = 0;
-PAGES.forEach((rel) => {
+SITE_PAGES.forEach((rel) => {
   const abs = path.join(OUT, rel);
   let src = fs.readFileSync(abs, 'utf8');
   const next = src.replace(/[ \t]*<!-- DEV-ONLY-START[\s\S]*?<!-- DEV-ONLY-END -->\r?\n?/g, '');
@@ -455,7 +463,7 @@ fs.writeFileSync(path.join(OUT, 'sitemap.xml'),
   sitemapRows.join('\n') + '\n</urlset>\n');
 
 count(OUT);
-console.log('dist-site/  ' + files + ' files  (' + PAGES.length + ' pages + ' + MANUAL_PAGES.length +
+console.log('dist-site/  ' + files + ' files  (' + SITE_PAGES.length + ' pages + ' + MANUAL_PAGES.length +
   ' manual pages, ' + sitemapRows.length + ' in sitemap.xml, ' +
   DIRS.length + ' asset directories)  — every reference resolves');
 console.log('            ' + busted + ' asset urls carry ?v=' + STAMP +
