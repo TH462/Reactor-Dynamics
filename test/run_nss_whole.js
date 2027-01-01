@@ -9,6 +9,7 @@
  * Groups and faults are separate processes, two at a time (NSS_JOBS to change).
  * Run: node test/run_nss_whole.js   (--no-mutations to skip the faults: forced non-zero, never a baseline) */
 'use strict';
+if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 2) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js'), ENG = path.join(__dirname, '..', 'engines');
 ['water', 'vtable', 'break'].forEach(function (f) { require(path.join(ENG, 'pwr2', 'pwr2_' + f + '.js')); });
 var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_protection', 'protection', 'data_containment', 'containment', 'data_radiation', 'radiation', 'data_instruments', 'instruments', 'data_whole', 'whole'], SRC = {};

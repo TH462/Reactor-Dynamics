@@ -57,7 +57,7 @@
     station_select: function (P, t, q, id) { return id === 'tel-station' ? P.ask('station_select', { position: q.position === 'LOCAL THROT.' ? 'local' : 'console' }) : q.position === 'DOCKING BRIDGE' ? NOT : ''; },
     valve: function (P, t, q) { return TWIN[t] ? '' : P.ask('valve', q.position === 'AUTO' ? { id: t, position: 'auto' } : q.position === 'STOP' ? { id: 'none' } : t === 'PP-32V' || t === 'PP-33V' ? { id: t, position: low(q.position) } : { id: t, demand: /OPEN/.test(q.position) || (t === 'BUS_TIE' && q.position === 'CLOSE') ? 1 : 0 }); },
     service_pump: function (P, t, q) { var i = ID.service_pump(t); return /^drain/.test(i) ? NOT : P.ask('service_pump', { id: i, position: low(q.position) }); },
-    throttle: function (P, t, q) { return P.ask('throttle', { id: low(t), demand: q.demand === undefined ? 0 : q.demand / 100 }); }
+    throttle: function (P, t, q) { var v = q.demand === undefined ? 0 : q.demand / 100, was = P.d.lever.astern, w = P.ask('throttle', { id: low(t), demand: v }); if (!w && low(t) === 'astern' && v > 0 && !(was > 0) && P.s.steam.orders.astern_guard < 0.5) P.note = 'No astern steam yet: the ASTERN GUARDIAN VALVE below the throttles is shut. Press its OPEN button.'; return w; }
   };
 
   /* ---------------------------------------------------------------- lamps: P gives n (the engine's last step), s (its state), d (the desk) */
@@ -166,6 +166,7 @@
     /* said once: the Outside Man's report, or that the engine has stopped */
     P.news = function () {
       var h = P.r.held ? 'The simulation has stopped: ' + P.r.held_why + '. Choose Start over in the Start menu.' : ''; if (h) { if (P.dead) return; P.dead = true; return h; } P.dead = false;
+      if (P.note) { h = P.note; P.note = ''; return h; }
       var r = P.d.report; if (!r || r === P.told) return; P.told = r; return 'The Outside Man reports: ' + (P.sent || 'the job') + (r.why ? '. Could not do it. ' + why(r.why) : ': done.');
     };
     /* why she scrammed, once for each scram; '' for a scram by hand */

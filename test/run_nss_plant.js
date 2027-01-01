@@ -13,6 +13,7 @@
  * Groups and faults run as separate processes, two at a time (NSS_JOBS to change).
  * Run: node test/run_nss_plant.js [--no-mutations] [--verbose] [--only=T1,seams] */
 'use strict';
+if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 2) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js');
 var ENG = path.join(__dirname, '..', 'engines');
 ['water', 'vtable', 'break'].forEach(function (f) { require(path.join(ENG, 'pwr2', 'pwr2_' + f + '.js')); });

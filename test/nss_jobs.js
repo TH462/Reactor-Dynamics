@@ -3,6 +3,7 @@
  * o: file, name, title, groups, faults [what, source, text, new text, groups], chosen (mut_flags select), src, load, suite(N, say, groups) */
 'use strict';
 module.exports = function (o) {
+  if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 2) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
 /* ---------------------------------------------------------------- a child does one job and prints it as JSON */
 var job = (process.argv.filter(function (a) { return a.indexOf('--job=') === 0; })[0] || '').slice(6);
 if (job) {

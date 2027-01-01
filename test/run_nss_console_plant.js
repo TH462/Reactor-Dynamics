@@ -51,30 +51,32 @@ function suite(N, say, groups) {
     /* the lessons, played by a hand that does only what a step says, in the steps one click makes: rods in pulls of half a second or more, feed by fives, the throttle by ones and twos */
     L: function () {
       var G = N.guide, T0, log = {}, no = [];
-      function see() { put(); return { g: function (i) { return S.g[i]; }, sw: function (i) { return S.sw[i]; }, lit: function (i) { return P.read(i) || []; }, scram: function () { return P.alarms().indexOf(68) >= 0; } }; }
+      function see() { put(); return { g: function (i) { return S.g[i]; }, sw: function (i) { return S.sw[i]; }, dem: function (i) { return S.dem[i]; }, lit: function (i) { return P.read(i) || []; }, scram: function () { return P.alarms().indexOf(68) >= 0; } }; }
       function play(id, hand, most) {
         var L1 = G.LESSONS.filter(function (q) { return q.id === id; })[0], took = [], t0, n = 0; P.begin(L1.from); L.start(S); go(2); T0 = P.s.t; no = [];
         var l = new G.Lesson(id, function (i) { P.callOrder(i); }); t0 = P.s.t; while (l.step() && P.s.t - T0 < most && !P.s.prot.scram) { var k = l.at; hand(l, see(), n++); go(1); if (l.look(see(), P.s.t)) { took.push(Math.round(P.s.t - t0)); t0 = P.s.t; if (l.at === k) no.push('stuck'); } }
-        return { took: took, steps: L1.steps.length, left: l.step() && l.step().do, min: Math.round((P.s.t - T0) / 60), scram: P.s.prot.scram && P.s.prot.scram.first, no: no.slice(0, 4), lit: P.alarms(), mw: +S.g.power_nuclear.toFixed(1), rpm: Math.round(S.g.shaft_rpm), T: +S.g.t_avg_plant.toFixed(1) };
+        return { took: took, steps: L1.steps.length, left: l.step() && l.step().do, min: Math.round((P.s.t - T0) / 60), scram: P.s.prot.scram && P.s.prot.scram.first, no: no.slice(0, 4), lit: P.alarms(), mw: +S.g.power_nuclear.toFixed(1), rpm: Math.round(S.g.shaft_rpm), lvl: [S.g.blr_level_port, S.g.blr_level_stbd], psig: S.g.pzr_press_narrow, T: +S.g.t_avg_plant.toFixed(1) };
       }
       function say(i, d) { var w = press(i, d); if (w && !/on his way/.test(w)) no.push([i, w]); } function rod(dir, sec) { say('rod-ctl-2', { j: dir > 0 ? 2 : 0, down: true }); go(sec); say('rod-ctl-2', { j: 1 }); }
       function job(j, i) { if (!P.d.man || !(P.d.man.left_s > 0)) P.job(j, i); }
-      var lever = 0, feed = null, last = 0, heat = null;
+      /* he works nothing but what the step on show names: no feed, no heater and no rod before its step asks for it */
+      var lever = 0, feed = [0, 0], done = -1, told = {}, when = {};
       function sea(l, r, n) {
-        var s = l.step(), T = r.g('t_avg_plant'), q; if (!feed) feed = [0, 1].map(function (i) { return Math.round(100 * P.r.desk.feed[i]); });
-        if (s.job === 'job-turning') job(s.job, 1); if (s.job === 'job-mfp') job(s.job, 0); if (s.at && s.at[0] === 'pump-1-b' && !last) { last = 1; s.at.forEach(function (i) { say(i, 'FULL'); }); } if (s.at && s.at[0] === 'start-run') say('start-run', 'RUN'); if (s.order) say('telegraph', { j: s.order });
-        if (s.at && s.at[0] === 'thr-ahead') { q = +/to ([\d.]+) percent/.exec(s.do)[1]; if (lever < q && n % 3 === 0) { lever += lever < 10 ? 1 : 2; say('thr-ahead', { demand: lever }); } }
-        if (n % 20 === 0 && (T < 506.5 || T > 510.5)) rod(T < 508 ? 1 : -1, 1); if (n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : heat; if (q !== heat && q !== null) { heat = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } }
-        if (n % 30 === 0) ['port', 'stbd'].forEach(function (sd, i) { var x = r.g('blr_level_' + sd), d = x - (sea['x' + i] == null ? x : sea['x' + i]); sea['x' + i] = x; if (x < -9.5 && d < 0.15 || x > -8.5 && d > -0.15) { feed[i] = Math.max(0, Math.min(100, feed[i] + (x < -9 ? 5 : -5))); say('st-freg-' + sd, { demand: feed[i] }); } });
+        var s = l.step(), T = r.g('t_avg_plant'), at = s.at || [], first = done !== l.at, q, sides = ['port', 'stbd']; done = l.at; P.alarms().forEach(function (w) { if (!told[w]) when[w] = 'step ' + (l.at + 1) + ' ' + r.g('blr_level_port').toFixed(1); told[w] = 1; });
+        if (s.job) job(s.job, s.job === 'job-turning' ? 1 : 0); if (first && at[0] === 'pump-1-b') at.forEach(function (i) { say(i, 'FULL'); }); if (first && at[0] === 'start-run') say('start-run', 'RUN'); if (first && s.order) say('telegraph', { j: s.order });
+        if (at[0] === 'thr-ahead') { q = +/to ([\d.]+) percent/.exec(s.do)[1]; if (lever < q && n % 3 === 0) { lever += lever < 10 ? 1 : 2; say('thr-ahead', { demand: lever }); } }
+        if (first && /FEED REG valves to/.test(s.do)) { q = +/to ([\d.]+) percent/.exec(s.do)[1]; sides.forEach(function (x, i) { feed[i] = q; say('st-freg-' + x, { demand: q }); }); }
+        if (/hold ROD CONTROL|with ROD CONTROL, three/.test(s.do) && n % 60 === 0 && (T < 505 || T > 511)) rod(T < 508 ? 1 : -1, 3);
+        if (/one click/.test(s.do) && n % 120 === 0) sides.forEach(function (x, i) { var v = r.g('blr_level_' + x); if (v < -11 || v > -7) { feed[i] += v < -9 ? 5 : -5; say('st-freg-' + x, { demand: feed[i] }); } });
       }
       var cur = '', warm = 0; function start(l, r, n) {
         var s = l.step(), q = (/GROUP SELECTION to ([A-E])/.exec(s.do) || [])[1], rate = Math.max(r.g('sur_12') || 0, r.g('sur_34') || 0, r.g('sur_567') || 0); if (q && q !== cur) { cur = q; say('grp-sel', q); }
         if (q && q !== 'C' && n % 10 === 0) rod(1, 8); if (q === 'C' && n % 30 === 0 && rate < 0.3) rod(1, 6); if (s.at[0] === 'hv-12' && r.g('cnt_34') > 10) say('hv-12', 'OUT'); if (!q && n % 20 === 0 && rate > 0.9) rod(-1, 1.5);
-        if (l.at >= 7 && n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : warm; if (q !== warm) { warm = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } } if (l.at === 8 && n % 20 === 0 && r.g('t_avg_plant') < 506 && r.g('power_nuclear') < 12 && rate < 0.3) rod(1, 1);
+        if (l.at >= 7 && n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : warm; if (q !== warm) { warm = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } } if (l.at === 8 && n % 60 === 0 && r.g('t_avg_plant') < 506) rod(1, 3);
       }
       var a = play('sea', sea, 5400), b = play('start', start, 7200);
-      ck('L1', 'Take her to sea, done as it says: every step ticks, no scram, no order refused, 60 rpm inside an hour', !a.left && a.took.length === a.steps && !a.scram && !a.no.length && a.rpm >= 54 && a.min < 60, a);
-      ck('L2', 'Start the reactor, done as it says: critical in group C, no scram, power at the end and the water warm again, inside 75 minutes', !b.left && b.took.length === b.steps && !b.scram && !b.no.length && b.mw >= 1 && b.min < 75 && Math.abs(b.T - 508) < 6, b); if (process.env.LOOK) console.log(JSON.stringify([a, b])); again();
+      ck('L1', 'Take her to sea, done as it says: every step ticks, no scram, no order refused, no boiler level alarm, 60 rpm inside an hour', !a.left && a.took.length === a.steps && !a.scram && !a.no.length && a.rpm >= 54 && a.min < 60 && !told[46] && !told[66] && !told[45] && !told[65], [a, when]);
+      ck('L2', 'Start the reactor, done as it says: critical in group C, no scram, power at the end and the water warm again, inside 75 minutes', !b.left && b.took.length === b.steps && !b.scram && !b.no.length && b.mw >= 1 && b.min < 75 && Math.abs(b.T - 508) < 6, b); if (process.env.LOOK) console.log(JSON.stringify([a, Object.keys(told), b])); again();
     },
     /* the Start menu says what is there: every number with a unit in its text against the ship, and the first steps it names */
     M: function () {
@@ -93,6 +95,8 @@ function suite(N, say, groups) {
       ck('C1', 'cold, as the text says: all heaters on and PP-6V by hand, and the pressurizer level stays between 22 and 40 in for an hour, its low window dark', lo > 22 && hi < 40 && P.alarms().indexOf(54) < 0 && !no.length, [lo, hi, v, P.alarms(), no.slice(0, 2)]);
       P.begin('at_sea'); L.start(S); go(2); put(); var was = P.alarms(); press('thr-ahead', { demand: 75 }); ['st-freg-port', 'st-freg-stbd'].forEach(function (i) { press(i, { demand: 48 }); }); go(900); put(); var more = P.alarms().filter(function (x) { return was.indexOf(x) < 0; });
       ck('C2', 'at sea, as the text says: throttle eased to 75 and both feed valves closed two clicks, and no new window lights in 15 minutes', !more.length && Math.abs(S.g.blr_level_port) < 6, [more, S.g.blr_level_port, S.g.blr_level_stbd]);
+      P.begin('at_sea'); L.start(S); go(2); P.news(); var n1 = press('thr-astern', { demand: 30 }); press('thr-ahead', { demand: 0 }); press('thr-astern', { demand: 0 }); go(30); press('thr-astern', { demand: 30 }); var n2 = P.news(), n3 = P.news(); press('astern-guard', 'OPEN'); press('thr-astern', { demand: 0 }); go(2); press('thr-astern', { demand: 30 }); var n4 = P.news(); go(600); put();
+      ck('C4', 'astern throttle opened and no steam comes: he is told once which valve is in the way, the ahead throttle or the guardian; with both right, nothing is said and she turns astern', /other throttle is open/i.test(n1) && /GUARDIAN VALVE/.test(n2) && !n3 && !n4 && S.g.shaft_rpm < -20, [n1, n2, n3, n4, S.g.shaft_rpm]);
       P.begin('cold'); L.start(S); go(2); put(); was = P.alarms(); var b0 = S.g.blr_level_port; go(2700); put(); more = P.alarms().filter(function (x) { return was.indexOf(x) < 0; });
       ck('C3', 'cold, nobody touches anything: in 45 minutes no new window lights and the boilers keep their level within an inch', !more.length && Math.abs(S.g.blr_level_port - b0) < 1, [more, b0, S.g.blr_level_port]); again();
     },
@@ -177,7 +181,7 @@ var MUST = { 'pl-q': ['port_cold_reactor', 0.049, true, false, /^Port cold leg l
   groups.forEach(function (g) { G[g](); }); return rec;
 }
 var U = 'plant_ui', F = [
-  ['the bridge rings another order than the lesson says', 'guide', "order: 6, ok", "order: 5, ok", 'L'], ['a step that cannot tick', 'guide', "r.g('rod-E1') >= 49", "r.g('rod-E1') >= 99", 'L'],
+  ['nothing said of the guardian valve', U, 'P.s.steam.orders.astern_guard < 0.5) P.note', 'false) P.note', 'C'], ['the lesson forgets the feed valves', 'guide', 'valves to 15 percent', 'valves to 5 percent', 'L'], ['the bridge rings another order than the lesson says', 'guide', "order: 6, ok", "order: 5, ok", 'L'], ['a step that cannot tick', 'guide', "r.g('rod-E1') >= 49", "r.g('rod-E1') >= 99", 'L'],
   ['cold boilers not settled', 'data_whole', 'da_c: 66', 'da_c: 40', 'C'], ['the letdown valve deaf', U, "return low(t).replace(/[-v]/g, ''); },", "return 'pp7'; },", 'C'], ['feed valves deaf at sea', 'desk', "d.feed[SIDE[a.id]] = v; return feed(d); }", "return feed(d); }", 'C'],
   ['STOP not known to the pumps', U, "w === 'STOP' ? 'off'", "w === 'STOP' ? 'stop'", 'WH'], ['a reason without a sentence', U, "'not the order':", "'not the ordr':", 'WO'], ['something new is not built', U, "return TWIN[t] ? '' :", "return TWIN[t] ? NOT :", 'WH'], ['a scram gives the wrong reason', U, "'scram': 'Rods cannot", "'scrm': 'Rods cannot", 'W'], ['throttle reason lost', U, "'throttle not reset': 'The", "'throttle not rest': 'The", 'W'],
   ['handles from the wrong pump', U, "'amps-sel-' + k] = up(d.sel['amps_' + k])", "'amps-sel-' + k] = 'OFF'", 'H'], ['heater handle upside down', U, "v > 0.99 ? 'ON'", "v > 0 ? 'ON'", 'H'], ['a selector forgotten', U, "o['tavg-sel'] = up(d.sel.tavg);", '', 'H'], ['strips as a share', U, 'return 100 * pos(P, tag)', 'return pos(P, tag)', 'H'],

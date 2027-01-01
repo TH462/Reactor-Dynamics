@@ -1,6 +1,7 @@
 /* run_nss_room.js: the control room around the console (panel spec 7.2): the room in perspective, what can be clicked in it, and the manual. The ship's engine runs behind it.
  * A fault is one changed text in one file.   node test/run_nss_room.js --no-faults   the checks alone */
 'use strict';
+if (process.argv.indexOf('--route=__ci_shards_none__') >= 0) { console.log('0 runs, ' + (+process.env.RD_FORK_JOBS || 6) + ' at a time'); process.exit(1); }   /* asked by run_ci_shards.js */
 var fs = require('fs'), path = require('path'), cp = require('child_process'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 var ROOT = path.join(__dirname, '..'), UI = path.join(ROOT, 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 6, VIEW = 'nss_room_view.js', ROOM = 'nss_console_room.js', PAGE = 'nss_console.js', CSS = 'console.css', PAGES = 'nss_binder_pages.js';
 

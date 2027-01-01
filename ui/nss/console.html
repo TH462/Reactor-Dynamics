@@ -20,7 +20,7 @@
     <fieldset id="helps" aria-label="Helps"><span class="lg" title="The glow, the key readings and the pinned gauges. The ship had none of them.">Helps</span><button data-help="1">On</button><button data-help="0">Off</button></fieldset>
     <fieldset id="speeds" aria-label="Ship time" title="How fast ship time runs. It drops to 1 when an alarm sounds. In a hidden tab the browser slows it down."><button data-speed="1">1&times;</button><button data-speed="5">5&times;</button><button data-speed="20">20&times;</button></fieldset>
     <details class="menu" id="from"><summary title="Where you take the ship over">Start</summary><div><div id="starts"></div><div id="lessons"></div><p id="sure" role="status" hidden></p><button data-do="again">Start over</button></div></details>
-    <details class="menu" id="find"><summary title="Find a gauge">Find</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
+    <details class="menu" id="find"><summary title="Find a gauge">Find</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="pump-1-b">Reactor pump 1</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
     <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button></div></details>
     <details class="menu" id="break" hidden><summary>Casualties</summary><div></div></details>
     <button id="rx" aria-pressed="false" title="Inside the reactor" hidden>Cutaway</button>
@@ -30,7 +30,7 @@
   </div></details>
 </header>
 <section id="guide" aria-label="Lesson" hidden>
-  <p id="gcount"></p><div id="gtext"><p id="gdo" role="status"></p><p id="gwhy"></p></div><p id="gnow"></p>
+  <p id="gcount"></p><div id="gtext"><p id="gdo" role="status"></p><p id="gwhy"></p><p id="ghorn" hidden></p></div><p id="gnow"></p>
   <div id="gkeys"><button id="gshow">Show me</button><button id="gjob">Send him</button><button id="gskip">Skip</button><button id="gend">End lesson</button></div>
 </section>
 <div id="pins" role="group" aria-label="Pinned gauges" hidden></div>
