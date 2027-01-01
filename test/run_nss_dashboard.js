@@ -10,7 +10,7 @@ var DAY = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10), at = f
 var V = []; for (var i = 1; i <= 11; i++) V.push({ session: 's' + i, first_seen: at(0), last_seen: at(i), t_first: 0, t_last: i * 60, hers: i === 11 ? 0 : 3, pressed: i <= 7 ? 2 : 0, other: i >= 9 ? 1 : 0 });
 var D = { ship: V, session_start: [{ k: 'at_sea', sessions: 8, n: 9 }, { k: 'cold', sessions: 3, n: 3 }], failure_inject: [{ k: 'nss:pl-3:none', sessions: 2, n: 2 }, { k: 'nss:pl-3:at_sea', sessions: 1, n: 5 }], panel_open: [{ k: 'nss:failures', sessions: 4, n: 4 }],
   command: [{ k: 'nss:pump:1', sessions: 6, n: 20 }, { k: 'nss:move_rods', sessions: 7, n: 40 }, { k: 'nss:outside_man:start_main_feed:2', sessions: 1, n: 1 }, { k: 'nss:gate_valve:PS-5V', sessions: 2, n: 3 }, { k: 'nss:<img src=x>', sessions: 1, n: 1 }],
-  refused: [{ k: 'nss:move_rods', presses: 40, refused: 9 }, { k: 'nss:pump:1', presses: 20, refused: 0 }], scrams: [{ n: 4 }], only: [{ s: 's1', ship: 1, other: 0 }, { s: 's10', ship: 1, other: 1 }, { s: 's11', ship: 0, other: 1 }] };
+  refused: [{ k: 'nss:move_rods', presses: 40, refused: 9 }, { k: 'nss:pump:1', presses: 20, refused: 0 }, { k: 'nss:letdown:pp6', presses: 5, refused: 1 }, { k: 'nss:letdown:pp7', presses: 7, refused: 2 }], scrams: [{ n: 4 }], only: [{ s: 's1', ship: 1, other: 0 }, { s: 's10', ship: 1, other: 1 }, { s: 's11', ship: 0, other: 1 }] };
 function fake(d, seen, fail) {
   return function (_, q) {
     q = String(q); seen.push(q); if (fail && fail.test(q)) return Promise.reject(new Error('boom'));
@@ -57,7 +57,7 @@ async function run(c) {
   c('a failure is one row wherever it was tried: presses add up, visits do not', row(sec('Failures they injected'), 'Port cold leg break, 3 in \\(7\\.6 cm\\) hole') === '2' && /<td class="num">7<\/td>/.test(sec('Failures they injected')));
   c('starting conditions by name', row(sec('Starting condition'), 'At sea') === '8 (80 %)' && row(sec('Starting condition'), 'Cold shutdown') === '3 (30 %)');
   c('panels by name', row(sec('Panels'), 'Inject Failure') === '4 (40 %)');
-  c('refusals say of how many presses, and nothing that was never refused', row(sec('Commands she refused'), 'Move the rods') === '9 of 40 presses' && row(sec('Commands she refused'), 'Reactor pump 1') === null);
+  c('refusals say of how many presses, and nothing that was never refused', row(sec('Commands she refused'), 'Move the rods') === '9 of 40 presses' && row(sec('Commands she refused'), 'Reactor pump 1') === null && row(sec('Commands she refused'), 'Letdown') === '3 of 12 presses');
   c('scrams are counted in visits', /<p class="n">4 \(40 %\)/.test(sec('Scrams')));
   c('nothing from the wire is markup', p.indexOf('<img src=x>') < 0 && /&lt;img src=x&gt;/i.test(p));
   c('no query reads a development build', seen.every(function (q) { return /blob2 <> 'dev'/.test(q); }));
@@ -72,6 +72,7 @@ async function run(c) {
   c('a read that failed says so and is no zero', /This is not a zero/.test(bad) && !/Nobody has opened/.test(bad) && row(sec('Controls', bad), 'Move the rods') === '7');
   var ps = [], play = await show('usage.js', 'usagePage', '', D, ps), rest = ps.filter(function (q) { return /AS k, count\(DISTINCT/.test(q) || /GROUP BY s, h/.test(q) || /AS last_seen, /.test(q); });
   c('the Playing page leaves out her rows and the visits that opened only her', rest.length >= 5 && rest.every(function (q) { return /AND NOT \(blob6 = 'nss' OR blob5 LIKE 'nss:%'\) AND blob4 NOT IN \('s1'\)/.test(q); }), rest.length + ' queries');
+  c('any row of hers tells a visit of hers, not only its start', ps.some(function (q) { return /AS ship, max/.test(q) && !/WHERE blob1 = 'session_start'/.test(q) && /max\(if\(\(blob6 = 'nss' OR blob5 LIKE 'nss:%'\), 1, 0\)\) AS ship/.test(q); }));
   c('the Playing page says where she is', /view=savannah[^"]*">a page of her own/.test(play));
   var mod = await load('sessions.js'), told = mod.tell([{ event: 'session_start', key: 'cold', raw: 1, a: at(0), b: at(0), t0: 0, t1: 0 }, { event: 'command', key: 'nss:pump:1', raw: 3, a: at(1), b: at(1), t0: 60, t1: 60 }, { event: 'failure_inject', key: 'nss:fl-1:none', raw: 1, a: at(2), b: at(2), t0: 120, t1: 120 }]);
   c('one visit: the ship, her control and her failure by name', told.did[0] === 'Opened the NS Savannah' && /^Injected Starboard feed line leak/.test(told.did[1]) && /Reactor pump 1/.test(told.pressed), JSON.stringify(told));
@@ -86,7 +87,8 @@ var BREAKS = [
   ['visits that pressed a control', 'savannah.js', 'pressed: num(r.pressed) > 0', 'pressed: true'],
   ['controls by name', 'ship_names.js', "move_rods: 'Move the rods', ", ''],
   ['a failure is one row', 'savannah.js', 'o.n = Math.max(o.n, num(r.sessions))', 'o.n += num(r.sessions)'],
-  ['refusals say of how many', 'savannah.js', 'rows.filter((r) => num(r.refused) > 0)', 'rows'],
+  ['refusals say of how many', 'savannah.js', 'filter((o) => o.n > 0)', 'slice()'],
+  ['refusals say of how many', 'savannah.js', 'o.of += num(r.presses)', 'o.of = num(r.presses)'],
   ['no query reads a development', 'savannah.js', "`blob2 <> 'dev' AND ${since}", '`${since}'],
   ['the test site can be read', 'savannah.js', "=== 'test' ? 'preview'", "=== 'test' ? 'public'"],
   ['nobody yet is said', 'savannah.js', 'if (total === 0)', 'if (false)'],

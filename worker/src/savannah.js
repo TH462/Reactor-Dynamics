@@ -46,7 +46,9 @@ const byKey = (t, where, ev, label) => sql(t, `SELECT blob5 AS k, count(DISTINCT
 async function readRefused(t, where) {
   const rows = await sql(t, `SELECT blob5 AS k, sum(_sample_interval) AS presses, sumIf(_sample_interval, double7 = 1) AS refused
     FROM ${DATASET} WHERE blob1 = 'command' AND blob5 LIKE 'nss:%' AND double7 >= 0 AND timestamp >= ${COLUMNS_SINCE} AND ${where} GROUP BY k LIMIT 500`);
-  return rows.filter((r) => num(r.refused) > 0).map((r) => ({ name: controlName(r.k), n: num(r.refused), note: count(num(r.refused)) + ' of ' + count(num(r.presses)) + ' presses' })).sort((a, b) => b.n - a.n);
+  const by = new Map();      // two keys can have one name, and here both numbers are presses, so they add up
+  rows.forEach((r) => { const k = controlName(r.k), o = by.get(k) || { name: k, n: 0, of: 0 }; o.n += num(r.refused); o.of += num(r.presses); by.set(k, o); });
+  return [...by.values()].filter((o) => o.n > 0).map((o) => ({ ...o, note: count(o.n) + ' of ' + count(o.of) + ' presses' })).sort((a, b) => b.n - a.n);
 }
 
 const pct = (n, of) => (of >= SMALL_SAMPLE ? ' (' + (n && n / of < 0.01 ? '<1' : Math.round((100 * n) / of)) + ' %)' : '');
@@ -97,6 +99,6 @@ export async function savannahPage(env, url) {
     + box('Panels', panels, (v) => top(v, total, 'No panel was opened.') + of)
     + '</div><h2>What goes wrong?</h2><div class="sg">'
     + box('Commands she refused', refused, (v) => top(v, 0, 'She refused nothing.') + sub('A control high on this list may need a clearer label or a better message.'))
-    + box('Scrams', trips, (v) => '<p class="n">' + count(num(v[0] && v[0].n)) + pct(num(v[0] && v[0].n), total) + ' <small>of the visits had a scram</small></p>' + sub('Pressed or automatic. The scram that the cold ship starts with is not counted.'))
+    + box('Scrams', trips, (v) => '<p class="n">' + count(num(v[0] && v[0].n)) + pct(num(v[0] && v[0].n), total) + ' <small>of the visits had a scram</small></p>' + sub('Pressed or automatic. One that the ship was started or loaded with is not counted.'))
     + '</div>' + sub('To follow one visit from start to end, see <a href="?view=sessions' + range.qs + '">Visits one by one</a>.'));
 }
