@@ -125,7 +125,7 @@ env:
 jobs:
   # WHICH TESTS (OWNER DIRECTIVES, 2026-12-30: "It shouldn't tests the sls-100 if we didn't touch it."). tools/push_scope.js describes the
   # modes and says "full" whenever it cannot tell. A light push runs its few checks right here.
-  # A pull request of develop into main WAITS here for the full run the release push already started (one idle machine, not nineteen), and
+  # A pull request of develop into main WAITS here for the full run the release push already started (one idle machine, not twenty), and
   # then reports `aggregate-gate` itself: GitHub evaluates only the latest check suite of a workflow on a commit, so a pull request run that
   # reported nothing would hide the green push run behind it, and a run started by hand never counts for a ruleset
   # (docs.github.com, "Troubleshooting required status checks", read 2026-12-30).
