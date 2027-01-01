@@ -56,25 +56,24 @@
 <main class="doc parts">
   <div class="doc-head">
     <h1>The SLS-100</h1>
-    <p>This is the plant you run in the simulator, a pressurized water reactor that makes about 100 megawatts of electricity. I designed it for Reactor Dynamics, so there isn&rsquo;t a real one. Here&rsquo;s all of it on one drawing.</p>
+    <p>This is the plant you run in the simulator, a pressurized water reactor that makes about 100 megawatts of electricity. I designed it for Reactor Dynamics, so there isn&rsquo;t a real one. Here&rsquo;s all of it on one drawing. You don&rsquo;t have to read it all at once: the close-ups below go through it part by part.</p>
   </div>
   <div class="body">
   <!-- The drawing and its close-ups: tools/flow/sheet.js and web.js. Every figure on this page: Manuals/ch8_reference.md and engines/pwr2. -->
   <figure class="fig plant">
     <a href="site/shots/sls100-plant.svg"><img src="site/shots/sls100-plant_1600.webp" srcset="site/shots/sls100-plant_1600.webp 1600w, site/shots/sls100-plant_2400.webp 2400w" sizes="100vw" width="1600" height="700" alt="Line drawing of the whole SLS-100 plant: turbine, condenser and feed pumps on the left, the reactor and steam generator inside the containment in the middle, safety and charging systems on the right, electric power and lists of settings below."></a>
-    <figcaption>FIG. 1. THE WHOLE PLANT. BLUE IS IN THE SIMULATOR. RED IS ON A REAL PLANT BUT NOT IN THE SIMULATOR. <a href="site/shots/sls100-plant.svg">Open it full size</a></figcaption>
+    <figcaption>FIG. 1. THE WHOLE PLANT. BLUE IS IN THE SIMULATOR, RED IS ONLY ON A REAL PLANT. <a href="site/shots/sls100-plant.svg">Open it full size to read it</a></figcaption>
   </figure>
 
   <section class="part">
     <h2 id="numbers">At full power</h2>
     <div>
       <table class="facts">
-        <tr><th scope="col">What</th><th scope="col">Value</th></tr>
         <tr><td>Heat from the reactor</td><td>300 megawatts</td></tr>
         <tr><td>Electricity</td><td>100 megawatts</td></tr>
-        <tr><td>Coolant pressure</td><td>2235 psi (15.41 MPa)</td></tr>
-        <tr><td>Coolant going into the reactor</td><td>551 &deg;F (288 &deg;C)</td></tr>
-        <tr><td>Coolant coming out</td><td>610 &deg;F (321 &deg;C)</td></tr>
+        <tr><td>Pressure of the reactor&rsquo;s water</td><td>2235 psi (15.41 MPa)</td></tr>
+        <tr><td>Water going into the reactor</td><td>551 &deg;F (288 &deg;C)</td></tr>
+        <tr><td>Water coming out</td><td>610 &deg;F (321 &deg;C)</td></tr>
         <tr><td>Steam pressure</td><td>826 psi (5.70 MPa)</td></tr>
         <tr><td>Turbine speed</td><td>1800 turns per minute</td></tr>
       </table>
@@ -84,9 +83,9 @@
   <section class="part">
     <h2 id="reactor">The reactor and its loop</h2>
     <div>
-      <p>One pump pushes water through the reactor, where the fuel heats it, and on to the steam generator. There it gives its heat to separate water on the other side of thin tubes, and that water boils. The pressurizer keeps the reactor&rsquo;s water at such a high pressure that it doesn&rsquo;t boil. Most plants this type have two to four loops. Mine has one, which makes it easier to see what causes what.</p>
+      <p>One pump pushes water through the reactor, where the fuel heats it, and on to the steam generator. There it gives its heat to separate water on the other side of thin tubes, and that water boils. The pressurizer keeps the reactor&rsquo;s water at such a high pressure that it doesn&rsquo;t boil. All of this sits inside the containment, a sealed building. Most plants of this type have two to four loops. Mine has one, which makes it easier to see what causes what.</p>
       <figure class="fig">
-        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-loop.webp" width="1360" height="1108" alt="Close-up of the drawing: the reactor, coolant pump, steam generator, pressurizer, relief tank and accumulator inside the containment."></a>
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-loop.webp" width="1360" height="1023" alt="Close-up of the drawing: the reactor, coolant pump, steam generator, pressurizer, relief tank and accumulator inside the containment."></a>
         <figcaption>FIG. 2. INSIDE THE CONTAINMENT</figcaption>
       </figure>
     </div>
@@ -97,7 +96,7 @@
     <div>
       <p>The steam turns the turbine, and the turbine turns the generator. The condenser cools the used steam back into water, and the feed pumps send it to the steam generator again. If the main feed pumps stop, there are two smaller ones. One runs on electricity and the other on steam, so it still works when all the power is out.</p>
       <figure class="fig">
-        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-steam.webp" width="1360" height="1072" alt="Close-up of the drawing: steam line, turbine, generator, condenser, main feed pumps and the two auxiliary feed pumps."></a>
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-steam.webp" width="1360" height="1023" alt="Close-up of the drawing: steam line, turbine, generator, condenser, main feed pumps and the two auxiliary feed pumps."></a>
         <figcaption>FIG. 3. TURBINE, CONDENSER AND FEED WATER</figcaption>
       </figure>
     </div>
@@ -106,10 +105,11 @@
   <section class="part">
     <h2 id="safety">When something goes wrong</h2>
     <div>
-      <p>If the reactor loses water, pumps put more in from a large tank, and the accumulator empties into the loop by itself when the pressure falls far enough. The same drawing lists what shuts the reactor down, what the plant does without you, and what you can break.</p>
+      <p>If the reactor loses water, pumps put more in from a large tank, the refueling water tank. If the pressure falls far enough, a pressurized tank called the accumulator (in Fig. 2) empties into the loop by itself. Two more pumps with coolers carry away the heat the fuel still makes after the reactor is shut down.</p>
+      <p>The lists on the full drawing show what shuts the reactor down, what the plant does without you, and what you can break.</p>
       <figure class="fig">
-        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-safety.webp" width="1360" height="1173" alt="Close-up of the drawing: the refueling water tank, the spray pump, two high-pressure pumps, and two shutdown cooling pumps with their coolers."></a>
-        <figcaption>FIG. 4. SAFETY INJECTION AND SHUTDOWN COOLING</figcaption>
+        <a href="site/shots/sls100-plant.svg"><img loading="lazy" src="site/shots/sls100-safety.webp" width="1360" height="1164" alt="Close-up of the drawing: the refueling water tank, the spray pump, two high-pressure pumps, two shutdown cooling pumps with their coolers, the charging and boron tanks, and the list of what shuts the reactor down."></a>
+        <figcaption>FIG. 4. SAFETY SYSTEMS, AND WATER AND BORON FOR THE LOOP</figcaption>
       </figure>
     </div>
   </section>
@@ -117,7 +117,7 @@
   <section class="part">
     <h2 id="left-out">What I left out</h2>
     <div>
-      <p>The parts in red are on real plants, but the simulator doesn&rsquo;t work them out. Feed water, for example, always arrives at 435 &deg;F (224 &deg;C), because there are no feed water heaters. The tank of emergency water never runs dry, so there&rsquo;s no switch to pumping water back from the containment floor. Some small valves are drawn where a real plant has them and aren&rsquo;t worked out one by one. The <a href="physics.html">physics page</a> and the <a href="manuals/index.html">manual</a> say more about what is modeled.</p>
+      <p>The parts in red are on real plants, but the simulator doesn&rsquo;t work them out. The main feed water, for example, always arrives at 435 &deg;F (224 &deg;C), because I left out the heaters that warm it on the way. The refueling water tank never runs dry, so there&rsquo;s no switch to pumping water back from the containment floor. A few small valves are drawn where a real plant has them, but the simulator doesn&rsquo;t follow each one separately. The <a href="physics.html">physics page</a> and the <a href="manuals/index.html">manual</a> say more about what is modeled.</p>
       <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Run the SLS-100</a></p>
     </div>
   </section>
