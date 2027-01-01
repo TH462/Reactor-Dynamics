@@ -346,6 +346,10 @@ So without its own pressure the loop would be wrong within a minute, and without
 
 ---
 
+### 4.8 Water left in the vessel
+
+The nodes are mixed steam and water, so **the engine has no water surface**. `loop.vessel` gives the share of the vessel's 960 ft³ that is water, and `level_in`: where that water would stand if it all settled, in inches over the outside bottom (310 = full). Room [derived] from 4.2, pass 1 spread evenly from the bottom to the shields' top, the dead volume over the core: 254 ft³ below the core (6 to 104.5 in), 129 beside it (to 171 in), 577 above. Heights are the cutaway's, good to about 6 in; 4.2 has the core at 110 to 176 in. The top room is some 40 ft³ more than the bare vessel holds there, because the dead volume is an estimate: levels over the core are approximate. **It tells how much water is left, not when the fuel dries:** with pumps running the real mixture stands higher, and after they stop steam collects at the top, which the engine does not do.
+
 ## 5. Physics by system
 
 ### 5.1 Neutron kinetics, beginning of life (1260) [sourced]
@@ -907,6 +911,22 @@ BAW-1260 6.3 (PDF pp 72-74) breaks the 10 in main, "completely severed", at 69 M
 At a third, against time: 72, 96, 104, 110, 118 MW at 8, 20, 30, 40, 64 s; study 69, 90, 104, 112, 119. All steam at 64 s 135 MW, study 119, **miss**; steam 434 and 426 °F at 20 and 64 s, study 421 and 408, **miss**: hers starts 11 °F colder. **The error in the flow changes sign with size.** The study's flow goes as the area alone; ours is held back by the lines from the boilers (15 psi at rated flow, [estimate]), which explains the full break and not the third.
 
 On the whole ship from 69 MW, hands off. The full port line inside containment gives EOP 3's tell-tale, shaft 109.5 to 105.5 rpm and power 69 to 75 MW at 8 s, then scram at 120 % (96 MW) at 11.9 s; containment reaches 83 psig in 60 s. The full break of the main scrams at 3.8 s on the pump monitor: the generators lose their steam, and the pumps their current. **R5:** 2 °F colder at the core inlet 7.4 s after a 26 in² break of the main; EOP 3 "some 7.5 second". 6.1 s after the full port break, **miss**. EOP 3 also says the water leaving the boiler "could drop as much as 15F in fifteen seconds if the rupture were very large": 18 °F after the 26 in² break, 52 °F after the full port break, **miss**.
+
+**Primary pipe break** (built 2026-12-31; `fault(ship, 'primary_line', 'port' | 'stbd', { in2 })`, up to 123.9 in², the 12.56 in bore). In the cold leg between reactor and gate valve, so no valve shuts it off; always in the containment.
+
+The largest, from 69 MW, hands off, against the accident study (record 14.3; SA4 PDF p 72: one cold pipe of 125 in², 69 MW):
+
+| | Study | Engine |
+|---|---|---|
+| Pressure at boiling, about 700 psi | under 1 s | 807 psia at 1 s, 718 at 4 s |
+| Low pressure scram | 1 s | 0.1 s |
+| Steam in the primary at 4 s | about 20 % | 36 % of reactor and loops, 43 % with the pressurizer, **miss**: she empties faster |
+| ...at 10 s (SA4 PDF p 76) | 50 % | 67 %, 71 % with the pressurizer, **miss** |
+| Water left at the end (PDF p 74) | about 5 % of the mass | 3.4 % at 30 s |
+| Reactor and containment equal | 30 s | 176 and 175 psia at 30 s |
+| Core uncovered, water under the lower grid | 30 s | water below the core's top from 9 s, below its bottom from 13 s (settled, 4.8), **miss**: too early |
+
+The study also lets one boiler's water out through the break; we do not. In port (10 MW) 180 and 176 psia at 30 s. **3 in hole (7.07 in²), 69 MW:** scram at 1.4 s, pressurizer empty at 3 s, 46 % of the vessel's water left at 190 s. **1/4 in hole (0.049 in²):** window 22 at 51 s, low pressurizer level (54) at 94 s, low pressure scram at 300 s (304 in port). She loses 3.3 kg/s, about 53 gpm of cold water, against about 4 gpm of lasting makeup, 10 for a short time (5.10). From 69 MW, acting at 100 s: letdown shut, scram at 368 s; with the waste tank pump, backflush, extra fresh water and SL-6V as well, 482 s. **The level never stops falling.** The leak without a scram of EOP 1 part I is ten times smaller: 0.0049 in² loses 0.34 kg/s, no scram in 540 s.
 
 **Feed line break** (built 2026-12-31; `fault(ship, 'feed_line', 'port' | 'stbd', { in2, inside })`; bore 11.5 in² from the 4 in nozzle of SA1 Figure 23, schedule 80 [estimate]). Two places, on either side of the feed stop (SS-12V port on the console's plate, SS-16V in EOP 3; SS-13V starboard; just outside the containment, SA1 PDF p 276): *inside*, between stop and boiler, spilling into the containment; or before the stop, in the reactor compartment. The stop-check valves stand upstream of both, at the engine room bulkhead (same page), so the drum can drain back through either. The pressure at the hole is where pumps' water and drum's water together equal what the hole lets out at critical flow; the feed valves pump against that pressure and the feed meter reads the pumps' side. Nothing enters the drum but pumped water. The drum gives boiling water until its level is at the pipe, taken at the lower gauge tap, -15.3 in [estimate], then steam. Loss from drum to hole 3 velocity heads [estimate]. No study of this break has been found, so no size of it is checked against one; the signs are checked against EOP 3 (record 17.7).
 
