@@ -182,6 +182,7 @@ html[data-channel="dev"] .brand-test {
 .body > .fig { margin-bottom: 16px; }
 .fig figcaption, .figcap { padding: 8px 12px 10px; font: 500 11px/1.5 var(--mono); color: var(--muted); letter-spacing: .6px; }
 .fig figcaption { border-top: 1px solid var(--border); }
+@media (max-width: 999px) { .fig figcaption a, .figcap a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } }   /* a finger needs 44 px */
 @media (min-width: 1000px) {
   .doc-head { padding: 52px var(--g) 36px; }
   .doc.has-toc { grid-template-columns: 300px minmax(0, 1fr); }
