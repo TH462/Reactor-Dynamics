@@ -14,7 +14,7 @@
  *   tmi     tmi.webp                               index.html FIG. 3
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
- * LOAD CUT FROM 100 MWe", "AFTER 1 H 50 MIN PART OF THE CORE HAS MELTED"), drives the plant to them, compares them with the board's
+ * LOAD CUT FROM 100 MWe", "THE DAMAGED CORE AT 2 H 18 MIN"), drives the plant to them, compares them with the board's
  * own readings, and does not write a picture that differs. No reading is typed here.
  */
 'use strict';
@@ -128,15 +128,15 @@ function said(what, html, re) {
     for (const w of [2120, 1400, 860]) await wide(board, 'board_' + w + '.webp', w, 0.86);
   }
 
-  if (want('tmi')) {   // the accident with the crew's own actions (the route of test/run_start_tmi2.js) and the injection back on at the time the accident page's caption says
-    const [H, M] = said('FIG. 3', HOME, /AFTER (\d+) H (\d+) MIN PART OF THE CORE HAS MELTED/), end = (H * 60 + M) * 60;
-    const [H1, M1, BH, BM] = said('the accident page', page('three-mile-island-simulator.html'), /THE CORE AFTER (\d+) H (\d+) MIN, WITH THE LEAK STILL OPEN AND THE EMERGENCY WATER BACK ON SINCE (\d+) H (\d+) MIN/), back = (BH * 60 + BM) * 60;
+  if (want('tmi')) {   // the accident with the crew's own actions (the route of test/run_start_tmi2.js) up to the time in the caption; the owner asked for "some water in it", 2027-01-01
+    const [H, M] = said('FIG. 3', HOME, /THE DAMAGED CORE AT (\d+) H (\d+) MIN/), end = (H * 60 + M) * 60;
+    const [H1, M1] = said('the accident page', page('three-mile-island-simulator.html'), /THE CORE AT (\d+) H (\d+) MIN, JUST BEFORE/);
     if (H1 !== H || M1 !== M) throw new Error('the two pages give the picture two times');
     const p = await sim('&dev=1&mmode=accidents');
     await p.waitForSelector('[data-mscenario="three_mile_island"]'); await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.sl-start'); await p.waitForTimeout(700); await p.click('.sl-start'); await p.waitForTimeout(300); await speed(p, '60×');
     let r = { t: 0 };
-    await p.evaluate((back) => { window.__t0 = RD.__dev.service().simTime; window.__ev = [[480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }], [back, { action: 'set_hpi', active: true }]]; }, back);
+    await p.evaluate(() => { window.__t0 = RD.__dev.service().simTime; window.__ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]]; });
     while (r.t < end) {
       r = await p.evaluate((end) => { const s = RD.__dev.service(), q = performance.now(), t = () => s.simTime - window.__t0;
         while (performance.now() - q < 400 && t() < end) { while (window.__ev.length && t() >= window.__ev[0][0]) s.handleCommand(window.__ev.shift()[1]); s.advanceCycles(1); }
@@ -144,21 +144,12 @@ function said(what, html, re) {
       await p.waitForTimeout(20);
     }
     console.log('tmi          ', JSON.stringify(r));
-    if (r.melted !== false || r.damaged !== true || !(r.uncovered < 0.95)) throw new Error('FIG. 3 says part of the core has melted, with water around it; the plant says no');
+    if (r.melted !== false || r.damaged !== true || !(r.uncovered > 0.4 && r.uncovered < 0.8)) throw new Error('FIG. 3 says a damaged core with water around its lower part; the plant says no');
     await p.waitForTimeout(1500); await keep(p, 'tmi');
     /* The vessel alone (owner, 2026-12-29: "For the melted core use a closeup of just the reactor."). */
     // The neighbours in the crop (an accumulator, a valve, two readings) would be cut in half, so they are left out.
     await p.evaluate(() => document.querySelectorAll('[data-item]').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width < 700 && !e.contains(document.querySelector('[data-item="reactorVessel"]')) && e.dataset.item !== 'reactorVessel') e.style.visibility = 'hidden'; }));
     const core = await clip(p, 194, 338, 324, 550, 6); await p.context().close(); await wide(core, 'tmi.webp', 780, 0.86);
-  }
-
-  if (want('loca')) {   // free play at full power, the pipe break at its largest (3.1 in2, 20 cm2), as the hole opens (owner, 2027-01-01: "Use the LOCA so it shows steam coming out of the pipe in that picture.")
-    said('FIG. 4', HOME, /FIG\. (4)\. TWO SECONDS AFTER A PIPE BREAK, ON THE NEW DIAGRAM/);
-    const p = await sim('&dev=1&board=new', false, { width: 1863, height: 998 });
-    const r = await p.evaluate(() => { const s = RD.__dev.service(), t0 = s.simTime; s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); while (s.simTime - t0 < 2) s.advanceCycles(1); return { t: s.simTime - t0 }; });
-    await p.waitForTimeout(200); console.log('loca         ', JSON.stringify(r)); await keep(p, 'loca');
-    if (!await p.evaluate(() => !!document.querySelector('[data-failart="cold-leg"]'))) throw new Error('FIG. 4 shows the leak; this board does not draw it (--shell=<a 1.13 tree>/ui/shell.html)');
-    const png = await clip(p, 112, 517, 424, 681, 5); await p.context().close(); await wide(png, 'loca.webp', 1400, 0.86);
   }
 
   if (want('cut')) {   // physics.html: the two curves, recorded from the plant and written into the page
@@ -187,6 +178,15 @@ function said(what, html, re) {
     const r = await read(p); console.log('turbine      ', JSON.stringify(r)); steady(r, pct);
     const png = await clip(p, 641, 120.3, 907, 311, 3); await p.context().close();
     await wide(png, 'turbine.webp', 1400, 0.86);
+  }
+
+  if (want('loca')) {   // free play at full power, the pipe break at its largest (3.1 in2, 20 cm2), as the hole opens (owner, 2027-01-01: "Use the LOCA so it shows steam coming out of the pipe in that picture.")
+    said('FIG. 4', HOME, /FIG\. (4)\. TWO SECONDS AFTER A PIPE BREAK, ON THE NEW DIAGRAM/);
+    const p = await sim('&dev=1&board=new', false, { width: 1863, height: 998 });
+    const r = await p.evaluate(() => { const s = RD.__dev.service(), t0 = s.simTime; s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); while (s.simTime - t0 < 2) s.advanceCycles(1); return { t: s.simTime - t0 }; });
+    await p.waitForTimeout(200); console.log('loca         ', JSON.stringify(r)); await keep(p, 'loca');
+    if (!await p.evaluate(() => !!document.querySelector('[data-failart="cold-leg"]'))) throw new Error('FIG. 4 shows the leak; this board does not draw it (--shell=<a 1.13 tree>/ui/shell.html)');
+    const png = await clip(p, 112, 517, 424, 681, 5); await p.context().close(); await wide(png, 'loca.webp', 1400, 0.86);
   }
 
   await b.close();
