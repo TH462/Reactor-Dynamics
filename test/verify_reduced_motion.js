@@ -169,8 +169,13 @@ function probeAll() {
   async function load(mode) {
     var page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     await page.emulateMedia({ reducedMotion: mode });
+    /* THE NORMAL DRAWING MODE, HELD FROM THE FIRST MOMENT. On a machine that paints too slowly the page turns its own animations off (std_pipe.js,
+     * html.rd-paint), and the legs that need motion then graded that mode: GitHub, run 53152319092, pointer "none" at 0.9. Holding prevents the
+     * switch and does not undo it, so it cannot wait for the page. The slow mode has its own leg below (pipes, _forcePaintLock). */
+    await page.addInitScript(function () { var t = setInterval(function () { if (window.StdPipe) { clearInterval(t); StdPipe._holdClock(); } }, 5); });
     await page.goto(url, { waitUntil: 'networkidle', timeout: 90000 });
-    try { if (await page.isVisible('#missionOverlay')) { await page.click('#missionClose'); await page.waitForTimeout(300); } } catch (e) {}
+    /* the start menu freezes the board while it is open, and on a slow machine it opens after the page is loaded: wait for it */
+    try { await page.waitForSelector('#missionOverlay', { state: 'visible', timeout: 10000 }); await page.click('#missionClose'); await page.waitForTimeout(300); } catch (e) {}
     await page.waitForTimeout(700);
     return page;
   }
