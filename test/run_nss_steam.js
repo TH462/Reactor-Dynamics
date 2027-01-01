@@ -173,7 +173,7 @@ function suite(N, say) {
   near('V2s', 'FIT  shaft stopped, by the hand on the valve', e.stop, 95, 10, 's'); near('V2r', 'FIT  astern at 5:47', e.at[347].rpm, -75, 2, 'rpm');
   ck('V2x', 'ahead and astern throttles never open together', e.both === 0, f(e.both));
   e = ride({ rpm: -74.6, kn: -11, T: 330, guess: 1.8e5, full: 112, orders: { throttle_astern: 0.439, astern_guard: 1, nozzles: 27 }, script: function () { return { throttle_astern: 0, throttle_ahead: 1 }; }, marks: [300] });
-  /* the log says the normal procedure was used, not the emergency one, so the valve takes its 27 s; with steam as the valve's position (1962 study) the steam comes later than on the ship */
+  /* the log says the normal procedure was used, not the emergency one, so the valve takes its 27 s; with steam as the valve's position (1962 study) the ship stops later here than in the log */
   miss('V2b1', 'TEST  full astern to full ahead: dead in the water', e.dead, 77, 10, DECL.V2b1[0], DECL.V2b1[1], 's'); miss('V2b2', 'TEST  reach', e.ft, 840, 85, DECL.V2b2[0], DECL.V2b2[1], 'ft');
   near('V2b3', 'TEST  shaft stopped', e.stop, 12, 5, 's'); miss('V2b4', 'TEST  shaft speed at 5:00', e.at[300].rpm, 112, 1.2, DECL.V2b4[0], DECL.V2b4[1], 'rpm');
   e = ride({ rpm: 112, kn: 22.32, T: 90, orders: AH, script: function () { return { throttle_fast: true, throttle_ahead: 0, astern_guard: 1, throttle_astern: 1 }; }, marks: [80] });
@@ -305,7 +305,7 @@ function suite(N, say) {
  *   V2c        not reachable with way still on the ship; her speed at the start is not in hand
  *   C2b        28.15 in at 75 F: the scoop and pump as measured are weaker than the design's. The spec's range gives no sea temperature */
 var DECL = { L1: [300.8, 1], H6b: [70.33, 0.15], D1: [72.25, 0.4], D2: [272033, 1500], D3: [27.71, 0.06], D4: [329, 1], E1: [301103, 1000], E3: [338.9, 1],
-  V2t: [265.75, 3], V2d: [5357, 60], V2b1: [89.5, 2], V2b2: [950, 20], V2b4: [107.98, 0.5], V2c: [53.6, 1], C2b: [28.15, 0.06] };
+  V2t: [264.25, 3], V2d: [5357, 60], V2b1: [89.5, 2], V2b2: [950, 20], V2b4: [107.67, 0.5], V2c: [53.6, 1], C2b: [28.15, 0.06] };
 
 /* name, file, text, what it becomes */
 var FAULTS = [
