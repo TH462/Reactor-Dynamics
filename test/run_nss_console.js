@@ -131,7 +131,7 @@ function by(C, id) { return C.ITEMS.filter(function (i) { return i.id === id; })
 function lum(h) { var c = [1, 3, 5].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 /* [id, picture] of every item, both wordings */
 function drawn(C) { var S = state(C), L = []; [0, 1].forEach(function (k) { S.learn = k; C.ITEMS.concat(C.WINDOWS).forEach(function (i) { L.push([i.id, NSS.draw.item(i, S)]); }); }); return L; }
-function state(C) { var S = NSS.link.start({ win: {}, hh: 8, mm: 5, tape: 0 }), was = NSS.console; NSS.console = C; NSS.link.start(S); NSS.link.pull(new NSS.Demo(), S); NSS.console = was; S.win = { 68: 'new', 3: 'ack' }; return S; }
+function state(C) { var S = NSS.link.start({ win: {}, hh: 8, mm: 5 }), was = NSS.console; NSS.console = C; NSS.link.start(S); NSS.link.pull(new NSS.Demo(), S); NSS.console = was; S.win = { 68: 'new', 3: 'ack' }; return S; }
 
 var good = 0;
 CHECKS.forEach(function (c) { var bad = c[1](REAL); if (!bad.length) good++; console.log((bad.length ? 'FAIL  ' : 'ok    ') + c[0] + (bad.length ? ': ' + bad.slice(0, 8).join('; ') : '')); });

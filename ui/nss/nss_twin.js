@@ -5,7 +5,7 @@
  * A second window that closes or falls silent lets go of all it held. */
 (function () {
   'use strict';
-  var NSS = globalThis.RD.nss, note = document.getElementById('notice'), on = /[?&]second\b/.test(location.search), up = window.opener, W = NSS.twin = { on: on }, SILENT = 4000, MINE = { si: 1, learn: 1, hh: 1, mm: 1, tape: 1 };
+  var NSS = globalThis.RD.nss, note = document.getElementById('notice'), on = /[?&]second\b/.test(location.search), up = window.opener, W = NSS.twin = { on: on }, SILENT = 4000, MINE = { si: 1, learn: 1, hh: 1, mm: 1 };
   function same(e) { return e.origin === location.origin || (location.protocol === 'file:' && e.origin === 'null'); }
   function post(w, m) { m.nss = 1; w.postMessage(m, location.protocol === 'file:' ? '*' : location.origin); }
 

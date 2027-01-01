@@ -30,6 +30,8 @@
   D.inUse = function (q, S) { var m = q.red && /^pump_amps_(\d)$/.exec(q.id); return m && S && S.sw && S.sw['amps-sel-' + m[1]] === 1 ? q.red : q.sc; };
   /* where the pointer stands, in the figures of the printed face. No reading: at rest, which is zero for an electric meter and the bottom for one on air */
   D.point = function (q, S) { var sc = q.sc, v = S.g[q.id], use = D.inUse(q, S); if (v == null) return D.value(q.air !== 'P' && sc.min < 0 ? 0 : sc.min, sc, S.si); return D.value(use === sc ? v : v * sc.max / use.max, sc, S.si); };
+  /* seconds of ship's time on the paper in sight: 5 minutes to the inch [sourced for the startup recorder, 44.3; estimate for the others] */
+  D.paperSpan = function (it) { return it.h * (it.maker === 'HONEYWELL' ? P.PAPER.honeywell : P.PAPER.westronics) * NSS.console.MM / 25.4 * 300; };
   D.pinned = function (sc, v) { var e = sc.log ? sc.min * 1e-6 : (sc.max - sc.min) * 1e-6; return v > sc.max + (sc.log ? sc.max * 1e-6 : e) ? 1 : v < sc.min - e ? -1 : 0; };
   /* a pointer resting at either end of a scale that does not start at zero may stand for anything beyond: 1650 psig on the narrow pressure gauge is "1650 or less" */
   D.atEnd = function (sc, v) { var e = (sc.max - sc.min) * 1e-6; return sc.log && v != null ? (v >= sc.max * (1 - 1e-6) ? 1 : 0) : v == null || sc.min === 0 ? 0 : v >= sc.max - e ? 1 : v <= sc.min + e ? -1 : 0; };
@@ -118,8 +120,10 @@
       case 'rpm': return P.shaft(w, h, { v: Math.max(-130, Math.min(130, D.point(q[0], S))), revs: S.revs });
       case 'lever': return P.lever(w, h, { c: it.astern ? 'r' : 'k', t: it.astern ? 'ASTERN' : 'AHEAD', v: d / 100, on: d < 2 ? 0 : d > 98 ? 1 : -1 });
       case 'clock': return P.clock(w, h, { hh: S.hh, mm: S.mm, ss: 0 });
-      case 'recorder': var US = { g: S.g, sw: S.sw, si: 0 }; o = { v: q.map(function (x) { return D.point(x, US); }), t: S.tape }; if (it.maker === 'HONEYWELL') return P.honeywell(w, h, o); if (it.maker) return P.westronics(w, h, o);
-        return P.westronics(w, h, { v: q.map(function (x) { return (D.point(x, US) - x.sc.min) / (x.sc.max - x.sc.min) * 150; }), t: S.tape, sc: q[0].sc, brand: ['', 'INCHES'] });
+      case 'recorder': var US = { g: S.g, sw: S.sw, si: 0 }, big = it.maker === 'HONEYWELL', pp = S.paper || { t: 0, rows: {} };
+        o = { v: q.map(function (x) { return D.point(x, US); }), now: pp.t, span: D.paperSpan(it), ink: q.map(function (x, k) { return (pp.rows[it.id] || []).map(function (r) { return [r[0], r[k + 1] == null ? null : Math.max(0, Math.min(1, (r[k + 1] - x.sc.min) / (x.sc.max - x.sc.min)))]; }); }) };
+        if (big) return P.honeywell(w, h, o); if (it.maker) return P.westronics(w, h, o);
+        o.v = q.map(function (x) { return (D.point(x, US) - x.sc.min) / (x.sc.max - x.sc.min) * 150; }); o.sc = q[0].sc; o.brand = ['', 'INCHES']; return P.westronics(w, h, o);
       case 'win': var s = S.win[it.n], on = S.test[it.p] || s, tg = D.tag(it, S.si); return P.window(w, h, { no: ph ? '' : String(it.n), tag: ph ? '' : tg, t: up(T(it, S)), red: it.red, on: on && s !== 'new' }) + (s === 'new' ? '<g class="flash">' + P.window(w, h, { no: String(it.n), tag: tg, t: up(T(it, S)), red: it.red, on: 1 }) + '</g><g class="newtag">' + g(P.plate(28, 12, { t: 'NEW', screws: false, red: 1, max: 9 }), 'translate(' + n(w / 2 - 14) + ' 11)') + '</g>' : '');
     } return ''; }
   /* with its plates; ph: the phone card, where the name is page text */

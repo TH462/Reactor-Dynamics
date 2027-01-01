@@ -26,6 +26,7 @@
   function why(w) { if (!w) return; if (WHY[w]) return WHY[w]; if (/^still in: /.test(w)) return 'The cause is still there: ' + trips(w.slice(10).split(/, */)) + '.'; return 'Refused: ' + w.replace(/_/g, ' ') + '.'; }
 
   /* ---------------------------------------------------------------- the console's words into the engine's */
+  function pen(s, chs) { var c = chs.filter(function (k) { return !s.out_of_service[k] && (k === 'CH5' || s.reads[k] < 99900); })[0] || chs[chs.length - 1], v = s.reads[c]; return Math.max(0, Math.min(10, c === 'CH5' ? 10 * (Math.log10(Math.max(v, 1e-9) * NSS.data.desk.AMPS_FULL_POWER) + 10) / 6 : 2 * Math.log10(Math.max(v, 1)))); }
   function low(w) { return w === undefined ? undefined : w.toLowerCase(); }
   function last(t) { var m = /(\d)\D*$/.exec(t); return m ? m[1] : t; }                                      /* "MAIN FEED PUMP NO. 2", "SL-P2", "P2", "DG2" */
   var ID = {
@@ -183,6 +184,8 @@
     };
     P.read = function (id) {
       var it = BY[id], g = P.r.gauges, m; if (id === 'display_power') return P.s.ins.live; if (id === 'bridge_order') return P.order(P.d.bell); if (id === 'rm-point') return SAMPLE[P.n.radiation.sample]; if (id === 'shaft_revs') return P.n.ship.turns; if (id === 'ship_clock') return (8 * 3600 + P.s.t) % 86400;
+      /* the startup recorder's pens: the lowest of their channels still on its scale, whose whole range is 0 to 10 [both estimates] */
+      if (id === 'start_red' || id === 'start_green') return !P.s.ins.live ? null : id === 'start_red' ? pen(P.s.prot, ['CH2', 'CH4']) : pen(P.s.prot, ['CH1', 'CH3', 'CH5']);
       if (Object.prototype.hasOwnProperty.call(g, id)) return g[id]; if (MORE[id]) return P.n.instruments.gauges[MORE[id]];
       if ((m = /^(st-.+)-m$/.exec(id)) && STRIP[m[1]]) return STRIP[m[1]](P); if (id === 'st-cw29') return STRIP[id](P); if (id === 'st-freg-port' || id === 'st-freg-stbd') return 100 * P.r.desk.feed[id === 'st-freg-port' ? 0 : 1]; if (id === 'thr-ahead') return 100 * P.d.lever.ahead; if (id === 'thr-astern') return 100 * P.d.lever.astern;
       if (it && (it.kind === 'set' || it.kind === 'heaters' || it.limit)) return P.s.ins.live ? lamps(P, it) : [];      /* the lamps burn on the supply of the instruments [estimate] */

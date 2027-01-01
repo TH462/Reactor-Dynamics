@@ -391,7 +391,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Startup rate, one below each counting meter | below 0 to 4 decades per minute | E | 3 | 2 |
 | Channels 5 to 7, higher of | 1e-10 to 1e-4 A, logarithmic | E | 3 | 2 |
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
-| Startup recorder, panel 6 | 0 to 10, two pens: red, channel 2 or 4; green, channel 1, 3 or 5 (§44.3). Decades of the channel chosen [estimate]. 5 min to the inch | E | 6 | 2 |
+| Startup recorder, panel 6 | 0 to 10, two pens: red, channel 2 or 4; green, channel 1, 3 or 5 (§44.3). Decades of the channel chosen [estimate]. 5 min to the inch [sourced]. **Built:** each pen takes the lowest of its channels still on scale, 0 to 10 over that channel's range [estimate]; the paper of all three recorders keeps what the pens read for 45 min, and lines run straight on below the start of the watch | E | 6 | 2 |
 | Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
 | Reactor outlet; primary loop (cold leg); each side | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
 | Coolant temperature difference, each loop | two round dials (3.3a). 0 to 50 °F [estimate]; about 25 at full power | E | 3 | 2 |

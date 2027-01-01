@@ -1476,9 +1476,9 @@ var BASELINES = {
   'run_nss_desk.js': { code: 0, score: '37checks 0failed', secs: 100 },   // NEW 2026-12-31 (lane/nss-engine): NS Savannah interface: every command in, every reading out; 55 faults, 0 blind // 34 -> 37 MEASURED 2026-12-31 (lane/nss-engine): feed line break
   'run_nss_reactor.js':    { code: 0, score: '68checks 0failed', secs: 28 },   // NEW 2026-12-30 (lane/nss-engine): NS Savannah reactor, step 1 part B; S6c is a declared miss, pinned.
   'run_nss_console.js':    { code: 0, score: '57checks 0failed', secs: 1 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah console, its data, orders and readings.
-  'run_nss_console_live.js':    { code: 0, score: '19checks 0failed', secs: 45 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the console page with the NS Savannah engine behind it, 35 faults
+  'run_nss_console_live.js':    { code: 0, score: '20checks 0failed', secs: 45 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the console page with the NS Savannah engine behind it, 45 faults
   'run_nss_reactor_page.js': { code: 0, score: '20checks 0failed', secs: 3 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah reactor drawing in the browser, 38 faults
-  'run_nss_console_plant.js': { code: 0, score: '29checks 0failed', secs: 75 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the engine behind the console, 60 faults; 24 s at 8 jobs
+  'run_nss_console_plant.js': { code: 0, score: '30checks 0failed', secs: 75 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the engine behind the console, 70 faults; 24 s at 8 jobs
   'run_nss_console_walk.js': { code: 0, score: '21checks 0failed', secs: 200 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah, getting about the console: whole board, glow, pins, second window. 42 faults.
   'run_nss_room.js': { code: 0, score: '22checks 0failed', secs: 200 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): NS Savannah, the control room in perspective, what can be clicked in it, the manual. 44 faults.
   'run_nss_console_page.js': { code: 0, score: '27checks 0failed', secs: 130 },   // NEW, MEASURED 2026-12-31 (lane/nss-panel): the same console by finger, mouse and keys, 28 faults.
