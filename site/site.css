@@ -226,6 +226,12 @@ html[data-channel="dev"] .brand-test {
 /* ns-savannah.html: the captions number themselves, so a picture can go in between; on a phone the drawings nobody can read there stay out */
 .numbered { counter-reset: fig; } .numbered .fig figcaption::before { counter-increment: fig; content: "FIG. " counter(fig) ". "; }
 @media (max-width: 699px) { .wide-only { display: none; } }
+/* the button under an opening paragraph; the ship cut open, on a phone only from the passenger rooms to the reactor, where its labels can be read; a tall drawing beside its text */
+.doc-head .page-cta { margin-top: 20px; }
+@media (max-width: 699px) { .fig.plant.cutaway img { aspect-ratio: 763 / 416; object-fit: cover; object-position: 31% 50%; } }
+@media (min-width: 1100px) { .beside { display: grid; grid-template-columns: minmax(0, 680px) 340px; gap: 40px; align-items: start; } .beside .fig { margin-top: 4px; } }
+/* nss-booklet.html: the way back and the PDF, over and under the booklet. The booklet's own rules are in the page (Blueprint/nss_booklet/build.js) */
+.booklet-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; margin: 0; padding: 6px var(--g); } .booklet-bar a { display: inline-flex; align-items: center; min-height: 44px; }
 /* the tables of the pages for search visitors */
 .facts { border-collapse: collapse; width: 100%; max-width: 680px; margin: 4px 0 16px; font-size: 15px; line-height: 1.5; }
 .facts th, .facts td { border-top: 1px solid var(--border); padding: 8px 16px 8px 0; text-align: left; vertical-align: top; color: var(--text-2); }

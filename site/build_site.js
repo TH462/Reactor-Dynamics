@@ -48,9 +48,11 @@ const PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
                // rest so test/run_site_meta.js and this file agree on what the site is.
                '404.html'];
 /* Pages for the TEST SITE ONLY: published as PAGES are, but only while SHIP (below) is true. The owner holds the NS Savannah back from the public
- * site until 1.13 or 1.14; on that day her page moves into PAGES. Her pictures are site/shots/nss-*, held back by that name with the page.
+ * site until 1.13 or 1.14; on that day her page and her booklet move into PAGES. Her pictures are site/shots/nss-*, held back by that name with the page.
  * test/run_site_build.js reads the public output for the page, its pictures, its address in the sitemap and any link to it. */
-const TEST_PAGES = ['ns-savannah.html'];
+const TEST_PAGES = ['ns-savannah.html', 'nss-booklet.html'];
+/* her booklet to download (Blueprint/nss_booklet/build.js --site makes it): a file of site/ that only the test site gets */
+const TEST_FILES = ['site/nss-booklet.pdf'];
 const DIRS = ['site', 'ui', 'engines', 'layers', 'scenarios', 'lab'];
 
 /* App pages: served and link-checked like ui/shell.html, but NOT content destinations. So they
@@ -150,6 +152,7 @@ for (const d of DIRS) {
 }
 
 if (!SHIP) for (const n of fs.readdirSync(path.join(OUT, 'site', 'shots'))) if (SHIP_PICTURE.test(n)) fs.rmSync(path.join(OUT, 'site', 'shots', n));
+for (const f of TEST_FILES) { if (!fs.existsSync(path.join(OUT, f))) throw new Error('missing file: ' + f); if (!SHIP) fs.rmSync(path.join(OUT, f)); }
 if (SHIP) copyDir(path.join(ROOT, 'ui', 'nss'), path.join(OUT, 'ui', 'nss'), SHIP_HOME);
 /* `<!-- TEST-SITE-ONLY: html -->` in a page: shown on the test site, deleted everywhere else.
  * `<!-- NOT-READY: html -->`: a part whose files do not exist yet, deleted everywhere. It goes in by taking the two marks away. */

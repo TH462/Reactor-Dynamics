@@ -54,7 +54,7 @@ export function countryName(code) {
 /* A page's name; the address is printed small beside it. An address that is not here is its own name. */
 const PAGES = {
   '/': 'Home page', '/ui/shell': 'Simulator', '/about': 'About', '/physics': 'Physics', '/download': 'Download', '/roadmap': 'Roadmap',
-  '/how-to-start-up-a-nuclear-reactor': 'How to start up a reactor', '/pwr-simulator-for-students': 'For students', '/three-mile-island-simulator': 'Three Mile Island', '/xenon-and-decay-heat': 'Xenon and decay heat', '/sls-100': 'The SLS-100', '/ns-savannah': 'The NS Savannah',
+  '/how-to-start-up-a-nuclear-reactor': 'How to start up a reactor', '/pwr-simulator-for-students': 'For students', '/three-mile-island-simulator': 'Three Mile Island', '/xenon-and-decay-heat': 'Xenon and decay heat', '/sls-100': 'The SLS-100', '/ns-savannah': 'The NS Savannah', '/nss-booklet': 'The NS Savannah booklet',
   '/known-issues': 'Known issues', '/changelog-archive': 'Older versions',
   '/changelog': 'What’s new', '/lab/': 'Lab', '/legal': 'Legal terms', '/privacy': 'Privacy', '/contact-us': 'Contact', '/ui/arcade': 'Arcade',
   '/manuals/': 'Manuals, contents', '/manuals/01-general-description': 'Manual 1, general description', '/manuals/02-simulator-user-guide': 'Manual 2, user guide',
