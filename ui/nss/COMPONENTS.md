@@ -57,7 +57,7 @@ Best: HAER 138, boiler steam flow (one pointer) and pressurizer (four); `TIM/IMG
 | Jewel lamp | `TIM/IMG_1988.JPG`, THROTTLE WRONG DIRECTION | black ring, bright metal ring, dome. Dark when off | sure; the two colors are likely |
 | Scram | `ROOM/NS Savannah SCRAM MD2.jpg` center; HAER 138 | deep red collar around a flat gray button | sure |
 | Bridge order to scram | same | red lamp under a black plate with **two red arrows** | sure |
-| Fast insert | `controls_counting.pgm.jpg` right | tall red collar, knurled foot, drawn from the chair so that its wall shows; a clear cover lies loose on the desk | sure; the red is taken from the Scram collar, the photo is gray |
+| Fast insert | `controls_counting.pgm.jpg` right | tall red collar, knurled foot, drawn straight on; in the room view from the chair, so that its wall shows; a clear cover lies loose on the desk | sure; the red is taken from the Scram collar, the photo is gray |
 | General alarm | `controls.ppm.jpg` | red cylinder | likely; drawn from one small view |
 | Legend lamp | `IMG_1989.JPG` (in the owner's folder) | small case, blue over red: PLANT TAVE, SYSTEM TEST | sure, but seen only in later photographs |
 
@@ -79,7 +79,7 @@ Best: HAER 138, boiler steam flow (one pointer) and pressurizer (four); `TIM/IMG
 |---|---|---|---|
 | Hand and automatic station, 124 by 176 | `SITE/2022/fulls/SL_PP_CW_controls.pgm.jpg` | two curved scales, ridged knob at the top, small star knob, large round knob at the foot; four screws; name strip | shape sure. Figures on the scales were **not readable**: 0 to 100 is an estimate. H and A are inference |
 | Loader, 74 by 176 | same | one scale, one knob, BAILEY and METERS on the rails | same |
-| Throttle levers | `controls.ppm.jpg` right | chrome arm on a bracket; ASTERN red ball, behind; AHEAD black ball, in front; amber CLOSE and green OPEN lamp at each. Drawn as seen from the chair, in slight perspective | sure; how far the lever travels is inference |
+| Throttle levers | `controls.ppm.jpg` right | chrome arm on a bracket; ASTERN red ball, behind; AHEAD black ball, in front; amber CLOSE and green OPEN lamp at each. Drawn as seen from the chair everywhere, so that the swing shows | sure; how far the lever travels is inference |
 
 ## Telegraph, selectors, shaft speed
 

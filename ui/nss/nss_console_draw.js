@@ -101,7 +101,7 @@
       case 'dial': case 'meter': case 'bigdial': f = D.face(it, S); o = f.o; o.v = D.point(q[0], S); if (ph && o.title && it.kind === 'dial' && !/rod/.test(it.face || '')) o.title = []; if (f.fn === P.ge && Math.abs(w - h) > 2) { m = Math.min(w, h); return g(P.ge(m, m, o), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')') + (it.limit ? '<g class="al">' + g(P.button(20, 20, { c: 'r', k: 'dome', lamp: 1, on: !!(S.lit[it.id] || []).length }), 'translate(' + n(w - 21) + ' 1)') + '</g>' : ''); } return f.fn(w, h, o);
       case 'strip': return P.strip(w, h, { g: q.map(function (x) { var u = UNIT[x.sc ? code(x.sc) : 'none'], sc = x.sc ? D.scale(x.sc, S.si) : { min: 0, max: 100, step: 100, minor: 25, print: 1 }; return { sc: sc, name: ph || !x.sc ? '' : up(T(x, S)).slice(0, 20), unit: S.si ? u[5] : u[4], mul: x.sc && x.sc.unit === 'klb' && !S.si ? 1000 : 0, v: x.sc ? D.point(x, S) : 0, redp: false }; }) });
       case 'set': return it.pads ? P.pads(w, h, { on: dn, t: S.learn ? 'SHUT' : 'CLOSE' }) : set(it, S, w, h);
-      case 'mush': return g(P.mush(30, 38), 'translate(' + n(w / 2 - 15) + ' 1)');
+      case 'mush': return P.both(g(P.mush(32, 32), 'translate(' + n(w / 2 - 16) + ' ' + n((h - 32) / 2) + ')'), g(P.deep.mush(30, 38), 'translate(' + n(w / 2 - 15) + ' 1)'));
       case 'sw': if (it.round) return it.id === 'pzr-temp-sw' ? P.knob(w, h, { k: 'round', t: '', pos: it.pos, i: i || 0 }) : P.knob(w, h, { k: 'egg', pos: it.pos, at: D.angles(it), i: i || 0, cy: 0.61 }); o = P.pistol(w, h, { pos: it.pos, at: D.angles(it), i: i || 0, grip: it.id === 'rod-ctl-1' ? 'g' : it.id === 'rod-ctl-2' ? 'r' : 'k' }); return it.black ? '<g style="--fr:#242625;--frHi:#5a5c58;--frLo:#0c0d0d">' + o + '</g>' : o;
       case 'tknob': return P.knob(w, h, { k: 'round', t: it.tag || '', pos: it.pos, i: i || 0 });
       case 'rotary': A = D.angles(it); if (it.fc) return P.fclose(w, h, { c: it.fc, pos: it.pos, i: i || 0 }); if (it.id === 'rod-sel') return P.knob(w, h, { k: 'flute', pos: it.pos.map(function (p) { return p.length > 3 ? p.slice(0, 1) : p; }), at: A, i: i || 0, cy: 0.5, rl: 0.445, pz: 8.4 });
@@ -111,14 +111,14 @@
       case 'station': return dark(P.station(w, h, { t: ph ? '' : it.tag || '', i: i || 0, l: S.g[q[0].id], r: d, dem: d }));
       case 'loader': return dark(P.loader(w, h, { t: ph ? '' : it.tag || '', l: S.g[q[0].id], dem: d }));
       case 'heaters': return heaters(it, S, w, h, ph);
-      case 'scram': m = Math.min(w, h); return g(P.guard(m, it.id === 'fast-insert' ? h : m, { k: it.id === 'fast-insert' ? 'fast' : it.id === 'gen-alarm' ? 'alarm' : 'scram', on: dn }), 'translate(' + n((w - m) / 2) + ' ' + n(it.id === 'fast-insert' ? 0 : (h - m) / 2) + ')');
+      case 'scram': m = Math.min(w, h); f = g(P.guard(m, m, { k: it.id === 'fast-insert' ? 'fast' : it.id === 'gen-alarm' ? 'alarm' : 'scram', on: dn }), 'translate(' + n((w - m) / 2) + ' ' + n((h - m) / 2) + ')'); return it.id === 'fast-insert' ? P.both(f, g(P.deep.fast(m, h, { on: dn }), 'translate(' + n((w - m) / 2) + ' 0)')) : f;
       case 'plate': return P.plate(w, h, { t: rows(t, h > 24 ? 2 : 1), red: it.red, max: h * 0.6 });
       case 'card': return it.paper ? U.rect(1.5, 2, w, h, 0, 'rgba(0,0,0,.25)') + U.rect(0, 0, w, h, 0, '#eee8d4') + U.block(w / 2, h / 2, it.ind.split('|'), w - 6, h - 6, 10, '#29281f') : P.card(w, h, { lines: it.ind.split('|') });
       case 'display': case 'display2': return P.display(w, h, { t: D.windows(it, S) });
       case 'telegraph': return P.telegraph(w, h, { i: i, order: S.order });
       case 'tsel': return P.disc(w, h, { t2: it.id === 'tel-station' ? 'STATION IN CONTROL' : 'TRANSMITTER', pos: it.pos, at: [0, 90], i: i || 0 });
       case 'rpm': return P.shaft(w, h, { v: Math.max(-130, Math.min(130, D.point(q[0], S))), revs: S.revs });
-      case 'lever': return P.lever(w, h, { c: it.astern ? 'r' : 'k', t: it.astern ? 'ASTERN' : 'AHEAD', v: d / 100, on: d < 2 ? 0 : d > 98 ? 1 : -1 });
+      case 'lever': o = { c: it.astern ? 'r' : 'k', t: it.astern ? 'ASTERN' : 'AHEAD', v: d / 100, on: d < 2 ? 0 : d > 98 ? 1 : -1 }; return P.lever(w, h, o);
       case 'clock': return P.clock(w, h, { hh: S.hh, mm: S.mm, ss: 0 });
       case 'recorder': var US = { g: S.g, sw: S.sw, si: 0 }, big = it.maker === 'HONEYWELL', pp = S.paper || { t: 0, rows: {} };
         o = { v: q.map(function (x) { return D.point(x, US); }), now: pp.t, span: D.paperSpan(it), ink: q.map(function (x, k) { return (pp.rows[it.id] || []).map(function (r) { return [r[0], r[k + 1] == null ? null : Math.max(0, Math.min(1, (r[k + 1] - x.sc.min) / (x.sc.max - x.sc.min)))]; }); }) };
@@ -180,6 +180,6 @@
     for (k = 160; k < W; k += 520) s += U.rect(k, D.DY + D.DESK + 4, 16, 34, 3, '#77766d');
     [[16, 16], [W - 16, 16], [16, D.UP - 16], [W - 16, D.UP - 16], [16, D.DY + 14], [W - 16, D.DY + 14], [16, D.DY + D.DESK - 14], [W - 16, D.DY + D.DESK - 14]].forEach(function (q) { s += U.screw(q[0], q[1], 5, { c: 'var(--panel)' }); });
     s += C.SHAPES.filter(function (o) { return has(o) && o.kind === 'frame'; }).map(function (o) { return put(o, D.shape(o, S), 'sh'); }).join('') + C.LINES.filter(has).map(function (l) { return '<g class="ln"' + (l.area === 'desk' ? ' transform="translate(0 ' + D.DY + ')"' : '') + ' data-tip="' + U.esc(l.ind + '|' + l.learn).replace(/"/g, '&quot;') + '">' + D.line(l) + '</g>'; }).join('');
-    s += C.SHAPES.filter(function (o) { return has(o) && o.kind !== 'frame'; }).map(function (o) { return put(o, D.shape(o, S), 'sh', 'data-tip="' + U.esc((o.ind || '') + '|' + (o.learn || '')).replace(/"/g, '&quot;') + '"'); }).join('');
+    s += C.SHAPES.filter(function (o) { return has(o) && o.kind !== 'frame'; }).map(function (o) { return put(o, D.shape(o, S), 'sh', (o.works ? 'data-works="' + o.works + '" ' : '') + 'data-tip="' + U.esc((o.ind || '') + '|' + (o.learn || '')).replace(/"/g, '&quot;') + '"'); }).join('');
     return s + C.ITEMS.concat(C.WINDOWS).filter(has).map(function (it) { return put(it, '', 'it', 'data-id="' + it.id + '"'); }).join(''); };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

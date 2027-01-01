@@ -37,7 +37,7 @@ async function look(b, fault) {
       ck('phone ' + w + ' px: Scram stays in full view, with the alarm log, a message and the menu open too', r.every(function (t) { return /true,true,true$/.test(t); }), r); await p.context().close(); }
 
     /* ---- tablet ---- */
-    p = await open(1024, 768, 3, 'tablet'); q = await p.at('scram'); a = await p.evaluate(function () { return document.getElementById('world').getAttribute('viewBox'); }); await p.swipe(q, 90); s = await p.sent(); ck('tablet: a drag that starts on Scram moves the view and does not scram', s === '' && a !== await p.evaluate(function () { return document.getElementById('world').getAttribute('viewBox'); }), s);
+    p = await open(1024, 768, 3, 'tablet'); q = await p.at('scram'); a = await p.evaluate(function () { return document.getElementById('world').getAttribute('viewBox'); }); await p.swipe(q, 90); s = await p.sent(); ck('tablet: a drag that starts on Scram does nothing, to the reactor or the view', s === '' && a === await p.evaluate(function () { return document.getElementById('world').getAttribute('viewBox'); }), s);
     q = await p.at('scram'); await p.touchscreen.tap(q[0], q[1]); await p.waitForTimeout(250); s = await p.sent(); ck('tablet: a tap on Scram scrams', s === DOWNUP, s); await p.context().close();
 
     /* ---- wide, by mouse ---- */
