@@ -41,6 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The simulator page has a description, a canonical address and a link preview.** The offline copy leaves the address and the preview out.
 - **Four new pages for people who arrive from a search:** the Three Mile Island simulator, how to start up a nuclear reactor, xenon and decay heat, and a page for students and teachers with a 45-minute lesson. The home, About and Physics pages link to them.
 - **The manual's chapters have search titles and descriptions on the website** (`WEB` in `site/build_manuals.js`). The manual in the simulator keeps its chapter names.
+- **The statistics name the four new pages, the known issues page and the older versions**; all six counted as "other" (`site/telemetry.js` PAGES; names in `worker/src/names.js`).
 
 ## [1.12.5] — 2026-12-31
 

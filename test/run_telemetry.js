@@ -1232,6 +1232,8 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     'changelog.html', 'changelog-archive.html', 'known-issues.html', 'download.html', 'privacy.html', 'legal.html', '404.html',
     'three-mile-island-simulator.html', 'how-to-start-up-a-nuclear-reactor.html',
     'xenon-and-decay-heat.html', 'pwr-simulator-for-students.html'];
+  ck('every site page is counted under its own name, none as "other"', SITE_PAGES.every(function (f) { return T.pageId('/' + f) !== 'other' && (/^(index|404)/.test(f) || T.pageId('/' + f) === T.pageId('/' + f.replace('.html', ''))); }),
+    SITE_PAGES.filter(function (f) { return T.pageId('/' + f) === 'other'; }).join(', '));
   SITE_PAGES.forEach(function (f) {
     var src = '';
     try { src = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { /* reported below */ }
