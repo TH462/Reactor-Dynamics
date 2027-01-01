@@ -13,21 +13,26 @@
     <p id="notice"><b>Drawing only. Nothing is connected.</b> <span>Every reading here is made up.</span></p></div>
   <nav id="strip" aria-label="The six panels, left to right as the operator sees them"></nav>
   <details id="set"><summary>Settings</summary><div id="tools">
-    <fieldset id="viewset"><legend>Show</legend><button data-view="up">Upright</button><button data-view="desk">Desk</button><button data-view="both">Both</button></fieldset>
-    <fieldset><legend>Words</legend><button data-learn="0">Industry</button><button data-learn="1">Learning</button></fieldset>
-    <fieldset><legend>Units</legend><button data-si="0">US</button><button data-si="1">SI</button></fieldset>
-    <fieldset><legend>Paint</legend><button data-paint="1965">1965 green</button><button data-paint="later">Later blue</button></fieldset>
-    <fieldset id="helps"><legend title="The glow, the key readings and the pinned gauges. The ship had none of them.">Helps</legend><button data-help="1">On</button><button data-help="0">Off</button></fieldset>
-    <details class="menu" id="from"><summary title="Where you take the ship over">Start</summary><div><div id="starts"></div><p id="sure" role="status" hidden></p><button data-do="again">Start over</button></div></details>
+    <fieldset id="viewset" aria-label="Show"><span class="lg">Show</span><button data-view="up">Upright</button><button data-view="desk">Desk</button><button data-view="both">Both</button></fieldset>
+    <fieldset aria-label="Words"><span class="lg">Words</span><button data-learn="0">Industry</button><button data-learn="1">Learning</button></fieldset>
+    <fieldset aria-label="Units"><span class="lg">Units</span><button data-si="0">US</button><button data-si="1">SI</button></fieldset>
+    <fieldset aria-label="Paint"><span class="lg">Paint</span><button data-paint="1965">1965</button><button data-paint="later">Later</button></fieldset>
+    <fieldset id="helps" aria-label="Helps"><span class="lg" title="The glow, the key readings and the pinned gauges. The ship had none of them.">Helps</span><button data-help="1">On</button><button data-help="0">Off</button></fieldset>
+    <fieldset id="speeds" aria-label="Ship time" title="How fast ship time runs. It drops to 1 when an alarm sounds."><button data-speed="1">1&times;</button><button data-speed="5">5&times;</button><button data-speed="20">20&times;</button></fieldset>
+    <details class="menu" id="from"><summary title="Where you take the ship over">Start</summary><div><div id="starts"></div><div id="lessons"></div><p id="sure" role="status" hidden></p><button data-do="again">Start over</button></div></details>
     <details class="menu" id="find"><summary title="Find a gauge">Find</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
     <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button></div></details>
     <details class="menu" id="break" hidden><summary>Casualties</summary><div></div></details>
     <button id="rx" aria-pressed="false" title="Inside the reactor" hidden>Cutaway</button>
     <button id="roomgo" aria-pressed="false">Room</button>
     <button id="manual">Manual</button>
-    <details class="menu" id="twin"><summary>Second window</summary><div><button data-win2="console">Another console</button><button data-win2="reactor">Inside the reactor</button></div></details>
+    <details class="menu" id="twin"><summary title="A second window">Window 2</summary><div><button data-win2="console">Another console</button><button data-win2="reactor">Inside the reactor</button></div></details>
   </div></details>
 </header>
+<section id="guide" aria-label="Lesson" hidden>
+  <p id="gcount"></p><div id="gtext"><p id="gdo" role="status"></p><p id="gwhy"></p></div><p id="gnow"></p>
+  <div id="gkeys"><button id="gshow">Show me</button><button id="gjob">Send him</button><button id="gskip">Skip</button><button id="gend">End lesson</button></div>
+</section>
 <div id="pins" role="group" aria-label="Pinned gauges" hidden></div>
 <div id="bar" role="group" aria-label="Always at hand">
   <button id="scram"><b>SCRAM</b><span>all rods in</span></button>
@@ -56,6 +61,7 @@
 <script src="nss_demo.js"></script>
 <script src="nss_console_far.js"></script>
 <script src="nss_twin.js"></script>
+<script src="nss_guide.js"></script>
 <script src="nss_console.js"></script>
 <!-- the plant: the engine in its order, then what puts it behind the board -->
 <script src="../../engines/pwr2/pwr2_water.js"></script>

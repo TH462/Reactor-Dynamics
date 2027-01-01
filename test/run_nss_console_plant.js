@@ -5,9 +5,9 @@
 var fs = require('fs'), path = require('path'), MUT = require('./mut_flags.js'), ENG = path.join(__dirname, '..', 'engines'), UI = path.join(__dirname, '..', 'ui', 'nss');
 ['water', 'vtable', 'break'].forEach(function (f) { require(path.join(ENG, 'pwr2', 'pwr2_' + f + '.js')); });
 var FILES = ['data_loop', 'core', 'loop', 'data_reactor', 'reactor', 'data_boiler', 'boiler', 'data_pressurizer', 'pressurizer', 'plant', 'data_services', 'electric', 'services', 'data_steam', 'steam', 'ship', 'data_aux', 'aux', 'data_protection', 'protection', 'data_containment', 'containment', 'data_radiation', 'radiation', 'data_instruments', 'instruments', 'data_whole', 'whole', 'data_desk', 'desk'], SRC = {};
-FILES.forEach(function (f) { SRC[f] = fs.readFileSync(path.join(ENG, 'nss', 'nss_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); }); ['console_data', 'console_link', 'plant_ui'].forEach(function (f) { SRC[f] = fs.readFileSync(path.join(UI, 'nss_' + f.replace('_ui', '') + '.js'), 'utf8').replace(/\r\n/g, '\n'); });
+FILES.forEach(function (f) { SRC[f] = fs.readFileSync(path.join(ENG, 'nss', 'nss_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); }); ['console_data', 'console_link', 'plant_ui', 'guide'].forEach(function (f) { SRC[f] = fs.readFileSync(path.join(UI, 'nss_' + f.replace('_ui', '') + '.js'), 'utf8').replace(/\r\n/g, '\n'); });
 var TAIL = "(typeof globalThis !== 'undefined' ? globalThis : this)";
-function load(file, from, to) { var root = { RD: { pwr2: globalThis.RD.pwr2 } }; FILES.concat('console_data', 'console_link', 'plant_ui').forEach(function (f) { var s = SRC[f]; if (f === file) s = s.split(from).join(to); new Function('ROOT', s.split(TAIL).join('(ROOT)'))(root); }); return root.RD.nss; }
+function load(file, from, to) { var root = { RD: { pwr2: globalThis.RD.pwr2 } }; FILES.concat('console_data', 'console_link', 'plant_ui', 'guide').forEach(function (f) { var s = SRC[f]; if (f === file) s = s.split(from).join(to); new Function('ROOT', s.split(TAIL).join('(ROOT)'))(root); }); return root.RD.nss; }
 /* what the engine has no model for: said on the board, listed here by hand. A line that starts to work must leave this list */
 var NOTYET = 'chem-feed|fstop-port:STOP|fstop-stbd:STOP|hdrain-1|hdrain-2|exh-fan:BOTH RUN|exh-fan:P2 RUN P1 STBY|man-auto:AUTO|overboard|rod-seq|sa-1v|sa-4v|scoop-valve|tel-station:LOCAL THROT.|tel-trans:DOCKING BRIDGE|vent-RS-40V|vent-RS-79V|vent-RS-80V|vent-RS-81V|vent-RS-82V|wl-1v|heater-1:AUTO|heater-2:AUTO|heater-3:AUTO|heater-4:AUTO|heater-5:AUTO|st-spray:AUTO|st-pr3:AUTO|st-sl121:AUTO|st-sl9:AUTO|st-pp7:AUTO|st-pp8:AUTO|st-cw39:AUTO|st-freg-port:AUTO|st-freg-stbd:AUTO|st-dump:AUTO';
 function suite(N, say, groups) {
@@ -48,6 +48,34 @@ function suite(N, say, groups) {
       ck('V2', 'the shaft makes the card\'s speed for Slow, Half and Full, 20, 40 and 60 rpm; at sea 22 knots; then she slows, back on START', near(seen.slow[1], 20, 5) && near(seen.half[1], 40, 6) && near(seen.full[1], 60, 6) && seen.sea[2] > 21 && seen.stop[0] < 16 && seen.stop[1] < 30 && P.s.prot.mode === 'start', seen);
       ck('V3', 'not one alarm window lights on the whole trip', !Object.keys(lit).length, Object.keys(lit));
     },
+    /* the lessons, played by a hand that does only what a step says, in the steps one click makes: rods in pulls of half a second or more, feed by fives, the throttle by ones and twos */
+    L: function () {
+      var G = N.guide, T0, log = {}, no = [];
+      function see() { put(); return { g: function (i) { return S.g[i]; }, sw: function (i) { return S.sw[i]; }, lit: function (i) { return P.read(i) || []; }, scram: function () { return P.alarms().indexOf(68) >= 0; } }; }
+      function play(id, hand, most) {
+        var L1 = G.LESSONS.filter(function (q) { return q.id === id; })[0], took = [], t0, n = 0; P.begin(L1.from); L.start(S); go(2); T0 = P.s.t; no = [];
+        var l = new G.Lesson(id, function (i) { P.callOrder(i); }); t0 = P.s.t; while (l.step() && P.s.t - T0 < most && !P.s.prot.scram) { var k = l.at; hand(l, see(), n++); go(1); if (l.look(see(), P.s.t)) { took.push(Math.round(P.s.t - t0)); t0 = P.s.t; if (l.at === k) no.push('stuck'); } }
+        return { took: took, steps: L1.steps.length, left: l.step() && l.step().do, min: Math.round((P.s.t - T0) / 60), scram: P.s.prot.scram && P.s.prot.scram.first, no: no.slice(0, 4), lit: P.alarms(), mw: +S.g.power_nuclear.toFixed(1), rpm: Math.round(S.g.shaft_rpm), T: +S.g.t_avg_plant.toFixed(1) };
+      }
+      function say(i, d) { var w = press(i, d); if (w && !/on his way/.test(w)) no.push([i, w]); } function rod(dir, sec) { say('rod-ctl-2', { j: dir > 0 ? 2 : 0, down: true }); go(sec); say('rod-ctl-2', { j: 1 }); }
+      function job(j, i) { if (!P.d.man || !(P.d.man.left_s > 0)) P.job(j, i); }
+      var lever = 0, feed = null, last = 0, heat = null;
+      function sea(l, r, n) {
+        var s = l.step(), T = r.g('t_avg_plant'), q; if (!feed) feed = [0, 1].map(function (i) { return Math.round(100 * P.r.desk.feed[i]); });
+        if (s.job === 'job-turning') job(s.job, 1); if (s.job === 'job-mfp') job(s.job, 0); if (s.at && s.at[0] === 'pump-1-b' && !last) { last = 1; s.at.forEach(function (i) { say(i, 'FULL'); }); } if (s.at && s.at[0] === 'start-run') say('start-run', 'RUN'); if (s.order) say('telegraph', { j: s.order });
+        if (s.at && s.at[0] === 'thr-ahead') { q = +/to ([\d.]+) percent/.exec(s.do)[1]; if (lever < q && n % 3 === 0) { lever += lever < 10 ? 1 : 2; say('thr-ahead', { demand: lever }); } }
+        if (n % 20 === 0 && (T < 506.5 || T > 510.5)) rod(T < 508 ? 1 : -1, 1); if (n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : heat; if (q !== heat && q !== null) { heat = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } }
+        if (n % 30 === 0) ['port', 'stbd'].forEach(function (sd, i) { var x = r.g('blr_level_' + sd), d = x - (sea['x' + i] == null ? x : sea['x' + i]); sea['x' + i] = x; if (x < -9.5 && d < 0.15 || x > -8.5 && d > -0.15) { feed[i] = Math.max(0, Math.min(100, feed[i] + (x < -9 ? 5 : -5))); say('st-freg-' + sd, { demand: feed[i] }); } });
+      }
+      var cur = '', warm = 0; function start(l, r, n) {
+        var s = l.step(), q = (/GROUP SELECTION to ([A-E])/.exec(s.do) || [])[1], rate = Math.max(r.g('sur_12') || 0, r.g('sur_34') || 0, r.g('sur_567') || 0); if (q && q !== cur) { cur = q; say('grp-sel', q); }
+        if (q && q !== 'C' && n % 10 === 0) rod(1, 8); if (q === 'C' && n % 30 === 0 && rate < 0.3) rod(1, 6); if (s.at[0] === 'hv-12' && r.g('cnt_34') > 10) say('hv-12', 'OUT'); if (!q && n % 20 === 0 && rate > 0.9) rod(-1, 1.5);
+        if (l.at >= 7 && n % 15 === 0) { q = r.g('pzr_press_narrow') < 1735 ? 1 : r.g('pzr_press_narrow') > 1755 ? 0 : warm; if (q !== warm) { warm = q; [1, 2, 3, 4, 5].forEach(function (k) { say('heater-' + k, q ? 'ON' : 'OFF'); }); } } if (l.at === 8 && n % 20 === 0 && r.g('t_avg_plant') < 506 && r.g('power_nuclear') < 12 && rate < 0.3) rod(1, 1);
+      }
+      var a = play('sea', sea, 5400), b = play('start', start, 7200);
+      ck('L1', 'Take her to sea, done as it says: every step ticks, no scram, no order refused, 60 rpm inside an hour', !a.left && a.took.length === a.steps && !a.scram && !a.no.length && a.rpm >= 54 && a.min < 60, a);
+      ck('L2', 'Start the reactor, done as it says: critical in group C, no scram, power at the end and the water warm again, inside 75 minutes', !b.left && b.took.length === b.steps && !b.scram && !b.no.length && b.mw >= 1 && b.min < 75 && Math.abs(b.T - 508) < 6, b); if (process.env.LOOK) console.log(JSON.stringify([a, b])); again();
+    },
     /* the Start menu says what is there: every number with a unit in its text against the ship, and the first steps it names */
     M: function () {
       var bad = [], n = 0; C.STARTS.forEach(function (q) { var at, has = { MW: 0, knots: 0, rpm: 0, F: 0, C: 0, psi: 0, MPa: 0 }, m, re = /([\d.]+) (MW|knots|rpm|°F|°C|psi|MPa)|(?:at|the shaft at) ([\d.]+) rpm/g; try { P.begin(q[0]); } catch (e) { bad.push(q[0] + ' ' + e.message); return; } var r = P.n, T = r.core.T_avg_c, p = r.core.P_mpa;
@@ -57,6 +85,14 @@ function suite(N, say, groups) {
       P.begin('hot_shutdown'); L.start(S); go(2); var w = P.s.prot.scram; press('grp-sel', 'A'); var w2 = press('rod-ctl-2', { j: 2, down: true }); go(20); press('rod-ctl-2', { j: 1 }); var out = P.cut().rods.A1.height_in;
       P.begin('cold'); L.start(S); var p0 = P.n.core.P_mpa; [1, 2, 3, 4, 5].forEach(function (k) { press('heater-' + k, 'ON'); }); go(600); var p1 = P.n.core.P_mpa;
       ck('M2', 'the first step it names works: hot, no scram stands and group A comes out; cold, the heaters raise the pressure', !w && !w2 && out > 0.5 && p1 > p0 + 0.02, [w, w2, out, p0, p1]); P.begin('in_port'); zero = K.save(P.d); L.start(S);
+    },
+    /* what the texts of Cold and At sea tell him to do, done in the steps a click makes, for as long as it took to go wrong without it */
+    C: function () {
+      P.begin('cold'); L.start(S); go(2); put(); [1, 2, 3, 4, 5].forEach(function (k) { press('heater-' + k, 'ON'); }); var v = 10, last = S.g.pzr_level, lo = 99, hi = 0, no = []; press('st-pp6', { demand: v });
+      for (var m = 1; m <= 60; m++) { go(60); put(); var l = S.g.pzr_level, dl = l - last, d = (l < 29 || dl < -0.25) && dl < 0.1 ? -5 : (l > 33 || dl > 0.25) && dl > -0.1 ? 5 : 0; last = l; lo = Math.min(lo, l); hi = Math.max(hi, l); if (d && v + d >= 0) { v += d; var w = press('st-pp6', { demand: v }); if (w) no.push(w); } }
+      ck('C1', 'cold, as the text says: all heaters on and PP-6V by hand, and the pressurizer level stays between 22 and 40 in for an hour, its low window dark', lo > 22 && hi < 40 && P.alarms().indexOf(54) < 0 && !no.length, [lo, hi, v, P.alarms(), no.slice(0, 2)]);
+      P.begin('at_sea'); L.start(S); go(2); put(); var was = P.alarms(); press('thr-ahead', { demand: 75 }); ['st-freg-port', 'st-freg-stbd'].forEach(function (i) { press(i, { demand: 48 }); }); go(900); put(); var more = P.alarms().filter(function (x) { return was.indexOf(x) < 0; });
+      ck('C2', 'at sea, as the text says: throttle eased to 75 and both feed valves closed two clicks, and no new window lights in 15 minutes', !more.length && Math.abs(S.g.blr_level_port) < 6, [more, S.g.blr_level_port, S.g.blr_level_stbd]); again();
     },
     /* words */
     W: function () {
@@ -139,6 +175,8 @@ var MUST = { 'pl-q': ['port_cold_reactor', 0.049, true, false, /^Port cold leg l
   groups.forEach(function (g) { G[g](); }); return rec;
 }
 var U = 'plant_ui', F = [
+  ['the bridge rings another order than the lesson says', 'guide', "order: 6, ok", "order: 5, ok", 'L'], ['a step that cannot tick', 'guide', "r.g('rod-E1') >= 49", "r.g('rod-E1') >= 99", 'L'],
+  ['the letdown valve deaf', U, "return low(t).replace(/[-v]/g, ''); },", "return 'pp7'; },", 'C'], ['feed valves deaf at sea', 'desk', "d.feed[SIDE[a.id]] = v; return feed(d); }", "return feed(d); }", 'C'],
   ['STOP not known to the pumps', U, "w === 'STOP' ? 'off'", "w === 'STOP' ? 'stop'", 'WH'], ['a reason without a sentence', U, "'not the order':", "'not the ordr':", 'WO'], ['something new is not built', U, "return TWIN[t] ? '' :", "return TWIN[t] ? NOT :", 'WH'], ['a scram gives the wrong reason', U, "'scram': 'Rods cannot", "'scrm': 'Rods cannot", 'W'], ['throttle reason lost', U, "'throttle not reset': 'The", "'throttle not rest': 'The", 'W'],
   ['handles from the wrong pump', U, "'amps-sel-' + k] = up(d.sel['amps_' + k])", "'amps-sel-' + k] = 'OFF'", 'H'], ['heater handle upside down', U, "v > 0.99 ? 'ON'", "v > 0 ? 'ON'", 'H'], ['a selector forgotten', U, "o['tavg-sel'] = up(d.sel.tavg);", '', 'H'], ['strips as a share', U, 'return 100 * pos(P, tag)', 'return pos(P, tag)', 'H'],
   ['lamp of the wrong pump', U, "LAMP['pump-' + k + '-b'] = function (P) { var m = mot(P, 'PS-P' + k)", "LAMP['pump-' + k + '-b'] = function (P) { var m = mot(P, 'PS-P1')", 'H'], ['lamp from the switch', U, 'return [!m.running ? 0 : P.s.services.el.pos', "return [P.s.services.el.sw['PS-P' + k] === 'off' ? 0 : P.s.services.el.sw", 'H'], ['a moving valve shows one lamp', U, ': [shut, open]; }', ': [open]; }', 'H'], ['gate valve sides crossed', U, "'PS-5V': [1, 'gate_hot']", "'PS-5V': [0, 'gate_hot']", 'H'], ['breaker lamp upside down', U, 'tg[k - 1].closed ? 1 : 0', 'tg[k - 1].closed ? 0 : 1', 'H'], ['lamps without supply', U, 'P.s.ins.live ? lamps(P, it) : []', 'lamps(P, it)', 'H'],
@@ -157,4 +195,4 @@ var U = 'plant_ui', F = [
   ['heaters that stay off', 'desk', "'heater_' + b, a.position === 'on' ? 1 : 0", "'heater_' + b, 0", 'VM'], ['both feed stations work the port valve', 'desk', 'd.feed[SIDE[a.id]] = v; return feed(d);', 'd.feed[0] = v; return feed(d);', 'V'],
   ['a throttle that opens half way', 'desk', "return sh(d, 'steam', 'throttle_' + a.id, v);", "return sh(d, 'steam', 'throttle_' + a.id, v / 2);", 'V'], ['the bridge order not taken', U, "P.ask('telegraph_order', bell(BY.telegraph.pos[i]));", '', 'V'],
 ].map(function (f) { return [f[0], f[1], f[2], f[3], f[4].split('')]; });
-require('./nss_jobs.js')({ file: __filename, name: 'run_nss_console_plant', title: 'NS SAVANNAH, ENGINE BEHIND THE CONSOLE', groups: ['V', 'M', 'W', 'T', 'H', 'O', 'B'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });
+require('./nss_jobs.js')({ file: __filename, name: 'run_nss_console_plant', title: 'NS SAVANNAH, ENGINE BEHIND THE CONSOLE', groups: ['V', 'L', 'C', 'M', 'W', 'T', 'H', 'O', 'B'], faults: F, chosen: function (f) { return MUT.select(f); }, src: SRC, load: load, suite: suite });

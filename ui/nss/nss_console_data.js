@@ -587,8 +587,8 @@
   /* hot: the order of the groups is that of SOP 1104 (record 15), A first */
   var STARTS = [
     ['in_port', 'In port', 'Tied up at the pier. The reactor runs at low power, about 10 MW, and its steam makes the ship\'s electricity. The propeller is stopped. The easiest place to begin.', 'in port'],
-    ['at_sea', 'At sea', 'Full speed ahead: 22 knots, the shaft at 110 rpm, the reactor at about 69 MW.', 'at sea'],
+    ['at_sea', 'At sea', 'Full speed ahead: 22 knots, the shaft at 110 rpm, the reactor at about 69 MW. The boiler feed valves are worked by hand: when you ease the AHEAD throttle, close both a little too, or the boilers fill up.', 'at sea'],
     ['hot_shutdown', 'Hot, shut down', 'The reactor has been off for a day, and its water is still hot, 508 °F (264 °C). Diesel generators make the electricity. To start the reactor, pull the rods, group A first.', 'hot and shut down'],
-    ['cold', 'Cold', 'The reactor has been off for a month. Its water is at 150 °F (66 °C) and 125 psi (0.86 MPa). The longest start. First raise the pressure with the pressurizer heaters.', 'cold']];
+    ['cold', 'Cold', 'The reactor has been off for a month. Its water is at 150 °F (66 °C) and 125 psi (0.86 MPa). The longest start. First raise the pressure with the heaters of the pressurizer, the tank that sets the pressure. Hold its level near 30 in (76 cm) with PP-6V, the valve that lets water out: close it a little as the level falls.', 'cold']];
   NSS.console = { STARTS: STARTS, SEES: SEES, FIRST: FIRST, CASUALTIES: CASUALTIES, UP: UP, DESK: DESK, WIDTH: 6619, MM: 1.0786, PANELS: PANELS, SYS: SYS, ITEMS: ITEMS, LINES: LINES, SHAPES: SHAPES, WINDOWS: WINDOWS, BLOCKS: BLOCKS, JOBS: JOBS, DATA: DATA, DGROUPS: DGROUPS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
