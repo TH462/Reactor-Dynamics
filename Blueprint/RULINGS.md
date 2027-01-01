@@ -629,6 +629,9 @@ and a quote.
   supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
   2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
   can be removed after v1.12.
+- **No link to the Atomic Sandbox on the front page (supersedes the link half of the entry above and of the 2026-11-06 one).**
+  *(OWNER, 2026-12-31: "In the next update I want to take the link to the atomic sandbox off the front page.")* The row and
+  the `lab` flag are gone; `/lab/` is still served.
 - **The shutdown starting conditions carry decay heat (#863).** *(OWNER, 2026-12-26: "863: yes, cold starts should probably
   have some decay heat.")*
 - **After a failed scram with the reactor trip breakers still closed, the safety injection reset is refused (#829).** *(OWNER,

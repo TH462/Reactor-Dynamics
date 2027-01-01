@@ -171,13 +171,12 @@
   </figure>
 </section>
 
-<!-- The Atomic Sandbox row is public; the Arcade PWR row is a 'preview' flag, so only the test site
-     shows it. The section starts hidden and the script at the foot shows it when a row survives. -->
+<!-- The Arcade PWR row is a 'preview' flag, so only the test site shows it. The section starts hidden
+     and the script at the foot shows it when a row survives: on the public site none does. -->
 <section class="sec" id="wip" hidden>
   <div><h2>Works in progress</h2></div>
   <div class="rows">
     <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>A simpler, faster plant with its own board built for phones as well as desktops. The plant doesn&rsquo;t trip by itself. The trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and see how the heat gets from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
-    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>I&rsquo;m trying out a way to show the neutrons in a block of fuel. It&rsquo;s a very early work in progress, so some of it won&rsquo;t work yet and a lot will change.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 </main>
@@ -213,14 +212,6 @@
 <script src="site/nav.js"></script>
 <script>
   if (window.RD && RD.Flags) RD.Flags.applyDom(document);
-  /* The Atomic Sandbox (lab/) is an ES-module bundle; browsers will not load it from file://, so the link
-     is hidden there whatever the flag says (the offline download is file://). ?dev=1 plus RD.__labProtocol
-     stands in for a served page in test/verify_flags_ui.js. */
-  (function () {
-    var row = document.querySelector('[data-flag="lab"]');
-    var proto = (/[?&]dev=1/.test(location.search) && window.RD && RD.__labProtocol) || location.protocol;
-    if (row && proto === 'file:') row.hidden = true;
-  })();
   (function () {
     var sec = document.getElementById('wip');
     // No RD.Flags (site/flags.js did not load) means nothing hid the preview rows: stay hidden.

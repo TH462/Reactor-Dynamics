@@ -366,6 +366,21 @@ test('every data-flag id in index.html is registered', function (ck) {
   list.forEach(function (id) { ck('index.html: ' + id + ' registered', !!F.entry(id)); });
 });
 
+/* Owner, 2026-12-31: "In the next update I want to take the link to the atomic sandbox off the front page."
+ * /lab/ is still served (run_site_build), so a link put back anywhere would work and nobody would see it. */
+test('no page of the site links to lab/', function (ck) {
+  var root = path.join(__dirname, '..'), files = [];
+  [['', /\.html$/], ['ui', /\.(html|js)$/], ['site', /\.(html|js)$/], ['Manuals', /\.md$/]].forEach(function (d) {
+    fs.readdirSync(path.join(root, d[0])).forEach(function (n) { if (d[1].test(n)) files.push(d[0] ? d[0] + '/' + n : n); });
+  });
+  var link = /(?:(?:href|src)\s*=\s*\\?["']?|\]\()\s*(?:(?:https?:)?\/\/(?:www\.)?reactordynamics\.com)?[.\/]*lab(?![\w-])(?!\.)/i;
+  ck('the link pattern finds a link and passes other text',
+    ['<a href="lab/">', '<a href="/lab">', "a href='../lab/index.html'", 'href="https://reactordynamics.com/lab/"', '[lab](lab/)'].every(function (s) { return link.test(s); }) &&
+    !['<a href="label.html">', 'the lab is closed', 'href="labels/x"'].some(function (s) { return link.test(s); }));
+  var bad = files.filter(function (f) { return link.test(read(f)); });
+  ck('no link to lab/ in any page', files.indexOf('index.html') !== -1 && files.length > 20 && !bad.length, bad.join(', ') || files.length + ' files');
+});
+
 test('the deploy stamp can only produce a known channel', function (ck) {
   // site/stamp_version.js is the only writer of site/channel.js. If it ever
   // emits a value site/flags.js does not know, every gate silently opens.
