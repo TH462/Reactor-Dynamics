@@ -2,7 +2,7 @@
  * A fault is one changed text in one file.   node test/run_nss_room.js --no-faults   the checks alone */
 'use strict';
 var fs = require('fs'), path = require('path'), cp = require('child_process'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
-var ROOT = path.join(__dirname, '..'), UI = path.join(ROOT, 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || 6, VIEW = 'nss_room_view.js', ROOM = 'nss_console_room.js', PAGE = 'nss_console.js', CSS = 'console.css', PAGES = 'nss_binder_pages.js';
+var ROOT = path.join(__dirname, '..'), UI = path.join(ROOT, 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 6, VIEW = 'nss_room_view.js', ROOM = 'nss_console_room.js', PAGE = 'nss_console.js', CSS = 'console.css', PAGES = 'nss_binder_pages.js';
 
 async function look(b, fault) {
   var out = [], errs = [], r, q; function ck(id, n, ok, note) { out.push([id, n, !!ok, note]); }

@@ -593,7 +593,7 @@ if (only) GROUPS = GROUPS.filter(function (g) { return only.split(',').indexOf(g
 var CHOSEN = only ? [] : MUT.select(FAULTS), res = {}, t0 = Date.now(), live = 0;
 var todo = GROUPS.map(function (g) { return 'g' + g; }).concat(CHOSEN.map(function (m) { return 'f' + FAULTS.indexOf(m); }));
 function pump() {
-  while (live < (+process.env.NSS_JOBS || 2) && todo.length) (function (id) {
+  while (live < (+process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 2) && todo.length) (function (id) {
     live++;
     var c = require('child_process').spawn(process.execPath, [__filename, '--child', id], { stdio: ['ignore', 'pipe', 'inherit'] }), s = '';
     c.stdout.on('data', function (d) { s += d; });

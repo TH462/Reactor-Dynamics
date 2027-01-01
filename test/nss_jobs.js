@@ -19,7 +19,7 @@ if (job) {
 function parent() {
   var t0 = Date.now(), CHOSEN = o.chosen(o.faults), res = {}, live = 0, todo = o.groups.map(function (g) { return 'g' + g; }).concat(CHOSEN.map(function (m) { return 'f' + o.faults.indexOf(m); }));
   function pump() {
-    while (live < (+process.env.NSS_JOBS || 2) && todo.length) (function (id) {
+    while (live < (+process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 2) && todo.length) (function (id) {
       live++;
       require('child_process').execFile(process.execPath, [o.file, '--job=' + id], { maxBuffer: 1 << 24, timeout: 120000 }, function (err, so) {
         try { res[id] = JSON.parse(so); } catch (e) { res[id] = { rec: [], lines: [], threw: 'child gave no result' }; }

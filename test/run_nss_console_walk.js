@@ -3,7 +3,7 @@
  *   node test/run_nss_console_walk.js --no-faults   the checks alone */
 'use strict';
 var fs = require('fs'), path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
-var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || 6;
+var UI = path.join(__dirname, '..', 'ui', 'nss'), URL = 'file://' + path.join(UI, 'console.html'), LANES = +process.env.NSS_JOBS || +process.env.RD_FORK_JOBS || 6;
 var PAGE = 'nss_console.js', FAR = 'nss_console_far.js', TWIN = 'nss_twin.js', LINK = 'nss_console_link.js', PLANT = 'nss_plant.js', PANE = 'nss_reactor_pane.js', LIVE = 'nss_live.js', CSS = 'console.css';
 
 async function look(b, fault) {
