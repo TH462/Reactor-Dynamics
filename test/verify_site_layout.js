@@ -38,14 +38,11 @@ var OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-layout-'));
 var r = cp.spawnSync(process.execPath, [path.join(ROOT, 'site', 'build_site.js')], { cwd: ROOT, encoding: 'utf8',
   env: Object.assign({}, process.env, { RD_SITE_OUT: OUT }) });
 if (r.status !== 0) { console.error(r.stdout + r.stderr); process.exit(1); }
-/* the pages only the test site has (TEST_PAGES in site/build_site.js) are measured too: taken, with their pictures, from a build for that site */
+/* The pages only the test site has (TEST_PAGES in site/build_site.js) are measured too. They are laid into this build from the repository, with their pictures and without the
+ * parts marked NOT-READY, as the build for the test site does it. That build itself is not run here: it copies the NS Savannah's simulator, and this test would then run on every change of hers. */
 var TEST_PAGES = (/const TEST_PAGES = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'site', 'build_site.js'), 'utf8'))[1].match(/[\w-]+\.html/g) || []);
-(function () {
-  var two = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-layout-test-')), q = cp.spawnSync(process.execPath, [path.join(ROOT, 'site', 'build_site.js')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { RD_SITE_OUT: two, RD_SITE_CHANNEL: 'preview' }) });
-  if (q.status !== 0) { console.error(q.stdout + q.stderr); process.exit(1); }
-  TEST_PAGES.concat(fs.readdirSync(path.join(two, 'site', 'shots')).filter(function (f) { return /^nss-/.test(f); }).map(function (f) { return 'site/shots/' + f; })).forEach(function (f) { fs.copyFileSync(path.join(two, f), path.join(OUT, f)); });
-  fs.rmSync(two, { recursive: true, force: true });
-})();
+TEST_PAGES.forEach(function (f) { fs.writeFileSync(path.join(OUT, f), fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/<!-- NOT-READY: [\s\S]*? -->/g, '')); });
+fs.readdirSync(path.join(ROOT, 'site', 'shots')).forEach(function (f) { if (/^nss-/.test(f)) fs.copyFileSync(path.join(ROOT, 'site', 'shots', f), path.join(OUT, 'site', 'shots', f)); });
 fs.writeFileSync(path.join(OUT, 'site', 'channel.js'), 'window.RD_CHANNEL = "public";\n');
 
 function edit(f, fn) { var p = path.join(OUT, f); fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8'))); }
