@@ -261,8 +261,13 @@ fan = fan || {};
 // A `name:` REPLACES the id as the reported check context, so a display name here would
 // un-report the required check just as surely as the matrix would.
 // ONE name is right (2026-12-30): `light-gate` when the shards were skipped for a light push, so that green never answers for the suite.
-check('FANIN', RESERVED, 'reports as itself only for the whole suite: light-gate and push-gate otherwise (name = ' + JSON.stringify(fan.name || null) + ')',
-  fan.name === "${{ needs.scope.outputs.mode == 'light' && 'light-gate' || needs.scope.outputs.mode == 'some' && 'push-gate' || 'aggregate-gate' }}" ? 'a release cannot merge on a run that tested nothing' : null);
+check('FANIN', RESERVED, 'reports as itself only for the whole suite, and on the pull request of a website change: light-gate, push-gate and site-gate otherwise (name = ' + JSON.stringify(fan.name || null) + ')',
+  fan.name === "${{ needs.scope.outputs.mode == 'light' && 'light-gate' || needs.scope.outputs.mode == 'some' && 'push-gate' || needs.scope.outputs.mode == 'site' && github.event_name != 'pull_request' && 'site-gate' || 'aggregate-gate' }}" ? 'a release cannot merge on a run that tested nothing' : null);
+// the expression itself, worked out for every mode: && and || mean the same in both languages
+var gateName1 = function (mode, event) { return new Function('needs', 'github', 'return ' + String(fan.name).replace(/^\$\{\{|\}\}$/g, ''))({ scope: { outputs: { mode: mode } } }, { event_name: event }); };
+var gateNames = ['full', 'proven', 'red', '', 'some', 'light', 'site'].map(function (m) { return (m || '-') + ' ' + gateName1(m, 'push') + ' ' + gateName1(m, 'pull_request'); }).join(', ');
+check('FANIN', RESERVED, 'on a push and on a pull request: ' + gateNames, gateNames === 'full aggregate-gate aggregate-gate, proven aggregate-gate aggregate-gate, red aggregate-gate aggregate-gate, - aggregate-gate aggregate-gate, ' +
+  'some push-gate push-gate, light light-gate light-gate, site site-gate aggregate-gate' ? 'a website push never carries the name of the whole suite' : null);
 jobIds.filter(function (id) { return id !== RESERVED; }).forEach(function (id) {
   check('FANIN', id, 'does not claim the name "' + RESERVED + '"',
     jobs[id].name !== RESERVED ? 'only one job may report under that context' : null);
@@ -306,7 +311,7 @@ check('LIGHT', 'workflow', 'no concurrency group', !wf.concurrency && jobIds.eve
 check('LIGHT', 'workflow', 'may only read', wf.permissions && wf.permissions.contents === 'read' && wf.permissions.actions === 'read' && jobIds.every(function (j) { return j === 'cancel-outdated' || !jobs[j].permissions; }) ? 'only cancel-outdated may do more' : null);
 check('LIGHT', RESERVED, 'needs scope too', needs.indexOf('scope') >= 0 ? 'or it could not see the mode' : null);
 check('LIGHT', shardId, 'needs scope, and runs if: ' + shardJob['if'],
-  [].concat(shardJob.needs || []).indexOf('scope') >= 0 && shardJob['if'] === "needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'some'" ? 'the two modes that need machines' : null);
+  [].concat(shardJob.needs || []).indexOf('scope') >= 0 && shardJob['if'] === "needs.scope.outputs.mode == 'full' || needs.scope.outputs.mode == 'some' || needs.scope.outputs.mode == 'site'" ? 'the three modes that need machines' : null);
 var can = jobs['cancel-outdated'] || {};
 check('LIGHT', 'cancel-outdated', 'only on a push of develop that tests something', can['if'] === "github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.scope.outputs.mode != 'light'" && wholeHistory(can) &&
   (can.steps || []).some(function (s) { return s.run === 'node tools/push_scope.js --cancel-outdated'; }) && needs.indexOf('cancel-outdated') < 0 ? 'and the verdict does not hang on it' : null);
@@ -317,7 +322,7 @@ check('LIGHT', 'workflow', 'takes the nightly input', /workflow_dispatch:\n\s+in
 
 // RUN the fan-in script on every pair of results, not only read it: exactly two skips are a pass.
 var passes = [];
-['success', 'failure', 'cancelled', 'skipped'].forEach(function (sr) { ['light', 'some', 'full', 'proven', 'red', 'wait', ''].forEach(function (md) { ['success', 'failure', 'cancelled', 'skipped'].forEach(function (gr) {
+['success', 'failure', 'cancelled', 'skipped'].forEach(function (sr) { ['light', 'some', 'site', 'full', 'proven', 'red', 'wait', ''].forEach(function (md) { ['success', 'failure', 'cancelled', 'skipped'].forEach(function (gr) {
   var sh = fanRun.split('${{ needs.' + shardId + '.result }}').join(gr).split('${{ needs.scope.result }}').join(sr).split('${{ needs.scope.outputs.mode }}').join(md);
   if (gr !== 'success' && cp.spawnSync('bash', ['-e', '-c', sh]).status === 0) passes.push(sr + '/' + (md || '-') + '/' + gr);
 }); }); });
@@ -379,7 +384,8 @@ var runF = function (o) { return Object.assign({ id: 1, created_at: ago(1), even
 [['a green full push run', 'full', runF(), fullJobs], ['a green night run', 'full', runF({ event: 'workflow_dispatch' }), fullJobs], ['a pull request run', null, runF({ event: 'pull_request' }), fullJobs], ['a schedule, booked on main', null, runF({ event: 'schedule' }), fullJobs],
  ['a cancelled run', null, runF({ conclusion: 'cancelled' }), fullJobs], ['a run not ended', null, runF({ status: 'in_progress', conclusion: null }), fullJobs], ['a fork', null, runF({ head_repository: { full_name: 'x/r' } }), fullJobs],
  ['one shard red', null, runF(), fullJobs.concat([{ name: 'gate-shard (3)', conclusion: 'failure' }])], ['no shards at all', null, runF(), fullJobs.slice(0, 2)], ['a chosen run', 'push', runF(), [green('push-gate'), green('gate-shard (1)')]],
- ['a light run', null, runF(), [green('light-gate')]],
+ ['a light run', null, runF(), [green('light-gate')]], ['a website push run', null, runF(), [green('scope'), green('site-gate'), green('gate-shard (1)')]],
+ ['the pull request run of a website change', null, runF({ event: 'pull_request' }), [green('scope'), green('aggregate-gate'), green('gate-shard (1)')]], ['the same jobs on a push', null, runF(), [green('scope'), green('aggregate-gate'), green('gate-shard (1)')]],
  // GitHub calls the run failed when cancel-outdated failed; that says nothing about the tests (critic, 2026-12-31)
  ['a full run whose only red job is cancel-outdated', 'full', runF({ conclusion: 'failure' }), fullJobs.concat([redC])], ['a chosen run whose only red job is cancel-outdated', 'push', runF({ conclusion: 'failure' }), [green('push-gate'), green('gate-shard (1)'), redC]],
  ['a full run with another red job', null, runF({ conclusion: 'failure' }), fullJobs.concat([redC, { name: 'scope', conclusion: 'failure' }])], ['a chosen run with a red shard', null, runF({ conclusion: 'failure' }), [green('push-gate'), { name: 'gate-shard (1)', conclusion: 'failure' }]]].forEach(function (c) { var g = dox.proves(c[2], c[3], REPO_N); check('LIGHT', 'proves()', c[0] + ' proves ' + g, g === c[1] ? 'as meant' : null); });
@@ -389,7 +395,10 @@ var dec = function (o) { var d = dox.decide(Object.assign({ event: 'push', ref: 
 [['23.9 hours', 'some', { fullAge: 23.9 }], ['24 hours', 'some', { fullAge: 24 }], ['24.1 hours', 'full loads', { fullAge: 24.1 }], ['an unknown age', 'full loads', { fullAge: null }], ['no age at all', 'full loads', { fullAge: undefined }],
  ['an age that is no number', 'full loads', { fullAge: NaN }], ['an age in the future', 'full loads', { fullAge: -1 }], ['no green commit', 'full loads', { pick: null }], ['the harness changed', 'full loads', { pick: { mode: 'full' } }],
  ['a light push, 99 hours', 'light', { light: { mode: 'light' }, fullAge: 99 }], ['a release', 'full', { release: true, fullAge: 99 }], ['an unknown version', 'full', { release: null }], ['a tested tree, 99 hours', 'proven', { proof: 'green', fullAge: 99 }],
- ['main', 'full', { ref: 'refs/heads/main' }], ['a pull request', 'full', { event: 'pull_request', ref: '' }]
+ ['main', 'full', { ref: 'refs/heads/main' }], ['a pull request', 'full', { event: 'pull_request', ref: '' }],
+ ['a website change, 99 hours', 'site', { site: { mode: 'site' }, fullAge: 99 }], ['a website change in a release', 'full', { site: { mode: 'site' }, release: true }], ['a website change, an unknown version', 'full', { site: { mode: 'site' }, release: null }],
+ ['a website change on main', 'site', { site: { mode: 'site' }, ref: 'refs/heads/main' }], ['its pull request', 'site', { site: { mode: 'site' }, event: 'pull_request', ref: '' }], ['its tree already tested', 'proven', { site: { mode: 'site' }, proof: 'green' }],
+ ['no website change after all', 'some', { site: { mode: 'full' } }], ['by hand', 'full', { site: { mode: 'site' }, event: 'workflow_dispatch' }]
 ].forEach(function (c) { var g = dec(c[2]); check('LIGHT', 'decide()', c[0] + ' -> ' + g, g === c[1] ? 'loads: the record is checked, never on a release' : null); });
 check('LIGHT', 'decide()', 'a red pull request says how to go on', /Re-run all jobs/.test(dox.decide({ event: 'pull_request', proof: 'red' }).why) ? 'the failed jobs alone would repeat the old answer' : null);
 
@@ -428,7 +437,7 @@ put('test/run_nss_a.js', "'pwr2_water'\n"); put('test/runner_loads.json', JSON.s
 ['engines/pwr2/pwr2_core.js', 'engines/pwr2/pwr2_water.js', 'engines/nss/nss_core.js', 'ui/shell.html', 'ui/shell.css', 'Blueprint/a.md', 'engines/e.md'].forEach(function (f) { put(f, BODY); });
 put('Blueprint/rec.md', '<!-- manual-record -->\n' + BODY); put('site/release.js', REL('1.0.0')); var m0 = commit(); g('update-ref', 'refs/remotes/origin/main', m0);
 put('site/release.js', REL('1.0.1-rc1')); var c0 = commit();
-var from = function (at, f, t) { g('checkout', '-q', '-B', 'w', at); if (typeof f === 'function') f(); else put(f, t || 'changed ' + (++RID) + '\n'); return commit(); }, G0 = [run(c0, fullJobs)];
+var from = function (at, f, t) { g('checkout', '-q', '-B', 'w', at); if (typeof f === 'function') f(); else put(f, t || (/\.js$/.test(f) ? '// ' : '') + 'changed ' + (++RID) + '\n'); return commit(); }, G0 = [run(c0, fullJobs)];
 from(c0, 'Blueprint/a.md'); var r1 = push(c0, G0); is('a document', tell(r1) + ' | ' + r1.ran, 'light | --tests=run_doc_budget.js,run_hardrules.js,run_session_labels.js', 'and its checks ran');
 r1 = push(c0, G0, { RD_T: 'red' }); is('a document, a check red', tell(r1), 'red -', 'no mode is handed on, so aggregate-gate is red');
 from(c0, 'ui/shell.css'); r1 = push(c0, G0); is('one css file', tell(r1) + ' on ' + r1.out.shards + '/' + r1.out.n + ' | ' + r1.ran, 'some verify_page on [1]/1 | ', 'and nothing ran here');
@@ -439,7 +448,7 @@ from(c0, 'ui/new.js'); r1 = push(c0, G0); is('a new file', tell(r1), 'some board
 from(c0, 'tools/push_scope.js', fs.readFileSync(path.join(REPO, 'tools/push_scope.js'), 'utf8') + '\n'); r1 = push(c0, G0); is('the chooser', tell(r1) + ' on ' + JSON.parse(r1.out.shards).length + '/' + r1.out.n, 'full on ' + N + '/' + N, 'every test, every machine');
 var suiteNow = fs.readFileSync(path.join(REPO, 'test/run_all.js'), 'utf8');
 from(c0, 'test/run_all.js', suiteNow.replace('code: 0', 'code: 1')); is('a baseline', tell(push(c0, G0)), 'some core', 'the suite before and after, compared'); from(c0, 'test/run_all.js', suiteNow.replace('? 3', '? 4')); is('code in the suite', tell(push(c0, G0)), 'full');
-from(c0, function () { g('rm', '-q', 'ui/shell.css'); }); is('a deleted file', tell(push(c0, G0)), 'some verify_page');
+from(c0, function () { fs.unlinkSync(path.join(REPO, 'ui/shell.css')); }); is('a deleted file', tell(push(c0, G0)), 'some verify_page');
 from(c0, function () { g('mv', 'engines/e.md', 'Blueprint/e.md'); }); is('a file moved into Blueprint/', tell(push(c0, G0)).slice(0, 12), 'some board_b', 'the path it left counts');
 from(c0, function () { put('Blueprint/rec.md', BODY); }); is('a manual record that loses its marker', tell(push(c0, G0)).slice(0, 12), 'some board_b');
 from(c0, 'engines/nss/nss_core.js'); r1 = push(c0, G0); is('a Savannah file', tell(r1) + ' | ' + r1.ran.replace(/run_|\.js/g, ''), 'light | --tests=doc_budget,hardrules,nss_a,nss_new,portable,session_labels,site_build', 'found by name, and run');
@@ -488,6 +497,65 @@ var open_ = { status: 'in_progress', conclusion: null }, cr = { rc: run(b1, [], 
 r1 = script('--cancel-outdated', Object.keys(cr).map(function (k) { return cr[k]; })); var ended = Object.keys(cr).filter(function (k) { return r1.calls.indexOf('runs/' + cr[k].id + '/cancel') >= 0; }).join();
 is('a newer push ends', ended, 'rc,queued,pr', 'not a release, a night run, itself, another branch or an unknown commit');
 r1 = script('--cancel-outdated', [], { GH_DOWN: '1' }); is('cancelling, GitHub cannot be asked', r1.code + ' ' + /^::warning::/m.test(r1.text), '0 true', 'a red job here would make the whole run red');
+
+// ---- THE WEBSITE (owner, 2026-12-31): website pages alone go to main on the website's tests. main is at W0, a release that passed everything.
+// Every rule has a HOLE: the script with that rule taken out must give another answer, or the case above it proves nothing.
+g('checkout', '-q', '-B', 'web', m0); var REC2 = function () { var x = REC(); x['run_site_build.js'] = ent(['404.html', 'index.html', 'legal.html', 'privacy.html', 'roadmap.html', 'site/landing.css', 'site/nav.js', 'site/shots/a.webp', 'test/run_site_build.js'], ['.', 'site', 'site/shots']);
+  x['verify_page.js'].files.push('index.html'); x['run_core.js'].files.push('site/flags.js'); x['run_manual.js'].files.push('CHANGELOG.md'); return x; }, rec2 = function (x) { return JSON.stringify(require('../tools/record_loads.js').pack(x)); };
+var PS = fs.readFileSync(path.join(ROOT, 'tools/push_scope.js'), 'utf8'), SUITE2 = function (site, core) { return 'if (process.env.RD_ARGS) require("fs").writeFileSync(process.env.RD_ARGS, "");\nvar BASELINES = {\n  \'run_core.js\': { code: 0, score: \'' + (core || 1) + '\' },\n  \'run_site_meta.js\': { code: ' + (site === 'code' ? 1 : 0) + ', score: \'' + site + '\' },\n};\n'; };
+dox.WEB_RUN.forEach(function (f) { put('test/' + f, '1;\n'); }); put('tools/strip_comments.js', fs.readFileSync(path.join(ROOT, 'tools/strip_comments.js'), 'utf8')); put('test/runner_loads.json', rec2(REC2())); put('test/run_all.js', SUITE2(1));
+put('tools/pack_site_docs.js', "process.exit(/PACKED/.test(require('fs').readFileSync(__dirname + '/../legal.html', 'utf8')) ? 1 : 0);   // 'legal.html'\n"); put('ui/app.js', '/* ../site/landing.css */ var a = "../site/flags.js";\n'); put('ui/pic.webp', 'pic');
+['404.html', 'index.html', 'roadmap.html', 'legal.html', 'privacy.html'].forEach(function (f) { put(f, '<p>text</p>\n<script>var n = 1;</script>\n'); }); put('ui/shell.html', '<a href="../index.html">home</a><script src="app.js"></script>\n'); put('CHANGELOG.md', '# c\n');
+put('site/landing.css', 'p{}\n'); put('site/nav.js', 'var b;\n'); put('site/flags.js', 'var f;\n'); put('site/shots/a.webp', 'a'); put('site/hero.png', 'h'); ['engines/pwr2/pwr2_core.js', 'engines/pwr2/pwr2_water.js', 'engines/nss/nss_core.js'].forEach(function (f) { put(f, '1;\n'); });
+var W0 = commit(), liveAt = function (sha) { g('update-ref', 'refs/remotes/origin/main', sha); return sha; }; liveAt(W0); var WG = [run(W0, fullJobs)], siteJ = [green('scope'), green('site-gate'), green('gate-shard (1)')];
+var ofSite = function (r) { return tell(r).replace(new RegExp('\\b(?:' + dox.WEB_RUN.join('|').replace(/run_|\.js/g, '') + ')\\b,?', 'g'), '').replace(/[ ,]+$/, ''); }, webPush = function (runs, env) { return push(W0, runs || WG, env); };
+var hole = function (what, cuts, ask, want) {   /* cuts: from, to, from, to ... */
+  var t = PS; for (var i = 0; i < cuts.length; i += 2) { if (t.split(cuts[i]).length !== 2) { check('LIGHT', 'website, hole', what + ': the rule is not where it was: ' + cuts[i], null); return; } t = t.split(cuts[i]).join(cuts[i + 1]); }
+  var f = path.join(REPO, 'tools/push_scope.js'), now = fs.readFileSync(f, 'utf8'), got; fs.writeFileSync(f, t); try { got = ofSite(ask()); } finally { fs.writeFileSync(f, now); }
+  check('LIGHT', 'website, hole', what + ', without the rule: ' + got, got === want ? 'the rule is what stops it' : null);
+};
+var LIST = ["return f + ' is not a website page'", 'continue'], web = function (what, change, want, cuts, open) {
+  from(W0, change); var r = webPush(); is('website: ' + what, ofSite(r), want); if (cuts) hole(what, cuts, webPush, open || 'site'); return r;
+}, page = function () { put('roadmap.html', '<p>new</p>\n<script>var n = 1;</script>\n'); };
+r1 = web('one page', page, 'site'); is('website: and its tests', r1.out.tests, RN.filter(function (r) { return dox.CHECKS.indexOf(r) >= 0; }).concat(dox.WEB_RUN).sort().join(), 'the three checks and every website runner');
+is('website: on', r1.out.shards + '/' + r1.out.n + ' loads=' + r1.out.loads, '[1]/1 loads=', 'one machine');
+web('the front page', 'index.html', 'site verify_page'); web('a page, a stylesheet, the menu, a new picture, the changelog and a document', function () { page(); put('site/landing.css', 'x{}\n'); put('site/nav.js', 'var c;\n'); put('site/shots/b.webp', 'b'); put('CHANGELOG.md', '# d\n'); put('Blueprint/a.md', 'x\n'); }, 'site manual');
+web('a page and the score of a website runner', function () { page(); put('test/run_all.js', SUITE2(2)); }, 'site');
+// what must not get through
+web('a page and an engine file', function () { page(); put('engines/pwr2/pwr2_core.js', 'x\n'); }, 'some board_b,core', LIST, 'site board_b,core');
+web('a page and a feature flag', function () { page(); put('site/flags.js', 'x\n'); }, 'some core', LIST, 'site core'); web('a page and a version', function () { page(); put('site/release.js', REL('1.0.1-rc1')); }, 'some board_b,ci_shards,core,manual,verify_page', null);
+web('a page and a release', function () { page(); put('site/release.js', REL('1.0.1')); }, 'full'); web('a page and a test', function () { page(); put('test/run_core.js', '2;\n'); }, 'some core', LIST, 'site core');
+web('a page and the record of what tests load', function () { page(); var x = REC2(); x['run_core.js'].files = []; put('test/runner_loads.json', rec2(x)); }, 'some ci_shards,core', LIST, 'site ci_shards,core');
+web('a file moved from ui/ to the pictures', function () { page(); g('mv', 'ui/pic.webp', 'site/shots/pic.webp'); }, 'some board_b,ci_shards,core,manual,verify_page'); web('a page and the workflow', function () { page(); put(WF_REL, 'x\n'); }, 'full', null);
+web('a page and a chooser that puts itself on the list', function () { page(); put('tools/push_scope.js', PS.replace('|tools\\/known_issues', '|tools\\/push_scope\\.js|tools\\/known_issues')); }, 'full'); g('checkout', '-q', '-f', W0);
+web('a deleted page', function () { fs.unlinkSync(path.join(REPO, 'roadmap.html')); }, 'some', ["(x.status !== 'M' && x.status !== 'A') || x.now !== '100644'", 'false']);
+web('a page that became a link to another file', function () { fs.unlinkSync(path.join(REPO, 'roadmap.html')); fs.symlinkSync('ui/shell.html', path.join(REPO, 'roadmap.html')); }, 'some', ["(x.status !== 'M' && x.status !== 'A') || x.now !== '100644'", 'false']);
+web('a page made executable', function () { fs.chmodSync(path.join(REPO, 'roadmap.html'), 493); }, 'some', ["x.now !== '100644'", 'false']); g('checkout', '-q', '-f', W0);
+web('a new page', function () { put('about.html', 'x\n'); }, 'some board_b,ci_shards,core,manual,verify_page'); web('a new stylesheet', function () { put('site/site.css', 'x{}\n'); }, 'some board_b,ci_shards,core,manual,verify_page', ["if (web && x.status === 'A'", 'if (0']); web('a picture no test is recorded for', function () { page(); put('site/hero.png', 'i'); }, 'some board_b,ci_shards,core,manual,verify_page', ["else if (!readers.length)", 'else if (0)']);
+web('a page script that uses the shared browser storage', function () { put('roadmap.html', '<p>text</p>\n<script>localStorage.clear();</script>\n'); }, 'some', ['if (s0 !== s1 && STORE', 'if (0 && STORE']);
+web('a page text the simulator shows a copy of', function () { put('legal.html', '<p>PACKED</p>\n<script>var n = 1;</script>\n'); }, 'some', ['if (packs[f] &&', 'if (0 &&']); web('another part of that page', function () { put('legal.html', '<p>foot</p>\n<script>var n = 1;</script>\n'); }, 'site');
+web('a page and a looser baseline of a website runner', function () { page(); put('test/run_all.js', SUITE2('code')); }, 'some', ['&& bare(a.entries[r]) === bare(b.entries[r])', '']); web('a page and the score of a simulator runner', function () { page(); put('test/run_all.js', SUITE2(1, 2)); }, 'some core', ['WEB_RUN.concat(CHECKS).indexOf(r) >= 0 && a.e', 'a.e'], 'site core');
+web('documents only', 'CHANGELOG.md', 'some manual', ["? null : 'no website page changed'", '? null : null'], 'site manual');
+// the live version: proven, not proven, and after a website change of its own
+var w1 = from(W0, page); is('website: the live version never passed the full suite', ofSite(webPush([])), 'full'); hole('an unproven live version', ["if (proofOf(list[i]) === 'green')", 'if (1)'], function () { return webPush([]); }, 'site');
+is('website: GitHub cannot be asked', ofSite(webPush(WG, { GH_DOWN: '1' })), 'full'); is('website: only a chosen run on the live version', ofSite(webPush([run(W0, some)])), 'full'); is('website: the live version, its full run 99 hours old', ofSite(webPush([old(W0, fullJobs, 99)])), 'site', 'the age does not matter, the tree does');
+is('website: the live version is not behind develop', (function () { from(W0, 'ui/app.js', 'hotfix\n'); var hot = g('rev-parse', 'HEAD'); g('checkout', '-q', '-B', 'w', w1); liveAt(hot); var r = ofSite(webPush([run(hot, fullJobs), run(W0, fullJobs)])); liveAt(W0); return r; })(), 'some');
+var mergeOf = function (on, sha) { g('checkout', '-q', '-B', 'm', on); g('merge', '-q', '--no-ff', '-m', 'merge', sha); return g('rev-parse', 'HEAD'); }, prMain = function (runs, env) { return script('--github', runs, Object.assign({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/5/merge', GITHUB_HEAD_REF: 'develop', GITHUB_BASE_REF: 'main', BEFORE: '' }, env)); };
+var toMain = function (before, runs) { return script('--github', runs, { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', BEFORE: before }); }, WS = WG.concat([run(w1, siteJ), run(w1, [green('scope'), green('aggregate-gate'), green('gate-shard (1)')], { event: 'pull_request' })]), M1 = mergeOf(W0, w1);
+is('website: its pull request', ofSite(prMain(WS)), 'site', 'its tests run again, the push run proves nothing'); is('website: the push that merges it', ofSite(toMain(W0, WS)), 'site'); is('website: a pull request from another branch', ofSite(prMain(WS, { GITHUB_HEAD_REF: 'site/x' })), 'full');
+is('website: a pull request into develop', ofSite(prMain(WS, { GITHUB_BASE_REF: 'develop' })), 'full'); hole('a pull request into develop', ["&& env.GITHUB_BASE_REF === 'main'", ''], function () { return prMain(WS, { GITHUB_BASE_REF: 'develop' }); }, 'site'); is('website: its pull request, the live version unproven', ofSite(prMain([])), 'full'); is('website: the merge, no commit before it', ofSite(toMain('', WS)), 'full');
+liveAt(M1); WS.push(run(M1, siteJ, { head_branch: 'main' })); var w2 = from(M1, 'index.html'); r1 = push(M1, WS); is('website: a second change after a first', ofSite(r1), 'site verify_page'); is('website: and it is compared with', String(r1.text.indexOf('since main at ' + W0.slice(0, 9)) > 0), 'true', 'the release, not the website change');
+hole('a second change after a first', ["'-n', '20', '--format=%H', from", "'-n', '1', '--format=%H', from"], function () { return push(M1, WS); }, 'some verify_page'); var M2 = mergeOf(M1, w2); is('website: its pull request', ofSite(prMain(WS)), 'site verify_page'); is('website: its merge', ofSite(toMain(M1, WS)), 'site verify_page');
+liveAt(M2); WS.push(run(w2, siteJ)); g('checkout', '-q', '-B', 'w', M2); is('website: develop moved up to the merge', ofSite(push(w2, WS)), 'site verify_page', 'the same tree as main, so main is looked at one step back');
+hole('develop moved up to the merge', ["if (r.mode === 'same')", 'if (0)'], function () { return push(w2, WS); }, 'some verify_page');
+var sly = mergeOf(W0, from(W0, 'engines/pwr2/pwr2_core.js')); liveAt(sly); from(sly, page); is('website: on top of an engine change main got without the full suite', ofSite(push(sly, WG.concat([run(sly, siteJ, { head_branch: 'main' })]))), 'some board_b,core', 'the whole difference counts, not the last step');
+mergeOf(sly, g('rev-parse', 'HEAD')); is('website: the pull request of that', ofSite(prMain(WG)), 'full'); liveAt(W0);
+from(w1, 'engines/pwr2/pwr2_core.js'); is('website: an engine push after a green website push', ofSite(push(w1, WS)), 'some board_b,core', 'everyday rules'); is('website: and it is compared with', String(push(w1, WS).text.indexOf('last green commit ' + W0.slice(0, 9)) > 0), 'true', 'a website run is no green commit');
+// the day the simulator starts to use a website file, seen through every way it can load one
+[['a tag', 'ui/shell.html', '<link rel="stylesheet" href="../site/landing.css">'], ['a style', 'ui/x.css', '@import "../site/landing.css";'], ['a url()', 'ui/x.css', 'a{b:url(../site/landing.css)}'], ['code', 'ui/app.js', 'load("../site/landing.css");'], ['a file the simulator loads', 'site/flags.js', 'get("landing.css"); get("../site/landing.css");']].forEach(function (c) {
+  var b = from(W0, c[1], c[2] + '\n'); liveAt(b); from(b, 'site/landing.css', 'y{}\n'); var ask = function () { return push(b, [run(b, fullJobs)]); }; r1 = ask(); is('website: a stylesheet the simulator loads by ' + c[0], r1.out.mode + ', ' + /the simulator loads site\/landing\.css/.test(r1.text), 'some, true'); hole('loaded by ' + c[0], ['if (sim[f])', 'if (0)'], ask, 'site'); });
+liveAt(W0);
+// On this tree: test/run_site_route.js.
 
 // ---- run_all.js itself. On the real tree: what is an order to it (RD_TESTS and its kind) does not reach a runner, nor the run_all a runner starts.
 var PEEK = path.join(__dirname, 'run_zz_env_probe_delete_me.js'), dropPeek = function () { try { fs.unlinkSync(PEEK); } catch (e) { /* gone */ } }; process.on('exit', dropPeek);

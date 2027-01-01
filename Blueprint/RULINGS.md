@@ -87,6 +87,11 @@ and a quote.
   every night and before every release. `tools/push_scope.js` decides. GitHub starts the night run (`nightly.yml`) only once that file is on
   `main`, so the condition as built (coordinator, 2026-12-31, not the owner's words): a chosen run needs a green full run behind it on `develop` at
   most 24 hours old; without one the push runs everything and checks the record. Light pushes stay light. A change of the chooser or the workflow is now a full push, not a light one.
+- **A change of website pages alone goes to `main` on the website's own tests.** *(OWNER, 2026-12-31: "Do we have a way to update the website without
+  running the full test suite on it?" and, to the proposal, "Yes")* The proposal: only when nothing but website pages changed, with their styles and
+  pictures; only when the live version passed the full suite; only when the version number stays the same, a real release always runs everything; any
+  doubt about any file means the full suite. `tools/push_scope.js`, mode `site`, decides; `test/run_ci_shards.js` holds the attempts to get a
+  simulator change through. Adds one exception to the row above: everything before every release, but not before a website change.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*

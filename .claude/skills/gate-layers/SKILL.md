@@ -65,7 +65,8 @@ band, the cliff at 1.0 s, the in-loop lockout, the step budget).
   shard runs — derived, never a hand list).
 - **What GitHub runs is chosen by `tools/push_scope.js`** (2026-12-30; modes in its header). The name of the last job says what was tested:
   `aggregate-gate` = everything, now or proven for this very tree; `push-gate` = the runners that load a changed file; `light-gate` = documents
-  or NS Savannah files only, which says nothing about the SLS-100.
+  or NS Savannah files only, which says nothing about the SLS-100; `site-gate` = website pages only, the website's tests (2026-12-31). The pull
+  request of a website change is the one place where `aggregate-gate` stands for less than everything; it never counts as proof later.
   **What runs when:** a light push, its own checks. An everyday push, the chosen tests, but only while a green FULL run of an earlier commit of
   `develop` started at most 24 hours ago; older, none or unknown means everything. A release, a pull request without a proven run, and a run by
   hand: everything. Every night: everything, unless this tree already passed it; **the night run begins once `nightly.yml` is on `main`**, because

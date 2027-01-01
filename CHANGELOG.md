@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Website changes without the full suite (2026-12-31)
+
+- **A change of website pages alone is tested with the website's own tests, pull request into `main` included** (`tools/push_scope.js` mode `site`,
+  `gates.yml`; owner, 2026-12-31). About 3 minutes on one GitHub machine for an inner page, 8 to 10 for the front page or the shared stylesheet, instead of 19
+  machines. Only when nothing else differs from the last version of `main` that passed everything. New runner `run_site_route.js`: no website file
+  on that list is loaded by the simulator. Nothing changes for players.
+
 ## [1.12.5] — 2026-12-31
 
 ### The step lists of the scenarios are short (2026-12-31)
