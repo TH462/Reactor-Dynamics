@@ -24,6 +24,21 @@ The control room console: what is on it, what each part shows or does, and which
 | P8 | The two wells on the desk of panel 3 *(OWNER RULING, 2026-12-30: "Add the display")* | **A working data display in both wells** (3.3b). Replaces the empty wells ruled earlier the same day | Record §48: photos in service show it fitted. What it read is our inference |
 | P9 | The 1966 main feed pumps (same ruling) | **A setup option.** At start: the original pumps, started by phone. With the option: the start buttons work, and the two status windows and LIGHT TEST are drawn | §46. Capacity of the new pumps is not known: keep 650 gpm [estimate] |
 
+### 1.1 Four boards, one plant
+
+*(OWNER RULING, 2026-12-30: "I was thinking the first version is as realistic as we can make it.")* The player picks one and may switch at any time; nothing resets.
+
+| Order | Board | What it is |
+|---|---|---|
+| - | **Cutaway** | the drawing you play on, like the SLS-100 (`NSS_CUTAWAY_SPEC.md`, approved). In the list with the others *(OWNER, 2026-12-30: "the cutaway is on the list of control panels that plays like the sls-100")* |
+| 1 | **Original** | this spec: as real as the sources allow. Built first |
+| 2 | **Condensed** | same style, simpler and smaller. Designed after the original has been played, from what players really use |
+| 3 | **Modern** | a later screen-based control room (HMI) for the same plant, with a few modern features |
+
+- All four send the same commands and read the same instruments, so **no plant logic may live in a board.** That is what makes 2 and 3 cheap.
+- **Proposed for the modern board, not ruled:** features that only show (trends, alarm order, computed margins) come with the board. Features that act (automatic control the ship did not have) are a setup option, "modernized plant", so the 1965 ship stays the 1965 ship.
+- Which opens first is ruled for two of them: Learning the cutaway, Industry the original (cutaway spec C2).
+
 ---
 
 ## 2. Rules
@@ -376,7 +391,7 @@ Each job has a walking time [estimate, 1 to 5 minutes], and he can report wrongl
 | Startup rate, one below each counting meter | below 0 to 4 decades per minute | E | 3 | 2 |
 | Channels 5 to 7, higher of | 1e-10 to 1e-4 A, logarithmic | E | 3 | 2 |
 | Channels 8, 9, 10, one each | 0 to 150 % | E | 3 | 2 |
-| Startup recorder, panel 6 | 0 to 10, two pens: red, channel 2 or 4; green, channel 1, 3 or 5 (§44.3). Decades of the channel chosen [estimate]. 5 min to the inch | E | 6 | 2 |
+| Startup recorder, panel 6 | 0 to 10, two pens: red, channel 2 or 4; green, channel 1, 3 or 5 (§44.3). Decades of the channel chosen [estimate]. 5 min to the inch [sourced]. **Built:** each pen takes the lowest of its channels still on scale, 0 to 10 over that channel's range [estimate]; the paper of all three recorders keeps what the pens read for 45 min, and lines run straight on below the start of the watch | E | 6 | 2 |
 | Average temperature: starboard, port, plant | three round dials (3.3a). 450 to 550 °F [estimate] | E | 3 | 2 |
 | Reactor outlet; primary loop (cold leg); each side | four round dials (3.3a). 0 to 600 °F [estimate] | E | 3 | 2 |
 | Coolant temperature difference, each loop | two round dials (3.3a). 0 to 50 °F [estimate]; about 25 at full power | E | 3 | 2 |
@@ -579,6 +594,8 @@ Checked by arithmetic against the engine spec. **These matter before anyone buil
 
 13 channels, ranges and highest allowed alarms in §30.1. All 13 light window 75. One panel: 13 meters, one lamp each, a selector for the sampled point of 10 and 11 that shows **where the Outside Man last set it**. Use the RM-83 channel numbers. Step 2 for channels 5 to 11, step 3 for the rest.
 
+**Built:** a click on the radiation cabinets in the room opens the 13 meters. Red line = highest alarm setting allowed [sourced] §30.1, where our alarm stands; lamp, line and layout [estimate]. A click on the instrument and safety cabinets opens the nine neutron gauges of panel 3, shown again, with the scram reset and isolation bypass. Strip chart recorders, channel tests and the doors that scrammed the reactor: not built.
+
 ---
 
 ## 7. What makes it a good trainer
@@ -592,6 +609,55 @@ Test the drawn panel against these before any lesson is written.
 5. **Scram recovery:** 21 pairs of lamps change over 4 minutes, and the player can see which rod is late.
 6. **Answer a bell:** telegraph, throttle, shaft speed and reactor power without leaving panel 4. **Reactor power must repeat there** in the top strip.
 
+### 7.1 Getting about the console
+
+*(OWNER, 2026-12-31: "You couldn't read the gauges and see the whole thing at once." "I'm thinking you see the whole console and you click a panel section to "walk up to it". Viewing the whole board you can see lights and alarms and maybe some of the more prominent gauges.")*
+
+| | What | Ruling |
+|---|---|---|
+| Whole board | the page opens on it: six sections, alarms by name, the main readings of each below | quote above |
+| Walk up | click a section, upright or desk; arrows go to the next; Escape goes back | quote above |
+| One click in, one click out | no dragging and no wheel or button zoom. Up close a click on a control works it, on a lit alarm window follows the alarm, on a valve or pump painted on the diagram goes to the control that works it, with a ring *(OWNER, 2026-12-31: "i shut all four loop gates and nothing seemd to happen"; the painted valves were dead to a click)*, on anything else, gauges too, steps back to the whole board; the move takes 0.14 s. A click within 10 px of a control (16 by touch) does nothing, and neither does the second half of a double click. By touch a tap on a gauge shows its card | *(OWNER, 2026-12-31: "i can get it to zoom in on a panel but zooming back out is cumbersom. i dont like the pan and zoom method. i think it should be a fast click to zoom to a panel and then another click to zoom out to see the who console. this would let me move around the console quickly.")* |
+| Throttle steps | a click moves a throttle by 1 % up to 10, by 2 to 20, then by 10 | steam goes as the lever, so Slow, Half and Full ahead lie at about 2.5, 6.5 and 17 % [derived] |
+| Lessons | two, in the Start menu: *Take her to sea* (from in port, 14 steps) and *Start the reactor* (from hot and shut down, 9 steps). A strip under the board gives what to do, why, the gauge to watch, Show me, Skip, End lesson. Controls of the step are outlined in yellow (cyan stays for alarms). A step ticks by the gauges, never by the click | a test plays both, doing only what the steps say: 28 and 65 minutes of ship time at 20 seconds of reading a step (sea: 58 minutes at 150 seconds), no scram, no alarm on the way to sea. The player of the test works nothing a step does not name. Order, heights and waits of the rods: SOP 1104; the heaters are in it because without them the warm-up ends in a low pressure scram [measured] |
+| Ship time | 1, 5 or 20 times | back to 1 at a new alarm or a scram, and the page says so; 5 at most while a handle is held, and 1 in the lesson steps where a second of rod counts (approach to critical, power rise, warm-up); set in the first window only |
+| Makers' names | stay on the dials. The Start menu ends with a line that names four of the companies and says that there is no connection with any | *(OWNER, 2027-01-01: "Yes to the company names.")* |
+| Loop gates | no change: they take 1 to 4 minutes, and the gauges that answer are the loop flows | *(OWNER, 2027-01-01: "I closed the valves properly but I was watching the wrong gauges and was impatient. A second try and everything worked.")* |
+| Double click | its second half does nothing, by the time of the press and by the browser's count of clicks, so a busy computer does not turn back to the whole board | GitHub's machines, 2027-01-01 |
+| Hold to run | a lever or the knob of a station runs on while the mouse button is held | 22 clicks from full ahead to stop were too many [a layman's trial] |
+| Messages | close by themselves after 15 seconds, unless the pointer or the keys are on them | same trial |
+| Start | a menu of four places to take the ship over: in port, at sea, hot and shut down, cold; Start over goes back to the one chosen; a ship run for ten minutes or more is left only at the second click; gauges the player pinned stay pinned. The text of each names its first step and is checked against the ship. Alarms that stand at that moment are already acknowledged | needed for the release *(OWNER, 2026-12-31: "The Savannah will get uploaded to the site with 1.13 or 1.14.")* |
+| One angle | on the flat board every control is drawn straight on but the two throttle levers, which stand at an angle so that their swing shows; in the room view Fast Insert and the two small knobs of desk 5 stand up too | *(OWNER, 2026-12-31: "on the flat panel some of the controls look like im looking at them head on and some at an angle. for example the fast insert button vs its stop button". "The three dawn at an angle could stay that way in the room view." "the astern and ahead controls probably need to be at an angle to see them operate")* |
+| Gauges of a control | a row under the board: pinned gauges first, then those that the control last used moves, seven in all; before any is used, a set for the panel. The row keeps its height; in a narrow window its gauges shrink, and the last are left out | *(OWNER, 2026-12-31: "i need to be able to see the controls and the indications they control at the same time for example the rod controls.")* |
+| Glow | a gauge behind an alarm that stands has a cyan ring, dashed and steady, near and far, until the alarm is gone. The simulator's own sign for "watch this"; a dark line under it for the green paint | *(OWNER, 2026-12-31: "We could highlight gauges that need attention with the cyan glow.")* |
+| Alarm to gauge | click the alarm; the gauge opens large and names the alarm | approved with the next two *(OWNER, 2026-12-31: "I like the thighs you said you'd add.")* |
+| Pins | P on a gauge keeps it in a row below, six at most | same |
+| Helps off | one switch puts away the glow, the readings in the bar and the pins: the ship had none of them | same |
+| Second window | the cutaway alone, or another console, on the same ship; controls work in both | *(OWNER, 2026-12-31: "Is it possible to split it into two browser windows? One could show the console and the other the cutaway or another console?")* |
+
+Pins rest while the whole board is in view. A second window starts in the words, units and paint of the first and may then differ; news of the ship comes to both.
+
+A phone has none of the last three. The horn sounds in the first window only, unless switched on in the other. Not tried: Safari, Firefox, a second screen, a window hidden for minutes.
+
+### 7.2 The room and the manual
+
+**Owner, 2026-12-31:** "Can we include more of the control room for scenery? At least the front of the console, wall above it and the floor with the logo. Could also include the walls above the lockers and add things like that test schedule or maintenance schedules, etc". "We could also have a view the whole room button so people can take in the asthetic snd click on the stuff on the walls and stuff. For full immersion we could include the plant manual as a clickable binder that opens up to the screen." "Try to add some perspective to the room view so we can see the shape of the room. This isn't a view the player would play from they would use the flattened console view." "in the room view can we simulate lighting so it doesn't seem so much like a render? Keep that lighting on the board view subtly for continuity. Also, the transition from the top of the console to the ceiling looks odd. There might be a stripe or something missing up there. Look in the photos."
+
+| Part | Built from | Status |
+|---|---|---|
+| Plan of the room: console, five radiation and five instrument cabinets, television, auxiliary panels A and B, switchboards | Safety Assessment I (1960), Figure 12, scan 117; HAER sheet 18 for the 45 degree corners. The two agree on the console's outline | [sourced] |
+| Doors under the desk, handrail (a steel tube on brackets along the desk edge), bowl, black base; floor with green tiles and the emblem; **steel cornice with screws between console and ceiling, 0.37 of the height of the two window rows (0.34 and 0.41 read on MD1 and MD2; owner: "looks a bit thicker than the real one"); milky trays of light under a plain ceiling** | photos MD1, MD2 (Acroterion) and "Control Room" | [sourced], sizes [estimate] |
+| Tiles 9 by 9 in, green among them | survey of the ship, `marad/6171` PDF p 37 | [sourced] |
+| Test board "Periodic Tests Check Off" | photos IMG_1960, IMG_1985; dates and later scrawls left out | [sourced]; **its place is not known**, it hangs on the television cabinet so that it can be seen |
+| The eye in the room: a person 6 ft tall, eyes 5 ft 7.5 in (1.71 m) above the floor, at all three stands | owner, 2026-12-31: "You could move the eyes down a little if it is too close to the ceiling."; "Go with the 6' person" | owner; from the middle the telephones are then hidden by the table |
+| Steel topped table in the middle, behind the emblem, two telephones hanging on its side | owner, 2026-12-31: "There's also a table in the middle of the room probably right where the camera is in your room render."; "I think the table was a bit closer to the consoles then in your render"; photos MD1, MD2 | [sourced]; its edge a tile and a half (13 in, 34 cm) from the emblem, read against the tiles of MD1; size [estimate]; the telephones hang on the side toward the console, so from behind only their tops show (owner: "all you would be able to see is the very top of those phones"); the binder on it is ours. Three places to stand (left, middle, right), because from behind the table hides most of the emblem; the middle one is close enough that only part of the table shows (owner) |
+| Light and shade | the look of the photos | overlays, strong in the room, weak on the flat console |
+
+- **Room** is for looking: drag or arrow keys turn the eye, a click on a panel walks up to it on the flat console. The boards in it are the live ones. The wall in front of the console is left away.
+- **Manual** (button, or the binder on the table): our two chapters of `nss_manual/` and the test board. Built by `tools/make_nss_binder.js`, which refuses references to our own files. One plain paragraph at the start of each chapter says what it is (owner: "Why did you include my own file paths in the procedure?" "Actually keep that paragraph at the beginning."). The ship's own papers stay out until the rights are settled.
+- No separate maintenance schedule was found, so none is drawn. The cabinets open (§6.4); television and auxiliary panels are scenery and say so.
+- The keyboard never lands on a control when walking up (critic, round 2).
+
 ---
 
 ## 8. Build order and checks
@@ -603,6 +669,8 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | **A. Drawing** | any time | all six panels drawn with no plant behind them: fake readings, lamp test, phone layout | Tim has seen it and it reads on a phone |
 | **B. By hand** | engine step 2 | every by-hand control, all gauges, alarms, radiation, the phone | rods to critical by SOP 1104 and on to 12.5 MW from the panel and the phone; port to sea and back; EOP 2, 4 and 8 played through |
 | **C. Automatic and failures** | engine step 3 | auto positions, station selectors | every failure of E 10 shows on at least one gauge or window |
+
+**Stage A goes part by part.** *(OWNER RULING, 2026-12-30: "When we build the console we should go through the pictures and design each component as accurately as possible.")* List every kind of part on the console; for each, note its shape, colors, scale and lettering from the best photos; draw it once as a reusable part; lay it beside the photo and correct it. Tim sees the comparison sheets before the panels are finished. The sheets hold other people's photos, so they never go into the repository (rule 9). Where today's photos and the 1960s ones differ, 1965 wins (P2).
 
 **Stage B needs the engine interface,** so E 12 now has it at the end of step 2.
 **Low pressures:** the gauges run 0 to 2,000 psig, too coarse for the 110 to 125 psig of a cold start. Use pressurizer temperature, 344 to 353 °F, and a **pressure and temperature chart** (PS-09 Figure II) in the heatup scenario.
@@ -632,7 +700,7 @@ The panel needs readings, protection and real systems, so it starts when engine 
 | Engine interface at the end of step 2, not in step 3 | section 8 |
 | Reactor space fans, boards B-109-1 and 2, rod oil motor heat (the hidden failure, §27.4); lubricating oil pressures | phone jobs, windows 79, 85 to 88, 93 to 96, 119, 144 |
 
-`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor's page and have no control here.
+`inject_failure`, `clear_failure` and `set_instrument_failure` belong to the instructor and have no control on the board. The page has a menu, Casualties (2026-12-31): three holes in the reactor's own cold pipe, always inside the containment (1/4 in, 3 in, and the whole 12.56 in pipe: what each does is in the engine spec, "Primary pipe break"), four steam breaks and three of a boiler's feed line (whole inside the containment, whole before its stop valve, and a 1 in² leak inside the containment that the feed meter does not show: the level and the containment pressure tell of it, and she does not scram by herself within five minutes), pressed again to mend.
 Alarm commands belong to the control layer, not the engine. The names are proposals.
 
 ---

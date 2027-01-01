@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NS Savannah, control room console</title>
+<link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="nss_reactor.css">
+</head>
+<body>
+<header id="top">
+  <div id="title"><h1>NS Savannah <span>control room console, 1965</span></h1>
+    <p id="notice"><b>Drawing only. Nothing is connected.</b> <span>Every reading here is made up.</span></p></div>
+  <nav id="strip" aria-label="The six panels, left to right as the operator sees them"></nav>
+  <details id="set"><summary>Settings</summary><div id="tools">
+    <fieldset id="viewset" aria-label="Show"><span class="lg">Show</span><button data-view="up">Upright</button><button data-view="desk">Desk</button><button data-view="both">Both</button></fieldset>
+    <fieldset aria-label="Words"><span class="lg">Words</span><button data-learn="0">Industry</button><button data-learn="1">Learning</button></fieldset>
+    <fieldset aria-label="Units"><span class="lg">Units</span><button data-si="0">US</button><button data-si="1">SI</button></fieldset>
+    <fieldset aria-label="Paint"><span class="lg">Paint</span><button data-paint="1965">1965</button><button data-paint="later">Later</button></fieldset>
+    <fieldset id="helps" aria-label="Helps"><span class="lg" title="The glow, the key readings and the pinned gauges. The ship had none of them.">Helps</span><button data-help="1">On</button><button data-help="0">Off</button></fieldset>
+    <fieldset id="speeds" aria-label="Ship time" title="How fast ship time runs. It drops to 1 when an alarm sounds. In a hidden tab the browser slows it down."><button data-speed="1">1&times;</button><button data-speed="5">5&times;</button><button data-speed="20">20&times;</button></fieldset>
+    <details class="menu" id="from"><summary title="Where you take the ship over">Start</summary><div><div id="starts"></div><div id="lessons"></div><p id="sure" role="status" hidden></p><button data-do="again">Start over</button><p id="makers">The dials carry their makers' names, such as General Electric, Westinghouse, Bailey and Honeywell. This simulator has no connection with any of these companies.</p></div></details>
+    <details class="menu" id="find"><summary title="Find a gauge">Find</summary><div><button data-find="t_avg_plant">Average temperature</button><button data-find="g-boiler-stbd">Boiler level, starboard</button><button data-find="g-boiler-port">Boiler level, port</button><button data-find="pump-1-b">Reactor pump 1</button><button data-find="thr-ahead">Throttle, ahead</button><button data-find="rec-power">Reactor power</button><button data-find="g-pzr">Pressurizer</button><button data-find="shaft">Shaft speed</button><button data-find="telegraph">Bridge orders</button><button data-find="scram">Scram button</button></div></details>
+    <details class="menu" id="demo"><summary>Demo</summary><div><button data-do="alarm">Show an alarm</button><button data-do="order">Order from the bridge</button><button data-do="bridge">Bridge asks for scram</button><button data-do="lamps">Lamp test</button><button data-do="log">Alarm log</button><button data-do="sound" aria-pressed="false">Horn sound</button></div></details>
+    <details class="menu" id="break" hidden><summary>Casualties</summary><div></div></details>
+    <button id="rx" aria-pressed="false" title="Inside the reactor" hidden>Cutaway</button>
+    <button id="roomgo" aria-pressed="false">Room</button>
+    <button id="manual">Manual</button>
+    <details class="menu" id="twin"><summary title="A second window">Window 2</summary><div><button data-win2="console">Another console</button><button data-win2="reactor">Inside the reactor</button></div></details>
+  </div></details>
+</header>
+<section id="guide" aria-label="Lesson" hidden>
+  <p id="gcount"></p><div id="gtext"><p id="gdo" role="status"></p><p id="gwhy"></p><p id="ghorn" hidden></p></div><p id="gnow"></p>
+  <div id="gkeys"><button id="gshow">Show me</button><button id="gjob">Send him</button><button id="gskip">Skip</button><button id="gend">End lesson</button></div>
+</section>
+<div id="pins" role="group" aria-label="Pinned gauges" hidden></div>
+<div id="bar" role="group" aria-label="Always at hand">
+  <button id="scram"><b>SCRAM</b><span>all rods in</span></button>
+  <button data-do="silence">Silence</button><button data-do="ack">Ack&shy;nowledge</button><button data-do="reset">Reset</button>
+  <p id="horn" aria-live="polite"></p>
+  <div id="keys" aria-label="Key readings" role="group"></div>
+</div>
+<main>
+  <svg id="world" xmlns="http://www.w3.org/2000/svg" aria-label="The console. Click a control to use it, or a painted valve or pump to find its control. Click anything else to step back to the whole board." role="group"></svg>
+  <div id="far" role="group" aria-label="The whole board. Choose a section to walk up to it." hidden></div>
+  <div id="cards" hidden></div>
+  <section id="roomview" hidden aria-label="The control room"></section>
+  <section id="binder" hidden role="dialog" aria-label="Plant manual"></section>
+  <section id="rxpane" hidden aria-label="Inside the reactor"></section>
+</main>
+<p id="said" class="ear" role="status" aria-live="polite"></p>
+<div id="tip" aria-hidden="true"></div>
+<aside id="sheet" hidden aria-label="Details"></aside>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<noscript><p>This page needs scripts to draw the console.</p></noscript>
+<script src="nss_console_data.js"></script>
+<script src="nss_console_parts.js"></script>
+<script src="nss_console_draw.js"></script>
+<script src="nss_console_room.js"></script>
+<script src="nss_console_link.js"></script>
+<script src="nss_demo.js"></script>
+<script src="nss_console_far.js"></script>
+<script src="nss_twin.js"></script>
+<script src="nss_guide.js"></script>
+<script src="nss_console.js"></script>
+<!-- the plant: the engine in its order, then what puts it behind the board -->
+<script src="../../engines/pwr2/pwr2_water.js"></script>
+<script src="../../engines/pwr2/pwr2_vtable.js"></script>
+<script src="../../engines/pwr2/pwr2_break.js"></script>
+<script src="../../engines/nss/nss_data_loop.js"></script>
+<script src="../../engines/nss/nss_core.js"></script>
+<script src="../../engines/nss/nss_loop.js"></script>
+<script src="../../engines/nss/nss_data_reactor.js"></script>
+<script src="../../engines/nss/nss_reactor.js"></script>
+<script src="../../engines/nss/nss_data_boiler.js"></script>
+<script src="../../engines/nss/nss_boiler.js"></script>
+<script src="../../engines/nss/nss_data_pressurizer.js"></script>
+<script src="../../engines/nss/nss_pressurizer.js"></script>
+<script src="../../engines/nss/nss_plant.js"></script>
+<script src="../../engines/nss/nss_data_services.js"></script>
+<script src="../../engines/nss/nss_electric.js"></script>
+<script src="../../engines/nss/nss_services.js"></script>
+<script src="../../engines/nss/nss_data_steam.js"></script>
+<script src="../../engines/nss/nss_steam.js"></script>
+<script src="../../engines/nss/nss_ship.js"></script>
+<script src="../../engines/nss/nss_data_aux.js"></script>
+<script src="../../engines/nss/nss_aux.js"></script>
+<script src="../../engines/nss/nss_data_protection.js"></script>
+<script src="../../engines/nss/nss_protection.js"></script>
+<script src="../../engines/nss/nss_data_containment.js"></script>
+<script src="../../engines/nss/nss_containment.js"></script>
+<script src="../../engines/nss/nss_data_radiation.js"></script>
+<script src="../../engines/nss/nss_radiation.js"></script>
+<script src="../../engines/nss/nss_data_instruments.js"></script>
+<script src="../../engines/nss/nss_instruments.js"></script>
+<script src="../../engines/nss/nss_data_whole.js"></script>
+<script src="../../engines/nss/nss_whole.js"></script>
+<script src="../../engines/nss/nss_data_desk.js"></script>
+<script src="../../engines/nss/nss_desk.js"></script>
+<script src="nss_plant.js"></script>
+<script src="../diagram/board/std_pipe.js"></script>
+<script src="nss_reactor_data.js"></script>
+<script src="nss_reactor_draw.js"></script>
+<script src="nss_reactor_pane.js"></script>
+<script src="nss_live.js"></script>
+<script src="nss_binder_pages.js"></script>
+<script src="nss_room_view.js"></script>
+</body>
+</html>

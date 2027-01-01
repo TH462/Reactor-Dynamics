@@ -174,7 +174,7 @@ function make(o){o=Object.assign({q0:69,am:null,ad:-1.5e-5,Kf:5.0,flow:1,UA:6.4e
  s.T.sg=[];let T=th;for(let i=0;i<NS;i++){T=s.Ts+(T-s.Ts)/(1+ntu/NS);s.T.sg.push(T)}
  // re-solve Ts for the discrete cells
  {const a=Math.pow(1/(1+ntu/NS),NS);s.Ts=(tc-th*a)/(1-a);T=th;s.T.sg=[];for(let i=0;i<NS;i++){T=s.Ts+(T-s.Ts)/(1+ntu/NS);s.T.sg.push(T)}}
- s.Tf2=o.Kf*o.q0*ps2*2*.87;s.Tf3=o.Kf*o.q0*ps3*2*1.0;s.c=bet.map((b,i)=>b/(lam[i]*L)*o.q0);
+ s.Tf2=o.Kf*o.q0*ps2*2;s.Tf3=o.Kf*o.q0*ps3*2*1.0;s.c=bet.map((b,i)=>b/(lam[i]*L)*o.q0);
  s.H=[.02,.02,.022].map(f=>f*o.q0);
  s.Mf=508;s.Ms1=th;s.ref={m2:(tc+t2)/2,m3:(t2+t3)/2,f2:s.Tf2+(tc+t2)/2,f3:s.Tf3+(t2+t3)/2};s.steam=o.q0*MW/(hg(Psat(s.Ts))-o.hf);s.Q=o.q0;return s}
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -189,8 +189,8 @@ function step(s,dt,steam){const o=s.o;const w=FULL*s.fl/3600; // lb/s
  const dl=[.1,.01,.0005];let H=0;for(let j=0;j<3;j++){s.H[j]+=dt*dl[j]*([.02,.02,.022][j]*s.n-s.H[j]);H+=s.H[j]}
  const q=s.n*(1-.062)+H;s.Q=q;
  // fuel: rise above coolant relaxes with tau
- const tf=1080*o.Kf*3600/MW;s.Tf2+=dt/tf*(o.Kf*q*.436*2*.87-s.Tf2);s.Tf3+=dt/tf*(o.Kf*q*.564*2-s.Tf3);
- const q2=s.Tf2/(o.Kf*2*.87),q3=s.Tf3/(o.Kf*2); // MW to coolant
+ const tf=1080*o.Kf*3600/MW;s.Tf2+=dt/tf*(o.Kf*q*.436*2-s.Tf2);s.Tf3+=dt/tf*(o.Kf*q*.564*2-s.Tf3);
+ const q2=s.Tf2/(o.Kf*2),q3=s.Tf3/(o.Kf*2); // MW to coolant
  const wc=w*(1-o.byp);const Tn={};let prev=T.out[1];
  const adv=(id,Tin,tau,Qmw,flw)=>{const N=T[id].length,mcell=tau*o.scaleMass*FULL_LIST/3600/N;const a=T[id].slice();let up=Tin;for(let i=0;i<N;i++){const h=(Qmw||0)*MW/3600/N;a[i]=T[id][i]+dt*(flw*(up-T[id][i])*cp+h)/(mcell*cp);up=T[id][i]}Tn[id]=a;return up};
  let x=adv('in',T.out[1],1.36,0,w);const xin=adv('p1',x,4.15,0,w);
@@ -206,11 +206,11 @@ function run(o,T,fn,log){o.scaleMass=1;const s=make(o);s.o.scaleMass=1;const s0=
 const show=(t,r)=>{console.log('\n'+t);console.log('    t s   power MW  Tavg F  steam psig');for(const z of r.out)console.log('  '+[z[0].toFixed(0).padStart(5),z[1].toFixed(1).padStart(9),z[3].toFixed(1).padStart(8),z[4].toFixed(0).padStart(9)].join(' '))};
 const lerp=(a,b,x)=>a+(b-a)*Math.max(0,Math.min(1,x));
 
-/* Kf, fuel rise in F per MW: 5.0, by hand from the 1260 pin data. With Doppler as printed that gives only -0.85 cents/MW. Doppler x1.46 brings it to -1.2, the 1260 model fitted to the ship
+/* Kf, fuel rise in F per MW: 5.0, by hand from the 1260 pin data. With Doppler as printed that gives only -0.87 cents/MW. Doppler x1.41 brings it to -1.2 (was 1.46 until 2026-12-30, when an unsupported 0.87 on the pass 2 fuel rise came out), the 1260 model fitted to the ship
  * (its p 82 says that model's Doppler is the more powerful one); the ship's own test, NSS 110, gave -1.3. The other way, 7.3 with Doppler as printed, stores 46 % more heat in the fuel. */
-const base={ad:-1.14e-5*1.46,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
+const base={ad:-1.14e-5*1.41,Kf:5.0,Cfast:45000,Cslow:60000},f1=x=>x.toFixed(1);
 {const c=MW/(FULL*cp),e=c/.88,m2=-c/2+e*.218,m3=-c/2+e*.718,d=1e-3,k=T=>(Riso(T+d)-Riso(T-d))/(2*d)/cent-base.ad/cent;
- const M=k(508)*(.442*m2+.558*m3),dop=(Kf,x)=>-1.14e-5*x/cent*(.29*(Kf*.7586+m2)+.71*(Kf*1.128+m3)),D=dop(base.Kf,1.46);
+ const M=k(508)*(.442*m2+.558*m3),dop=(Kf,x)=>-1.14e-5*x/cent*(.29*(Kf*.872+m2)+.71*(Kf*1.128+m3)),D=dop(base.Kf,1.41);
  console.log('  other ways: fuel rise 5.0, Doppler as printed',(M+dop(5,1)).toFixed(2)+'; fuel rise 7.3, Doppler as printed',(M+dop(7.3,1)).toFixed(2),'; MODERATOR ALONE at 508 F',k(508).toFixed(2));
  console.log('POWER COEFFICIENT at constant Tavg: moderator',M.toFixed(2),'fuel',D.toFixed(2),'total',(M+D).toFixed(2),'cents/MW (ship: -1.0 to -1.5 in tests, -1.3 in NSS 110; 1260 fitted model -1.2, both 1260 p 82; RC-04 implies -0.74)');
  console.log('ISOTHERMAL at 508 F, A banked:',(k(508)+base.ad/cent).toFixed(2),'cents/F; fuel time constant',(1080*base.Kf*3600/MW).toFixed(1),'s')}
@@ -225,7 +225,7 @@ const mean=s=>VOL.reduce((a,v)=>a+v[1]*avg(s.T[v[0]]),0)/VOL.reduce((a,v)=>a+v[1
   const y=rho+3.43*sm(D,t);if(t>=60){a+=y*(45-n);b+=(45-n)**2}for(const z of [60,120,180,240,300,360])if(Math.abs(t-z)<dt/2)o.push((y/(45-n)).toFixed(2))}
  console.log('\nT1 BY THE SHIP\'S OWN NUMBERS, no plant model: her power and true average temperature, rods still, need a power coefficient of -'+(a/b).toFixed(2),'cents/MW (minutes 1 to 6:',o.join(' ')+')')}
 {const hfe=1203-45*MW/175000;console.log('\nT1 Yorktown 3D, four pumps, rods still. Feed enthalpy so that 175,000 lb/hr is 45 MW:',Math.round(hfe),'Btu/lb; 50,000 lb/hr is then',(50000*(1200-hfe)/MW).toFixed(1),'MW');
- for(const [nm,x] of [['as specified',{}],['no steel',{Cfast:0,Cslow:0}],['Doppler as printed, power coefficient -0.85',{ad:-1.14e-5}],['fuel rise 7.3, Doppler as printed',{Kf:7.3,ad:-1.14e-5}],['feed at 270 F',{hf:hl(270,600)}],['two pumps, one per loop',{flow:4.6/7.62}]]){let ind=508,b0=null,q=[],mx=0;
+ for(const [nm,x] of [['as specified',{}],['no steel',{Cfast:0,Cslow:0}],['Doppler as printed, power coefficient -0.87',{ad:-1.14e-5}],['fuel rise 7.3, Doppler as printed',{Kf:7.3,ad:-1.14e-5}],['feed at 270 F',{hf:hl(270,600)}],['two pumps, one per loop',{flow:4.6/7.62}]]){let ind=508,b0=null,q=[],mx=0;
  run(Object.assign({q0:45,hf:hfe},base,x),361,{pre:(s,t)=>{ind+=.02/20*((s.tav||508)-ind);const m=mean(s);if(b0===null)b0=m;mx=Math.max(mx,m-b0);for(const z of T1.t)if(Math.abs(t-z)<.01)q.push({MW:s.n,dT:m-b0,tg:ind,ps:Psat(s.Ts)-14.7})},steam:t=>lerp(175000,50000,t/23)},[]);
  console.log('  '+nm+' (highest true rise '+f1(mx)+' F); * misses its limit');
  for(const [k,l] of [['MW','power MW'],['dT','true average rise F'],['tg','(Th+Tc)/2 by gauge'],['ps','steam psig']])console.log('    '+l.padEnd(20),q.map((v,i)=>((k==='ps'?Math.round(v[k]):f1(v[k]))+'/'+T1[k][i]+(T1.lim[k]&&Math.abs(v[k]-T1[k][i])>T1.lim[k][i]?'*':'')).padStart(13)).join(''))}}

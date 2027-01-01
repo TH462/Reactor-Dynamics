@@ -92,7 +92,7 @@ cancelled. Then, in this order:
 - if the push run is red, the pull request is red without running anything: mend and push, or re-run the failed jobs of the push run and,
   when it is green, choose **Re-run all jobs** on the pull request's run (`gh run rerun <id>`, without `--failed`). "Re-run failed jobs" there
   repeats only the last job with the old answer, red again;
-- after the merge, the pushes of `main` and of `develop` have the tested tree: `proven`, green in a minute. If either starts 19 shards, the
+- after the merge, the pushes of `main` and of `develop` have the tested tree: `proven`, green in a minute. If either starts 20 shards, the
   tree is NOT the one tested: look at what the merge brought in (`git diff <develop tip> <merge>`), do not wave it through.
 
 ## 2. Decide the version — read it, never recall it

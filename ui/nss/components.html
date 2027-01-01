@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NS Savannah console: the parts</title>
+<style>
+body { margin: 0; background: var(--panel); color: #1d211e; font: 16px/1.45 "Helvetica Neue", Arial, sans-serif; }
+header { padding: 22px 28px 14px; border-bottom: 2px solid var(--frLo); }
+h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; }
+header p { margin: 0 0 10px; max-width: 64em; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
+label { padding: 6px 0; cursor: pointer; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); }
+section { padding: 18px 28px 20px; border-bottom: 1px solid rgba(40, 60, 45, .35); min-width: 0; }
+h2 { margin: 0; font-size: 18px; font-weight: 600; }
+section p { margin: 2px 0 12px; max-width: 46em; }
+.row { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: flex-end; }
+figure { margin: 0; max-width: 100%; }
+figure svg { max-width: 100%; height: auto; display: block; }
+figcaption { font-size: 14px; margin-top: 4px; }
+input:focus-visible { outline: 3px solid #1b4fa0; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+<h1>NS Savannah control room: the parts of the console</h1>
+<p>Each kind of part is drawn once here and used all over the console. Shapes and lettering were read from photographs of the ship; COMPONENTS.md says how sure each one is. Nothing on this page is connected to a plant.</p>
+<fieldset><legend style="float:left;padding:6px 14px 6px 0">Paint</legend>
+<label><input type="radio" name="paint" value="1965" checked> 1965, green frames as in service</label>
+<label><input type="radio" name="paint" value="later"> Later, blue frames as in recent photographs</label></fieldset>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<main id="parts"></main>
+<script src="nss_console_parts.js"></script>
+<script src="nss_components_page.js"></script>
+<script>
+(function () {
+  var N = globalThis.RD.nss; document.getElementById('defs').innerHTML = N.DEFS;
+  function paint(n) { document.body.style.cssText = N.paintCss(n); }
+  paint('1965'); N.showParts(document.getElementById('parts'), 1.25);
+  document.querySelector('fieldset').addEventListener('change', function (e) { paint(e.target.value); });
+})();
+</script>
+</body>
+</html>

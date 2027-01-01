@@ -470,7 +470,7 @@ function sheetFault(src, out) {
 [['public', pub], ['preview', prev]].forEach(function (p) {
   var bad = [], n = 0, want = 0;   // want: the sheets of the source, less those the build leaves at home
   ['ui', 'site'].forEach(function (d) {
-    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f); }).length;
+    want += relFiles(path.join(ROOT, d)).filter(function (f) { return /\.css$/.test(f) && !/^nss\//.test(f); }).length;   // ui/nss: the NS Savannah, held back until she is released
     relFiles(path.join(p[1].dir, d)).filter(function (f) { return /\.css$/.test(f); }).forEach(function (f) {
       var name = d + '/' + f, e = sheetFault(fs.readFileSync(path.join(ROOT, name), 'utf8'), fs.readFileSync(path.join(p[1].dir, name), 'utf8')); n++; if (e) bad.push(name + ' ' + e);
     });

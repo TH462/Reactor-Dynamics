@@ -84,7 +84,9 @@ const NOT_PUBLISHED = ['test_pwr2.html', 'test_bwr.html', 'test_rbmk.html', 'tes
  * test/run_site_build.js proves the result rather than the intent: it requires every `*.html`
  * in the built output to be a declared page, so a new dev page anywhere under a published
  * directory is a red rather than a live url. */
-const WITHHELD_DIRS = { ui: new Set(['test_panel']) };
+/* nss: the NS Savannah is not released. Releasing her means publishing console.html and what it loads, and still
+ * holding back components.html, reactor.html, their two page scripts and the notes (*.md). */
+const WITHHELD_DIRS = { ui: new Set(['test_panel', 'nss']), engines: new Set(['nss']) };
 
 /* Generated earlier in the build. `download/` may be absent on a bare local run and
  * that is not an error — the page degrades to no metadata line. */

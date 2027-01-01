@@ -588,7 +588,7 @@ check('LIGHT', 'the record', (here.length - bare.length) + ' of ' + here.length 
 check('LIGHT', 'the record', 'every runner names itself', realNames.every(function (r) { return here.indexOf(r) < 0 || REAL[r].files.indexOf('test/' + r) >= 0; }) ? 'the hook was in the process' : null);
 check('LIGHT', 'the record', 'a page test names what its page loads', ['ui/shell.html', 'ui/shell.css', 'ui/app.js', 'engines/pwr2/pwr2_core.js'].every(function (f) { return (REAL['verify_e2e_ui.js'] || { files: [] }).files.indexOf(f) >= 0; }) ? 'requests of the page, not only reads of Node' : null);
 var hers = {}; realNames.forEach(function (r) { if (!dox.SHIP_RUN.test(r)) REAL[r].files.forEach(function (f) { if (dox.SHIP.test(f)) hers[r] = 1; }); }); hers = Object.keys(hers).sort();
-check('LIGHT', 'the record', 'SLS-100 runners that read a Savannah file: ' + (hers.join(', ') || 'none'), hers.every(function (r) { return ['run_doc_budget.js', 'run_hardrules.js', 'run_portable.js', 'run_session_labels.js', 'run_site_build.js'].indexOf(r) >= 0; }) ? 'only those that read or pack the whole tree' : null);
+check('LIGHT', 'the record', 'SLS-100 runners that read a Savannah file: ' + (hers.join(', ') || 'none'), hers.every(function (r) { return ['run_ci_shards.js', 'run_doc_budget.js', 'run_glow_stacking.js', 'run_hardrules.js', 'run_portable.js', 'run_procdocs.js', 'run_session_labels.js', 'run_site_build.js'].indexOf(r) >= 0; }) ? 'only those that read or pack the whole tree' : null);
 var RL = require('../tools/record_loads.js'), rt = REC(); ['run_board_b.js', 'run_core.js'].forEach(function (r) { rt[r].files.push('ui/both1.js', 'ui/both2.js'); });
 check('LIGHT', 'record_loads', 'pack() makes a set of files with the same readers', JSON.stringify(RL.pack(rt).sets) === '{"ui/both1.js":["ui/both1.js","ui/both2.js"]}' ? 'or the next check would test nothing' : null);
 check('LIGHT', 'record_loads', 'pack() and unpack() give back what went in', JSON.stringify(RL.unpack(RL.pack(rt))) === JSON.stringify(Object.keys(rt).sort().reduce(function (o, k) { o[k] = { files: rt[k].files.slice().sort(), dirs: rt[k].dirs }; return o; }, {})) ? 'no file lost in a set' : null);
@@ -734,7 +734,8 @@ if (N >= 2) {
   /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
    * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
    * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
-  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js' || f === 'run_ckl_paused.js'; });
+  var NSS_FORKS = ['run_nss_plant.js', 'run_nss_whole.js', 'run_nss_protection.js', 'run_nss_containment.js', 'run_nss_radiation.js', 'run_nss_instruments.js', 'run_nss_voyage.js', 'run_nss_desk.js', 'run_nss_console_plant.js', 'run_nss_room.js', 'run_nss_room_b.js'];   // the NS Savannah runners of two processes
+  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js' || f === 'run_ckl_paused.js' || NSS_FORKS.indexOf(f) >= 0; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;
     outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });

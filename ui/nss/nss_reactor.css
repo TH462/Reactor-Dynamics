@@ -1,0 +1,23 @@
+/* nss_reactor.css: the reactor cutaway. Steel is quiet, in two tones with a light edge, as on the picture that hangs in the ship; water carries the
+ * temperature colors of the SLS-100 and the core its blue light; the picked group is the one bright thing. A rod off its group has a bar across it: a
+ * shape, because red beside yellow is no difference to many eyes. */
+.nss-rx { --w-in: #38a84e; --w-mid: #38a84e; --w-out: #c6d63a; --f-in: #fff; --f-out: #fff; --glow2: 0; --glow3: 0; --line: #20272a; display: block; height: 100%; width: auto; max-width: 100%; }
+.nss-near { width: 100%; height: auto; }
+.nss-rx .steel { fill: #747c81; stroke: #d9dedf; stroke-width: .7; } .nss-rx .forge { fill: #868e92; } .nss-rx .stud { fill: #b6bcbe; stroke: var(--line); stroke-width: .6; } .nss-rx .mount { fill: #cfd3cf; stroke: var(--line); stroke-width: .5; } .nss-rx .edge { fill: none; stroke: #d9dedf; stroke-width: 1.2; } .nss-rx .torn { fill: none; stroke: #1d211e; stroke-width: 2.2; }
+.nss-rx .part { fill: #9a9189; stroke: var(--line); stroke-width: .5; } .nss-rx .block { fill: #a79d94; stroke: var(--line); stroke-width: .5; }
+.nss-rx .w-in { fill: var(--w-in); } .nss-rx .w-mid { fill: var(--w-mid); } .nss-rx .w-out { fill: var(--w-out); } .nss-rx .hole { fill: var(--w-out); stroke: var(--line); stroke-width: .4; } .nss-rx .dry { fill: #a9b1b5; }
+.nss-rx .fuel { fill: #2b3237; stroke: #0d1012; stroke-width: .4; } .nss-rx .end { fill: #4a4f54; stroke: #0d1012; stroke-width: .4; } .nss-rx .pin { stroke: #59636a; stroke-width: .3; } .nss-rx .coil { fill: none; stroke: #c9ced0; stroke-width: .5; } .nss-rx .bolt { fill: #c9ced0; } .nss-rx .bare { fill: #b9826a; opacity: .72; }
+.nss-rx .glow { mix-blend-mode: screen; pointer-events: none; } .nss-rx .glow rect { fill: #3f9dff; fill-opacity: .7; } .nss-rx .g2 { opacity: var(--glow2); } .nss-rx .g3 { opacity: var(--glow3); }
+.nss-rx .absorb { fill: #15181a; stroke: #cfd6d8; stroke-width: .6; } .nss-rx .follow { fill: #c3c9cb; stroke: var(--line); stroke-width: .4; } .nss-rx .web { fill: #e9edee; } .nss-rx .shaft { fill: #d7dddf; stroke: var(--line); stroke-width: .3; } .nss-rx .spring { stroke: var(--line); stroke-width: .8; }
+.nss-rx .dr { fill: #868e92; stroke: #14181a; stroke-width: .35; } .nss-rx .motor { fill: #5c656a; } .nss-rx .screw { fill: #596165; } .nss-rx .couple { fill: #b6bdc0; stroke: #14181a; stroke-width: .3; } .nss-rx .carriage { fill: #f1f4f4; stroke: #14181a; stroke-width: .4; } .nss-rx .bar { display: none; stroke: #ff6a55; stroke-width: 1.1; fill: none; } .nss-rx .case { stroke: #14181a; stroke-width: 2; }
+.nss-rx .back .dr { fill: #50585c; } .nss-rx .back .motor { fill: #394044; } .nss-rx .back .screw { fill: #41494d; } .nss-rx .back .couple { fill: #7f888c; } .nss-rx .back .carriage { fill: #a4adb0; } .nss-rx .back .shaft { fill: #7f888c; }
+.nss-rx .gl { font: 600 8.8px "Helvetica Neue", Arial, sans-serif; text-anchor: middle; fill: #e3e0d0; } .nss-rx .back .gl { fill: #a9afa6; } .nss-rx .lead { stroke: #8b938d; stroke-width: .4; fill: none; } .nss-rx .under { display: none; stroke: #ffd34d; stroke-width: 1.4; }
+.nss-rx .lit .carriage, .nss-rx .lit .couple, .nss-rx .lit .motor { fill: #ffd34d; } .nss-rx .lit .absorb { stroke: #ffd34d; stroke-width: 1.1; } .nss-rx .lit .gl { fill: #ffd34d; font-weight: 700; } .nss-rx .lit .under { display: inline; }
+.nss-rx .off .carriage { stroke: #ff6a55; stroke-width: .9; } .nss-rx .off .gl { fill: #ff8a78; } .nss-rx .off .bar { display: inline; }
+.nss-rx .nm text, .nss-rx .sc, .nss-rx .cap { font: 8.8px "Helvetica Neue", Arial, sans-serif; fill: #e3e0d0; }  .nss-rx .nm circle { fill: #e3e0d0; }
+.nss-rx .run { fill: none; } .nss-rx .f-in { stroke: var(--f-in); } .nss-rx .f-out { stroke: var(--f-out); } .nss-rx .tip path { fill: #fff; stroke: var(--line); stroke-width: .35; } .nss-rx .still .tip { display: none; } .nss-rx .still .run { opacity: .35; }
+.nss-rx .cbox { fill: #171a18; stroke: #8b938d; stroke-width: .5; } .nss-rx .grid { stroke: #5b645e; stroke-width: .45; }
+.nss-near .out, .nss-near .who { display: none; }
+.nss-map .mv { fill: #2a302c; stroke: #77807a; } .nss-map .mf { fill: #39413c; } .nss-map .cutline { stroke: #e3e0d0; stroke-width: .8; stroke-dasharray: 2 1; }
+.nss-map .mr rect { fill: #191c1a; stroke: #77807a; stroke-width: .4; } .nss-map .mr text { font: 600 5.2px "Helvetica Neue", Arial, sans-serif; text-anchor: middle; fill: #e3e0d0; } .nss-map .lit rect { fill: #ffd34d; } .nss-map .lit text { fill: #161b18; }
+.nss-map .bar { display: none; stroke: #ff6a55; stroke-width: 1.3; } .nss-map .off rect { stroke: #ff6a55; stroke-width: 1; } .nss-map .off .bar { display: inline; }

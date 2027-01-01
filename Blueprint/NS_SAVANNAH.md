@@ -1,6 +1,6 @@
 # NS Savannah: source data for the next plant
 
-**Status: RECORD of sources (issue #975). Nothing is built, and work starts only after the current PWR is finished.**
+**Status: RECORD of sources (issue #975). The engine is being built since 2026-12-30, from `NSS_ENGINE_SPEC.md`.**
 
 **What is still missing is listed just below, under "Wanted". All source links follow, under "All links". Inside views of components: section 22. Control panel map and alarm set points: section 23. The ship, crew and real events for scenarios: section 24. Room panoramas, deck plans and the telegraph: section 25. Engine room drawings, control room floor plan, meter ranges, pressurizer and rod drive behavior: section 26. Rod group map, McCready's console drawing and notebook: section 27. Bridge speed table, pump cooling limits, official colors, wall cutaways: section 28. Core bypass flow, McCready's reactor sketch read in full, boiler tube bundle photos: section 29. Radiation monitors and set points, containment cooling and entry rules, system code letters: section 30. Numbers checked by calculation, and the engine spec: section 31.**
 
@@ -17,7 +17,7 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 
 ## Wanted: useful things not in hand
 
-**Updated 2026-12-29.** Most useful first. "Tim" means a person with a normal browser can probably get it.
+**Updated 2026-12-31.** Most useful first. "Tim" means a person with a normal browser can probably get it.
 
 | # | Item | Why it matters | Where it probably is | What happened |
 |---|---|---|---|---|
@@ -27,10 +27,11 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 4 | **Full size console photos** | read every label, gauge scale and alarm window | Commons: control room MD2 and SCRAM MD2 (Tim) | **read online, section 23.** A file copy would sharpen the blurred labels |
 | 5 | **Library of Congress photos 118 to 123 and 138** | rod, reactor and steam panels close up | loc.gov (Tim) | human check on the site |
 | 6 | **Section of a primary pump** | the one main component with no inside view | Safety Assessment I, Figure 22; ask the NRC or MARAD for a complete copy | listed in the book, but the scan goes from Figure 21 to 23 |
-| 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library | catalog record only |
+| 7 | **Operating Manual Vol 2, 1960** | alarm response and all procedures, 906 pages | MARAD, ship's library; not yet tried: HathiTrust and ROSA P in a normal browser (Tim), National Archives catalog (record groups 178 and 326), WorldCat for an interlibrary loan, Commerce Department library (TRID 3436), Independence Seaport Museum (New York Shipbuilding papers) | catalog record only; no scan found online 2026-12-31 |
+| 7a | **Safeguards Report Vol III, BAW-1164** | how the operating manual was developed | HathiTrust, perhaps (Tim); not checked | OSTI has the record without a file |
 | 8 | Alarm windows | - | - | **done, section 23.2** |
 | 9 | Boiler level tap heights and controller settings | the level gauge, swell and feed control | vendor drawings; items 1 and 10 | drum size and likely taps found (section 22.3); controller settings still missing |
-| 10 | Lawson and Turso 2012, full text | working level control model with swell | ResearchGate, author copy or a library (Tim) | abstract and figure pages only |
+| 10 | Lawson and Turso 2012, full text | working level control model with swell | from Tim, 2026-12-31 | **read, section 31, end.** Controller gains and swell gains are not in it |
 | 11 | Control band curve for group A | where the rods should sit at each power | ship's library | not on the site; the rest of RC-04 is |
 | 12 | Maneuvering procedure, SOP 4101; boilers, SOP 5100 | leaving port and stopping, step by step | procedures site (Tim) | titles only |
 | 13 | EOP 5, 7, 9, 10 | other casualties to simulate | - | **read, section 37** |
@@ -38,11 +39,12 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 | 15 | Training Manual Vols 1 and 2 | how the crew learned the plant | MARAD (TRID 3233, 3234) | catalog record only |
 | 16 | HAER field notebooks | measured dimensions behind the drawings | Library of Congress, by request | named on drawing sheets 19 and 20 |
 | 17 | Insides of the condenser, deaerator, feed heaters, turbine generators | engine room cutaway | vendor manuals; ship's library | **outside shapes and places now found (section 26.2)**; insides from type |
-| 18 | Kings Point simulator papers; DUN-SA-126 | how the original simulator behaved | Merchant Marine Academy; OSTI (Tim) | OSTI did not answer |
+| 18 | Kings Point simulator papers | how the original simulator behaved | Merchant Marine Academy | DUN-SA-126 is in hand |
 | 19 | The "500 or more drawings" in a forum post | could include vendor drawings | the poster (see links) | not contacted |
 | 20 | **Two articles on the 1964 hurricane shutdown** | the best real scenario found; cause and restart in detail | Baltimore Sun, 19 May 2019; Joy Tsao, Substack (Tim, links in section 24) | only extracts seen; both sites refuse Claude's reader |
 | 21 | Shaft rpm for each telegraph order | slow, half, full | SOP 4101 | **nearly solved: maneuvering speeds found, section 28.1.** Only the match to each word is inferred |
 | 22 | **The rest of McCready's 1965 notebook** | one hand-drawn page per system, by code letters: power supplies, valves, crew tips | wherever the photo in section 27 was taken (Tim) | one page in hand. Searched by name 2026-12-29: Flickr and the open web have no other page (section 29.4). **Best route: ask the NS Savannah Association or MARAD** |
+| 24 | BAW-1243, B&W's Consolidated Nuclear Steam Generator, August 1962 | background only: a concept for a later ship, not this plant | [HathiTrust](https://babel.hathitrust.org/cgi/pt?id=umn.31951d038890470&seq=1), all pages (Tim) | found by Tim 2026-12-31; the site asks for a human check, so no session can fetch it; not found at OSTI |
 | 23 | RM-83 Figures I to IV | - | - | **read, section 40.4** |
 
 **No longer wanted from the site:** separate system flow diagrams. They are in Safety Assessment I, Figures 35 to 47 (section 22.6).
@@ -123,6 +125,17 @@ Babcock & Wilcox, two loops, geared steam turbines on one propeller. Fuel was re
 |---|---|---|
 | [BAW-1260](https://www.osti.gov/servlets/purl/4741092) | analog computer study, 1962. **Best single source for the model** | used |
 | [BAW-1264](https://www.osti.gov/servlets/purl/4096526) | 80 MW safeguards report, 1963 | used |
+| [BAW-1277](https://www.osti.gov/servlets/purl/4700634) | core cooling during refueling, 1963 | used, section 50 |
+| [BAW-1269](https://www.osti.gov/servlets/purl/4693774) | ultrasonic inspection of primary piping, 1963 | used, section 50 |
+| [ORNL-3336](https://www.osti.gov/servlets/purl/4777778) | shield survey at 69 MW, May 1962: measured dose rates outside the containment, grid by grid | in the archive; skimmed 2026-12-31 |
+| [ORNL-3361](https://www.osti.gov/servlets/purl/4623051) | maximum credible accident, 1963: time to fuel failure for five power histories, release against time; harbor power patterns | **read to PDF p 46, section 51.** Exposure results not read |
+| [NSEC-72](https://www.osti.gov/servlets/purl/4059925) | radiochemistry in start-up and early operation, 1962: activity in the primary water | in the archive, not read |
+| [ORNL-TM-1845](https://www.osti.gov/servlets/purl/4359329) | fuel temperature after loss of water from the transfer cask, 1967 | in the archive, not read |
+| [ORNL-TM-569](https://www.osti.gov/servlets/purl/4727489) | port evaluation surveys, 1963 | in the archive, not read |
+| [ORNL-3775](https://www.osti.gov/servlets/purl/4622129) | ship reactor program, annual progress, 1963 | in the archive, not read |
+| [ORNL-TM-1844](https://www.osti.gov/servlets/purl/4370778) | water chemistry with Zircaloy in place of steel, 1967 | in the archive, not read |
+| [CF-59-7-143](https://www.osti.gov/servlets/purl/4206096) | brittle transition temperature of the vessel steel, 1959 | in the archive, not read |
+| [ORNL-3726](https://www.osti.gov/servlets/purl/4660092) | iodine filter tests, 1965 | in the archive, not read |
 | [BAW-1249 Vol I](https://www.osti.gov/servlets/purl/4524567) | replacement rod drives, 1962 | used |
 | [BAW-1124](https://www.osti.gov/servlets/purl/4212571) | quarterly, 1958, design stage | used |
 | [BAW-1203 Vol I](https://www.osti.gov/servlets/purl/4063851) | zero power tests | part |
@@ -561,7 +574,7 @@ Calculated, not tests:
 - Turbine trip 69 to 10 MW in 1 s: no rods, steam relief lifts at 65 s, power levels at 20 MW (p88).
 - Capsize, no scram: 12 MW at 60 s, 3 MW at 2 min, 508 to 544 F (pp 83-84).
 - Design manoeuvres: 20 to 85 % in 10 s; 100 to 20 % in 3 s (BMI p28).
-- Decay heat, all power lost, emergency cooler at 40 gpm from 80 MW: safety valve lifts at ~30 min (1264 p14).
+- Decay heat, all power lost, emergency cooler at 40 gpm from 80 MW: safety valve lifts at ~30 min (1264 p14). Its Figures 1 and 2 (PDF pp 16, 17) start with the boilers already at 508 F and endless running at 80 MW: pressure peaks at 2,040 psia at 45 min, boilers at 519 F at 48 min. At 80 gpm the system cools at most about 40 F per hour.
 - Natural circulation carries 94,000 Btu/hr-ft2 without burnout (1264 pp 26-27).
 
 Milestones (3416 p15): first critical 21 Dec 1961; first full power 3-6 Apr 1962.
@@ -2279,7 +2292,7 @@ The CW-201V to 210V valves match the containment isolation list in section 17. T
 
 ### 21.8 Boilers, containment and waste
 
-- **Steam:** 8 in from each boiler, a quick closing piston valve outside containment (its small bypass closed), a stop-check, then a common 10 in main.
+- **Steam:** 8 in from each boiler, a quick closing piston valve outside containment (its small bypass closed), the flow nozzle with a vent and emergency discharge line (SA5 Part 1 p 115), a stop-check, then a common 10 in main.
 - **Feed:** 4 in to each boiler: SS-4 to port, SS-3 to starboard. Each has two regulating valves side by side, one throttled and one closed, then a check and an electric valve.
 - **Blowdown and chemicals:** SS-8 and SS-10, port; SS-7 and SS-9, starboard.
 - **Inside containment:** loops, pressurizer, tanks PR-T1 and PD-T4, letdown coolers and pressure reducing valves, all of emergency cooling but makeup pump DK-P3, and the air conditioning unit.
@@ -2360,7 +2373,7 @@ U-shaped heat exchanger lying flat, steam drum above, joined by 13 risers and 8 
 Tubes: 812, 3/4 in. Risers: twelve 8 in and one 6 in. Downcomers: 6 in (U 8.1.3.1).
 **Steam drum size (Derived, scaled from the printed dimensions on scans 161, 162 and 164, 2026-12-29):** outside diameter about 55.7 in, straight part 144 in between the end welds, ends about 15 in deep. No wall thickness or inside detail is given there. HAER sheet 15 shows a wall of about 1.85 in (Derived, scaled).
 **Heights (Derived, scaled from HAER sheets 15 and 16, good to about 0.5 ft), above the outside bottom of the reactor vessel:** inlet nozzles 3.6 ft; core center 11.9; exchanger center 12.9; pump casings and pressurizer bottom 16.5; outlet nozzles 17.6; drum center 24.4.
-**Pumps off:** 1260 section 6.5.1 (PDF pp 79 to 81) describes natural circulation inside the vessel: up through both fuel passes, down through the control rod channels. Second-pass flow reverses at 5 to 6 s.
+**Pumps off:** 1260 section 6.5.1 (PDF pp 79 to 81) describes natural circulation inside the vessel: up through both fuel passes, down through the control rod channels. Second-pass flow reverses at 5 to 6 s, in the **hot channel**: the curves on PDF pp 153, 158 and 160 are marked "Flow Reversal (Hot Channel)".
 **Likely level taps (Derived):** three pairs of small unlabeled nozzles on the drum head, 12.5 in above and 18.1 in below its centerline, so 30.6 in apart with the midpoint 2.8 in below center.
 In the safety report cutaway the label "boiler risers" may also point at downcomers. Trust the counts above.
 
@@ -3244,8 +3257,8 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 |---|---|
 | Level set point in their controller | 0.3333 x steam flow (lb/s, both boilers) - 19.5 in. **Steeper than the ship's own program (15.1); do not use** |
 | Controller | level error plus steam flow gives the feed flow wanted; a second controller moves the feed valve to get it. Gains not shown |
-| Power 46 to 108 % | swell +15 in, 63 % done in about 12 s; shrink from extra feed about -7.5 in |
-| Level left to itself in that run | peaks about +11 in at 35 s; -13.5 in on the way down |
+| Power 46 to 108 % | swell +15 in, 63 % done 15 s after the ramp starts *(corrected 2026-12-31)*; shrink from feed **settles** at about -7.3 in once feed has risen with steam (first dip -4.3 in at 15 s, lowest -9 at 100 s). Not a dip from feed above steam flow *(corrected 2026-12-30)* |
+| Level in that run, **controller working** (it returns to 0 after both steps) | peaks about +11 in at 35 s; -13.5 in on the way down |
 | Feed valve | flow goes as valve curve times root of pressure drop |
 | Steam pressure at rated load | 472 psia |
 | Controller at start | level controller output 50, feed valve 53 (percent) |
@@ -3262,6 +3275,15 @@ A reduced model of this ship, built to test a modern level controller. **It is a
 - Reactor power reaches the new load in about 30 s going down and 25 s going up, and passes it by 1 to 2 MW.
 - **Use it as a check on the shape of our automatic level control (engine step 3), not as ship data:** level moves the right way without a visible reverse swing, and feed overshoots hard. Their level program differs from the ship's, so the inches will not match.
 - Files: `lawson_turso_2012/` in the archive.
+
+**Full text, 17 pages (from Tim, 2026-12-31).** What it adds:
+
+- **The level program in the text is the ship's own:** -9.5 in at 20 % power and below, +2.0 in at 80 % and above, a straight line between (p 5). Source given: George Manz, a former reactor operator of the ship. A second source for 15.1. Their simulation's steeper line still differs from it.
+- **The load in Figures 5 and 6 is a ramp,** 30 to 70 MW at about 4 MW per second, back the same way (p 12). Swell curve traced again: with the ramp taken out it is a lag of 9.9 s, 14.7 in high.
+- Level and flow controllers are both proportional and integral, no derivative (p 7). Gains not given; nor are the swell gains and delays of its equations 8 to 10.
+- Limits: both loops made into one, constant primary flow, coefficients right for full power only (pp 10, 12).
+- It says the original ship had constant average temperature control (p 17).
+- One slip: p 14 lays shrink to falling drum pressure. Closing the throttle raises it, as its own p 2 says.
 
 ## 32. Console drawing and electrical one-line diagram, read at full size (added 2026-12-30)
 
@@ -3887,6 +3909,12 @@ So papers on PR-3V or the feed pumps may describe either fit: check the date. **
 - **The original main feed pumps could not be started from the console.** The 1966 ones could; their status lights show when a pump is lined up for a remote start. So the windows of §45 are the 1966 fit, now sourced.
 - Radiation monitors: 16 channels at first, never all working; replaced by the 13 channel set. Year not given here.
 - **Second major failure, March 1969:** the rod buffer seals, in service since 1961, leaked at base load; all 21 were rebuilt.
+- **More from Allen (read in full 2026-12-31):**
+  - Containment leak at 60 psig: about 1.3 % a day with the first electrical penetrations, under 0.7 % with the fused glass ones (p 23). The accident study of §51 assumes 1.5 %.
+  - Rod drive overhaul, 1968: 14 days (p 27). Repaired pumps: 24 hours of test each, half at half speed, half at full (p 29).
+  - To take a pump out, its loop was isolated by the gate valves and drained to the waste system (p 28).
+  - Total to the time of writing: 21,225 effective full power hours; reactor available 99 % of the time at sea (p 32).
+  - **Figure 5 (PDF p 15) places the pumps, for the cutaway:** a cross section of the containment with the reactor in the middle and two pumps on each side, motor up, their flanges a little below the middle line. A sketch, without dimensions.
 - One yearly outage in 1965 to 1966 also moved the boiler blowdown isolation valves outside the containment, and fitted charge pump desurger SL-T4.
 
 ### 46.1 The defueling film (looked at 2026-12-30)
@@ -3954,3 +3982,82 @@ An independent reviewer checked both specs against the archived pages. What it a
 | Special | scrams and interlocks; rod drive check before startup (SOP 1101 Appendix D) |
 
 **MARAD document library:** 61 files read by search, not page by page. Safety report Revisions IV, VI, VII and VIII repeat Revision V on the plant. New: **2.423 effective full power years, about 30 % average power, 1962 to 1970,** with a power history (reactor vessel report, `6291`, PDF pp 13 and 94). No operating manual.
+
+## 49. Vessel plate, reactor cross section on board, and paint (added 2026-12-30)
+Eight photos from Tim, `photos_from_tim_1230/IMG_2008` to `IMG_2016`, taken on the ship as a museum. No 2009 in the set.
+
+### 49.1 Plate "Pressure vessels located inside containment, furnished by the Babcock & Wilcox Co." (`IMG_2016`)
+Read at three times size; the small lines are soft. PSI as printed.
+
+| Vessel | Maker | Design | Test | Made |
+|---|---|---|---|---|
+| Reactor vessel | Babcock & Wilcox, Barberton, Ohio | 2,000 | 3,000 | 4-1959 |
+| Pressurizer | the same | 2,000 | 3,000 | 4-1959 |
+| Boilers, starboard and port | Babcock & Wilcox | primary 2,000; steam side 800 | 3,000; steam side 1,200 with water, 1,000 with steam | 3-1959 and 2-1959 |
+| Letdown coolers, **four** | Graham Manufacturing | tubes 2,000; shell 150 inside, 186 outside | tubes 3,000; shell 280 | 6-25-59 |
+| Emergency cooler | Graham Manufacturing | tubes 2,000; shell 150 | tubes 3,575; shell 225 | 9-16-59 |
+| Effluent condensing tank (quench tank) | Richmond Engineering | **100** | 150 | 1959 |
+| Containment drain tank | Richmond Engineering | 100 | 186 | 1959 |
+
+- The shell figure of 186 outside is the containment's own design pressure: these vessels must stand it from without.
+- The quench tank is good for 100, so its relief at 50 psig (19.2) leaves half in hand.
+
+### 49.2 Full height cross section hung in the reactor's place (`IMG_2008`, `IMG_2010`, `IMG_2014`, `IMG_2015`)
+A modern museum print, not a B&W sheet; its scale is not stated. It shows, top to bottom: five rod drive nozzles in the head; head studs; five rods drawn at **stepped heights**; the flow baskets with round holes; the core with its fuel bundles, spacers and end boxes; **the long follower under each rod, running down through the lower plenum**; the blocks between followers; the shields as thin walls between core and vessel.
+*For the sim:* a check on the reactor drawing in the cutaway: part order, proportions of rod, follower and shield. Draw fresh, do not trace.
+
+### 49.3 Paint on board today
+
+| Part | Paint | Sampled |
+|---|---|---|
+| Boilers, drums, risers, primary pipe stubs | glossy purple, maroon in poor light | about `#944f72` |
+| Primary shield tank around the reactor | orange red | about `#9b382f` to `#ab4e47` |
+| Containment inside, cupola | pale blue green | about `#a3b6ba` |
+| Hull | white, navy stripe, dark red below; atom sign in gray, red, yellow and dark green | navy about `#0f2444` |
+
+Samples depend on the light and the camera. **Whether the purple and the red are 1960s paint is not known:** the cut edges are painted too, so at least some of it is newer than the cutting.
+
+## 50. Core cooling in refueling, and the main pipe (added 2026-12-31)
+
+**BAW-1277, May 1963** (Hicks and Bader, 22 PDF pages, OSTI 4700634). A calculation, not a test.
+
+| Item | Value | PDF page |
+|---|---|---|
+| Decay heat 6 days after a scram from 68 MW, end of core life | 850,000 Btu/hr (249 kW). Printed as "approximately 0.35 %"; the two numbers give 0.37 % | 8 |
+| Decay heat curve, share of power before the scram (read off Figure 1) | 0.0101 at 10,000 s; 0.0055 at 1 day; 0.0035 at 6 days | 12 |
+| Shutdown circulating system | portable pump, 53 gpm through both sets of letdown coolers (all four); 150 F in, 110 F out | 8, 17, 21 |
+| Portable pump | 100 gpm at 160 ft, 10 hp | 18 |
+| Primary pumps | not normally run below 50 psig; 125 psig or more is held in a normal cooldown | 6, 7 |
+| Vessel open, one pump at half speed | allowed only if throttled to about 2,000 gpm by the reactor inlet gate valve | 19 |
+| What moves the water in the core | its own density difference, not the pump: natural circulation. Down pass 2, up pass 3, with local reversals in pass 2 | 8, 9 |
+| Hottest water and rod surface | 160 F and 163 F, no boiling | 21 |
+| Loss coefficients of the core paths | Figures 2 to 5; units not given | 13 to 16 |
+
+**Against the engine:** its decay heat is 0.0118, 0.0066 and 0.0029 at those three times, so 17 to 20 % above the curve in the first day and 18 % below at 6 days. Two calculations, neither one a measurement; the engine's cited set stays.
+
+**BAW-1269, October 1963** (Johnson, OSTI 4693774). No damage found in pipe PS-12B or valve PS-6V.
+
+- **Main pipe:** seamless Type 304 stainless. The table (p 11) says 16 in outside, 1.687 in wall; the sketch (p 19) 16 1/4 in outside, 12 5/8 in inside, so 1.81 in wall. Bore agrees with 12.56 in (section 14.5).
+- **Wall:** thicker than the 1 3/8 in of UFSAR PDF p 87. The engine keeps 1 3/8 in: the difference is about 500 Btu/F a loop [estimate], inside that row's 40 %.
+- Makeup water enters through a nozzle in PS-6V, reactor side: 1.5 in Schedule 160 pipe with a thermal sleeve, 115 F, 0 to 15 ft/s. Primary water in the pipe: 30 ft/s, 494 to 521 F (p 11).
+
+**Listed at OSTI without a file (2026-12-31):** BAW-1225, zero power tests on Core II (record 4519656); TID-3582, a literature search on the ship (4591681). **Wanted most:** main coolant pump motor failure and repair, 1967 (4582903; may show the pump's inside); BAW-1187, reactivity manual (4014913); control rod operation, 1960 (4119627); TODD/SML-NSS-6, operations May 1962 to March 1963 (4059622); primary system inspection at the first refueling, 1969 (4741887).
+
+## 51. Fuel failure and release after the worst accident (added 2026-12-31)
+
+**Source: ORNL-3361, 1963** (OSTI 4623051), PDF pages. Calculated, and on the safe side by its own words: loss of coolant, no emergency cooling credited. **For the casualty stage; nothing in the engine uses it yet.**
+
+| Power before the accident | First fuel fails | Time constant of the rest [derived] | Page |
+|---|---|---|---|
+| 100 %, long | 500 s | 1,150 s | 37 |
+| then 50 % for 5 h | 1,090 s | 1,290 s | 37 |
+| then 50 % for 5 h, 15 % for 12 h | 2,450 s | 2,480 s | 37 |
+| then 50 % for 5 h, zero for 12 h | 3,600 s | 2,840 s | 37 |
+
+- Share of fuel failed: 1 - exp(-(t - first) / time constant) (p 36). Failure is taken as cladding at its melting point; about 2 % of the gas comes out then, the rest as the fuel itself heats past about 3,200 F (p 22).
+- **In the core after long full power:** krypton and xenon about 11 million curies (seven nuclides added), iodine 131 1.67 million (p 27).
+- **Reaches the containment:** noble gases 100 %, halogens 50 % and half of that plates out, solids 1 % (p 46).
+- **Containment leak:** 1.5 % a day at most (pp 15, 37).
+- **Reactor compartment:** 30,000 ft3 taken as swept, half its volume. Normal ventilation 4,000 cfm, emergency 200 cfm plus 1,800 cfm dilution air (p 37).
+- **Filters, assumed:** iodine 90 % normal, 99 % emergency; particles at least 99.9 %; noble gases none (pp 45, 46).
+- Hotel load in port is given as 15 % of full power (p 18).

@@ -278,7 +278,7 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
   with Atomic Sandbox and Hermes, `tools/heavy_lock.js`) and may wait;
   `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
 - CI runs what `tools/push_scope.js` chooses: the tests a push can affect only while a green full run of `develop` is at most 24 h old,
-  else everything; everything for a release, and at night once `nightly.yml` is on `main`. 19 shards, planned from
+  else everything; everything for a release, and at night once `nightly.yml` is on `main`. 20 shards, planned from
   `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
