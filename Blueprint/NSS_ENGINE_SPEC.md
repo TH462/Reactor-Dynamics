@@ -549,6 +549,7 @@ reactor MW = 12.5 (hotel and generators) + 0.00283 x shaft horsepower
 |---|---|---|
 | Steam at 80 MW | 307,400 lb/hr (38.7 kg/s) | [sourced] |
 | Throttle, normal / emergency | ahead 27 / 9 s, astern 19 / 9 s; trip 3 s | [sourced] 1260 |
+| Steam against throttle position | proportional: half the lever, half the steam, ahead and astern | [sourced] the builder's computer study of 1962, `o4741092` 5.5.1 and Figure 6: steam flow over valve position is a function of steam temperature alone. Until 2026-12-31 an estimate, position squared, which left the upper half of the lever nearly dead |
 | Astern | guard valve opens first; ahead and astern can never both be open; design 8,000 shp at 53.5 rpm | [sourced] |
 | Turbine generators | 2 x 1,500 kW; about 2,000 kW used at sea, 1,300 in port | [sourced] |
 | Dump to main condenser | hand; up to 190,000 lb/hr; opens in 16 s; shuts below 410 psig drum or above 5 psig condenser | [sourced] |
@@ -956,7 +957,7 @@ Not run: V5.
 | V1 | Fit | Speed and power table, 5.8 | ±3 % |
 | V1b | **Test** | 52 rpm gives 11.4 knots (§24.2); 10, 20, 40, 60 rpm give 2.1, 4.2, 8.6, 13 (§28.1) | ±3 % |
 | V2 | Fit | Full ahead to full astern | dead in water 4:02 ±20 s, 4,380 ±440 ft |
-| V2b | **Test** | Full astern to full ahead (§11) | dead in water 1:17 ±10 s, 840 ±85 ft; 112 rpm at 5:00 |
+| V2b | **Test** | Full astern to full ahead (§11) | dead in water 1:17 ±10 s, 840 ±85 ft; 112 rpm at 5:00. **Misses:** 1:30, 950 ft, 107.7 rpm, at the valve's normal speed, which the log says was used (SA5 Part 1 p 169) |
 | V3 | Fit | Sea trial runs | 20,236 shp at 69.5 MW, 22,318 at 75.7, ±2 % |
 | V4 | **Test** | Take-home motor | 8.2 knots at 38 rpm, ±3 % |
 | V5 | **Test** | Scram at sea from a false flux signal, then restart by the procedure (§42.2) | the plant must **allow** critical again at 23 min: rods can be pulled, xenon does not block it; the motor can be on in under 10 min |

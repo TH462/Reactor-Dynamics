@@ -29,7 +29,6 @@
     nozzles_normal: 22, nozzles_most: 27,       /* [sourced] TABLE. 27 is the most ever seen open; how many there are is not in hand */
     first_stage_psia_per_lbhr: 1.4555e-3,       /* [derived] TABLE: 284.7 and 314.7 psia; the two runs agree to 0.7 % */
     valve_lbhr_psia: 2660,                      /* [derived] TABLE, maximum run: 453 to 450 psig across the open valve. F6 (design) has 8 psi */
-    valve_power: 2,                             /* [estimate]: valve area goes as the square of its travel */
     /* [derived] TABLE: crossover 45.9 and 52.7 psia, bleed belt 13.9 and 16.3, over the steam this model then has entering the low
      * pressure turbine, about 174,000 and 197,000 lb/hr */
     crossover_psia_per_lbhr: 2.66e-4, lp_bleed_psia_per_lbhr: 0.812e-4,
