@@ -193,7 +193,7 @@
     P.step = function (sec) { var n = Math.max(1, Math.ceil(sec / STEP - 1e-9)), r; for (var i = 0; i < n; i++) r = K.step(P.d, sec / n); look(r); };
     P.handles = function () { return handles(P); };
     /* the reactor as it is, not as the gauges say: for the drawing beside the board (nss_reactor_pane.js) */
-    P.cut = function () { var c = P.n.core, L = c.loop, v = Math.max.apply(null, [L.pass2, L.pass3].map(function (q) { return root.RD.pwr2.water.voidFraction(q.h_out, L.P); })); return { rods: P.r.truth.rods, pick: P.d.rods.group, power: c.thermal_mw / NSS.data.protection.FULL_MW, water: { in: c.T_in_c, mid: L.T.lower_plenum, out: c.T_out_c }, level_in: L.vessel.water < 0.999 ? L.vessel.level_in : null, flow: Math.abs(L.flow_frac) < 0.002 ? 0 : L.flow_frac, scram: !!P.s.prot.scram, boils: v > 0.005 && v < 0.99 }; };
+    P.cut = function () { var c = P.n.core, L = c.loop, v = Math.max.apply(null, [L.pass2, L.pass3].map(function (q) { return root.RD.pwr2.water.voidFraction(q.h_out, L.P); })); return { rods: P.r.truth.rods, pick: P.d.rods.group, power: c.thermal_mw / NSS.data.protection.FULL_MW, water: { in: c.T_in_c, mid: L.T.lower_plenum, out: c.T_out_c }, level_in: L.vessel.water < 0.999 ? L.vessel.level_in : null, flow: Math.abs(L.flow_frac) < 0.002 ? 0 : L.flow_frac, scram: !!P.s.prot.scram, boils: v > 0.005 && L.vessel.level_in > NSS.data.loop.VESSEL_LEVEL.in[1] }; };
     P.load(opts.desk || K.create({ lineup: opts.lineup || 'in_port' })); P.zero = K.save(P.d);
   };
   NSS.Plant.WHY = WHY; NSS.Plant.TRIP = TRIP; NSS.Plant.ALIKE = ALIKE;
