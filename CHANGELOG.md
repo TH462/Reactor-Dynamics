@@ -32,6 +32,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.5-rc1] — 2026-12-31
 
+### Website: the front page and the roadmap (2026-12-31)
+
+- **The Atomic Sandbox link is off the front page** (owner), with the `lab` flag; `/lab/` is still served.
+- **"Coming soon: the NS Savannah"** on the front page and the roadmap, with the owner's picture of its control room. The roadmap is brought up to date: what 1.13 holds, walkthroughs built from the procedures in 1.14, the Instructor in 1.15.
+
 ### Website: search engines and shared links (2026-12-31)
 
 - **The released site no longer carries the "TEST BUILD" text in its html.** It was hidden by the stylesheet only, so search engines still read it. `site/build_site.js` deletes it from the public build; the test site keeps the banner.
