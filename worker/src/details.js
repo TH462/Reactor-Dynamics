@@ -20,7 +20,7 @@ const BY = { auto: 'by the plant itself', manual: 'by hand', observed: 'by the i
 export const byName = (k) => (own(BY, k) ? BY[k] : k || 'not recorded');
 
 export async function readDetails(t, where, site) {
-  const pub = `${channelSql(site, "blob2 = 'public'")} AND ${where}`;
+  const pub = `${channelSql(site)} AND ${where}`;
   const [steps, ends, rows, beats] = await Promise.all([
     sql(t, `SELECT blob1 AS ev, blob3 AS rel, blob5 AS k, double9 AS step, count(DISTINCT blob4) AS s, sum(_sample_interval) AS n
       FROM ${DATASET} WHERE blob1 IN ('walkthrough_step', 'walkthrough_rewind') AND ${pub} GROUP BY ev, rel, k, step LIMIT ${CAP}`),

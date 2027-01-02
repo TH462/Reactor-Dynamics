@@ -427,7 +427,7 @@ function dispatchSql(q) {
   if (/ORDER BY t LIMIT 20001/.test(s) || /blob10 <> 'internal'/.test(s)) return [];
   if (s.indexOf('AS h, max(timestamp) AS b') !== -1) return SIM_HOURS.slice();
   if (s.indexOf("blob1 IN ('feedback_open'") !== -1) return [];
-  if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
+  if (s.indexOf("blob1 = 'session_start' AND blob2 = 'public' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
   if (s.indexOf("SELECT count() AS n") === 0 && s.indexOf("blob1 = 'session_start'") !== -1) return [{ n: String(RETURNING_ROWS.length) }];
   // The rate-limit probe (review 2026-12-15: its failure is now SHOWN, so the fake answers it).
   if (s.indexOf("blob1 = 'rate_limited'") !== -1) {
@@ -516,7 +516,7 @@ var INJECTIONS = {
   'today-failure-silent': ['analytics.js', '(b.err ? \'<p class="warn">Today is missing', '(false ? \'<p class="warn">Today is missing'],
   'store-failure-silent': ['analytics.js', 'const siteFail = totals.err ? totals : null;', 'const siteFail = null;'],
   'marks-failure-silent': ['analytics.js', "(marks.err ? failed('New versions', marks) : '')", "''"],
-  'marks-not-public': ['analytics.js', "WHERE blob2 = 'public' AND", "WHERE blob2 <> 'dev' AND"],
+  'marks-not-public': ['analytics.js', "const mine = channelSql(site);", "const mine = \"blob2 <> 'dev'\";"],
   'marks-out-of-range': ['analytics.js', 'if (!day || !inWindow.has(day)) return;', "if (!day) return; if (!inWindow.has(day)) { by.set(days[0], [version]); return; }"],
   'six-bars': ['analytics.js', 'const SHOWN = 5,', 'const SHOWN = 6,'],
   'bots-unsaid': ['analytics.js', 'Only this box includes bots.', ''],

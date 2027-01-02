@@ -391,7 +391,7 @@ export async function usagePage(env, url) {
     + releases.v.map((r) => opt(optKey(r), (r.release || '(none)').replace(/^Alpha /, '') + (r.channel === 'public' ? '' : ' ' + r.channel) + ' (' + visits(r.n) + ')')).join('')
     + '</select></label> <button type="submit">Show</button></form>';
   /* The switch drops the version: the other site has its own. */
-  const top0 = siteBar('usage', site, range.dates, { mixed: 'Visits to the public site and to the test site are counted together here.' }) + rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc)
+  const top0 = siteBar('usage', site, range.dates) + rangeBar('usage', range, today, { version: picked ? optKey(picked) : '' }) + keptNote(range, today) + form + botNote(bots, esc)
     + (shipRead.err ? failed('Which visits opened only the NS Savannah', shipRead) : ship.capped ? '<p class="warn">More than ' + ship.n + ' visits opened only the NS Savannah; the rest of them are counted here.</p>' : '')
     + sub('The NS Savannah is not in these numbers. She has <a href="?view=savannah' + range.qs + '">a page of her own</a>.');
   if (total === 0) return page(top0 + '<p>No visits to the simulator ' + (site ? 'on the ' + site + ' site ' : '') + 'in ' + esc(range.label) + (picked ? ' on version ' + esc(label) : '') + '.</p>');

@@ -302,17 +302,17 @@ export async function healthPage(env, url) {
   const [sim, unmarked] = await Promise.all([ask(() => sql(t, `SELECT toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS h, max(timestamp) AS b FROM ${DATASET}
       WHERE ${channelSql(site)}${SIM_ROWS} AND ${windowClause(first, today)}${bot.where} GROUP BY h LIMIT 1000`)),
     ask(async () => {
-      const b = site ? await botFilter(t, windowClause(first, today)) : bot;       // the bots of one side are not the bots of these rows
+      const b = await botFilter(t, windowClause(first, today), site, UNMARKED);       // the bots of one side are not the bots of these rows
       return sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET} WHERE ${UNMARKED}${SIM_ROWS} AND ${windowClause(first, today)}${b.where}`);
     })]);
   const noMark = unmarked.err ? failed('How many visits do not say their site', unmarked) : !num((unmarked.v[0] || {}).n) ? ''
-    : '<p class="sub">' + num(unmarked.v[0].n).toLocaleString('en-US') + ' visits in the last ' + GAP_DAYS + ' days do not say which site they came from. They are counted only where both sites are counted together.</p>';
+    : '<p class="sub">' + num(unmarked.v[0].n).toLocaleString('en-US') + ' visits in the last ' + GAP_DAYS + ' days do not say which site they came from. No page counts them.</p>';
 
   const at = (s) => Date.parse(String(s).replace(' ', 'T') + 'Z');
   const lastMs = sim.v ? sim.v.reduce((m, r) => Math.max(m, at(r.b) || 0), 0) : 0;
   const hours = Math.round((nowMs - lastMs) / 3600000);
   const simLine = sim.err ? failed('Whether the simulator is sending data', sim)
-    : !lastMs ? '<p class="warn">⚠ No simulator event' + (site ? ' from the ' + site + ' site' : '') + ' in the last ' + GAP_DAYS + ' days.</p>'
+    : !lastMs ? '<p class="warn">⚠ No simulator event from the ' + site + ' site in the last ' + GAP_DAYS + ' days.</p>'
       : nowMs - lastMs > QUIET_HOURS * 3600000 ? '<p class="warn">⚠ No simulator event for ' + hours + ' hours. ' + (test ? 'Few people use the test site, so that can be normal.' : 'That may be a fault.') + '</p>'
         : '<p class="state">✓ The simulator is sending data. The last event came ' + (hours < 1 ? 'less than an hour' : hours === 1 ? 'an hour' : hours + ' hours') + ' ago.</p>';
   const pipeLine = pipe.err ? failed('The nightly count', pipe) : (renderPipelineHealthLine(pipe.v, nowMs)
@@ -336,9 +336,8 @@ export async function healthPage(env, url) {
   })());
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
     + '<title>Health — Reactor Dynamics</title></head><body>' + nav('health', url) + '<div class="hp"><h1>Health</h1>'
-    + siteBar('health', site, datesOf(url), { mixed: 'Whether the simulator sends data is judged from both sites together here. Website visits and page speed are the public site’s alone.',
-      test: 'The simulator’s own data here comes from the test site alone. What cannot be split by site says so.' }) + '<div class="hg">'
-    + '<div class="box"><h2>Is data arriving?</h2>' + simLine + (test ? '<p class="sub">The next two lines are about both sites together: they cannot be split.</p>' : '') + pipeLine + throttleLine + noMark + botNote(bot, esc) + '</div>'
+    + siteBar('health', site, datesOf(url), 'The simulator’s own data here comes from the test site alone. What cannot be split by site says so.') + '<div class="hg">'
+    + '<div class="box"><h2>Is data arriving?</h2>' + simLine + '<p class="sub">The next two lines are about both sites together: they cannot be split.</p>' + pipeLine + throttleLine + noMark + botNote(bot, esc) + '</div>'
     + '<div class="box"><h2>Page speed, last 7 days</h2>' + (test ? '<p>' + NO_SPEED + '</p></div>' : (speed.err ? failed('Page speed', speed) : speedLines(speed.v))
     + fold('How this is judged', '<p class="sub">Three out of four page loads were at least this fast. The limits are the ones Google publishes: good, then fair, then poor above 4 seconds, 500 ms or 0.25. '
       + 'The numbers come from real visitors through Cloudflare, which some browsers block. No history is kept, so this is always the last 7 days.</p>') + '</div>')

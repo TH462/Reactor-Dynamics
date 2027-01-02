@@ -128,7 +128,7 @@ than the CORS origin check the ingestion routes use. Views:
 |---|---|
 | `/dashboard` | **Overview** — visits over time, new and returning over time (`&days=7, 30, 90 or all`; `src/charts.js`, `src/daily.js`), and the last seven full Eastern days against the seven before: played, came back, finished by part, top countries and referrers, the step people quit at, new feedback, whether data is arriving. `src/home.js`; walkthrough names in `src/names.js`. Repeats the Walkthroughs page's "What got worse", over the last 30 days, only when there is something to say |
 | `?view=walkthroughs` | **Walkthroughs** — rewinds, check-offs, scenario rows and lesson parts in folds (`src/details.js`); what got worse in the newest version, finish rate by version, step-by-step loss and time; scenarios and lessons by version below. The newest version (by number) against all earlier ones in the range together, by exact tests that share one bar, so that a page with nothing wrong warns less than 1 time in 10. `src/walkthroughs.js`, `src/odds.js` (`test/run_dashboard_odds.js`) |
-| `?view=reports` | **Feedback** — bug reports newest first, then reports per day, ratings and form use over the range. The site switch covers the list, the count, the chart and the form use. Each report names its site and version; “about” is worked out from the day (`src/report_site.js`). Reports expire after 90 days: an older day is a gap. `src/dashboard.js`, `src/feedback.js` |
+| `?view=reports` | **Feedback** — bug reports newest first, then reports per day, ratings and form use over the range. Reports of BOTH sites, always, each with its site and version; `&only=public` or `&only=test` is this page's own filter. Ratings and form use are numbers and count one site; “about” is worked out from the day (`src/report_site.js`). Reports expire after 90 days: an older day is a gap. `src/dashboard.js`, `src/feedback.js` |
 | `?view=analytics` | **Visitors** — visits and page views per day, new against returning, countries, referrers, pages, devices, browsers; closed days from the daily store, today live. `src/analytics.js` |
 | `?view=health` | **Health** — is data arriving, days without data, refused requests, page speed by Google's limits, slowest pages by the 75th percentile with at least 10 measurements (fixed windows, no range). `src/health.js` |
 | `?view=sessions` | **Visits one by one** — visits per day, what they did, then one card a visit: when, how long, where from, what they did in words, how it ended. One read takes every visit of the range, so sorting and filters (`&sort= did= country= device= ref= scram= v=`) are over all of them, 50 a page. `?view=session&sid=` is one visit: a time line, with every row in a fold. 3 reads. `src/sessions.js` |
@@ -138,12 +138,23 @@ than the CORS origin check the ingestion routes use. Views:
 
 **One range for every page** (`src/range.js`, 2026-12-23): `&days=7, 30, 90 or all`, or `&from=&to=`, in whole Eastern days;
 the menu carries it. `readRange` reads it, `rangeBar` draws the control, `attempt` gives a read its own 8 s limit.
-**Public site or test site** (owner, 2027-01-01; `siteBar` and `readSite` in `src/render.js`, `channelSql` in `src/report_site.js`): `&site=public` or
-`&site=test` on every statistics page, carried like the range. Simulator rows are split by `blob2` (`public`, `preview`), reports by their stamped
-Origin. Without it a page counts what it always did: both sites together, except Walkthroughs, which is the public site alone. `&site=both` asks for
-both by name. To make a bare address mean the public site, set `DEFAULT_SITE` to `'public'`. Cloudflare's own counts (website visits, pages,
-countries, referrers, speed) and the stored player totals hold the public site only: the test side says so and shows no number. Rows with no
-mark, or a made-up one, are on neither side; Health says how many visits that is.
+**The public site only, except feedback** (owner, 2027-01-01: "It should exclude results from the dev site except for feedback."; `siteBar` and `readSite` in
+`src/render.js`, `channelSql` in `src/report_site.js`). Every page counts the public site and says so; `&site=test` shows the test site alone, carried like the
+range. The two are never added together, and a query that names no site gets the public one. Both at once: the reports on Feedback and on the
+Overview, and on Health the nightly job and the refused requests, which say so. Simulator rows are split by `blob2` (`public`, `preview`), reports by
+their stamped Origin.
+
+**Old days are split too; nothing stored is changed.**
+
+| Where | How it is split | Since |
+|---|---|---|
+| Event rows (Analytics Engine, 90 days) | `blob2`, on every row since the first receiver of 2026-08-07 | every day still kept |
+| `usage_daily` | its column `channel`; `usageTotals` reads `public` unless another is named | 2026-09-01, its first day |
+| `own_traffic_daily` | its column `channel`; no page reads it yet | 2026-09-20, its first day |
+| `players_daily` | NO column: only the public site was ever written to it, so there is nothing to take out and no history of the test site | its first day |
+| `traffic_daily` and Cloudflare's live counts | NO column and no filter on the host: the query names the site tag alone. Measured 2026-09-21: one host, `reactordynamics.com`. A second host is noted by the nightly job (`host-collision:`) and Health then warns | cannot be split; public as far as measured |
+
+Rows with no mark, or a made-up one, are on neither side; every page says that they are left out, and Health says how many visits that is.
 
 `&days=14` and other old addresses still open; more than 90 days opens as All. Page, browser and system names in plain words: `src/names.js`.
 

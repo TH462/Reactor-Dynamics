@@ -474,35 +474,24 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
  * internal link, which put it in browser history, in the address bar of every screenshot,
  * and one outbound click away from someone else's access log. Authentication is the
  * `rd_dash` cookie now; a link carries only what it is FOR — view, sid, key, raw, days. */
-/* PUBLIC SITE OR TEST SITE (owner, 2027-01-01: "Add the public/test switch so I can turn it on when ready"). One choice for every page, kept in the
- * address as `site=public` or `site=test` and carried like the range. A row says its site in blob2 (report_site.js, channelSql).
- *
- * NO MARK IN THE ADDRESS IS THE PAGE AS IT WAS BEFORE THE SWITCH, to the number. Most pages then count both sites together, so neither button is lit
- * and the line under them says so; the pages that always counted the public site alone light it. To make "no mark" mean the public site alone, set
- * DEFAULT_SITE to 'public': `site=both` is then the address of both together. `release` and `preview` are the Feedback page's words of 2026-12-28. */
+/* PUBLIC SITE OR TEST SITE. (OWNER RULING, 2027-01-01: "Does the analytics site show results from the developer site?  It should exclude results from
+ * the dev site except for feedback.") Every number, chart and list counts the public site alone; `site=test` in the address counts the test site alone.
+ * The two are never added together. Any other word, old or made up, is the public site. The one page that holds both is Feedback (dashboard.js,
+ * reportList), and its own filter is `only`, so a switch carried over from another page hides no report. A row says its site in blob2 (report_site.js, channelSql). */
 export const SITES = [['public', 'Public site'], ['test', 'Test site']];
-export const DEFAULT_SITE = '';
-const OLD_SITE = { release: 'public', preview: 'test' };
-export function readSite(url) {
-  const s = url ? url.searchParams.get('site') : null;
-  if (s === 'both') return '';
-  return SITES.some((x) => x[0] === s) ? s : Object.prototype.hasOwnProperty.call(OLD_SITE, s) ? OLD_SITE[s] : DEFAULT_SITE;
-}
-export const siteQs = (site) => (site === DEFAULT_SITE ? '' : '&amp;site=' + (site || 'both'));
+export const DEFAULT_SITE = 'public';
+export const readSite = (url) => (url && url.searchParams.get('site') === 'test' ? 'test' : DEFAULT_SITE);
+export const siteQs = (site) => (site === 'test' ? '&amp;site=test' : '');
 /* The range of an address, as it stands there. */
 export const datesOf = (url) => ['days', 'from', 'to'].map((k) => (/^[\w-]{1,10}$/.test(url.searchParams.get(k) || '') ? '&amp;' + k + '=' + url.searchParams.get(k) : '')).join('');
 
-/* The switch. more: the other parts of the address to keep. mixed: what this page counts from both sites when none is picked; left out on a page that
- * counts the public site alone. test: the page's own words for the test side. counts: a number behind each name. */
-export function siteBar(view, site, more, o) {
-  const { mixed, test, counts } = o || {}, lit = site || (mixed ? '' : 'public');
+/* The switch, and in words which site the page shows. more: the other parts of the address to keep. test: the page's own words for the test side. */
+export function siteBar(view, site, more, test) {
   const at = (s) => '/dashboard' + ((view ? '&amp;view=' + view : '') + more + siteQs(s)).replace('&amp;', '?');
-  const both = mixed ? ' <a href="' + at('') + '">Both sites together</a>' : '';
-  return '<div class="rng" role="group" aria-label="Site">' + SITES.map(([k, name]) => '<a class="pbtn' + (lit === k ? ' on" aria-current="true' : '') + '" href="' + at(k) + '">'
-      + name + (counts ? ' (' + counts[k] + ')' : '') + '</a>').join('') + '</div>'
-    + (site === 'test' ? '<p class="tsite"><b>This is the test site.</b> ' + (test || 'Every number here comes from the test site, none from the public site.') + both + '</p>'
-      : site ? (both ? '<p class="msite">Only the public site is counted here.' + both + '</p>' : '')
-        : mixed ? '<p class="msite">' + mixed + ' Pick a site to see it alone.</p>' : '');
+  return '<div class="rng" role="group" aria-label="Site">' + SITES.map(([k, name]) => '<a class="pbtn' + (site === k ? ' on" aria-current="true' : '') + '" href="' + at(k) + '">'
+      + name + '</a>').join('') + '</div>'
+    + (site === 'test' ? '<p class="tsite"><b>This is the test site.</b> ' + (test || 'Every number here comes from the test site, none from the public site.') + '</p>'
+      : '<p class="msite">Only the public site is counted here, past days too. Visits that name no site are left out.</p>');
 }
 
 /* THE WINDOW RIDES THE NAV (review 2026-12-15): `days`, when given, is carried onto the three

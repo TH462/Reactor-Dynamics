@@ -577,14 +577,15 @@ export async function dayCountryReferrer(db, from, to, limit) {
  * `n` ONLY. See NON_ADDITIVE: the `sessions` column is a pre-aggregated distinct count and
  * summing it is the exact class of false reading #764 was opened about, so this reader does
  * not select it, does not return it, and there is no option to. */
-export async function usageTotals(db, from, to, limit) {
+/* The public site's rows, like every other number (owner, 2027-01-01); the store holds every channel, so another one is asked for by name. */
+export async function usageTotals(db, from, to, limit, channel = 'public') {
   const days = dayRange(from, to);
   const lim = Math.max(1, Math.min(1000, Math.floor(Number(limit)) || 50));
   const r = await db.prepare(
     'SELECT event AS event, key_str AS key_str, plant AS plant, SUM(n) AS n'
-    + ' FROM usage_daily WHERE day >= ? AND day <= ?'
+    + ' FROM usage_daily WHERE day >= ? AND day <= ? AND channel = ?'
     + ' GROUP BY event, key_str, plant ORDER BY n DESC LIMIT ?')
-    .bind(days[0], days[days.length - 1], lim).all();
+    .bind(days[0], days[days.length - 1], channel, lim).all();
   return rowsOf(r).map((x) => ({
     event: x.event == null ? '' : String(x.event),
     key: x.key_str == null ? '' : String(x.key_str),

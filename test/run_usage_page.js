@@ -424,13 +424,13 @@ async function play(c) {
   c('versions are newest first by last event', all.indexOf('1.7.10 (2 visits)') > 0 && all.indexOf('1.7.10 (2 visits)') < all.indexOf('1.7.9 (9 visits)'));
   c('no walkthrough steps here', !/Drop-off|Step \d/.test(all) && /view=walkthroughs[^"]*">How far they get/.test(all));
   var ours = seen.filter(function (q) { return !/double11 = 1/.test(q) && !/first_seen, *$|min\(timestamp\) AS first_seen\s+FROM/.test(q); });
-  c('test builds and website visits are left out of every read', ours.length >= 12 && ours.filter(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }).length >= 12);
+  c('the test site, test builds and website visits are left out of every read', ours.length >= 12 && ours.filter(function (q) { return /blob2 = 'public'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }).length >= 12);
   var vs = [], ver = await playPage(d, '&version=' + encodeURIComponent(REL + '|public') + '&days=7', vs);
   var narrowed = vs.filter(function (q) { return q.indexOf("blob3 = '" + REL + "' AND blob2 = 'public'") > 0; }).length;
   c('a picked version narrows every read but the version list', narrowed === 13, narrowed + ' of ' + vs.length);
   c('the version form keeps the range', /name="days" value="7"/.test(ver) && /1\.7\.10\|public" selected/.test(ver));
   var none = await playPage(Object.assign({}, d, { spans: [] }), '&version=nope');
-  c('an unknown version shows nothing, never all versions', /No visits to the simulator in the last 30 days on version nope/.test(none));
+  c('an unknown version shows nothing, never all versions', /No visits to the simulator on the public site in the last 30 days on version nope/.test(none));
   var bots = []; await playPage(Object.assign({}, d, { bots: [{ s: 'robot1' }] }), '', bots);
   c('bots are left out', bots.filter(function (q) { return /NOT IN \('robot1'\)/.test(q); }).length >= 12);
   var bad = await playPage(d, '', [], /AS mode, double2/);
@@ -486,7 +486,7 @@ var BREAKS = [
   ['usage.js', 'filter((x) => x.end >= at)', 'filter((x) => true)', 'a newer part'],
   ['states.js', "blob5 = 'begin_start_script'", "blob5 = 'x'", 'scenarios and failures are'],
   ['states.js', "('inject_failure', 'set_instrument_failure')", "('x')", 'scenarios and failures are'],
-  ['usage.js', "blob2 <> 'dev'${SIM_ROWS} GROUP BY part", "${where} GROUP BY part", 'the first row of a part'],
+  ['usage.js', "${channelSql(site)}${SIM_ROWS} GROUP BY part", "${where} GROUP BY part", 'the first row of a part'],
   ['usage.js', "Inject Failure tab.' + which)", "Inject Failure tab.')", 'the failures say'],
   ['usage.js', "(v) => top(v, total, { none: 'No panel was opened.' }) + ofAll", "(v) => top(v, total, { none: 'No panel was opened.' })", 'every share'],
   ['usage.js', "if (m) return 'Instrument", "if (false) return 'Instrument", 'an instrument failure'],
@@ -550,7 +550,7 @@ async function visitPage(d, qs, seen, fail) {
     if (/double11 = 1/.test(q)) return Promise.resolve(d.bots || []);
     if (/GROUP BY session, release/.test(q)) return Promise.resolve(d.list);
     if (/GROUP BY session, event/.test(q)) return Promise.resolve(d.did.filter(function (r) { return q.indexOf("'" + r.session + "'") > 0; }));
-    if (/blob4 = '/.test(q)) return Promise.resolve(d.one);
+    if (/blob4 = '/.test(q)) return Promise.resolve(d.one.map(function (r) { return Object.assign({ channel: 'public' }, r); }));
     return Promise.reject(new Error('unexpected query ' + q.slice(0, 80)));
   };
   var mod = await loadEsm(path.join(__dirname, '..'), 'sessions.js', { 'cfapi.js': fakeCfapi('// visits ' + (++nonce) + '\n'),
@@ -580,7 +580,7 @@ async function visits(c) {
   c('nothing from the wire is markup in a card', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   c('country and device in words', card(all, 2).indexOf('Country unknown · Phone') > 0 && card(all, 3).indexOf('Germany · Computer') > 0);
   c('three reads: bots, visits, details', seen.length === 3, seen.length + '');
-  c('test builds and website visits are left out of the list', seen.slice(1).every(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }));
+  c('the test site, test builds and website visits are left out of the list', seen.slice(1).every(function (q) { return /blob2 = 'public'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }));
   c('the length is off the visit clock, not the page clock', /max\(double6\) AS t_last/.test(seen[1]) && !/double5/.test(seen[1]));
   var bots = []; d.bots = [{ s: 'robot1' }]; await get('', bots); delete d.bots;
   c('bots are left out of the list', bots.slice(1).every(function (q) { return /NOT IN \('robot1'\)/.test(q); }));
@@ -674,7 +674,7 @@ var VBREAKS = [
   ['sessions.js', "p = String(r.key || '').split(':'), n = num(p[1]) + 1", "p = String(r.key || '').split(':'), n = num(p[1])", 'a step is counted'],
   ['sessions.js', "? 'bad' : '', text", "? '' : '', text", 'a trip stands out'],
   ['sessions.js', "fold('Every row ('", "String('Every row ('", 'every row is kept'],
-  ['sessions.js', "['days', 'from', 'to', 'sort', 'did', 'device',", "['days', 'from', 'to', 'sort', 'did',", 'back keeps'],
+  ['sessions.js', "['days', 'from', 'to', 'site', 'sort', 'did', 'device',", "['days', 'from', 'to', 'site', 'sort', 'did',", 'back keeps'],
   ['sessions.js', 'if (!ID.test(sid))', 'if (false)', 'an id of another'],
   ['controls.js', "latch_turbine: 'Latch the turbine',", '', 'every command'],
   ['controls.js', "isolate_feedwater: 'Restore main feedwater'", "isolate_feedwater: 'Isolate feedwater'", 'RESTORE is still'],
@@ -731,9 +731,9 @@ async function walk(c) {
   c('walkthroughs: the finish rate says of what', /% of the visits that started it\./.test(p) && row(p, '1\\.7\\.10') === '25 % (3 of 12)');
 }
 var WBREAKS = [
-  ['walkthroughs.js', "const pub = `blob2 = 'public' AND ${where}`", 'const pub = `${where}`', 'walkthroughs: public'],
-  ['details.js', "const pub = `blob2 = 'public' AND ${where}`", 'const pub = `${where}`', 'walkthroughs: public'],
-  ['walkthroughs.js', 'readDetails(t, since + SIM_ROWS + b.where)', 'readDetails(t, since + SIM_ROWS)', 'walkthroughs: bots'],
+  ['walkthroughs.js', 'const pub = `${channelSql(site)} AND ${where}`', 'const pub = `${where}`', 'walkthroughs: public'],
+  ['details.js', 'const pub = `${channelSql(site)} AND ${where}`', 'const pub = `${where}`', 'walkthroughs: public'],
+  ['walkthroughs.js', 'readDetails(t, since + SIM_ROWS + b.where, site)', 'readDetails(t, since + SIM_ROWS, site)', 'walkthroughs: bots'],
   ['details.js', "blob1 = 'guided_row'", "blob1 = 'guided_start'", 'walkthroughs: the folds'],
   ['walkthroughs.js', '(a, b) => a - b), 0.9)', '(a, b) => a - b), 0.5)', 'walkthroughs: the slowest'],
   ['walkthroughs.js', 'const TENTH_MIN = 10', 'const TENTH_MIN = 1', 'walkthroughs: under ten'],

@@ -26,12 +26,13 @@ const BOT_CAP = 500;
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 // -> { where: ' AND blob4 NOT IN (...)' | '', n, capped, err }
-export async function botFilter(apiToken, since, site) {
+// rows: other rows than one side's (health.js, the ones that name no site).
+export async function botFilter(apiToken, since, site, rows) {
   try {
-    const rows = await sql(apiToken, `SELECT blob4 AS s FROM ${DATASET}
-        WHERE double11 = 1 AND ${channelSql(site)} AND ${since} AND timestamp >= ${OWN_COLUMNS_SINCE}
+    const got = await sql(apiToken, `SELECT blob4 AS s FROM ${DATASET}
+        WHERE double11 = 1 AND ${rows || channelSql(site)} AND ${since} AND timestamp >= ${OWN_COLUMNS_SINCE}
         GROUP BY s LIMIT ${BOT_CAP + 1}`);
-    const ids = rows.map((r) => String(r.s || '')).filter(Boolean);
+    const ids = got.map((r) => String(r.s || '')).filter(Boolean);
     const capped = ids.length > BOT_CAP;
     const use = ids.slice(0, BOT_CAP);
     return { where: use.length ? ' AND blob4 NOT IN (' + use.map(q).join(', ') + ')' : '', n: use.length, capped, err: '' };

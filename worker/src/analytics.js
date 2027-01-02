@@ -88,8 +88,7 @@ function rumRows(group, map, key, opts) {
  * repo, it cannot go stale, and it marks when users actually GOT the release rather than when
  * it was tagged.
  *
- * PUBLIC CHANNEL ONLY (the test side of the switch asks for its own versions) (`blob2 = 'public'`), not merely `<> 'dev'` (the standing ruling this
- * page's other queries follow). This chart's traffic IS Cloudflare Web Analytics RUM for
+ * PUBLIC CHANNEL ONLY (`blob2 = 'public'`), unless the test site is picked, which asks for its own versions. This chart's traffic IS Cloudflare Web Analytics RUM for
  * reactordynamics.com — a preview build reaching the tester site
  * (develop.reactor-dynamics.pages.dev) is a different domain and contributes NONE of the
  * traffic being graphed here, so a preview marker would sit on the chart explaining nothing
@@ -113,7 +112,7 @@ export function markersByDay(releaseRows, days) {
 }
 
 export async function fetchReleaseMarkers(apiToken, site) {
-  const mine = channelSql(site, "blob2 = 'public'");
+  const mine = channelSql(site);
   return sql(apiToken, `SELECT blob3 AS release, min(timestamp) AS first_seen
      FROM ${DATASET} WHERE ${mine} AND blob3 <> '' GROUP BY release`);
 }
@@ -173,7 +172,7 @@ function ranked(rows, m, label, unit) {
 
 const TOP = (w) => '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS + PLAYERS_CSS
     + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>'
-    + siteBar('analytics', w.site, w.dates, { mixed: 'New and returning visits are counted from both sites together here. Everything else is the public site alone.' });
+    + siteBar('analytics', w.site, w.dates);
 
 /* The boxes that come from the events of the simulator, which both sides have. */
 const retTile = (ret, newN, backN) => '<div class="box"><h2>Returning</h2>' + (ret.err ? failed('This number', ret) : newN + backN ? '<div class="n">' + Math.round((100 * backN) / (newN + backN)) + '%</div><p>of simulator visits</p>'
@@ -338,7 +337,7 @@ export async function analyticsPage(env, url) {
   }));
 
   const how = fold('How these are counted', '<p class="sub">A visit is the first page someone lands on. A page view is any page they open. Days are <b>Eastern</b>, midnight to midnight. '
-    + 'Finished days come from the site’s own nightly count; today comes live from Cloudflare and is unfinished. Some browsers block the counter, so the real numbers are higher. '
+    + 'Finished days come from the site’s own nightly count; today comes live from Cloudflare and is unfinished. Cloudflare counts the public site only. Some browsers block the counter, so the real numbers are higher. '
     + 'A ± sign means Cloudflare had already rounded that count. Bots are left out, except in the Bots box at the end.</p>');
   const warn = (b) => (b ? '<p class="warn">⚠ ' + b + '</p>' : '');
   return html(TOP(w)

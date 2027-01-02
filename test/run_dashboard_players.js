@@ -35,7 +35,7 @@ var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null;
 var INJECTIONS = {
   'no-since-guard': ['returning.js', ' AND timestamp >= ${SINCE_SQL}${bots.where}', '${bots.where}'],
   'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
-  'no-dev-filter': ['returning.js', "WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0", "WHERE blob1 = 'session_start' AND double13 >= 0"],
+  'no-dev-filter': ['returning.js', "WHERE blob1 = 'session_start' AND ${channelSql(site)} AND double13 >= 0", "WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0"],
   'no-bots': ['returning.js', '${SINCE_SQL}${bots.where}', '${SINCE_SQL}'],
   'week-bucket-off-by-one': ['returning.js', 'test: (d) => d >= 1 && d <= 7', 'test: (d) => d >= 1 && d < 7'],
   'same-day-dropped': ['returning.js', 'test: (d) => d === 0', 'test: (d) => d === -9'],
@@ -55,8 +55,8 @@ var INJECTIONS = {
   'fb-bundle-oldest-1000': ['feedback.js', "prefix: 'bundles/' + day + '/'", "prefix: 'bundles/'"],
   'fb-bundle-last-evening': ['feedback.js', 'day <= nextDay(to)', 'day <= to'],
   'fb-bundle-no-cap': ['feedback.js', 'days.slice(-92)', 'days.slice(0)'],
-  'fb-bundle-all': ['feedback.js', 'if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;', 'n++;'],
-  'fb-no-dev': ['feedback.js', "AND blob2 <> 'dev' AND ${since}${bots.where}`", 'AND ${since}${bots.where}`'],
+  'fb-bundle-all': ['feedback.js', 'if (Number.isFinite(ms) && ms >= lo && ms < hi && (!site || siteOf(o.customMetadata && o.customMetadata.origin) === site)) n++;', 'n++;'],
+  'fb-no-dev': ['feedback.js', "AND ${channelSql(site)} AND ${since}${bots.where}`", "AND blob2 <> 'dev' AND ${since}${bots.where}`"],
   'fb-no-bots': ['feedback.js', '${since}${bots.where}`;', '${since}`;'],
   'fb-from-mislabel': ['feedback.js', "keyN('feedback_open', (x) => x === k)", "keyN('feedback_open', (x) => x === 'header')"],
   'fb-empty-says-zero': ['feedback.js', '(opened || tried || quit', '(true'],
@@ -130,7 +130,7 @@ function fakeSql(token, q) {
   if (s.indexOf("blob1 = 'session_start'") !== -1) {
     // Honour the filters the query actually carries, so dropping one lets the fixture's bad rows in.
     var out = rowsFor(s).filter(function (r) {
-      if (r.dev && s.indexOf("blob2 <> 'dev'") === -1) return true;
+      if (r.dev && s.indexOf("blob2 = 'public'") === -1) return true;       // the test site's row
       if (r.dev) return false;
       if (r.pre && s.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1) return false;
       if (r.bot && s.indexOf("'" + r.s + "'") !== -1 && s.indexOf('blob4 NOT IN') !== -1) return false;
@@ -182,8 +182,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      /came back the same day<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:16.7%"><\/i><b>16.7%<\/b>/.test(h1)
      && /1–7 days<\/td><td class="num">2<\/td><td><div class="bar"><i style="width:33.3%"><\/i><b>33.3%<\/b>/.test(h1));
   var q1 = SEEN_SQL.filter(function (s) { return s.indexOf('double13') !== -1; })[0] || '';
-  ck('the read carries the since-edge, the dev filter, double13 >= 0 and the bot exclusion',
-     q1.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1 && q1.indexOf("blob2 <> 'dev'") !== -1
+  ck('the read carries the since-edge, the public site, double13 >= 0 and the bot exclusion',
+     q1.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1 && q1.indexOf("blob2 = 'public'") !== -1
      && q1.indexOf('double13 >= 0') !== -1 && q1.indexOf("blob4 NOT IN ('cbot')") !== -1, q1.slice(0, 160));
   ck('the window is Eastern midnight to midnight: 2026-12-01 05:00Z up to 2026-12-08 05:00Z',
      q1.indexOf("timestamp >= toDateTime('2026-12-01 05:00:00') AND timestamp < toDateTime('2026-12-08 05:00:00')") !== -1);
@@ -313,8 +313,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('opened from a step\'s "leave feedback" link: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21') === '2',
      rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
-  ck('both reads exclude dev rows and bot sessions, over the Eastern window',
-     fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
+  ck('both reads exclude the test site and bot sessions, over the Eastern window',
+     fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 = 'public'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
        && s.indexOf("timestamp >= toDateTime('2026-12-01 05:00:00') AND timestamp < toDateTime('2026-12-08 05:00:00')") !== -1; }), (fq[0] || '').slice(0, 200));
   var pref = [], seenList = BUCKET.list;
   BUCKET.list = function (o) { pref.push(o.prefix); return seenList.call(this, o); };

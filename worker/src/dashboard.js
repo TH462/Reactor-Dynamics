@@ -71,7 +71,7 @@
  * safe to display.
  */
 
-import { esc, html, PAGE_HEAD, nav, siteBar, siteQs, readSite, cards, et, etDay, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, SITES, siteQs, readSite, datesOf, cards, et, etDay, etFull } from './render.js';
 import { analyticsPage } from './analytics.js';
 import { healthPage } from './health.js';
 import { feedbackSection } from './feedback.js';
@@ -230,8 +230,23 @@ const REPORTS_CSS = `<style>
   .fbx table { display:block; overflow-x:auto; max-width:100%; }
   @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
 </style>`;
+/* FEEDBACK IS THE ONE PAGE THAT SHOWS BOTH SITES (OWNER, 2027-01-01: "It should exclude results from the dev site except for feedback."). The reports of
+ * both are listed, newest first, each with its site, whatever the other pages' switch says. `only` is this page's own filter; `release` and `preview` were
+ * its words of 2026-12-28. Ratings and form use are numbers, not reports: one site, the filter's or the switch's. */
+const ONLY_OLD = { release: 'public', preview: 'test' };
+function readOnly(url) {
+  const s = url.searchParams.get('only'), old = url.searchParams.get('site');
+  return SITES.some((x) => x[0] === s) ? s : Object.prototype.hasOwnProperty.call(ONLY_OLD, old) ? ONLY_OLD[old] : '';
+}
+const onlyQs = (only) => (only ? '&amp;only=' + only : '');
+function onlyBar(url, only, every) {
+  const more = datesOf(url) + siteQs(readSite(url)), n = (k) => (every ? ' (' + (k ? every.filter((o) => o.site === k).length : every.length) + ')' : '');
+  return '<div class="rng" role="group" aria-label="Site">' + [['', 'Both sites']].concat(SITES).map(([k, name]) => '<a class="pbtn' + (only === k ? ' on" aria-current="true' : '')
+      + '" href="/dashboard?view=reports' + more + onlyQs(k) + '">' + name + n(k) + '</a>').join('') + '</div>'
+    + '<p class="msite">' + (only ? 'Only reports from the ' + only + ' site are listed.' : 'Reports from the public site and from the test site are listed together. Each one says its site.') + '</p>';
+}
 async function reportList(env, url) {
-  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN, site = readSite(url);
+  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN, side = readSite(url), only = readOnly(url), counted = only || side;
   /* REPORTS EXPIRE AFTER 90 DAYS (the bucket's lifecycle rule, worker/README.md), the same span the simulator's rows are
    * kept: "All" is that, and an older day is a gap, never a zero. */
   const r = readRange(url, today), oldest = back(today, KEPT_DAYS - 1);
@@ -250,8 +265,8 @@ async function reportList(env, url) {
     return out.sort((a, b) => (a.key < b.key ? 1 : -1));
   });
   const verP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return readVersions(t); });
-  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null, site); });
-  const list = await listP, every = list.v || [], keys = every.filter((o) => !site || o.site === site).map((o) => o.key);
+  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null, counted); });
+  const list = await listP, every = list.v || [], keys = every.filter((o) => !only || o.site === only).map((o) => o.key);
   const unsaid = every.filter((o) => !o.site).length, versions = (await verP).v;
   const dayOf = (key) => { const ms = parseInt((String(key).split('/')[2] || '').split('-')[0], 36); return Number.isFinite(ms) ? etDay(ms) : ''; };
   const daysOf = keys.map(dayOf).filter(Boolean);
@@ -287,29 +302,27 @@ async function reportList(env, url) {
         { k: 'Plant', v: plant || '—', mono: true },
       ],
       body: preview || '(no note)',
-      href: '?key=' + encodeURIComponent(key) + siteQs(site).replace('&amp;', '&'),
+      href: '?key=' + encodeURIComponent(key) + (onlyQs(only) + siteQs(side)).replace(/&amp;/g, '&'),
       hrefLabel: 'view report →',
     };
   }));
 
-  const count = (k) => every.filter((o) => o.site === k).length;
-  const pick = siteBar('reports', site, r.dates, { mixed: 'Reports from the public site and from the test site are listed together here.', counts: list.err ? null : { public: count('public'), test: count('test') },
-    test: 'Every report and number here comes from the test site, none from the public site.' });
+  const pick = onlyBar(url, only, list.err ? null : every);
   const use = await useP;
   /* A day within the 90 kept and with no report is a real zero; a day older than that is a gap. */
   const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [day < oldest ? null : perDay.get(day) || 0] })), ['Reports'],
     { dayText: (day) => shortDate(day, today), label: 'Reports per day', gapText: () => 'no longer kept', empty: 'Nothing to show for these dates. Reports are kept for ' + KEPT_DAYS + ' days.' });
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + REPORTS_CSS
     + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
-    + '<h1>Feedback</h1>' + pick + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + (site ? ' from the ' + site + ' site' : '') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
+    + '<h1>Feedback</h1>' + pick + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + (only ? ' from the ' + only + ' site' : '') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
       + '<p class="sub muted">“about” before a version: the report did not carry one, so it is the version that site had on that day.'
-      + (site && unsaid ? ' ' + unsaid + ' older report' + (unsaid === 1 ? ' was' : 's were') + ' stored without the site, and ' + (unsaid === 1 ? 'is' : 'are') + ' listed only under “Both sites together”.' : '') + '</p>')
+      + (only && unsaid ? ' ' + unsaid + ' older report' + (unsaid === 1 ? ' was' : 's were') + ' stored without the site, and ' + (unsaid === 1 ? 'is' : 'are') + ' listed only under “Both sites”.' : '') + '</p>')
     + (list.err ? '' : cards(rows.slice(0, FIRST)))
     + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
-    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
+    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today, { only })
     + '<div class="fbg"><section class="fbx slim"><h3>Reports per day' + (list.err ? '</h3>' + failed('Reports per day', list) : ': ' + inRange + ' in this range</h3>' + chart
       + (r.from < oldest && r.to >= oldest ? '<p class="sub muted">Reports are kept for ' + KEPT_DAYS + ' days, so days before ' + esc(shortDate(oldest, today)) + ' are blank, not zero.</p>' : '')) + '</section>'
-    + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
+    + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : '<p class="msite">Ratings and form use count only the ' + counted + ' site.</p>' + use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
 }
 
 async function reportDetail(env, key, url) {
@@ -338,13 +351,12 @@ async function reportDetail(env, key, url) {
     + '</td><td>' + esc(c.blocked ? 'blocked' : (c.error || '')) + '</td></tr>'
   ).join('');
 
-  const side = readSite(url), backHref = '?view=reports' + siteQs(side);
-  const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1' + siteQs(side);
+  const more = onlyQs(readOnly(url)) + siteQs(readSite(url)), backHref = '?view=reports' + more;
+  const rawHref = '?key=' + encodeURIComponent(key) + '&amp;raw=1' + more;
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports', url)
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
-    + (side && from !== side ? '<p class="warn">This report is ' + (from ? 'from the ' + from + ' site' : 'from a site that was not recorded') + ', not from the ' + side + ' site.</p>' : '')
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p>Site: <b>' + esc(SITE_NAME[from] || 'not recorded') + '</b> · Version: <b>' + esc(version || 'not known') + '</b></p>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')

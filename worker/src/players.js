@@ -36,7 +36,7 @@ export const NOT_PLAY = ['play', 'pause', 'reset', 'set_speed', 'set_attention_s
 const weight = (r) => Math.max(1, num(r.si));
 
 const from = (site) => (names) => `FROM ${DATASET} WHERE blob1 IN (${names.map((n) => "'" + n + "'").join(', ')})
-    AND ${channelSql(site, "blob2 = 'public'")} AND blob4 <> '' AND double11 < 1 AND `;
+    AND ${channelSql(site)} AND blob4 <> '' AND double11 < 1 AND `;
 
 /* A column no stored row carries is an error in this SQL, not an empty answer (cfapi.js). Until the first
  * 1.12.5 visit that is what naming the counters gives; any other failure is a failure. */

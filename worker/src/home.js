@@ -19,7 +19,8 @@
  *   stopped at walkthrough_end's `step`, the step they were ON (0-based on the wire, printed from 1),
  *              from each visit's LAST ending of that walkthrough, and only if it never finished it
  *              and did not start it again afterwards.
- * Dev builds and bots are left out, as on every other page.
+ * The public site alone, or the test site alone when it is picked; no bots, as on every other page. NEW FEEDBACK IS FROM BOTH
+ * SITES, whichever is picked, and each report says its own (OWNER, 2027-01-01: "exclude results from the dev site except for feedback").
  *
  * A FAILED READ IS SAID, NEVER A ZERO: each block is read on its own through `attempt`, and one that
  * gives no answer in WAIT_MS is a failed read, so one stuck query cannot hold the page blank. */
@@ -150,25 +151,25 @@ async function readTraffic(db, w) {
 
 /* The newest reports, read through dashboard.js's own bundle reader. Days are walked newest first
  * and the walk stops at the window's first day. */
-async function readNewest(env, w, today, fetchBundle, only) {
+async function readNewest(env, w, today, fetchBundle) {
   const out = [];
   const tomorrow = dayRange(w.from, today).reverse();
   // Bucket days are UTC, which runs up to five hours ahead of Eastern: start one day later.
   const nextUtc = new Date(etDayStartMs(today) + 36 * 3600000).toISOString().slice(0, 10);
   for (const day of [nextUtc].concat(tomorrow)) {
-    const keys = [];
+    const keys = [], origins = new Map();
     let cursor;
     do {
-      const l = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor, ...(only ? { include: ['customMetadata'] } : {}) });
-      l.objects.filter((o) => !only || siteOf(o.customMetadata && o.customMetadata.origin) === only).forEach((o) => keys.push(String(o.key)));
+      const l = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor, include: ['customMetadata'] });
+      l.objects.forEach((o) => { keys.push(String(o.key)); origins.set(String(o.key), o.customMetadata && o.customMetadata.origin); });
       cursor = l.truncated ? l.cursor : undefined;
     } while (cursor);
     for (const key of keys.sort().reverse()) {
       const ms = parseInt((key.split('/')[2] || '').split('-')[0], 36);
       if (!Number.isFinite(ms) || ms < etDayStartMs(w.from)) continue;
-      let text, site = '', bundle = null;
+      let text, site = siteOf(origins.get(key)), bundle = null;
       try { const b = await fetchBundle(env, key); text = (b && b.bundle && b.bundle.note) || '(no message)';
-        bundle = b && b.bundle; site = siteOf(b && b.origin, bundle && bundle.channel); }
+        bundle = b && b.bundle; site = siteOf(b && b.origin, bundle && bundle.channel) || site; }
       catch (e) { text = '(this report could not be opened)'; }
       text = String(text).replace(/\s+/g, ' ').trim();
       out.push({ key, when: ms, site, release: bundle && bundle.release, text: text.length > 110 ? text.slice(0, 110) + '…' : text });
@@ -180,8 +181,7 @@ async function readNewest(env, w, today, fetchBundle, only) {
 
 /* ' · Test site, about 1.12.0-rc9' */
 function fromOf(n, versions) {
-  const s = [n.site && SITE_NAME[n.site] + ' site', versionOf(n, n.site, n.when, versions)].filter(Boolean).join(', ');
-  return s ? ' · ' + s : '';
+  return ' · ' + [n.site ? SITE_NAME[n.site] + ' site' : 'Site not recorded', versionOf(n, n.site, n.when, versions)].filter(Boolean).join(', ');
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -293,7 +293,7 @@ function visitChart(range, today, site, play, rel) {
   const days = visitDays(range.from, range.to, today, site.v || null, play.v || null, rel.v || null).map((d) => ({ ...d, v: d.v.slice(from) }));
   const gapText = (d, k) => (k + from === 0 ? (site.err ? 'could not be read' : d.partial ? 'counted tonight' : 'no data')
     : play.err ? 'could not be read' : 'no data');
-  const how = fold('How these are counted', '<p class="sub">' + (test ? '' : 'Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. ')
+  const how = fold('How these are counted', '<p class="sub">' + (test ? '' : 'Website visits come from Cloudflare, which counts the public site only and which some browsers block, so the simulator’s own count can be higher. ')
     + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
     + 'Simulator data is kept for three months. Bots and copies on a developer’s own computer are left out.</p>');
   return '<div class="box"><h2>Visits over time</h2>' + rangeBar('', range, today) + lost
@@ -343,8 +343,8 @@ export async function homePage(env, fetchBundle, url) {
     ask(() => readFinishes(t, where(w.from, w.to))), ask(() => readFinishes(t, where(p.from, p.to))),
     /* Cloudflare counts the public site alone (rollup.js, fetchTraffic), so nothing of it is asked for on the test side. */
     test ? { v: null } : attempt(() => readTraffic(env.STATS, w)),
-    attempt(async () => { const b = await bundlesInWindow(env, w.from, today, site); if (b.err) throw new Error(b.err); return b.n; }),
-    attempt(() => readNewest(env, w, today, fetchBundle, site)),
+    attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
+    attempt(() => readNewest(env, w, today, fetchBundle)),
     ask(() => readVersions(t)),      // apart from the reports: unread, they show without a version
     test ? { v: null } : attempt(() => readSiteDays(env.STATS, range.from, range.to, today)),
     ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where, site)),
@@ -386,7 +386,7 @@ export async function homePage(env, fetchBundle, url) {
 
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
     + '<title>Dashboard — Reactor Dynamics</title></head><body>' + nav('', range) + '<div class="home">'
-    + '<h1>This week</h1>' + siteBar('', site, range.dates, { mixed: 'Visits to the simulator are counted from both sites together here. Website visits, countries, referrers and “What got worse” are the public site’s alone.' })
+    + '<h1>This week</h1>' + siteBar('', site, range.dates, 'Every number here comes from the test site, none from the public site. Only the new feedback is from both.')
     + '<p class="sub">' + esc(span(w.from, w.to)) + ', against the seven days before.</p>'
     + alive + (live ? botNote(bots, esc) : '')
     + '<div class="kpis">'
@@ -405,7 +405,7 @@ export async function homePage(env, fetchBundle, url) {
     + block('Where most people quit', fin, 'The step people stop at', quitBox)
     + '<div class="box"><h2>New feedback</h2>'
     + (reports.err ? failed('Feedback', reports) : '<p><b>' + count(reports.v) + '</b> report' + (reports.v === 1 ? '' : 's')
-      + ' since ' + esc(plainDay(w.from)) + ', today included.</p>')
+      + ' since ' + esc(plainDay(w.from)) + ', today included, from both sites.</p>')
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
       + encodeURIComponent(n.key) + siteQs(site) + '"><span>' + esc(plainDay(etDay(n.when)) + fromOf(n, vers.v)) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'

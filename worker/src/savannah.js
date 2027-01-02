@@ -4,10 +4,11 @@
  * front of its name (ui/app.js, tag()). So a visit that opened both plants is split by row, here and on the Playing page (filters.js,
  * notSavannah). A visit counts as hers when at least one of its stored rows is. Sampling can drop rows, so every count of visits is a low one.
  *
- * SHE IS ON THE TEST SITE ONLY until version 1.13 or 1.14, so the public side with no use of hers says that and offers the test side.
+ * SHE IS ON THE TEST SITE ONLY until version 1.13 or 1.14, so the public side is empty and says so in one line. (OWNER RULING, 2027-01-01: "Just show public
+ * site data for now (which would be nothing)".) It never turns to the test site by itself; the switch does that.
  *
  * What the numbers mean, the two clocks and the sampling rule: usage.js. Each box reads by itself and says so when it cannot. */
-import { esc, html, PAGE_HEAD, nav, siteBar, siteQs, table, dur, etDay } from './render.js';
+import { esc, html, PAGE_HEAD, nav, siteBar, table, dur, etDay } from './render.js';
 import { readRange, rangeBar, attempt, failed, shortDate, keptNote } from './range.js';
 import { channelSql } from './report_site.js';
 import { windowClause } from './returning.js';
@@ -81,10 +82,10 @@ export async function savannahPage(env, url) {
     attempt(() => byKey(t, where, 'failure_inject', (k) => shipFailure(k.split(':')[1] || ''))), attempt(() => byKey(t, where, 'panel_open', panelName)),
     attempt(() => sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET} WHERE blob1 = 'milestone' AND blob5 = 'nss:scram' AND ${where}`)),
   ]);
-  const head = siteBar('savannah', site, range.dates, { mixed: 'Visits to the public site and to the test site are counted together here.' }) + rangeBar('savannah', range, today) + keptNote(range, today) + botNote(bots, esc);
+  const head = siteBar('savannah', site, range.dates) + rangeBar('savannah', range, today) + keptNote(range, today) + botNote(bots, esc);
   const list = ship.v, total = list ? list.length : null;
-  if (total === 0 && site === 'public') return page(head + '<p>Nobody has opened the NS Savannah on the public site in ' + esc(range.label) + '. She is only on the test site until version 1.13 or 1.14. <a href="?view=savannah' + range.dates + siteQs('test') + '">Show the test site</a></p>');
-  if (total === 0) return page(head + '<p>Nobody has opened the NS Savannah ' + (site ? 'on the test site ' : '') + 'in ' + esc(range.label) + '.</p>' + sub('Visits are counted from the first version of the simulator that has her in it.'));
+  if (total === 0 && site === 'public') return page(head + '<p>No public visits yet. She is on the test site only.</p>');
+  if (total === 0) return page(head + '<p>Nobody has opened the NS Savannah ' + 'on the ' + site + ' site in ' + esc(range.label) + '.</p>' + sub('Visits are counted from the first version of the simulator that has her in it.'));
 
   const say = (d) => shortDate(d, today), of = total == null || total < SMALL_SAMPLE ? '' : sub('% of the ' + visits(total) + ' counted here.');
   const days = list ? dayRange(range.from, range.to).map((day) => ({ day, partial: day === today, v: [list.filter((x) => x.day === day).length, list.filter((x) => x.day === day && x.pressed).length] })) : [];

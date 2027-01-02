@@ -53,7 +53,7 @@ var INJECTIONS = {
   'worker-any-kind': [W, "/^(none|walkthrough|scenario|free_play|earlier)$/.test(text(p.first_kind)) ? p.first_kind : ''", "String(p.first_kind || '')"],
   'worker-no-cap': [W, 'Math.min(cap, Math.floor(v))', 'Math.floor(v)'],
   'worker-end-as-total': [W, "name === 'session_end' ? p.active_minutes : p.minutes_played", 'p.minutes_played'],
-  'page-test-site': [P, "AND blob2 = 'public' AND", 'AND'],
+  'page-test-site': [P, 'AND ${channelSql(site)} AND', "AND blob2 <> 'dev' AND"],
   'page-bots': [P, " AND double11 < 1 AND `", ' AND `'],
   'page-mark-per-row': [P, "marks.set(r.s + ' ' + m,", "marks.set(r.s + ' ' + m + marks.size,"],
   'page-any-error-is-empty': [P, 'if (absent(e)) return []; throw e;', 'return [];'],

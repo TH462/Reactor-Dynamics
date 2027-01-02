@@ -114,7 +114,7 @@ export function compare(runs, order) {
 }
 
 export async function readRuns(t, where, site) {
-  const pub = `${channelSql(site, "blob2 = 'public'")} AND ${where}`;
+  const pub = `${channelSql(site)} AND ${where}`;
   const [starts, ends, steps, parts] = await Promise.all([
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n, max(double10) AS steps FROM ${DATASET}
       WHERE blob1 = 'walkthrough_start' AND ${pub} GROUP BY rel, id LIMIT 5000`),

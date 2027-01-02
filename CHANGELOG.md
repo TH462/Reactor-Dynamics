@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Statistics site: the public site only, except feedback (2027-01-01)
+
+- **Every number, chart and list counts the public site alone** (owner), past days too; the test site's are shown only when it is picked. Before, both were added together on all pages but Walkthroughs.
+- **Feedback lists the reports of both sites**, newest first, each with its site, also on the Overview. Nothing stored was changed. Needs a Worker deployment.
+
 ### Website: the front page and the roadmap (2026-12-31)
 
 - **The Atomic Sandbox link is off the front page** (owner), with the `lab` flag; `/lab/` is still served.

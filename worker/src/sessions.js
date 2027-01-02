@@ -291,8 +291,8 @@ export async function sessionList(env, url) {
   const page = (body) => shell('Visits one by one', nav('sessions', range), '<h1>Visits one by one</h1>' + body);
   if (!t) return page('<p class="warn">The visits cannot be read: no <span class="mono">CF_ANALYTICS_TOKEN</span> secret is set.</p>');
 
-  /* `blob2 <> 'dev'` throughout this file (OWNER RULING, 2026-09-20): these pages claim to show what players
-   * do, and the dev channel is a local checkout, i.e. an agent's headless run, never a real visitor. */
+  /* Never the dev channel (OWNER RULING, 2026-09-20): these pages claim to show what players do, and that one is a
+   * local checkout, i.e. an agent's headless run, never a real visitor. Nor the test site, unless it is picked (render.js, readSite). */
   const since = windowClause(range.from, range.to);
   const botRead = await attempt(() => botFilter(t, since, range.site)), bots = botRead.v || { where: '', err: botRead.err };
   const where = `${channelSql(range.site)} AND ${since}${SIM_ROWS}${bots.where}`;
@@ -306,8 +306,7 @@ export async function sessionList(env, url) {
     return esc('?' + p.toString());
   };
   /* Another site has other versions, so the version is the one choice the switch drops. */
-  const bar = siteBar('sessions', range.site, range.dates + Object.keys(keep).filter((k) => k !== 'v' && keep[k]).map((k) => '&amp;' + k + '=' + encodeURIComponent(keep[k])).join(''),
-    { mixed: 'Visits to the public site and to the test site are listed together here.' }) + rangeBar('sessions', range, today, keep) + keptNote(range, today) + botNote(bots, esc);
+  const bar = siteBar('sessions', range.site, range.dates + Object.keys(keep).filter((k) => k !== 'v' && keep[k]).map((k) => '&amp;' + k + '=' + encodeURIComponent(keep[k])).join('')) + rangeBar('sessions', range, today, keep) + keptNote(range, today) + botNote(bots, esc);
   if (all.err) return page(bar + failed('The visits', all));
 
   const list = applyFilters(all.v.list, f), pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -487,9 +486,9 @@ export async function sessionDetail(env, url, sid) {
   if (!rows.length) return page('<h1>One visit</h1><p>Nothing is kept for this visit. Rows are deleted after three months.</p>');
 
   const channel = String(rows[0].channel || ''), from = Object.keys(CHANNEL_OF).find((k) => CHANNEL_OF[k] === channel), side = readSite(url);
-  /* A side is picked and the visit is not from it: it is not shown as if it were. */
-  if (side && from !== side) return page('<h1>One visit</h1><p>This visit is ' + (from ? 'from the ' + from + ' site' : 'from a site that was not recorded') + ', not from the ' + side + ' site. <a href="?view=session&amp;sid='
-    + esc(sid) + (from ? siteQs(from) : siteQs('')) + '">Show it</a></p>');
+  /* The visit is not from the side that is shown: say so, never show it as if it were. One that names no site is on neither side. */
+  if (from !== side) return page('<h1>One visit</h1><p>This visit is ' + (from ? 'from the ' + from + ' site' : 'from a site that was not recorded') + ', not from the ' + side + ' site.' + (from ? ' <a href="?view=session&amp;sid='
+    + esc(sid) + siteQs(from) + '">Show it</a>' : '') + '</p>');
 
   const first = rows[0], zero = firstClock(rows), secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) && reported(r.t_sess) ? num(r.t_sess) - zero : 0)));
   /* What was loaded, not played, is marked once, for the time line and for the words above it. */
