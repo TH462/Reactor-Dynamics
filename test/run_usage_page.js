@@ -499,7 +499,7 @@ var BREAKS = [
   ['usage.js', 'return FAILURE_NAMES[id] ||', 'return', 'a failure has'],
   ['usage.js', '.sort((a, b) => b.at - a.at)', '.sort((a, b) => (a.release < b.release ? 1 : -1))', 'versions are newest'],
   ['usage.js', 'href="?view=walkthroughs', 'href="?view=x', 'no walkthrough steps'],
-  ['usage.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds'],
+  ['usage.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'the test site, test builds'],
   ['usage.js', 'WHERE ${where} GROUP BY part', 'WHERE ${everyone} GROUP BY part', 'a picked version'],
   ['usage.js', "+ rangeFields(range)", '', 'the version form'],
   ['usage.js', 'if (total === 0) return', 'if (false) return', 'an unknown version'],
@@ -650,7 +650,7 @@ var VBREAKS = [
   ['sessions.js', "(d.pressed ? sub(esc(d.pressed)) : '')\n      :", "(d.pressed ? sub(d.pressed) : '')\n      :", 'nothing from the wire is markup in a card'],
   ['sessions.js', "if (!c) return 'Country unknown';", '', 'country and device'],
   ['sessions.js', "const all = await attempt(() => readVisits(t, where));", 'await attempt(() => readVisits(t, where)); const all = await attempt(() => readVisits(t, where));', 'three reads'],
-  ['sessions.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds and website'],
+  ['sessions.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'the test site, test builds'],
   ['sessions.js', '${CLOCK_COLUMNS}', 'min(double5) AS t_first, max(double5) AS t_last', 'the length is off'],
   ['sessions.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`', 'bots are left out of the list'],
   ['sessions.js', 'dur_desc: (a, b) => b.secs - a.secs', 'dur_desc: (a, b) => 0', 'longest and shortest'],
@@ -688,7 +688,7 @@ VBREAKS.push(
   ['states.js', 'export const LOAD_S = 1;', 'export const LOAD_S = 5;', 'a trip right after'],
   ['states.js', "indexOf(r.key) >= 0 ? 'rewind'", "indexOf(r.key) >= 0 ? ''", 'a rewound state'],
   ['sessions.js', 'num(r.t_sess) - zero : null', 'num(r.t_sess) : null', 'the clock of a visit'],
-  ['sessions.js', "return 'Injected a failure: ' + failureName(p[0])", "return 'Injected a failure: ' + p[0]", 'an instrument failure has'],
+  ['sessions.js', "return 'Injected a failure: ' + failureOf(String(r.key || ''))", "return 'Injected a failure: ' + String(r.key || '')", 'an instrument failure has'],
 );
 /* ------------------------------------------------------------------ the Walkthroughs page, through walkthroughsPage. The fake
  * HOLDS rows of a test version and of a bot, and gives them to any query that does not leave them out. */
